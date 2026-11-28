@@ -1993,7 +1993,7 @@ function CommunitySection() {
   return (
     <section id="community" className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-b border-[#E4DCCB] dark:border-[#233327] py-28 px-6 md:px-16 transition-colors duration-200">
       <div style={{ maxWidth: 1280, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: 80, alignItems: 'center' }}>
-        <div>
+        <ScrollReveal variant="fade-up">
           <p className="text-[11px] font-bold tracking-[0.1em] text-[#3E6248] dark:text-[#4ADE80] uppercase mb-5">Research Community</p>
           <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal leading-[1.1] tracking-[-0.03em] text-[#202920] dark:text-[#EDEAE2] mb-6">
             Research is better together.
@@ -2016,12 +2016,13 @@ function CommunitySection() {
           >
             Launch Scholarly Community Feed (/community) ↗
           </Link>
-        </div>
+        </ScrollReveal>
 
         {/* Community feed mockup matching Photo 3 */}
         <div className="flex flex-col gap-4">
           {/* Post 1: Dr. Arjun Rao */}
-          <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-xl p-6 shadow-sm">
+          <ScrollReveal variant="pop-scale" delayMs={90}>
+            <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-xl p-6 shadow-sm">
             <div className="flex gap-3 mb-3 items-start">
               <div className="w-9 h-9 rounded-full bg-[#4A6B8A] flex items-center justify-center text-white text-xs font-bold shrink-0">AR</div>
               <div>
@@ -2067,32 +2068,35 @@ function CommunitySection() {
                 <span className="font-medium">{isFollowing ? 'Following' : 'Follow'}</span>
               </button>
             </div>
-          </div>
+            </div>
+          </ScrollReveal>
 
           {/* Post 2: Collaboration request */}
-          <div className="bg-white dark:bg-[#18231B] border-l border-r border-b border-[#E4DCCB] dark:border-[#233327] border-t-[3px] border-t-[#3E6248] dark:border-t-[#4ADE80] rounded-xl p-6 shadow-sm">
-            <div className="flex gap-2 mb-3 items-center">
-              <span className="text-xs font-semibold px-2.5 py-1 bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] rounded-md">Looking for collaborators</span>
+          <ScrollReveal variant="pop-scale" delayMs={180}>
+            <div className="bg-white dark:bg-[#18231B] border-l border-r border-b border-[#E4DCCB] dark:border-[#233327] border-t-[3px] border-t-[#3E6248] dark:border-t-[#4ADE80] rounded-xl p-6 shadow-sm">
+              <div className="flex gap-2 mb-3 items-center">
+                <span className="text-xs font-semibold px-2.5 py-1 bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] rounded-md">Looking for collaborators</span>
+              </div>
+              <p className="text-[14.5px] text-[#62685E] dark:text-[#A3B899] leading-relaxed mb-3.5">
+                Working on multimodal medical imaging and looking for researchers with expertise in clinical validation. Experience with radiology datasets preferred.
+              </p>
+              <div className="flex gap-2 mb-4 flex-wrap">
+                {['Medical Imaging', 'Computer Vision', 'Collaboration', 'Clinical AI'].map((t) => (
+                  <span key={t} className="text-xs px-2.5 py-1 border border-[#E4DCCB] dark:border-[#233327] rounded-md text-[#62685E] dark:text-[#A3B899] bg-[#FAF7F0] dark:bg-[#131C15]">{t}</span>
+                ))}
+              </div>
+              <button
+                onClick={() => setInterestExpressed(!interestExpressed)}
+                className={`text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer transition-all border-0 ${
+                  interestExpressed
+                    ? 'bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F]'
+                    : 'bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] hover:bg-[#3E6248] hover:text-white dark:hover:bg-[#4ADE80] dark:hover:text-[#0E140F]'
+                }`}
+              >
+                {interestExpressed ? 'Interest Expressed ✓ · Notification Sent' : 'Express interest'}
+              </button>
             </div>
-            <p className="text-[14.5px] text-[#62685E] dark:text-[#A3B899] leading-relaxed mb-3.5">
-              Working on multimodal medical imaging and looking for researchers with expertise in clinical validation. Experience with radiology datasets preferred.
-            </p>
-            <div className="flex gap-2 mb-4 flex-wrap">
-              {['Medical Imaging', 'Computer Vision', 'Collaboration', 'Clinical AI'].map((t) => (
-                <span key={t} className="text-xs px-2.5 py-1 border border-[#E4DCCB] dark:border-[#233327] rounded-md text-[#62685E] dark:text-[#A3B899] bg-[#FAF7F0] dark:bg-[#131C15]">{t}</span>
-              ))}
-            </div>
-            <button
-              onClick={() => setInterestExpressed(!interestExpressed)}
-              className={`text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer transition-all border-0 ${
-                interestExpressed
-                  ? 'bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F]'
-                  : 'bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] hover:bg-[#3E6248] hover:text-white dark:hover:bg-[#4ADE80] dark:hover:text-[#0E140F]'
-              }`}
-            >
-              {interestExpressed ? 'Interest Expressed ✓ · Notification Sent' : 'Express interest'}
-            </button>
-          </div>
+          </ScrollReveal>
         </div>
       </div>
     </section>
@@ -2261,7 +2265,7 @@ function OpportunitiesSection() {
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_50%_25%,rgba(46,204,113,0.06)_0%,transparent_70%)]" />
 
       <div style={{ maxWidth: 1280, margin: '0 auto', position: 'relative', zIndex: 10 }}>
-        <div className="flex justify-between items-end mb-12 flex-wrap gap-6">
+        <ScrollReveal variant="fade-up" className="flex justify-between items-end mb-12 flex-wrap gap-6">
           <div>
             <div className="flex items-center gap-2 mb-3">
               <span className="text-[11px] font-bold tracking-[0.12em] text-[#4ADE80] uppercase">Opportunity Discovery</span>
@@ -2280,7 +2284,7 @@ function OpportunitiesSection() {
           >
             Explore 420+ Live Grants & CFPs (/opportunities) ↗
           </Link>
-        </div>
+        </ScrollReveal>
 
         {/* Tabs Bar on Dark Forest Background */}
         <div className="flex items-center justify-between border-b border-white/15 mb-9 overflow-x-auto gap-6">
@@ -2305,13 +2309,13 @@ function OpportunitiesSection() {
 
         {/* Cards Grid matching Photo 4 with Sand Cards on Forest Green */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 24 }}>
-          {items.map((opp) => {
+          {items.map((opp, idx) => {
             const isSaved = savedOpps[opp.title]
             return (
-              <div
-                key={opp.title}
-                className="bg-[#FAF7F0] border border-[#E2D9C8] rounded-2xl p-6 transition-all duration-200 hover:border-[#4ADE80] flex flex-col justify-between shadow-[0_16px_40px_-10px_rgba(0,0,0,0.35),0_4px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_24px_52px_-10px_rgba(0,0,0,0.48),0_8px_18px_rgba(0,0,0,0.2)] group"
-              >
+              <ScrollReveal key={opp.title} variant="pop-scale" delayMs={(idx % 3) * 95} className="h-full">
+                <div
+                  className="h-full bg-[#FAF7F0] border border-[#E2D9C8] rounded-2xl p-6 transition-all duration-200 hover:border-[#4ADE80] flex flex-col justify-between shadow-[0_16px_40px_-10px_rgba(0,0,0,0.35),0_4px_12px_rgba(0,0,0,0.12)] hover:shadow-[0_24px_52px_-10px_rgba(0,0,0,0.48),0_8px_18px_rgba(0,0,0,0.2)] group"
+                >
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -2384,7 +2388,8 @@ function OpportunitiesSection() {
                     </button>
                   </div>
                 </div>
-              </div>
+                </div>
+              </ScrollReveal>
             )
           })}
         </div>
@@ -2410,7 +2415,7 @@ function PaperSection() {
       <div style={{ maxWidth: 1280, margin: '0 auto' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: 80, alignItems: 'center' }}>
           {/* Paper card mockup */}
-          <div>
+          <ScrollReveal variant="pop-scale" delayMs={90}>
             <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl p-7 shadow-xl transition-colors duration-200">
               {/* Header and Title */}
               <div style={{ marginBottom: 20 }}>
@@ -2500,35 +2505,35 @@ function PaperSection() {
                 )}
               </div>
             </div>
-          </div>
+          </ScrollReveal>
 
-          {/* Copy */}
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.1em] text-[#3E6248] dark:text-[#4ADE80] uppercase mb-5">Paper Discovery</p>
-            <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal leading-[1.1] tracking-[-0.03em] text-[#202920] dark:text-[#EDEAE2] mb-6">
-              Follow ideas, not just citations.
-            </h2>
-            <p className="text-[17px] leading-[1.65] text-[#62685E] dark:text-[#9BA39B] mb-8">
-              Navigate the research landscape through semantic relationships — not just who cited whom. Discover papers through shared concepts, emerging themes, and the ideas that connect across fields.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 32 }}>
-              {['Semantic paper discovery', 'Citation network navigation', 'Related paper recommendations', 'Research topic clustering'].map((item) => (
-                <div key={item} className="flex gap-3 items-center text-sm text-[#62685E] dark:text-[#9BA39B]">
-                  <div className="w-[5px] h-[5px] rounded-full bg-[#3E6248] dark:bg-[#4ADE80] shrink-0" />
-                  {item}
+              {/* Copy */}
+              <ScrollReveal variant="fade-up" delayMs={140}>
+                <p className="text-[11px] font-semibold tracking-[0.1em] text-[#3E6248] dark:text-[#4ADE80] uppercase mb-5">Paper Discovery</p>
+                <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal leading-[1.1] tracking-[-0.03em] text-[#202920] dark:text-[#EDEAE2] mb-6">
+                  Follow ideas, not just citations.
+                </h2>
+                <p className="text-[17px] leading-[1.65] text-[#62685E] dark:text-[#9BA39B] mb-8">
+                  Navigate the research landscape through semantic relationships — not just who cited whom. Discover papers through shared concepts, emerging themes, and the ideas that connect across fields.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 32 }}>
+                  {['Semantic paper discovery', 'Citation network navigation', 'Related paper recommendations', 'Research topic clustering'].map((item) => (
+                    <div key={item} className="flex gap-3 items-center text-sm text-[#62685E] dark:text-[#9BA39B]">
+                      <div className="w-[5px] h-[5px] rounded-full bg-[#3E6248] dark:bg-[#4ADE80] shrink-0" />
+                      {item}
+                    </div>
+                  ))}
                 </div>
-              ))}
+                <Link
+                  href="/agent-reader"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#202920] dark:bg-[#3E6248] hover:bg-[#3E6248] dark:hover:bg-[#4E7A5A] text-[#FAF7F0] text-xs font-semibold no-underline transition-colors shadow-xs"
+                >
+                  Explore AI Agent Reader (/agent-reader) ↗
+                </Link>
+              </ScrollReveal>
             </div>
-            <Link
-              href="/agent-reader"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#202920] dark:bg-[#3E6248] hover:bg-[#3E6248] dark:hover:bg-[#4E7A5A] text-[#FAF7F0] text-xs font-semibold no-underline transition-colors shadow-xs"
-            >
-              Explore AI Agent Reader (/agent-reader) ↗
-            </Link>
           </div>
-        </div>
-      </div>
-    </section>
+        </section>
   )
 }
 
