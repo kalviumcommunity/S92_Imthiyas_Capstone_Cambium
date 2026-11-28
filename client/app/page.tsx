@@ -2561,7 +2561,7 @@ function CollaborationSection() {
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_50%_25%,rgba(46,204,113,0.06)_0%,transparent_70%)]" />
 
       <div style={{ maxWidth: 1280, margin: '0 auto', position: 'relative', zIndex: 10 }}>
-        <div style={{ textAlign: 'center', marginBottom: 64 }}>
+        <ScrollReveal variant="fade-up" className="text-center mb-16">
           <p className="text-[11px] font-bold tracking-[0.12em] text-[#4ADE80] uppercase mb-4">Collaboration</p>
           <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal tracking-[-0.03em] text-[#F5F4F0] mb-4">
             Meet the researchers your work is already pointing toward.
@@ -2569,16 +2569,16 @@ function CollaborationSection() {
           <p className="text-[17px] text-[rgba(245,244,240,0.72)] max-w-[480px] mx-auto">
             Cambium surfaces researchers who share your intellectual territory — before you know to search for them.
           </p>
-        </div>
+        </ScrollReveal>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
-          {researchers.map((r) => {
+          {researchers.map((r, idx) => {
             const isConnected = connections[r.name]
             return (
-              <div
-                key={r.name}
-                className="bg-[#FAF7F0] border border-[#E2D9C8] rounded-xl p-6 transition-all duration-200 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.35),0_4px_12px_rgba(0,0,0,0.12)] hover:border-[#4ADE80] hover:shadow-[0_24px_52px_-10px_rgba(0,0,0,0.48)] flex flex-col justify-between group"
-              >
+              <ScrollReveal key={r.name} variant="pop-scale" delayMs={idx * 95} className="h-full">
+                <div
+                  className="h-full bg-[#FAF7F0] border border-[#E2D9C8] rounded-xl p-6 transition-all duration-200 shadow-[0_16px_40px_-10px_rgba(0,0,0,0.35),0_4px_12px_rgba(0,0,0,0.12)] hover:border-[#4ADE80] hover:shadow-[0_24px_52px_-10px_rgba(0,0,0,0.48)] flex flex-col justify-between group"
+                >
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
                     <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
@@ -2631,6 +2631,7 @@ function CollaborationSection() {
                   </Link>
                 </div>
               </div>
+              </ScrollReveal>
             )
           })}
         </div>
@@ -2651,11 +2652,11 @@ function IntelligenceSection() {
   }
 
   return (
-    <section className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-b border-[#E4DCCB] dark:border-[#233327] py-28 px-6 md:px-16 relative transition-colors duration-200">
+    <section id="intelligence-showcase" className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-b border-[#E4DCCB] dark:border-[#233327] py-28 px-6 md:px-16 relative transition-colors duration-200">
       <div style={{ maxWidth: 1280, margin: '0 auto' }}>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: 80, alignItems: 'center' }}>
           {/* Copy */}
-          <div>
+          <ScrollReveal variant="fade-up">
             <p className="text-[11px] font-bold tracking-[0.1em] text-[#3E6248] dark:text-[#4ADE80] uppercase mb-5">Research Intelligence</p>
             <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal leading-[1.1] tracking-[-0.03em] text-[#202920] dark:text-[#EDEAE2] mb-6">
               Intelligence that works around your research.
@@ -2677,25 +2678,28 @@ function IntelligenceSection() {
             >
               Launch Living Intelligence Suite (/intelligence) ↗
             </Link>
-          </div>
+          </ScrollReveal>
 
           {/* Insight panel mockup */}
           <div>
             {/* Paper context box */}
-            <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl p-6 mb-4 shadow-sm">
-              <div className="text-[11px] font-bold text-[#62685E] dark:text-[#A3B899] tracking-wider uppercase mb-1.5">
-                Currently reading
+            <ScrollReveal variant="pop-scale" delayMs={90}>
+              <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl p-6 mb-4 shadow-sm">
+                <div className="text-[11px] font-bold text-[#62685E] dark:text-[#A3B899] tracking-wider uppercase mb-1.5">
+                  Currently reading
+                </div>
+                <div className="text-[17px] font-bold text-[#202920] dark:text-[#EDEAE2] leading-snug tracking-[-0.01em]">
+                  Foundation Models for Scientific Discovery
+                </div>
+                <div className="text-[13px] text-[#62685E] dark:text-[#A3B899] mt-1">
+                  Imthiyas, Rao, Park · NeurIPS 2026
+                </div>
               </div>
-              <div className="text-[17px] font-bold text-[#202920] dark:text-[#EDEAE2] leading-snug tracking-[-0.01em]">
-                Foundation Models for Scientific Discovery
-              </div>
-              <div className="text-[13px] text-[#62685E] dark:text-[#A3B899] mt-1">
-                Imthiyas, Rao, Park · NeurIPS 2026
-              </div>
-            </div>
+            </ScrollReveal>
 
             {/* Insight card */}
-            <div className="bg-white dark:bg-[#18231B] border-l border-r border-b border-[#E4DCCB] dark:border-[#233327] border-t-[3px] border-t-[#3E6248] dark:border-t-[#4ADE80] rounded-2xl p-6 shadow-md">
+            <ScrollReveal variant="pop-scale" delayMs={180}>
+              <div className="bg-white dark:bg-[#18231B] border-l border-r border-b border-[#E4DCCB] dark:border-[#233327] border-t-[3px] border-t-[#3E6248] dark:border-t-[#4ADE80] rounded-2xl p-6 shadow-md">
               <div className="flex gap-2.5 items-center mb-4">
                 <div className="w-8 h-8 rounded-full bg-[#DCE6D7] dark:bg-[#1A281E] flex items-center justify-center">
                   <svg width="15" height="15" viewBox="0 0 14 14" fill="none">
@@ -2743,11 +2747,12 @@ function IntelligenceSection() {
                   </Link>
                 </div>
               )}
+                </div>
+              </ScrollReveal>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
   )
 }
 
@@ -2762,9 +2767,9 @@ function PortfolioSection() {
   ]
 
   return (
-    <section className="bg-[#F2EBDD] dark:bg-[#131C15] border-t border-b border-[#E4DCCB] dark:border-[#233327] py-28 px-6 md:px-16 transition-colors duration-200">
+    <section id="portfolio-showcase" className="bg-[#F2EBDD] dark:bg-[#131C15] border-t border-b border-[#E4DCCB] dark:border-[#233327] py-28 px-6 md:px-16 transition-colors duration-200">
       <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 48, flexWrap: 'wrap', gap: 24 }}>
+        <ScrollReveal variant="fade-up" className="flex justify-between items-end mb-12 flex-wrap gap-6">
           <div>
             <p className="text-[11px] font-semibold tracking-[0.1em] text-[#3E6248] dark:text-[#4ADE80] uppercase mb-4">Research Portfolio</p>
             <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal tracking-[-0.03em] text-[#202920] dark:text-[#EDEAE2]">
@@ -2777,55 +2782,56 @@ function PortfolioSection() {
           >
             Launch Research Portfolio (/portfolio) ↗
           </Link>
-        </div>
+        </ScrollReveal>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {projects.map((p) => {
+          {projects.map((p, idx) => {
             const isSelected = selectedProject === p.name
             return (
-              <div
-                key={p.name}
-                onClick={() => setSelectedProject(isSelected ? null : p.name)}
-                className={`bg-white dark:bg-[#18231B] border rounded-xl p-6 flex items-center gap-8 cursor-pointer transition-all duration-150 shadow-xs hover:border-[#3E6248] dark:hover:border-[#4ADE80] group ${
-                  isSelected ? 'border-[#3E6248] dark:border-[#4ADE80]' : 'border-[#E4DCCB] dark:border-[#233327]'
-                }`}
-                style={{
-                  borderLeft: `4px solid ${p.statusColor}`,
-                }}
-              >
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-                    <span className="text-base font-semibold text-[#202920] dark:text-[#EDEAE2] tracking-tight group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
-                      {p.name}
-                    </span>
-                    <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', background: `${p.statusColor}18`, color: p.statusColor, borderRadius: 4 }}>
-                      {p.status}
-                    </span>
-                  </div>
-                  <div className="flex gap-6 text-[12.5px] text-[#62685E] dark:text-[#9BA39B] flex-wrap">
-                    <span>{p.pubs} Publications</span>
-                    {p.datasets && <span>{p.datasets} Datasets</span>}
-                    {p.citations && <span className="text-[#3E6248] dark:text-[#4ADE80] font-semibold">↑ {p.citations} Citations</span>}
-                    <span>{p.experiments} Experiments</span>
-                  </div>
-                </div>
-
-                {/* Collaborators */}
-                <div style={{ display: 'flex', gap: -8, flexShrink: 0 }}>
-                  {p.collaborators.map((c, i) => (
-                    <div key={c} style={{ width: 32, height: 32, borderRadius: '50%', background: [C.moss, '#4A6B8A', '#7A6B4A'][i % 3], display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 700, border: `2px solid #FFFFFF`, marginLeft: i > 0 ? -8 : 0 }}>
-                      {c}
-                    </div>
-                  ))}
-                </div>
-
-                <Link
-                  href={p.href}
-                  className="text-xs font-semibold text-[#3E6248] dark:text-[#4ADE80] hover:text-[#202920] dark:hover:text-[#EDEAE2] px-3 py-1.5 rounded bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] no-underline shrink-0 hidden sm:inline-flex items-center gap-1 transition-colors"
+              <ScrollReveal key={p.name} variant="pop-scale" delayMs={idx * 95}>
+                <div
+                  onClick={() => setSelectedProject(isSelected ? null : p.name)}
+                  className={`bg-white dark:bg-[#18231B] border rounded-xl p-6 flex items-center gap-8 cursor-pointer transition-all duration-150 shadow-xs hover:border-[#3E6248] dark:hover:border-[#4ADE80] group ${
+                    isSelected ? 'border-[#3E6248] dark:border-[#4ADE80]' : 'border-[#E4DCCB] dark:border-[#233327]'
+                  }`}
+                  style={{
+                    borderLeft: `4px solid ${p.statusColor}`,
+                  }}
                 >
-                  Ledger ↗
-                </Link>
-              </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+                      <span className="text-base font-semibold text-[#202920] dark:text-[#EDEAE2] tracking-tight group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
+                        {p.name}
+                      </span>
+                      <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', background: `${p.statusColor}18`, color: p.statusColor, borderRadius: 4 }}>
+                        {p.status}
+                      </span>
+                    </div>
+                    <div className="flex gap-6 text-[12.5px] text-[#62685E] dark:text-[#9BA39B] flex-wrap">
+                      <span>{p.pubs} Publications</span>
+                      {p.datasets && <span>{p.datasets} Datasets</span>}
+                      {p.citations && <span className="text-[#3E6248] dark:text-[#4ADE80] font-semibold">↑ {p.citations} Citations</span>}
+                      <span>{p.experiments} Experiments</span>
+                    </div>
+                  </div>
+
+                  {/* Collaborators */}
+                  <div style={{ display: 'flex', gap: -8, flexShrink: 0 }}>
+                    {p.collaborators.map((c, i) => (
+                      <div key={c} style={{ width: 32, height: 32, borderRadius: '50%', background: [C.moss, '#4A6B8A', '#7A6B4A'][i % 3], display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 11, fontWeight: 700, border: `2px solid #FFFFFF`, marginLeft: i > 0 ? -8 : 0 }}>
+                        {c}
+                      </div>
+                    ))}
+                  </div>
+
+                  <Link
+                    href={p.href}
+                    className="text-xs font-semibold text-[#3E6248] dark:text-[#4ADE80] hover:text-[#202920] dark:hover:text-[#EDEAE2] px-3 py-1.5 rounded bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] no-underline shrink-0 hidden sm:inline-flex items-center gap-1 transition-colors"
+                  >
+                    Ledger ↗
+                  </Link>
+                </div>
+              </ScrollReveal>
             )
           })}
         </div>
