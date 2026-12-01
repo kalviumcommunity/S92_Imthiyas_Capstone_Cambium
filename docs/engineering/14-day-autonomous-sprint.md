@@ -32,8 +32,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 |---|---|---|---|---|---|---|
 | 01 | Repository audit & baseline | Branch cut, environment/scheduling check, responsive/protected code scan, full build/test baseline | Created `14-day-sprint-baseline.md` & `14-day-autonomous-sprint.md`; logged P1–P4 backlog | Server build/Vitest (186/186), Jest (87/87), Client lint/build (57 routes), secret check, VP probe | `ebbc4df` | `PASS` |
 | 02 | Responsive engineering | Fix 7 inline landing grids, `/intelligence` rail, `/dashboard` header (`320px–1920px`) | Converted fixed grids to responsive Tailwind breakpoints (`page.tsx`, `intelligence`, `dashboard`, `sw.js`), added `08-responsive-viewports.spec.ts` | Client lint (`0` err), build (`57` routes), Jest (`87/87`), Playwright `9/9` (`320`–`1920`) | `6b869b0` | `PASS` |
-| 03 | Frontend functionality | Audit `/data-management`, `/billing`, `/settings`, `/community`, resolve 3 ESLint warnings | Replaced fake COAR timeout with DOI/URL validation + localStorage catalog persistence; wired `Inspect Manifest` & `Download JSON-LD`; cleared all 3 ESLint warnings | Client lint (`0` err, `0` warn), build (`57` routes), Jest (`87/87`), Playwright (`12/12`) | Recorded on Day 03 commit | `PASS` |
-| 04 | API integration | Verify client/server contracts, DTOs, and real persistence | — | — | — | `PLANNED` |
+| 03 | Frontend functionality | Audit `/data-management`, `/billing`, `/settings`, `/community`, resolve 3 ESLint warnings | Replaced fake COAR timeout with DOI/URL validation + localStorage catalog persistence; wired `Inspect Manifest` & `Download JSON-LD`; cleared all 3 ESLint warnings | Client lint (`0` err, `0` warn), build (`57` routes), Jest (`87/87`), Playwright (`12/12`) | `9f76600` | `PASS` |
+| 04 | API integration | Route `api.ts` opportunities/audit/contributions through `apiFetch`, eliminate forged `"INTACT"` proofs | Migrated raw `fetch` calls to `apiFetch`, enforced `403`/HTTP error throwing in `verifyAuditLedger`/`exportSignedLedgerProof` + `/audit` UI `UNVERIFIED` / `role="alert"`, added regression test | Jest (`88/88`), Client lint (`0` err, `0` warn), build (`57` routes) | Recorded on Day 04 commit | `PASS` |
 | 05 | Authentication | Verify multi-account auth, session sync, and access boundaries | — | — | — | `PLANNED` |
 | 06 | Database integrity | Audit constraints, idempotency, transactions, and queries | — | — | — | `PLANNED` |
 | 07 | Core workflows | Verify discovery -> bookmark -> workspace -> upload -> collaboration | — | — | — | `PLANNED` |
@@ -80,6 +80,16 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Tests Executed & Results**: `npm --prefix client run lint` (`0` errors, `0` warnings), `npm --prefix client run build` (`57` routes `PASS`), `npm run test:jest` (`10/10` suites, `87/87` tests `PASS`), `npx playwright test tests/e2e/07-pilot-journeys.spec.ts tests/e2e/08-responsive-viewports.spec.ts` (`12/12` passed).
 - **Remaining Limitations**: `/data-management` persistence remains browser-scoped (`localStorage`) until a dedicated backend FAIR/COAR endpoint exists; deeper FE/BE contract audit continues on Day 04. Next recommended step: **Day 04 — Frontend & Backend Integration**.
 
+### Day 04 — Frontend and Backend Integration (`2026-12-02`)
+- **Tasks Selected**: Audit direct `fetch()` calls in `client/lib/api.ts` bypassing `apiFetch` retry/refresh middleware and inspect error-masking fallbacks on `/audit`.
+- **Problems Discovered & Root Causes**:
+  1. `client/lib/api.ts` (`verifyAuditLedger`, `exportSignedLedgerProof`, `getAuditLogs`, `opportunities`, and `contributions` helpers) used raw `fetch()` without `apiFetch` (`X-Request-Id`, `401` cookie rotation, bounded retries).
+  2. When `/audit/verify` or `/audit/export` returned `403 Forbidden` (non-admin role) or failed, `client/lib/api.ts` returned fabricated `"INTACT"` (`12450` blocks) and fake signed certificates, and `audit/page.tsx` displayed `"INTACT (Verified)"` by default with no `catch` handler.
+- **Files Modified**: `client/lib/api.ts`, `client/app/(protected)/audit/page.tsx`, `client/public/sw.js`, `tests/unit/10-http-resilience.spec.ts`.
+- **Changes Implemented**: Migrated `opportunities`, `audit`, and `contributions` API helpers to `apiFetch`; removed fabricated audit verification/export fallback payloads in favor of explicit HTTP/RBAC errors; updated `/audit` page default status to `"UNVERIFIED"` with `auditError` alert banner; added unit test asserting `verifyAuditLedger` & `exportSignedLedgerProof` reject on `403`; bumped `sw.js` cache to `cambium-cache-v20-day04-integration`.
+- **Tests Executed & Results**: `npm run test:jest` (`10/10` suites, `88/88` tests `PASS` including `403` audit rejection check), `npm --prefix client run lint` (`0` errors, `0` warnings), `npm --prefix client run build` (`57` routes `PASS`).
+- **Remaining Limitations**: `getContributionSummary` retains a benchmark fallback for unauthenticated preview exploration when the API is unreachable; Day 05 focuses on multi-user Authentication, Session Sync & Permission Reliability. Next recommended step: **Day 05 — Authentication, Session & Permission Reliability**.
+
 ---
 
 ## 5. Responsive Engineering Results
@@ -93,18 +103,19 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 ---
 
 ## 6. Integration and Functional Results
-- **Day 03 Interaction Audit**: Remediated fake timeout submission and 2 dead buttons on `/data-management` (`Inspect Manifest`, `Download JSON-LD`), and eliminated all `3` ESLint warnings across `graph`, `opportunities`, and `ProposalDraftsDesk`. Detailed FE/BE API contract verification continues on Days 04–08.
+- **Day 03 Interaction Audit**: Remediated fake timeout submission and 2 dead buttons on `/data-management` (`Inspect Manifest`, `Download JSON-LD`), and eliminated all `3` ESLint warnings across `graph`, `opportunities`, and `ProposalDraftsDesk`.
+- **Day 04 FE/BE Integration**: Migrated remaining `opportunities`, `audit`, and `contributions` callers in `client/lib/api.ts` onto `apiFetch`; eliminated fabricated `"INTACT"` cryptographic ledger proofs on `403`/failure responses and surfaced honest `UNVERIFIED` / `VERIFICATION FAILED` state on `/audit`.
 
 ---
 
 ## 7. Testing and Quality Results
 - **Day 01 Baseline Totals**: Server Vitest `39/39` files (`186/186` tests); Root Jest `10/10` (`87/87`); Client ESLint (`0` err, `3` warn).
 - **Day 02 Verified Totals**: Playwright `08-responsive-viewports.spec.ts` **`9 passed (9)`** (`29.2s`); Root Jest `87/87`; Client ESLint `0` err; Next.js build `57` routes.
-- **Day 03 Verified Totals**:
-  - Client ESLint: **`0` errors, `0` warnings** (down from `3` pre-existing warnings).
+- **Day 03 Verified Totals**: Client ESLint **`0` errors, `0` warnings**; Next.js build `57` routes; Root Jest `87/87`; Playwright `12/12`.
+- **Day 04 Verified Totals**:
+  - Root Jest: **`10/10` suites, `88/88` tests passed** (`2.694s`, `+1` integration regression test added in `10-http-resilience.spec.ts`).
+  - Client ESLint: **`0` errors, `0` warnings**.
   - Client Next.js Build: `57` routes compiled (`PASS`).
-  - Root Jest: `10/10` suites (`87/87` tests, `1.742s`).
-  - Playwright E2E (`07-pilot-journeys` + `08-responsive-viewports`): **`12 passed (12)`** (`34.1s`).
 
 ---
 
@@ -114,7 +125,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 |---|---|---|---|---|
 | `2026-11-30` | `ebbc4df` | `docs(engineering): establish Day 01 baseline and 14-day autonomous sprint tracker` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-01` | `6b869b0` | `fix(responsive): make landing sections, intelligence rail, and dashboard header responsive across mobile and tablet` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
-| `2026-12-01` | Recorded on Day 03 commit | `fix(frontend): wire data-management interactions and resolve remaining ESLint warnings` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
+| `2026-12-01` | `9f76600` | `fix(frontend): wire data-management interactions and resolve remaining ESLint warnings` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-02` | Recorded on Day 04 commit | `fix(api): route remaining endpoints through apiFetch and remove fake audit fallback` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
 
 *(Recorded commit SHAs will be appended on subsequent commits without rewriting history.)*
 
@@ -124,17 +136,18 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 
 | ID | Severity | Component | Description | Blocks Prod/Pilot? |
 |---|---|---|---|---|
-| `BKLG-P1-01` | Partial (Functional) | `/data-management` & `(protected)` APIs | `/data-management` now validates & persists locally, pending Day 04 FE/BE contract audit for dedicated backend persistence | No |
+| `BKLG-P1-01` | Partial (Functional) | `/data-management` & `getContributionSummary` | `/data-management` saves locally; `getContributionSummary` keeps preview fallback when API is offline (Day 05–07 review) | No |
 | `BKLG-P2-01..03` | Resolved (`PASS`) | `page.tsx`, `intelligence`, `dashboard` | Fixed inline grids & uncollapsed sidebars on Day 02 | No |
 | `BKLG-P3-01` | Resolved (`PASS`) | `graph`, `opportunities`, `ProposalDraftsDesk` | All 3 ESLint warnings resolved on Day 03 (`0` errors, `0` warnings) | No |
+| `BKLG-P0-AUD` | Resolved (`PASS`) | `client/lib/api.ts`, `audit/page.tsx` | Eliminated fake `"INTACT"` audit ledger & proof responses on `403`/errors on Day 04 | No |
 
 ---
 
 ## 10. Final Before/After Assessment
-- *In progress — Day 02 eliminated `320px–1920px` layout overflows (`9/9` Playwright passing), and Day 03 resolved fake/dead controls on `/data-management` plus all remaining ESLint warnings (`0` errors, `0` warnings; `12/12` Playwright passing). Full comparison concludes Day 14.*
+- *In progress — Day 02 cleared `320px–1920px` responsive overflows, Day 03 cleared fake `/data-management` links & all ESLint warnings, and Day 04 unified `api.ts` onto `apiFetch` while removing false cryptographic audit fallbacks (`88/88` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
 
 ---
 
 ## 11. Final Handover
-- **Status**: `IN PROGRESS` (Days 01–03 Complete).
-- **Next Recommended Action**: Proceed to **Day 04 — Frontend and Backend Integration** on `maintenance/14-day-engineering-sprint`.
+- **Status**: `IN PROGRESS` (Days 01–04 Complete).
+- **Next Recommended Action**: Proceed to **Day 05 — Authentication, Session & Permission Reliability** on `maintenance/14-day-engineering-sprint`.

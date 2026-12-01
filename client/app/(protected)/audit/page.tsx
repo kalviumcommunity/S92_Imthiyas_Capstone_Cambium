@@ -198,6 +198,7 @@ export default function EnterpriseAuditRbacPage() {
   const [selectedSeverity, setSelectedSeverity] = useState<string>("All");
   const [isExporting, setIsExporting] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [verificationReport, setVerificationReport] = useState<AuditVerificationResult | null>(null);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
   const [isVirtualized, setIsVirtualized] = useState(false);
@@ -205,9 +206,13 @@ export default function EnterpriseAuditRbacPage() {
 
   const handleVerifyChain = async () => {
     setIsVerifying(true);
+    setAuditError(null);
     try {
       const res = await verifyAuditLedger();
       setVerificationReport(res);
+    } catch (err: any) {
+      setVerificationReport(null);
+      setAuditError(err?.message || "Audit ledger verification failed.");
     } finally {
       setIsVerifying(false);
     }
@@ -215,6 +220,7 @@ export default function EnterpriseAuditRbacPage() {
 
   const handleExportProof = async () => {
     setIsExporting(true);
+    setAuditError(null);
     try {
       const proof = await exportSignedLedgerProof();
       const blob = new Blob([JSON.stringify(proof, null, 2)], {
@@ -228,6 +234,8 @@ export default function EnterpriseAuditRbacPage() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setAuditError(err?.message || "Signed audit proof export failed.");
     } finally {
       setIsExporting(false);
     }
@@ -290,12 +298,25 @@ export default function EnterpriseAuditRbacPage() {
               <Download size={13} />
               {isExporting ? "Generating Signed Proof..." : "Export Signed Proof"}
             </button>
-            <div className="px-3.5 py-2 rounded-full bg-[#DCE6D7] text-[#3E6248] border border-[#66866A]/30 text-xs font-mono font-medium flex items-center gap-1.5">
+            <div className={`px-3.5 py-2 rounded-full border text-xs font-mono font-medium flex items-center gap-1.5 ${
+              auditError
+                ? "bg-[#FBF1F0] text-[#B33D35] border-[#B33D35]/30"
+                : verificationReport
+                ? "bg-[#DCE6D7] text-[#3E6248] border-[#66866A]/30"
+                : "bg-[#FAF7F0] text-[#62685E] border-[#E4DCCB]"
+            }`}>
               <CheckCircle2 size={13} />
-              Ledger Status: {verificationReport?.status || "INTACT (Verified)"}
+              Ledger Status: {auditError ? "VERIFICATION FAILED" : verificationReport?.status || "UNVERIFIED"}
             </div>
           </div>
         </div>
+
+        {auditError && (
+          <div role="alert" className="p-4 rounded-2xl bg-[#FBF1F0] border border-[#B33D35]/30 text-[#B33D35] text-xs font-mono flex items-center gap-2.5">
+            <ShieldAlert size={16} className="shrink-0" />
+            <span>{auditError}</span>
+          </div>
+        )}
 
         {/* Live Cryptographic Verification Report Banner */}
         {verificationReport && (

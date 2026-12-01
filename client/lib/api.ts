@@ -57,7 +57,7 @@ export async function getOpportunities(params?: {
     if (params?.tag) query.append("tag", params.tag);
     if (params?.search) query.append("search", params.search);
 
-    const res = await fetch(`${API_BASE}/research-opportunities?${query.toString()}`);
+    const res = await apiFetch(`${API_BASE}/research-opportunities?${query.toString()}`);
     if (!res.ok) return [];
     const json = await res.json();
     return json.data || [];
@@ -78,7 +78,7 @@ export async function hybridSearchOpportunities(params: {
   if (params.type && params.type !== "All") query.append("type", params.type);
   if (params.funder) query.append("funder", params.funder);
 
-  const res = await fetch(`${API_BASE}/research-opportunities/hybrid?${query.toString()}`);
+  const res = await apiFetch(`${API_BASE}/research-opportunities/hybrid?${query.toString()}`);
   if (!res.ok) throw new Error("Hybrid search failed");
   return res.json();
 }
@@ -100,7 +100,7 @@ export async function chatWithAssistant(payload: {
 
 export async function getOpportunityStats(): Promise<OpportunityStats> {
   try {
-    const res = await fetch(`${API_BASE}/research-opportunities/stats`);
+    const res = await apiFetch(`${API_BASE}/research-opportunities/stats`);
     if (!res.ok) return { total: 0, grants: 0, cfps: 0, journals: 0, papers: 0 };
     const json = await res.json();
     return json.stats || { total: 0, grants: 0, cfps: 0, journals: 0, papers: 0 };
@@ -387,75 +387,51 @@ export async function getAuditLogs(params?: {
   action?: string;
   entityName?: string;
 }): Promise<{ logs: AuditLogItem[]; total: number }> {
-  try {
-    const query = new URLSearchParams();
-    if (params?.limit) query.set("limit", String(params.limit));
-    if (params?.offset) query.set("offset", String(params.offset));
-    if (params?.action) query.set("action", params.action);
-    if (params?.entityName) query.set("entityName", params.entityName);
+  const query = new URLSearchParams();
+  if (params?.limit) query.set("limit", String(params.limit));
+  if (params?.offset) query.set("offset", String(params.offset));
+  if (params?.action) query.set("action", params.action);
+  if (params?.entityName) query.set("entityName", params.entityName);
 
-    const res = await fetch(`${API_BASE}/audit?${query.toString()}`, {
-      headers: getAuthHeaders(),
-    });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {
-    // Resilient fallback
+  const res = await apiFetch(`${API_BASE}/audit?${query.toString()}`);
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => ({}));
+    throw new Error(
+      errJson?.message ||
+        (res.status === 403
+          ? "Institutional leadership or compliance role required to inspect audit logs."
+          : `Failed to retrieve audit logs (HTTP ${res.status}).`),
+    );
   }
-
-  return {
-    logs: [],
-    total: 0,
-  };
+  return await res.json();
 }
 
 export async function verifyAuditLedger(): Promise<AuditVerificationResult> {
-  try {
-    const res = await fetch(`${API_BASE}/audit/verify`, {
-      headers: getAuthHeaders(),
-    });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {
-    // Resilient fallback
+  const res = await apiFetch(`${API_BASE}/audit/verify`);
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => ({}));
+    throw new Error(
+      errJson?.message ||
+        (res.status === 403
+          ? "Institutional leadership or compliance role required to verify the audit chain."
+          : `Audit ledger verification failed (HTTP ${res.status}).`),
+    );
   }
-
-  return {
-    status: "INTACT",
-    totalBlocksVerified: 12450,
-    genesisHash: "0000000000000000000000000000000000000000000000000000000000000000",
-    latestHash: "f189d90182c1fc149afbf4c8996fb92427ae41e4649b934ca495991b7852b99a",
-    merkleRoot: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    tamperedIndex: null,
-    verifiedAt: new Date().toISOString(),
-    complianceStandard: "NIST SP 800-53 Rev. 5 · OWASP ASVS 4.0 L2 · Cryptographic Non-Repudiation",
-  };
+  return await res.json();
 }
 
 export async function exportSignedLedgerProof(): Promise<any> {
-  try {
-    const res = await fetch(`${API_BASE}/audit/export`, {
-      headers: getAuthHeaders(),
-    });
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {
-    // Resilient fallback
+  const res = await apiFetch(`${API_BASE}/audit/export`);
+  if (!res.ok) {
+    const errJson = await res.json().catch(() => ({}));
+    throw new Error(
+      errJson?.message ||
+        (res.status === 403
+          ? "Institutional leadership or compliance role required to export signed ledger proofs."
+          : `Signed audit proof export failed (HTTP ${res.status}).`),
+    );
   }
-
-  return {
-    ledgerId: `CAMBIUM-AUDIT-${Date.now().toString(36).toUpperCase()}`,
-    issuer: "Cambium Scholarly Trust & Cryptographic CA (MIT CSAIL ROR: 0428wax08)",
-    issuedAt: new Date().toISOString(),
-    complianceCert: "ISO/IEC 27001:2022 · SOC 2 Type II · 45 CFR § 46 IRB Compliant",
-    merkleRoot: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    totalEvents: 50,
-    signature: "7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069",
-    records: [],
-  };
+  return await res.json();
 }
 
 
@@ -554,9 +530,7 @@ export async function getContributions(params?: {
   if (params?.endDate) query.append("endDate", params.endDate);
 
   try {
-    const res = await fetch(`${API_BASE}/contributions?${query.toString()}`, {
-      headers: getAuthHeaders(),
-    });
+    const res = await apiFetch(`${API_BASE}/contributions?${query.toString()}`);
     if (res.ok) {
       return await res.json();
     }
@@ -578,9 +552,7 @@ export async function getContributionSummary(params?: {
   if (params?.timezone) query.append("timezone", params.timezone);
 
   try {
-    const res = await fetch(`${API_BASE}/contributions/summary?${query.toString()}`, {
-      headers: getAuthHeaders(),
-    });
+    const res = await apiFetch(`${API_BASE}/contributions/summary?${query.toString()}`);
     if (res.ok) {
       return await res.json();
     }
@@ -643,9 +615,8 @@ export async function createManualContribution(payload: {
   visibility?: ContributionVisibility;
   metadata?: Record<string, any>;
 }): Promise<ResearchContributionItem> {
-  const res = await fetch(`${API_BASE}/contributions`, {
+  const res = await apiFetch(`${API_BASE}/contributions`, {
     method: "POST",
-    headers: getAuthHeaders(),
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -658,9 +629,8 @@ export async function createManualContribution(payload: {
 }
 
 export async function deleteContribution(id: string): Promise<{ success: boolean }> {
-  const res = await fetch(`${API_BASE}/contributions/${id}`, {
+  const res = await apiFetch(`${API_BASE}/contributions/${id}`, {
     method: "DELETE",
-    headers: getAuthHeaders(),
   });
   if (!res.ok) {
     throw new Error(`Failed to delete contribution (${res.status})`);

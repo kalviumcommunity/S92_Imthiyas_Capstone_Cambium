@@ -4,6 +4,7 @@ import {
   generateRequestId,
   isRequestSafeToRetry,
 } from '@/lib/http-client';
+import { verifyAuditLedger, exportSignedLedgerProof } from '@/lib/api';
 
 describe('Suite 10: HTTP Network Resilience, Correlation IDs & Safe Retry Rules', () => {
   const originalFetch = global.fetch;
@@ -89,5 +90,16 @@ describe('Suite 10: HTTP Network Resilience, Correlation IDs & Safe Retry Rules'
     expect(delay0).toBeLessThanOrEqual(300);
     expect(delay2).toBeGreaterThanOrEqual(600);
     expect(delay2).toBeLessThanOrEqual(1200);
+  });
+
+  it('should throw an explicit error on 403 instead of forging fake INTACT audit proofs', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({ message: 'Forbidden resource' }),
+    }) as any;
+
+    await expect(verifyAuditLedger()).rejects.toThrow(/Forbidden resource|Institutional leadership/i);
+    await expect(exportSignedLedgerProof()).rejects.toThrow(/Forbidden resource|Institutional leadership/i);
   });
 });
