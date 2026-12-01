@@ -931,9 +931,9 @@ export default function ResearchIntelligencePage() {
           </div>
         </div>
 
-        {/* Right Rail: Sources / Insights / Graph */}
+        {/* Right Rail: Sources / Insights / Graph (collapses cleanly below lg so mobile viewports never overflow) */}
         <aside
-          className="w-[280px] sm:w-[300px] min-w-[280px] sm:min-w-[300px] border-l border-edge-default flex flex-col bg-surface-base overflow-hidden shrink-0"
+          className="hidden lg:flex w-[280px] xl:w-[300px] min-w-[280px] xl:min-w-[300px] border-l border-edge-default flex-col bg-surface-base overflow-hidden shrink-0"
           aria-label="Intelligence rail"
         >
           {/* Rail Tabs */}

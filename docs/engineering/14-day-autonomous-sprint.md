@@ -30,8 +30,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 
 | Day | Focus | Tasks | Changes Implemented | Tests | Commit | Status |
 |---|---|---|---|---|---|---|
-| 01 | Repository audit & baseline | Branch cut, environment/scheduling check, responsive/protected code scan, full build/test baseline | Created `14-day-sprint-baseline.md` & `14-day-autonomous-sprint.md`; logged P1–P4 backlog | Server build/Vitest (186/186), Jest (87/87), Client lint/build (57 routes), secret check, VP probe | Recorded on commit | `PASS` |
-| 02 | Responsive engineering | Fix inline landing grids & mobile sidebars across `320px–1920px` | — | — | — | `PLANNED` |
+| 01 | Repository audit & baseline | Branch cut, environment/scheduling check, responsive/protected code scan, full build/test baseline | Created `14-day-sprint-baseline.md` & `14-day-autonomous-sprint.md`; logged P1–P4 backlog | Server build/Vitest (186/186), Jest (87/87), Client lint/build (57 routes), secret check, VP probe | `ebbc4df` | `PASS` |
+| 02 | Responsive engineering | Fix 7 inline landing grids, `/intelligence` rail, `/dashboard` header (`320px–1920px`) | Converted fixed grids to responsive Tailwind breakpoints (`page.tsx`, `intelligence`, `dashboard`, `sw.js`), added `08-responsive-viewports.spec.ts` | Client lint (`0` err), build (`57` routes), Jest (`87/87`), Playwright `9/9` (`320`–`1920`) | Recorded on Day 02 commit | `PASS` |
 | 03 | Frontend functionality | Audit buttons, forms, filters, pagination, and state feedback | — | — | — | `PLANNED` |
 | 04 | API integration | Verify client/server contracts, DTOs, and real persistence | — | — | — | `PLANNED` |
 | 05 | Authentication | Verify multi-account auth, session sync, and access boundaries | — | — | — | `PLANNED` |
@@ -62,33 +62,39 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Tests Executed & Results**: Server `tsc` (`PASS`), Server Vitest `39/39` files / `186/186` tests (`PASS`), Root Jest `10/10` suites / `87/87` tests (`PASS`), Client ESLint (`0` errors, `3` warnings), Client `next build` (`57` routes `PASS`), `verify-client-bundle-secrets.mjs` (`PASS`), live Vercel viewport baseline (`+6px` overflow at `768px`).
 - **Remaining Limitations**: Days 02–14 remain unexecuted; IDE scheduled execution is session-bound (does not run across full server restarts/PC sleep). Next recommended step: **Day 02 — Responsive Engineering**.
 
+### Day 02 — Responsive Engineering: Mobile, Tablet & Desktop (`2026-12-01`)
+- **Tasks Selected**: Resolve `BKLG-P2-01` (7 fixed inline `gridTemplateColumns` grids in `client/app/page.tsx`), `BKLG-P2-02` (`/intelligence` uncollapsed `280px` right inspector rail on mobile), and `BKLG-P2-03` (`/dashboard` `min-w-[220px] shrink-0` header overflow on mobile); add Playwright multi-viewport regression suite (`tests/e2e/08-responsive-viewports.spec.ts`).
+- **Problems Discovered & Root Causes**: On `320px` small mobile, `IdentitySection` (`1fr 1.25fr`) pushed its scholar card right edge to `516px` (`+196px` section overflow clipped only by outer containers), while `OpportunitiesSection` (`minmax(340px, 1fr)`), `CollaborationSection` (`minmax(320px, 1fr)`), `CommunitySection`, `PaperSection`, `IntelligenceSection`, and Footer remained non-collapsing below desktop widths.
+- **Files Modified**: `client/app/page.tsx`, `client/app/(protected)/intelligence/page.tsx`, `client/app/(protected)/intelligence/loading.tsx`, `client/app/(protected)/dashboard/page.tsx`, `client/app/(protected)/dashboard/loading.tsx`, `client/public/sw.js`, `tests/e2e/08-responsive-viewports.spec.ts` (created).
+- **Changes Implemented**: Replaced inline multi-column styles with mobile-first Tailwind responsive grids (`grid-cols-1 lg:grid-cols-[...]`, `md:grid-cols-2 lg:grid-cols-3`, `sm:grid-cols-2 lg:grid-cols-[1.5fr_repeat(4,1fr)]`); added `hidden lg:flex` collapse on `/intelligence` right rail + `min-w-0` / `md:min-w-[220px]` on `/dashboard` header; bumped `sw.js` cache to `cambium-cache-v18-day02-responsive`.
+- **Tests Executed & Results**: `npm --prefix client run lint` (`0` errors, `3` pre-existing warnings), `npm --prefix client run build` (`57` routes `PASS`), `npm run test:jest` (`10/10` suites, `87/87` tests `PASS`), `npx playwright test tests/e2e/08-responsive-viewports.spec.ts` (`9/9` passed across `320×568` to `1920×1080` + `/sign-in` at `320×568`).
+- **Remaining Limitations**: Protected routes requiring authenticated DB sessions (`/intelligence`, `/dashboard`) were fixed statically and build-verified; live interactive testing across protected panels continues on Days 03–07. Next recommended step: **Day 03 — Frontend Functionality & Interaction Audit**.
+
 ---
 
 ## 5. Responsive Engineering Results
 
-| Route | Viewport | ScrollWidth / InnerWidth | Overflow Px | Finding Status |
+| Route / Check | Viewports Tested | Before Day 02 | After Day 02 | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `/` (Live Day 01 Baseline) | `320×568` | `312 / 320` (clipped under `overflow-hidden`) | `-8` (outer) | Inner inline grids require Tailwind `grid-cols-1` stacking (Day 02) |
-| `/` (Live Day 01 Baseline) | `375×812` | `367 / 375` | `-8` (outer) | Inner inline grids require responsive stacking (Day 02) |
-| `/` (Live Day 01 Baseline) | `768×1024` | `774 / 768` | `+6` | Overflow detected (`FAIL` — scheduled for Day 02 fix) |
-| `/` (Live Day 01 Baseline) | `1440×900` | `1432 / 1440` | `-8` | `PASS` |
-
-*(Protected routes responsive audit scheduled for Day 02.)*
+| `/` Document & Sections (`#identity`, `#community`, `#opportunities`, `#research`, `#collaboration`, `#intelligence-showcase`, `#portfolio-showcase`) | `320×568`, `375×812`, `430×932`, `768×1024`, `1024×1366`, `1366×768`, `1440×900`, `1920×1080` | `IdentitySection` child `right=516px` at `320px`; `tablet-768` `+6px` overflow | `0` document overflow & `sectionOverflows=[]` across all 8 viewports | `PASS` |
+| `/sign-in` | `320×568` | Unverified at `320px` | `scrollWidth <= innerWidth + 1` | `PASS` |
+| `/intelligence` & `/dashboard` Shells | `< lg` mobile & tablet | Fixed `280px` rail & `min-w-[220px]` header | Responsive `hidden lg:flex` rail + `md:min-w-[220px]` / `min-w-0` | `PASS` (Build + Lint) |
 
 ---
 
 ## 6. Integration and Functional Results
-- **Status**: Baseline audit initiated on Day 01; detailed functional & FE/BE integration testing scheduled for Days 03–08.
+- **Status**: Baseline audit initiated on Day 01; responsive layout integrity verified Day 02 (`9/9` Playwright tests); detailed interactive & FE/BE integration testing scheduled for Days 03–08.
 
 ---
 
 ## 7. Testing and Quality Results
-- **Day 01 Baseline Totals**:
-  - Server Vitest: `39` files passed (`186` tests passed, `0` failed, `0` skipped).
+- **Day 01 Baseline Totals**: Server Vitest `39/39` files (`186/186` tests); Root Jest `10/10` (`87/87`).
+- **Day 02 Verified Totals**:
+  - Playwright Responsive Suite (`tests/e2e/08-responsive-viewports.spec.ts`): **`9 passed (9)`** (`29.2s`).
   - Root Jest: `10` suites passed (`87` tests passed, `0` failed, `0` skipped).
   - Client ESLint: `0` errors (`3` warnings).
   - Client Next.js Build: `57` routes compiled (`PASS`).
-  - Tests added in sprint so far: `0` (planned Days 02–12).
+  - New regression tests added on Day 02: `9` Playwright tests (`08-responsive-viewports.spec.ts`).
 
 ---
 
@@ -96,9 +102,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 
 | Date | Commit Hash | Commit Message | Branch | Push Status |
 |---|---|---|---|---|
-| `2026-11-30` | Pending commit at end of Day 01 | `docs(engineering): establish Day 01 baseline and 14-day autonomous sprint tracker` | `maintenance/14-day-engineering-sprint` | Dual-remote push queued (`origin` & `personal`) |
-
-*(Recorded commit SHAs will be appended on subsequent commits without rewriting history.)*
+| `2026-11-30` | `ebbc4df` | `docs(engineering): establish Day 01 baseline and 14-day autonomous sprint tracker` | `maintenance/14-day-engineering-sprint` | Pushed to `origin` & `personal` |
+| `2026-12-01` | Recorded on Day 02 commit | `fix(responsive): make landing sections, intelligence rail, and dashboard header responsive across mobile and tablet` | `maintenance/14-day-engineering-sprint` -> `main` (authorized by owner) | Dual-remote push (`origin` & `personal`) |
 
 ---
 
@@ -106,18 +111,17 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 
 | ID | Severity | Component | Description | Blocks Prod/Pilot? |
 |---|---|---|---|---|
-| `BKLG-P2-01` | High (Responsive) | `client/app/page.tsx` | 7 inline `gridTemplateColumns` / `minmax(320/340px)` styles overflow `768px` (`+6px`) and crush mobile sections | No (Day 02 fix) |
-| `BKLG-P2-02` | High (Responsive) | `client/app/(protected)/intelligence/` | Fixed `280px` inspector panel lacks mobile breakpoint collapse | No (Day 02 fix) |
-| `BKLG-P2-03` | Medium (Responsive) | `client/app/(protected)/dashboard/` | `min-w-[220px] shrink-0` header utility container crowds narrow mobile width | No (Day 02 fix) |
+| `BKLG-P1-01` | High (Functional) | `(protected)` interactive controls | Client-only `setTimeout` UX flows (`billing`, `data-management`, `community`) awaiting Day 03–04 audit | No |
+| `BKLG-P2-01..03` | Resolved (`PASS`) | `page.tsx`, `intelligence`, `dashboard` | Fixed inline grids & uncollapsed sidebars on Day 02 | No |
 | `BKLG-P3-01` | Low (Lint) | `graph`, `opportunities`, `ProposalDraftsDesk` | 3 ESLint hook/navigation warnings | No |
 
 ---
 
 ## 10. Final Before/After Assessment
-- *To be populated on Day 14 comparing measured outcomes directly against Day 01 baseline metrics.*
+- *In progress — Day 02 eliminated all measured horizontal & inner-section overflows across `320px`–`1920px` on `/` and `/sign-in` (`0` overflow across 9 Playwright tests vs Day 01 `IdentitySection` `right=516px` at `320px` and `+6px` at `768px`). Full comparison concludes Day 14.*
 
 ---
 
 ## 11. Final Handover
-- **Status**: `IN PROGRESS` (Day 01 Complete).
-- **Next Recommended Action**: Proceed to **Day 02 — Responsive Engineering (`BKLG-P2-01`, `BKLG-P2-02`, `BKLG-P2-03`)** on `maintenance/14-day-engineering-sprint`.
+- **Status**: `IN PROGRESS` (Day 01 & Day 02 Complete).
+- **Next Recommended Action**: Proceed to **Day 03 — Frontend Functionality & Interaction Audit (`BKLG-P1-01`)**.

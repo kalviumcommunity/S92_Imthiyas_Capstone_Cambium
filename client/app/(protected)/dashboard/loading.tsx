@@ -2,16 +2,16 @@ export default function DashboardLoading() {
   return (
     <div className="flex flex-col flex-1 h-screen overflow-hidden bg-[#FAF7F0] font-sans">
       {/* Top Bar Skeleton */}
-      <header className="h-16 px-8 bg-[#FAF7F0] border-b border-[#E4DCCB] sticky top-0 z-10 flex items-center justify-between gap-4">
+      <header className="h-16 px-4 sm:px-8 bg-[#FAF7F0] border-b border-[#E4DCCB] sticky top-0 z-10 flex items-center justify-between gap-3 sm:gap-4">
         <div className="hidden md:flex items-center gap-2.5 min-w-[220px]">
           <div className="w-2 h-2 rounded-full bg-[#66866A]/40 animate-pulse" />
           <div className="h-3 w-28 bg-[#E4DCCB] rounded animate-pulse" />
         </div>
-        <div className="flex-1 max-w-[540px] mx-auto h-10 rounded-xl bg-white border border-[#E4DCCB] px-3.5 flex items-center gap-2 animate-pulse">
-          <div className="w-4 h-4 rounded bg-[#E4DCCB]" />
-          <div className="h-3.5 w-64 bg-[#E4DCCB]/60 rounded" />
+        <div className="flex-1 max-w-[540px] mx-auto h-10 rounded-xl bg-white border border-[#E4DCCB] px-3.5 flex items-center gap-2 animate-pulse min-w-0">
+          <div className="w-4 h-4 rounded bg-[#E4DCCB] shrink-0" />
+          <div className="h-3.5 w-32 sm:w-64 bg-[#E4DCCB]/60 rounded" />
         </div>
-        <div className="flex items-center justify-end gap-3 min-w-[220px]">
+        <div className="flex items-center justify-end gap-2 sm:gap-3 md:min-w-[220px] shrink-0">
           <div className="w-8 h-8 rounded-xl bg-[#E4DCCB]/60 animate-pulse" />
           <div className="w-8 h-8 rounded-xl bg-[#E4DCCB]/60 animate-pulse" />
           <div className="h-5 w-px bg-[#E4DCCB]" />

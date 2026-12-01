@@ -424,7 +424,7 @@ function TopBar() {
       </div>
 
       {/* Center Search Bar - Google Scholar Style Rounded Pill with Live Working Autocomplete */}
-      <div className="flex-1 max-w-[560px] mx-auto relative">
+      <div className="flex-1 min-w-0 max-w-[560px] mx-auto relative">
         <form
           onSubmit={handleSearchSubmit}
           className="flex items-center gap-2.5 rounded-full px-4 py-2 bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] shadow-sm hover:border-[#8FA89B] dark:hover:border-[#3E7750] hover:shadow-md focus-within:border-[#3E6248] dark:focus-within:border-[#4ADE80] focus-within:ring-2 focus-within:ring-[#3E6248]/15 dark:focus-within:ring-[#4ADE80]/20 transition-all"
@@ -525,8 +525,8 @@ function TopBar() {
         )}
       </div>
 
-      {/* Right Controls - Balanced min-w to preserve center alignment */}
-      <div className="flex items-center justify-end gap-3 min-w-[220px] shrink-0">
+      {/* Right Controls - Responsive width on mobile, balanced min-w on desktop */}
+      <div className="flex items-center justify-end gap-2 sm:gap-3 md:min-w-[220px] shrink-0">
         <Link
           href="/notifications"
           className="relative p-2 rounded-xl text-[#62685E] hover:text-[#202920] hover:bg-[#F2EBDD] transition-colors cursor-pointer no-underline"

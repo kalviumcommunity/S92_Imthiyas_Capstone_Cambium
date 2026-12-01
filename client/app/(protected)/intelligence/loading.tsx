@@ -101,7 +101,7 @@ export default function IntelligenceLoading() {
         </div>
 
         {/* Right Rail Skeleton */}
-        <aside className="w-[280px] sm:w-[300px] min-w-[280px] sm:min-w-[300px] border-l border-edge-default flex flex-col bg-surface-base overflow-hidden shrink-0">
+        <aside className="hidden lg:flex w-[280px] xl:w-[300px] min-w-[280px] xl:min-w-[300px] border-l border-edge-default flex-col bg-surface-base overflow-hidden shrink-0">
           {/* Tab Header Skeleton */}
           <div className="flex border-b border-edge-default h-10 bg-surface-sunken/30">
             <div className="flex-1 border-r border-edge-default/40" />
