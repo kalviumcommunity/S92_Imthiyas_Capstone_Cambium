@@ -175,6 +175,67 @@ const INITIAL_LINKS: GraphLink[] = [
   { source: "n-3", target: "n-1", weight: 2, type: "grant_overlap" },
 ];
 
+async function buildLiveOpenAlexGraph(queryText: string): Promise<{ newNodes: GraphNode[]; newLinks: GraphLink[] } | null> {
+  const works = await fetchScholarlyWorks({ query: queryText, limit: 8 });
+  if (!works || works.length === 0) return null;
+
+  const categories: GraphNode["category"][] = [
+    "Neuro-Symbolic",
+    "Structural Biology",
+    "Genomic Foundation",
+    "Quantum ML",
+    "Structural Hole",
+  ];
+  const angles = [0, 45, 90, 135, 180, 225, 270, 315];
+  const cx = 480;
+  const cy = 340;
+
+  const newNodes: GraphNode[] = works.map((work, idx) => {
+    const angle = (angles[idx % angles.length] * Math.PI) / 180;
+    const radiusDist = 160 + (idx % 3) * 55;
+    return {
+      id: work.id || `oa-${idx}`,
+      title: work.title,
+      category: categories[idx % categories.length],
+      citations: work.cited || work.citedByCount || 140,
+      year: typeof work.year === "number" ? work.year : 2025,
+      authors:
+        work.authors.slice(0, 3).join(", ") +
+        (work.authors.length > 3 ? " et al." : ""),
+      journal: work.venue || "OpenAlex Live Indexed",
+      x: cx + Math.cos(angle) * radiusDist,
+      y: cy + Math.sin(angle) * radiusDist,
+      vx: 0,
+      vy: 0,
+      radius: Math.min(26, Math.max(14, 14 + Math.log10(Math.max(10, work.cited || 10)) * 3)),
+      isBridge: idx % 3 === 0,
+      abstract: work.abstract,
+    };
+  });
+
+  const newLinks: GraphLink[] = [];
+  for (let i = 0; i < newNodes.length; i++) {
+    const targetIdx = (i + 1) % newNodes.length;
+    newLinks.push({
+      source: newNodes[i].id,
+      target: newNodes[targetIdx].id,
+      weight: 3,
+      type: i % 2 === 0 ? "semantic_bridge" : "citation",
+    });
+    if (i % 2 === 0 && newNodes.length > 3) {
+      const crossIdx = (i + 3) % newNodes.length;
+      newLinks.push({
+        source: newNodes[i].id,
+        target: newNodes[crossIdx].id,
+        weight: 2,
+        type: "grant_overlap",
+      });
+    }
+  }
+
+  return { newNodes, newLinks };
+}
+
 function SemanticGraphContent() {
   const searchParams = useSearchParams();
   const urlQ = searchParams.get("q") || "";
@@ -190,10 +251,28 @@ function SemanticGraphContent() {
   const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
 
   useEffect(() => {
-    if (urlQ) {
-      setSearchQuery(urlQ);
-      handleSyncLiveOpenAlex(urlQ);
-    }
+    if (!urlQ) return;
+    let active = true;
+    setSearchQuery(urlQ);
+    setIsLiveOpenAlexLoading(true);
+    buildLiveOpenAlexGraph(urlQ.trim())
+      .then((res) => {
+        if (!active || !res) return;
+        setNodes(res.newNodes);
+        setLinks(res.newLinks);
+        if (res.newNodes.length > 0) setSelectedNode(res.newNodes[0]);
+        setIsLiveSynced(true);
+        setCanvasAnnouncement(`Synchronized ${res.newNodes.length} live research works from OpenAlex API.`);
+      })
+      .catch((err) => {
+        console.error("Live OpenAlex graph sync failed:", err);
+      })
+      .finally(() => {
+        if (active) setIsLiveOpenAlexLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [urlQ]);
 
   const matchingNodes = useMemo(() => {
@@ -216,68 +295,13 @@ function SemanticGraphContent() {
     setIsLiveOpenAlexLoading(true);
     try {
       const q = (queryText || searchQuery || "neuro-symbolic foundation models").trim();
-      const works = await fetchScholarlyWorks({ query: q, limit: 8 });
-      if (!works || works.length === 0) return;
-
-      const categories: GraphNode["category"][] = [
-        "Neuro-Symbolic",
-        "Structural Biology",
-        "Genomic Foundation",
-        "Quantum ML",
-        "Structural Hole",
-      ];
-      const angles = [0, 45, 90, 135, 180, 225, 270, 315];
-      const cx = 480;
-      const cy = 340;
-
-      const newNodes: GraphNode[] = works.map((work, idx) => {
-        const angle = (angles[idx % angles.length] * Math.PI) / 180;
-        const radiusDist = 160 + (idx % 3) * 55;
-        return {
-          id: work.id || `oa-${idx}`,
-          title: work.title,
-          category: categories[idx % categories.length],
-          citations: work.cited || work.citedByCount || 140,
-          year: typeof work.year === "number" ? work.year : 2025,
-          authors:
-            work.authors.slice(0, 3).join(", ") +
-            (work.authors.length > 3 ? " et al." : ""),
-          journal: work.venue || "OpenAlex Live Indexed",
-          x: cx + Math.cos(angle) * radiusDist,
-          y: cy + Math.sin(angle) * radiusDist,
-          vx: 0,
-          vy: 0,
-          radius: Math.min(26, Math.max(14, 14 + Math.log10(Math.max(10, work.cited || 10)) * 3)),
-          isBridge: idx % 3 === 0,
-          abstract: work.abstract,
-        };
-      });
-
-      const newLinks: GraphLink[] = [];
-      for (let i = 0; i < newNodes.length; i++) {
-        const targetIdx = (i + 1) % newNodes.length;
-        newLinks.push({
-          source: newNodes[i].id,
-          target: newNodes[targetIdx].id,
-          weight: 3,
-          type: i % 2 === 0 ? "semantic_bridge" : "citation",
-        });
-        if (i % 2 === 0 && newNodes.length > 3) {
-          const crossIdx = (i + 3) % newNodes.length;
-          newLinks.push({
-            source: newNodes[i].id,
-            target: newNodes[crossIdx].id,
-            weight: 2,
-            type: "grant_overlap",
-          });
-        }
-      }
-
-      setNodes(newNodes);
-      setLinks(newLinks);
-      if (newNodes.length > 0) setSelectedNode(newNodes[0]);
+      const res = await buildLiveOpenAlexGraph(q);
+      if (!res) return;
+      setNodes(res.newNodes);
+      setLinks(res.newLinks);
+      if (res.newNodes.length > 0) setSelectedNode(res.newNodes[0]);
       setIsLiveSynced(true);
-      setCanvasAnnouncement(`Synchronized ${newNodes.length} live research works from OpenAlex API.`);
+      setCanvasAnnouncement(`Synchronized ${res.newNodes.length} live research works from OpenAlex API.`);
     } catch (err) {
       console.error("Live OpenAlex graph sync failed:", err);
     } finally {

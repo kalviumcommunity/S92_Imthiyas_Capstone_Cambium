@@ -76,21 +76,72 @@ const REGISTERED_DATASETS: RegisteredDataset[] = [
 
 export default function FairDataManagementPage() {
   const [activeTab, setActiveTab] = useState<"catalog" | "coar-ingest" | "schema">("catalog");
+  const [datasets, setDatasets] = useState<RegisteredDataset[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem("cambium_fair_datasets_v1");
+        if (stored) return JSON.parse(stored);
+      } catch {
+        // Fallback to benchmark datasets
+      }
+    }
+    return REGISTERED_DATASETS;
+  });
   const [externalUrl, setExternalUrl] = useState("");
-  const [selectedRepo, setSelectedRepo] = useState<string>("Zenodo");
-  const [datasetLicense, setDatasetLicense] = useState<string>("CC-BY-4.0");
+  const [selectedRepo, setSelectedRepo] = useState<RegisteredDataset["repository"]>("Zenodo");
+  const [datasetLicense, setDatasetLicense] = useState<RegisteredDataset["license"]>("CC-BY-4.0");
   const [isLinking, setIsLinking] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [linkSuccess, setLinkSuccess] = useState(false);
 
   const handleLinkRepository = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!externalUrl) return;
+    const cleaned = externalUrl.trim();
+    const validIdentifier = /^((https:\/\/[^\s]+)|(doi:10\.\d{4,9}\/[^\s]+)|(10\.\d{4,9}\/[^\s]+))$/i.test(
+      cleaned,
+    );
+    if (!validIdentifier) {
+      setLinkError(
+        "Enter a valid HTTPS repository URL or DOI (e.g. https://zenodo.org/records/10892019 or doi:10.5281/zenodo.10892019).",
+      );
+      setLinkSuccess(false);
+      return;
+    }
+    if (datasets.some((d) => d.doi.toLowerCase() === cleaned.toLowerCase())) {
+      setLinkError("This persistent identifier is already registered in your FAIR catalog.");
+      setLinkSuccess(false);
+      return;
+    }
+
+    setLinkError(null);
     setIsLinking(true);
-    setTimeout(() => {
-      setIsLinking(false);
-      setLinkSuccess(true);
-      setTimeout(() => setLinkSuccess(false), 3000);
-    }, 1200);
+    const normalizedDoi = cleaned.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "");
+    const newEntry: RegisteredDataset = {
+      id: `ds-${Date.now()}`,
+      doi: normalizedDoi,
+      title: `Linked ${selectedRepo} Research Dataset (${normalizedDoi.slice(0, 48)})`,
+      repository: selectedRepo,
+      size: "External Metadata Reference",
+      license: datasetLicense,
+      fairScore: { total: 90, f: 24, a: 22, i: 22, r: 22 },
+      ontologies: ["Schema.org:Dataset", "COAR:LinkedReference"],
+      coarStatus: "Linked",
+      lastPolled: "Just now",
+    };
+
+    const next = [newEntry, ...datasets];
+    setDatasets(next);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("cambium_fair_datasets_v1", JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    setExternalUrl("");
+    setIsLinking(false);
+    setLinkSuccess(true);
+    setTimeout(() => setLinkSuccess(false), 3500);
   };
 
   return (
@@ -207,7 +258,7 @@ export default function FairDataManagementPage() {
         {/* Tab 1: Dataset Catalog */}
         {activeTab === "catalog" && (
           <div className="space-y-4">
-            {REGISTERED_DATASETS.map((ds) => (
+            {datasets.map((ds) => (
               <div
                 key={ds.id}
                 className="p-6 rounded-2xl bg-white border border-[#E4DCCB] hover:border-[#3E6248]/40 transition-all shadow-xs space-y-4"
@@ -252,9 +303,14 @@ export default function FairDataManagementPage() {
 
                   <div className="flex items-center gap-4 text-xs font-mono text-[#62685E]">
                     <span>Polled: {ds.lastPolled}</span>
-                    <button className="text-[#3E6248] hover:underline flex items-center gap-1 font-semibold cursor-pointer">
+                    <a
+                      href={ds.doi.startsWith("http") ? ds.doi : `https://doi.org/${ds.doi.replace(/^doi:/i, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#3E6248] hover:underline flex items-center gap-1 font-semibold cursor-pointer no-underline"
+                    >
                       Inspect Manifest <ExternalLink size={12} />
-                    </button>
+                    </a>
                   </div>
                 </div>
               </div>
@@ -280,7 +336,7 @@ export default function FairDataManagementPage() {
                   Repository Origin
                 </label>
                 <div className="grid grid-cols-3 gap-2">
-                  {["Zenodo", "Dryad", "Figshare", "HuggingFace Hub", "AWS S3 Open Data"].map(
+                  {(["Zenodo", "Dryad", "Figshare", "HuggingFace Hub", "AWS S3 Open Data"] as const).map(
                     (repo) => (
                       <button
                         type="button"
@@ -319,7 +375,7 @@ export default function FairDataManagementPage() {
                 </label>
                 <select
                   value={datasetLicense}
-                  onChange={(e) => setDatasetLicense(e.target.value)}
+                  onChange={(e) => setDatasetLicense(e.target.value as RegisteredDataset["license"])}
                   className="w-full px-4 py-2.5 rounded-xl border border-[#E4DCCB] bg-[#FAF7F0] text-xs font-mono text-[#202920] focus:outline-none focus:border-[#3E6248]"
                 >
                   <option value="CC-BY-4.0">Creative Commons Attribution 4.0 International (CC-BY-4.0)</option>
@@ -338,10 +394,17 @@ export default function FairDataManagementPage() {
                 {isLinking ? "Dispatching COAR Notify Handshake..." : "Initiate Repository Ingestion"}
               </button>
 
+              {linkError && (
+                <div role="alert" className="p-3 rounded-xl bg-[#FBF1F0] text-[#B33D35] border border-[#B33D35]/30 text-xs font-mono flex items-center gap-2">
+                  <AlertCircle size={14} />
+                  {linkError}
+                </div>
+              )}
+
               {linkSuccess && (
                 <div className="p-3 rounded-xl bg-[#DCE6D7] text-[#173F35] border border-[#66866A]/30 text-xs font-mono flex items-center gap-2">
                   <CheckCircle2 size={14} />
-                  Handshake confirmed! Metadata ingested and indexed in FAIR schema.
+                  Dataset validated and saved to your FAIR catalog (COAR remote relay offline).
                 </div>
               )}
             </form>
@@ -360,7 +423,33 @@ export default function FairDataManagementPage() {
                   Machine-actionable Dublin Core and W3C DCAT metadata formatted for Google Dataset Search and CrossRef indexers.
                 </p>
               </div>
-              <button className="px-3.5 py-1.5 rounded-lg bg-[#FAF7F0] hover:bg-[#E4DCCB] border border-[#E4DCCB] text-xs font-mono text-[#202920] flex items-center gap-1.5 transition-colors cursor-pointer">
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = {
+                    "@context": "https://schema.org/",
+                    "@type": "ItemList",
+                    itemListElement: datasets.map((d, i) => ({
+                      "@type": "Dataset",
+                      position: i + 1,
+                      name: d.title,
+                      identifier: d.doi,
+                      license: d.license,
+                      publisher: d.repository,
+                    })),
+                  };
+                  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/ld+json" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "cambium-fair-datasets.jsonld";
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-[#FAF7F0] hover:bg-[#E4DCCB] border border-[#E4DCCB] text-xs font-mono text-[#202920] flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
                 <Download size={13} />
                 Download JSON-LD
               </button>
