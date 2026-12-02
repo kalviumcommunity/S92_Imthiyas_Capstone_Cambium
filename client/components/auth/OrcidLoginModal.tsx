@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { OrcidIcon } from "@/components/auth/AuthIcons";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { sanitizeInternalRedirect } from "@/lib/auth-redirect";
 import { useToast } from "@/components/ui/toast";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import {
@@ -141,7 +142,7 @@ export function OrcidLoginModal({
       variant: "success",
     });
 
-    router.push(destination);
+    router.push(sanitizeInternalRedirect(destination, "/dashboard"));
   };
 
   const handleSelectPreset = (presetOrcid: string) => {

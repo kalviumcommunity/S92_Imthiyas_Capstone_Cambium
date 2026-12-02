@@ -1,3 +1,11 @@
+import {
+  SESSION_EXPIRED_EVENT,
+  SESSION_WINDOW_SECONDS,
+  TOKEN_REFRESHED_EVENT,
+  clearClientSessionStorage,
+  syncSessionCookie,
+} from "./auth-redirect";
+
 export interface ApiFetchOptions extends RequestInit {
   timeoutMs?: number;
   maxRetries?: number;
@@ -49,7 +57,7 @@ export function isRequestSafeToRetry(method: string, headers: Headers): boolean 
   return Boolean(headers.get("Idempotency-Key") || headers.get("x-idempotency-key"));
 }
 
-async function performTokenRefresh(): Promise<string | null> {
+export async function refreshAccessToken(): Promise<string | null> {
   if (inflightRefreshPromise) {
     return inflightRefreshPromise;
   }
@@ -67,12 +75,30 @@ async function performTokenRefresh(): Promise<string | null> {
         credentials: "include",
       });
 
+      if (res.status === 401 || res.status === 403) {
+        clearClientSessionStorage();
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+        }
+        return null;
+      }
+
       if (!res.ok) return null;
       const json = await res.json();
       const newToken: string | undefined = json?.token || json?.accessToken;
       if (newToken && typeof window !== "undefined") {
         localStorage.setItem("cambium_token", newToken);
         localStorage.setItem("cambium_access_token", newToken);
+        localStorage.setItem(
+          "cambium_session_expiry",
+          String(Date.now() + SESSION_WINDOW_SECONDS * 1000),
+        );
+        syncSessionCookie(newToken, SESSION_WINDOW_SECONDS);
+        window.dispatchEvent(
+          new CustomEvent(TOKEN_REFRESHED_EVENT, {
+            detail: { token: newToken, user: json?.user },
+          }),
+        );
         return newToken;
       }
       return null;
@@ -84,6 +110,10 @@ async function performTokenRefresh(): Promise<string | null> {
   })();
 
   return inflightRefreshPromise;
+}
+
+async function performTokenRefresh(): Promise<string | null> {
+  return refreshAccessToken();
 }
 
 export async function apiFetch(

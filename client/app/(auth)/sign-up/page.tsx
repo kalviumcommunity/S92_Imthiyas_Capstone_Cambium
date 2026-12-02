@@ -9,6 +9,7 @@ import { GoogleIcon, OrcidIcon, ShieldIcon } from "@/components/auth/AuthIcons";
 import { OrcidLoginModal } from "@/components/auth/OrcidLoginModal";
 import { InstitutionalSsoModal } from "@/components/auth/InstitutionalSsoModal";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { sanitizeInternalRedirect } from "@/lib/auth-redirect";
 import api from "@/lib/api";
 
 function EyeIcon({ open }: { open: boolean }) {
@@ -48,6 +49,10 @@ function EyeIcon({ open }: { open: boolean }) {
 export default function SignUpPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const destination = sanitizeInternalRedirect(
+    searchParams?.get("redirect") || searchParams?.get("returnTo"),
+    "/welcome",
+  );
   const setAuth = useAuthStore((state) => state.setAuth);
   const [showPassword, setShowPassword] = useState(false);
   const [showOrcidModal, setShowOrcidModal] = useState(false);
@@ -84,38 +89,26 @@ export default function SignUpPage() {
         const realPhoto = gUser?.picture;
         const googleId = gUser?.sub;
 
-        try {
-          const res = await api.post("/auth/google", {
-            access_token: tokenResponse.access_token,
-            email: realEmail,
-            fullName: realName,
-            name: realName,
-            picture: realPhoto,
-            googleId,
-          });
-          if (res.data?.success && res.data?.user) {
-            setAuth(res.data.user, res.data.token);
-            router.push("/welcome");
-            return;
-          }
-        } catch (backendErr) {
-          console.warn("Backend auth/google endpoint error, establishing verified Google profile session:", backendErr);
-        }
-
-        // Persistent user session with real Google account data
-        const persistentUser = {
-          id: googleId || "google-user-" + Date.now(),
-          username: realEmail.split("@")[0],
+        const res = await api.post("/auth/google", {
+          access_token: tokenResponse.access_token,
           email: realEmail,
           fullName: realName,
           name: realName,
-          photo: realPhoto,
-          institution: "Cambium Research Scholar",
-        };
-        setAuth(persistentUser, "google-session-" + Date.now());
-        router.push("/welcome");
+          picture: realPhoto,
+          googleId,
+        });
+        if (res.data?.success && res.data?.token && res.data?.user) {
+          setAuth(res.data.user, res.data.token);
+          router.push(destination);
+          return;
+        }
+        setError("Google registration succeeded, but the server did not issue a valid session token.");
       } catch (err: any) {
-        setError("Google authentication encountered an unexpected issue.");
+        const backendMsg = err?.response?.data?.message || err?.message;
+        setError(
+          backendMsg ||
+            "Unable to verify your Google account with the registration service. Please try again.",
+        );
       } finally {
         setLoading(false);
       }

@@ -1,5 +1,12 @@
 import { create } from "zustand";
 import { resolveApiBase } from "@/lib/http-client";
+import {
+  SESSION_EXPIRED_EVENT,
+  SESSION_WINDOW_SECONDS,
+  TOKEN_REFRESHED_EVENT,
+  clearClientSessionStorage,
+  syncSessionCookie,
+} from "@/lib/auth-redirect";
 
 export interface UserProfile {
   id: string;
@@ -31,8 +38,6 @@ interface AuthState {
   logout: () => void;
 }
 
-const SESSION_WINDOW_DAYS = 30; // 30-day enterprise remember me window
-
 export const useAuthStore = create<AuthState>((set) => {
   let initialToken: string | null = null;
   let initialUser: UserProfile | null = null;
@@ -42,12 +47,10 @@ export const useAuthStore = create<AuthState>((set) => {
     const isExpired = expiry ? Date.now() > Number(expiry) : false;
 
     if (isExpired) {
-      localStorage.removeItem("cambium_token");
-      localStorage.removeItem("cambium_user");
-      localStorage.removeItem("cambium_session_expiry");
-      document.cookie = "cambium_token=; path=/; max-age=0; SameSite=Lax";
+      clearClientSessionStorage();
     } else {
-      initialToken = localStorage.getItem("cambium_token");
+      initialToken =
+        localStorage.getItem("cambium_token") || localStorage.getItem("cambium_access_token");
       const storedUser = localStorage.getItem("cambium_user");
       if (storedUser) {
         try {
@@ -79,12 +82,11 @@ export const useAuthStore = create<AuthState>((set) => {
         : ({} as UserProfile);
 
       if (typeof window !== "undefined") {
-        const maxAgeSeconds = SESSION_WINDOW_DAYS * 24 * 60 * 60;
         localStorage.setItem("cambium_token", token);
         localStorage.setItem("cambium_access_token", token);
         localStorage.setItem("cambium_user", JSON.stringify(sanitizedUser));
-        localStorage.setItem("cambium_session_expiry", String(Date.now() + maxAgeSeconds * 1000));
-        document.cookie = `cambium_token=${token}; path=/; max-age=${maxAgeSeconds}; SameSite=Lax`;
+        localStorage.setItem("cambium_session_expiry", String(Date.now() + SESSION_WINDOW_SECONDS * 1000));
+        syncSessionCookie(token, SESSION_WINDOW_SECONDS);
       }
       set({ user: sanitizedUser, token, isAuthenticated: true });
     },
@@ -100,7 +102,10 @@ export const useAuthStore = create<AuthState>((set) => {
       if (typeof window !== "undefined") {
         localStorage.setItem("cambium_user", JSON.stringify(sanitizedUser));
       }
-      set({ user: sanitizedUser, isAuthenticated: Boolean(sanitizedUser) });
+      set((state) => ({
+        user: sanitizedUser,
+        isAuthenticated: Boolean(sanitizedUser && (state.token || typeof window === "undefined" || localStorage.getItem("cambium_token"))),
+      }));
     },
     updateUser: (patch) => {
       set((state) => {
@@ -123,15 +128,59 @@ export const useAuthStore = create<AuthState>((set) => {
           headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {},
         }).catch(() => {});
 
-        localStorage.removeItem("cambium_token");
-        localStorage.removeItem("cambium_access_token");
-        localStorage.removeItem("cambium_refresh_token");
-        localStorage.removeItem("cambium_user");
-        localStorage.removeItem("cambium_session_expiry");
-        localStorage.removeItem("cambium_onboarding_completed");
-        document.cookie = "cambium_token=; path=/; max-age=0; SameSite=Lax";
+        clearClientSessionStorage();
       }
       set({ user: null, token: null, isAuthenticated: false });
     },
   };
 });
+
+if (typeof window !== "undefined" && !(window as unknown as Record<string, boolean>).__cambiumAuthSynced) {
+  (window as unknown as Record<string, boolean>).__cambiumAuthSynced = true;
+
+  window.addEventListener(TOKEN_REFRESHED_EVENT, (evt: Event) => {
+    const detail = (evt as CustomEvent<{ token?: string; user?: UserProfile }>).detail;
+    if (!detail?.token) return;
+    useAuthStore.setState((state) => {
+      const nextUser = detail.user
+        ? {
+            ...detail.user,
+            fullName: detail.user.fullName || detail.user.name || detail.user.username || "Scholar",
+            name: detail.user.name || detail.user.fullName || detail.user.username || "Scholar",
+          }
+        : state.user;
+      if (nextUser) {
+        localStorage.setItem("cambium_user", JSON.stringify(nextUser));
+      }
+      return {
+        token: detail.token!,
+        user: nextUser,
+        isAuthenticated: true,
+      };
+    });
+  });
+
+  window.addEventListener(SESSION_EXPIRED_EVENT, () => {
+    useAuthStore.setState({ user: null, token: null, isAuthenticated: false });
+  });
+
+  window.addEventListener("storage", (evt: StorageEvent) => {
+    if (evt.key !== "cambium_token" && evt.key !== "cambium_user") return;
+    const nextToken = localStorage.getItem("cambium_token");
+    const rawUser = localStorage.getItem("cambium_user");
+    let nextUser: UserProfile | null = null;
+    if (rawUser) {
+      try {
+        nextUser = JSON.parse(rawUser);
+      } catch {
+        nextUser = null;
+      }
+    }
+    syncSessionCookie(nextToken, SESSION_WINDOW_SECONDS);
+    useAuthStore.setState({
+      token: nextToken,
+      user: nextUser,
+      isAuthenticated: Boolean(nextToken),
+    });
+  });
+}

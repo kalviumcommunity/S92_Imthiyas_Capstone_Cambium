@@ -1,14 +1,19 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { sanitizeInternalRedirect } from "./lib/auth-redirect";
+
+export { sanitizeInternalRedirect };
 
 // Protected research operating system routes requiring active credentials
 const PROTECTED_PREFIXES = [
   "/dashboard",
   "/workspace",
+  "/discover",
   "/graph",
   "/intelligence",
   "/profile",
   "/settings",
+  "/billing",
   "/community",
   "/publications",
   "/lab",
@@ -26,18 +31,6 @@ const PROTECTED_PREFIXES = [
   "/agent-reader",
   "/os",
 ];
-
-/**
- * Validates that a post-login redirect path stays strictly internal (blocks //evil.com, /\evil.com, https://).
- */
-export function sanitizeInternalRedirect(raw: string | null): string {
-  if (!raw || typeof raw !== "string") return "/dashboard";
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
-    return "/dashboard";
-  }
-  return trimmed;
-}
 
 /**
  * Verifies token has 3 JWT segments and non-expired exp claim on Edge (full HMAC verified by backend).
@@ -96,10 +89,12 @@ export const config = {
   matcher: [
     "/dashboard/:path*",
     "/workspace/:path*",
+    "/discover/:path*",
     "/graph/:path*",
     "/intelligence/:path*",
     "/profile/:path*",
     "/settings/:path*",
+    "/billing/:path*",
     "/community/:path*",
     "/publications/:path*",
     "/lab/:path*",

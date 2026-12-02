@@ -10,7 +10,7 @@
 - **Start Date**: `2026-11-30` (Day 01 executed)
 - **Target Branch**: `maintenance/14-day-engineering-sprint` (branched off `main` @ `384ed84`)
 - **Initial Application State**: Core builds and tests pass locally (`39/39` server Vitest files, `10/10` root Jest suites, `57` Next.js routes); responsive layout defects (`tablet-768` `+6px` overflow, inline non-collapsing grids in `client/app/page.tsx`, uncollapsed mobile sidebars in `intelligence` & `dashboard`) and 3 client ESLint warnings recorded for remediation.
-- **Overall Sprint Status**: `IN PROGRESS` (Day 01 Complete; Days 02–14 Planned)
+- **Overall Sprint Status**: `IN PROGRESS` (Days 01–05 Complete; Days 06–14 Planned)
 
 ---
 
@@ -33,8 +33,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | 01 | Repository audit & baseline | Branch cut, environment/scheduling check, responsive/protected code scan, full build/test baseline | Created `14-day-sprint-baseline.md` & `14-day-autonomous-sprint.md`; logged P1–P4 backlog | Server build/Vitest (186/186), Jest (87/87), Client lint/build (57 routes), secret check, VP probe | `ebbc4df` | `PASS` |
 | 02 | Responsive engineering | Fix 7 inline landing grids, `/intelligence` rail, `/dashboard` header (`320px–1920px`) | Converted fixed grids to responsive Tailwind breakpoints (`page.tsx`, `intelligence`, `dashboard`, `sw.js`), added `08-responsive-viewports.spec.ts` | Client lint (`0` err), build (`57` routes), Jest (`87/87`), Playwright `9/9` (`320`–`1920`) | `6b869b0` | `PASS` |
 | 03 | Frontend functionality | Audit `/data-management`, `/billing`, `/settings`, `/community`, resolve 3 ESLint warnings | Replaced fake COAR timeout with DOI/URL validation + localStorage catalog persistence; wired `Inspect Manifest` & `Download JSON-LD`; cleared all 3 ESLint warnings | Client lint (`0` err, `0` warn), build (`57` routes), Jest (`87/87`), Playwright (`12/12`) | `9f76600` | `PASS` |
-| 04 | API integration | Route `api.ts` opportunities/audit/contributions through `apiFetch`, eliminate forged `"INTACT"` proofs | Migrated raw `fetch` calls to `apiFetch`, enforced `403`/HTTP error throwing in `verifyAuditLedger`/`exportSignedLedgerProof` + `/audit` UI `UNVERIFIED` / `role="alert"`, added regression test | Jest (`88/88`), Client lint (`0` err, `0` warn), build (`57` routes) | Recorded on Day 04 commit | `PASS` |
-| 05 | Authentication | Verify multi-account auth, session sync, and access boundaries | — | — | — | `PLANNED` |
+| 04 | API integration | Route `api.ts` opportunities/audit/contributions through `apiFetch`, eliminate forged `"INTACT"` proofs | Migrated raw `fetch` calls to `apiFetch`, enforced `403`/HTTP error throwing in `verifyAuditLedger`/`exportSignedLedgerProof` + `/audit` UI `UNVERIFIED` / `role="alert"`, added regression test | Jest (`88/88`), Client lint (`0` err, `0` warn), build (`57` routes) | `b21df25` | `PASS` |
+| 05 | Authentication | Verify multi-account auth, session sync, and access boundaries | Synced refresh cookie & Zustand store (`http-client`, `useAuthStore`, `AuthGuard`), aligned SAML cookie `path: '/api'`, removed Google OAuth fake token fallback & sanitized redirects (`sign-in`, `sign-up`, `OrcidLoginModal`), added `/billing` & `/discover` to middleware, fixed `lab/page.tsx` export, added Suite 11 tests | Jest (`92/92`), Server build & Vitest (`186/186`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | Recorded on Day 05 commit | `PASS` |
 | 06 | Database integrity | Audit constraints, idempotency, transactions, and queries | — | — | — | `PLANNED` |
 | 07 | Core workflows | Verify discovery -> bookmark -> workspace -> upload -> collaboration | — | — | — | `PLANNED` |
 | 08 | AI reliability | Verify RAG retrieval scope, citations, timeouts, and empty states | — | — | — | `PLANNED` |
@@ -90,6 +90,20 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Tests Executed & Results**: `npm run test:jest` (`10/10` suites, `88/88` tests `PASS` including `403` audit rejection check), `npm --prefix client run lint` (`0` errors, `0` warnings), `npm --prefix client run build` (`57` routes `PASS`).
 - **Remaining Limitations**: `getContributionSummary` retains a benchmark fallback for unauthenticated preview exploration when the API is unreachable; Day 05 focuses on multi-user Authentication, Session Sync & Permission Reliability. Next recommended step: **Day 05 — Authentication, Session & Permission Reliability**.
 
+### Day 05 — Authentication, Session & Permission Reliability (`2026-12-03`)
+- **Tasks Selected**: Audit FE/BE authentication flows, `15m`/`7d` token rotation & cookie synchronization, Edge middleware coverage, client open-redirect defenses, and SAML cookie path alignment.
+- **Problems Discovered & Root Causes**:
+  1. `client/lib/http-client.ts`: `performTokenRefresh()` updated `localStorage` on `/auth/refresh` rotation, leaving `document.cookie` (`cambium_token`) and Zustand `useAuthStore` holding the stale expired JWT so subsequent route navigations bounced via Edge `middleware.ts`.
+  2. `client/components/auth/AuthGuard.tsx`: Only checked 30-day `cambium_session_expiry`, never detected expired 15m JWT `exp` claims or silently refreshed via the `HttpOnly` refresh cookie, and only wrote the cookie when missing.
+  3. `client/app/(auth)/sign-in/page.tsx`, `sign-up/page.tsx`, `OrcidLoginModal.tsx`: `loginWithGoogle` caught backend errors and forged `"google-session-..."` non-JWT tokens; `destination` (`redirect`/`returnTo`) was passed directly to `router.push()` without `sanitizeInternalRedirect`.
+  4. `client/middleware.ts`: `/billing` and `/discover` under `(protected)` lacked Edge middleware matchers.
+  5. `server/src/modules/auth/saml/saml.controller.ts`: Set `cambium_refresh_token` with `path: '/api/auth'` while `apiFetch` refreshes at `/api/v1/auth/refresh`, preventing cookie transmission after SAML login.
+  6. `client/app/(protected)/lab/page.tsx`: Disallowed `export const CAMPUS_DEPARTMENTS` triggered Next.js App Router `.next/types` route-export failure under `next build --webpack` (while Turbopack hit a host Google Fonts TLS connection error).
+- **Files Modified**: `client/lib/auth-redirect.ts` (created), `client/middleware.ts`, `client/lib/http-client.ts`, `client/lib/store/useAuthStore.ts`, `client/components/auth/AuthGuard.tsx`, `client/app/(auth)/sign-in/page.tsx`, `client/app/(auth)/sign-up/page.tsx`, `client/components/auth/OrcidLoginModal.tsx`, `client/app/(protected)/lab/page.tsx`, `client/public/sw.js`, `server/src/modules/auth/saml/saml.controller.ts`, `tests/unit/11-auth-session-sync.spec.ts` (created).
+- **Changes Implemented**: Extracted shared edge/browser `sanitizeInternalRedirect`, `isAccessJwtExpired`, `syncSessionCookie`, and `clearClientSessionStorage` helpers; exported `refreshAccessToken()` updating cookie + cross-tab/store events (`TOKEN_REFRESHED_EVENT`, `SESSION_EXPIRED_EVENT`) and clearing stale credentials on `401`/`403` refresh rejection; updated `AuthGuard` to silently refresh expired access JWTs; added `/billing` & `/discover` to `middleware.ts`; removed Google fake token fallback; aligned SAML cookie `path: '/api'`; removed unnecessary `export` on `CAMPUS_DEPARTMENTS`; bumped `sw.js` cache to `cambium-cache-v21-day05-auth-sync`.
+- **Tests Executed & Results**: Root Jest `11/11` suites / `92/92` tests (`PASS`, `2.169s`), Server Vitest `39/39` files / `186/186` tests (`PASS`, `86.36s`), Server `tsc` (`PASS`), Client ESLint (`0` errors, `0` warnings), Client `npx next build --webpack` (`57` routes `PASS`), `verify-client-bundle-secrets.mjs` (`0` leaks).
+- **Remaining Limitations**: Turbopack's native Google Fonts fetcher encountered a connection issue in this Windows shell while `next build --webpack` fetched fonts and compiled all `57` routes cleanly; live ORCID/SAML browser UI flows still rely on public ORCID/mock IdP helpers unless external IdP credentials are configured. Next recommended step: **Day 06 — Database & Persistence Integrity**.
+
 ---
 
 ## 5. Responsive Engineering Results
@@ -105,6 +119,7 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 ## 6. Integration and Functional Results
 - **Day 03 Interaction Audit**: Remediated fake timeout submission and 2 dead buttons on `/data-management` (`Inspect Manifest`, `Download JSON-LD`), and eliminated all `3` ESLint warnings across `graph`, `opportunities`, and `ProposalDraftsDesk`.
 - **Day 04 FE/BE Integration**: Migrated remaining `opportunities`, `audit`, and `contributions` callers in `client/lib/api.ts` onto `apiFetch`; eliminated fabricated `"INTACT"` cryptographic ledger proofs on `403`/failure responses and surfaced honest `UNVERIFIED` / `VERIFICATION FAILED` state on `/audit`.
+- **Day 05 Auth & Session Synchronization**: Unified token-refresh cookie & Zustand store sync, Edge middleware protection (`/billing`, `/discover`), Google OAuth honest failure handling, internal redirect sanitization across auth entrypoints, and SAML `/api` cookie path parity.
 
 ---
 
@@ -114,8 +129,11 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Day 03 Verified Totals**: Client ESLint **`0` errors, `0` warnings**; Next.js build `57` routes; Root Jest `87/87`; Playwright `12/12`.
 - **Day 04 Verified Totals**:
   - Root Jest: **`10/10` suites, `88/88` tests passed** (`2.694s`, `+1` integration regression test added in `10-http-resilience.spec.ts`).
-  - Client ESLint: **`0` errors, `0` warnings**.
-  - Client Next.js Build: `57` routes compiled (`PASS`).
+  - Client ESLint: **`0` errors, `0` warnings**; Client Next.js Build: `57` routes compiled (`PASS`).
+- **Day 05 Verified Totals**:
+  - Root Jest: **`11/11` suites, `92/92` tests passed** (`2.169s`, `+4` tests in `11-auth-session-sync.spec.ts`).
+  - Server Vitest: **`39/39` files, `186/186` tests passed** (`86.36s`); Server `tsc`: **`PASS`**.
+  - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`)**; Secret check: **`0` leaks**.
 
 ---
 
@@ -126,7 +144,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `2026-11-30` | `ebbc4df` | `docs(engineering): establish Day 01 baseline and 14-day autonomous sprint tracker` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-01` | `6b869b0` | `fix(responsive): make landing sections, intelligence rail, and dashboard header responsive across mobile and tablet` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-01` | `9f76600` | `fix(frontend): wire data-management interactions and resolve remaining ESLint warnings` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
-| `2026-12-02` | Recorded on Day 04 commit | `fix(api): route remaining endpoints through apiFetch and remove fake audit fallback` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
+| `2026-12-02` | `b21df25` | `fix(api): route remaining endpoints through apiFetch and remove fake audit fallback` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-03` | Recorded on Day 05 commit | `fix(auth): synchronize refresh cookies, sanitize redirects, and harden OAuth/SAML session handling` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
 
 *(Recorded commit SHAs will be appended on subsequent commits without rewriting history.)*
 
@@ -140,14 +159,15 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `BKLG-P2-01..03` | Resolved (`PASS`) | `page.tsx`, `intelligence`, `dashboard` | Fixed inline grids & uncollapsed sidebars on Day 02 | No |
 | `BKLG-P3-01` | Resolved (`PASS`) | `graph`, `opportunities`, `ProposalDraftsDesk` | All 3 ESLint warnings resolved on Day 03 (`0` errors, `0` warnings) | No |
 | `BKLG-P0-AUD` | Resolved (`PASS`) | `client/lib/api.ts`, `audit/page.tsx` | Eliminated fake `"INTACT"` audit ledger & proof responses on `403`/errors on Day 04 | No |
+| `BKLG-P0-AUTH` | Resolved (`PASS`) | `http-client`, `useAuthStore`, `AuthGuard`, `sign-in`, `sign-up`, `saml.controller` | Fixed refresh cookie/store desync, removed Google OAuth fake session tokens, sanitized client redirects, aligned SAML `/api` cookie path | No |
 
 ---
 
 ## 10. Final Before/After Assessment
-- *In progress — Day 02 cleared `320px–1920px` responsive overflows, Day 03 cleared fake `/data-management` links & all ESLint warnings, and Day 04 unified `api.ts` onto `apiFetch` while removing false cryptographic audit fallbacks (`88/88` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
+- *In progress — Day 02 cleared `320px–1920px` responsive overflows, Day 03 cleared fake `/data-management` links & all ESLint warnings, Day 04 unified `api.ts` onto `apiFetch` while removing false audit fallbacks, and Day 05 hardened auth session sync, redirects, SAML cookie path & OAuth error honesty (`92/92` Jest, `186/186` Vitest, `0` ESLint issues). Full comparison concludes Day 14.*
 
 ---
 
 ## 11. Final Handover
-- **Status**: `IN PROGRESS` (Days 01–04 Complete).
-- **Next Recommended Action**: Proceed to **Day 05 — Authentication, Session & Permission Reliability** on `maintenance/14-day-engineering-sprint`.
+- **Status**: `IN PROGRESS` (Days 01–05 Complete).
+- **Next Recommended Action**: Proceed to **Day 06 — Database & Persistence Integrity** on `maintenance/14-day-engineering-sprint`.

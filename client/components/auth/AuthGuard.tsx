@@ -3,6 +3,13 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { refreshAccessToken } from "@/lib/http-client";
+import {
+  clearClientSessionStorage,
+  isAccessJwtExpired,
+  sanitizeInternalRedirect,
+  syncSessionCookie,
+} from "@/lib/auth-redirect";
 import { Lock } from "lucide-react";
 import CambiumLogo from "@/components/CambiumLogo";
 
@@ -16,35 +23,60 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    let cancelled = false;
 
-    // Check token from store or directly from localStorage
-    const storedToken = localStorage.getItem("cambium_token");
-    const expiry = localStorage.getItem("cambium_session_expiry");
-    const isExpired = expiry ? Date.now() > Number(expiry) : false;
+    const redirectToSignIn = () => {
+      if (cancelled) return;
+      setIsAuthorized(false);
+      const rawPath = pathname + (searchParams?.toString() ? `?${searchParams.toString()}` : "");
+      const safePath = sanitizeInternalRedirect(rawPath, "/dashboard");
+      router.replace(`/sign-in?redirect=${encodeURIComponent(safePath)}&notice=auth_required`);
+    };
 
-    if (isExpired) {
-      localStorage.removeItem("cambium_token");
-      localStorage.removeItem("cambium_access_token");
-      localStorage.removeItem("cambium_user");
-      localStorage.removeItem("cambium_session_expiry");
-      document.cookie = "cambium_token=; path=/; max-age=0; SameSite=Lax";
-    }
+    const validateSession = async () => {
+      const storedToken =
+        localStorage.getItem("cambium_token") || localStorage.getItem("cambium_access_token");
+      const expiry = localStorage.getItem("cambium_session_expiry");
+      const isWindowExpired = expiry ? Date.now() > Number(expiry) : false;
 
-    const hasValidToken = Boolean((token || storedToken) && !isExpired);
-
-    if (hasValidToken) {
-      // Keep session cookie synchronized for Next.js edge middleware
-      const activeToken = token || storedToken;
-      if (activeToken && !document.cookie.includes("cambium_token=")) {
-        const maxAge = 30 * 24 * 60 * 60;
-        document.cookie = `cambium_token=${activeToken}; path=/; max-age=${maxAge}; SameSite=Lax`;
+      if (isWindowExpired) {
+        clearClientSessionStorage();
+        redirectToSignIn();
+        return;
       }
-      setIsAuthorized(true);
-    } else {
-      const fullPath = pathname + (searchParams?.toString() ? `?${searchParams.toString()}` : "");
-      const redirectUrl = encodeURIComponent(fullPath || "/dashboard");
-      router.replace(`/sign-in?redirect=${redirectUrl}&notice=auth_required`);
-    }
+
+      const activeToken = token || storedToken;
+      if (!activeToken) {
+        syncSessionCookie(null);
+        redirectToSignIn();
+        return;
+      }
+
+      if (isAccessJwtExpired(activeToken)) {
+        const refreshed = await refreshAccessToken();
+        if (cancelled) return;
+        if (refreshed && !isAccessJwtExpired(refreshed)) {
+          syncSessionCookie(refreshed);
+          setIsAuthorized(true);
+          return;
+        }
+        clearClientSessionStorage();
+        redirectToSignIn();
+        return;
+      }
+
+      // Keep Edge middleware session cookie strictly aligned with active access token
+      syncSessionCookie(activeToken);
+      if (!cancelled) {
+        setIsAuthorized(true);
+      }
+    };
+
+    validateSession();
+
+    return () => {
+      cancelled = true;
+    };
   }, [isAuthenticated, token, pathname, searchParams, router]);
 
   if (!isAuthorized) {

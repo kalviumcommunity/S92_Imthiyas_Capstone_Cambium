@@ -48,7 +48,7 @@ export interface CampusDepartment {
   activeGrant: string;
 }
 
-export const CAMPUS_DEPARTMENTS: CampusDepartment[] = [
+const CAMPUS_DEPARTMENTS: CampusDepartment[] = [
   {
     id: "mit_csail",
     campusName: "MIT CSAIL & Broad Institute",
