@@ -38,6 +38,9 @@ describe('AuthService', () => {
       blacklistJti: vi.fn().mockResolvedValue(undefined),
       get: vi.fn().mockResolvedValue(null),
       set: vi.fn().mockResolvedValue(undefined),
+      isLoginLocked: vi.fn().mockResolvedValue({ locked: false, remaining: 5 }),
+      recordFailedLogin: vi.fn().mockResolvedValue({ locked: false, remaining: 4 }),
+      resetFailedLogins: vi.fn().mockResolvedValue(undefined),
     };
 
     authService = new AuthService(
@@ -143,5 +146,63 @@ describe('AuthService', () => {
         password: 'WrongPassword!',
       }),
     ).rejects.toThrow(UnauthorizedException);
+    expect(mockRedisService.recordFailedLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it('should NOT increment failed login counter on successful password verification', async () => {
+    const bcrypt = await import('bcryptjs');
+    const hash = await bcrypt.hash('CorrectPassword123!', 10);
+    mockUserRepo.findOne = vi.fn().mockResolvedValue({
+      id: 'mock-user-uuid-1234',
+      username: 'valid_scholar',
+      email: 'scholar@mit.edu',
+      passwordHash: hash,
+      role: 'Researcher',
+    });
+
+    await authService.login({
+      username: 'valid_scholar',
+      password: 'CorrectPassword123!',
+    });
+
+    expect(mockRedisService.isLoginLocked).toHaveBeenCalledTimes(1);
+    expect(mockRedisService.recordFailedLogin).not.toHaveBeenCalled();
+    expect(mockRedisService.resetFailedLogins).toHaveBeenCalledWith('valid_scholar');
+  });
+
+  it('should issue real JWT token pair for valid ORCID iD sign-in', async () => {
+    mockUserRepo.findOne = vi.fn().mockResolvedValue(null);
+    const originalFetch = global.fetch;
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        name: { 'given-names': { value: 'Josiah' }, 'family-name': { value: 'Carberry' } },
+      }),
+    }) as any;
+
+    try {
+      const result = await authService.orcidLogin({
+        orcid: '0000-0002-1825-0097',
+        institution: 'Brown University',
+        researchInterests: ['Psychoceramics'],
+      });
+      expect(result.success).toBe(true);
+      expect(result.token).toBeDefined();
+      expect(result.refreshToken).toBeDefined();
+      expect(result.user.fullName).toBe('Josiah Carberry');
+      expect(result.user.orcid).toBe('0000-0002-1825-0097');
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('should accept category query param in FilterOpportunityDto without whitelist rejection', async () => {
+    const { validate } = await import('class-validator');
+    const { plainToInstance } = await import('class-transformer');
+    const { FilterOpportunityDto } = await import('../opportunities/dto/opportunity.dto');
+
+    const dto = plainToInstance(FilterOpportunityDto, { category: 'for-you', search: '' });
+    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+    expect(errors).toHaveLength(0);
   });
 });

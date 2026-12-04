@@ -15,6 +15,7 @@ import {
   Lock,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { samlMockAuthenticate } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 
@@ -92,6 +93,7 @@ export function InstitutionalSsoModal({ isOpen, onClose }: InstitutionalSsoModal
   const [query, setQuery] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [ssoError, setSsoError] = useState<string | null>(null);
   const mounted = useHydrated();
 
   if (!isOpen || !mounted) return null;
@@ -104,6 +106,7 @@ export function InstitutionalSsoModal({ isOpen, onClose }: InstitutionalSsoModal
 
   const handleSelectInstitution = (inst: (typeof INSTITUTIONS)[0]) => {
     setSelectedInst(inst);
+    setSsoError(null);
     setStep("2fa");
   };
 
@@ -120,28 +123,44 @@ export function InstitutionalSsoModal({ isOpen, onClose }: InstitutionalSsoModal
     }
   };
 
-  const handleVerify2fa = (e: React.FormEvent) => {
+  const handleVerify2fa = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSsoError(null);
     setIsVerifying(true);
 
-    setTimeout(() => {
-      setIsVerifying(false);
-      const demoUser = {
-        id: "sso-scholar-1",
-        username: "elena.vance",
-        email: `e.vance@${selectedInst?.domain || "stanford.edu"}`,
+    try {
+      const domain = selectedInst?.domain || "stanford.edu";
+      const result = await samlMockAuthenticate({
+        eppn: `elena.vance@${domain}`,
         fullName: "Dr. Elena Vance",
-        institution: selectedInst?.name || "Stanford University",
-      };
-      setAuth(demoUser, "saml-token-" + Date.now());
+        affiliation: "faculty",
+      });
+
+      if (!result?.token) {
+        throw new Error("Institutional SSO response did not contain a verified session token.");
+      }
+
+      setAuth(result.user, result.token);
       onClose();
       toast({
         title: "SSO Authentication Successful",
-        description: `Authenticated via ${selectedInst?.protocol}. Welcome Dr. Vance.`,
+        description: `Authenticated via ${selectedInst?.protocol}. Welcome ${result.user?.fullName || "Scholar"}.`,
         variant: "success",
       });
       router.push("/dashboard");
-    }, 800);
+    } catch (err: any) {
+      const msg =
+        err?.message ||
+        "Institutional SAML IdP requires university metadata configuration in production. Please use Google, ORCID iD, or email sign-in.";
+      setSsoError(msg);
+      toast({
+        title: "Institutional SSO Notice",
+        description: msg,
+        variant: "error",
+      });
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   return createPortal(
@@ -286,6 +305,15 @@ export function InstitutionalSsoModal({ isOpen, onClose }: InstitutionalSsoModal
                   />
                 ))}
               </div>
+
+              {ssoError && (
+                <div
+                  role="alert"
+                  className="mb-4 p-3 rounded-lg bg-[#FBF1F0] dark:bg-[#2B1B1A] border border-[#B33D35]/30 text-[12px] text-[#B33D35] dark:text-[#F87171] leading-relaxed"
+                >
+                  {ssoError}
+                </div>
+              )}
 
               <button
                 type="submit"

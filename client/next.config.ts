@@ -43,19 +43,28 @@ const nextConfig: NextConfig = {
         })()
       : "";
 
+    const wsOrigin = apiOrigin ? apiOrigin.replace(/^http/, "ws") : "";
+
     // Robust CSP: Restrictive allowlist in production; permits Next.js HMR & local endpoints in dev
     const connectSrc = isProd
       ? [
           "connect-src 'self'",
           apiOrigin,
+          wsOrigin,
           "https://*.onrender.com",
+          "wss://*.onrender.com",
           "https://*.supabase.co",
           "wss://*.supabase.co",
           "https://accounts.google.com",
+          "https://www.googleapis.com",
+          "https://oauth2.googleapis.com",
+          "https://pub.orcid.org",
           "https://api.openalex.org",
           "https://api.crossref.org",
           "https://export.arxiv.org",
           "https://eutils.ncbi.nlm.nih.gov",
+          "https://openlibrary.org",
+          "https://zenodo.org",
         ]
           .filter(Boolean)
           .join(" ")
@@ -97,6 +106,10 @@ const nextConfig: NextConfig = {
           {
             key: "X-Frame-Options",
             value: "DENY",
+          },
+          {
+            key: "Cross-Origin-Opener-Policy",
+            value: "same-origin-allow-popups",
           },
           {
             key: "X-Content-Type-Options",

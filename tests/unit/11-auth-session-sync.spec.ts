@@ -259,4 +259,35 @@ describe('Suite 11: Auth Redirect Sanitization & Session Refresh Synchronization
     expect(sentBody.username).toBe('imthiyas');
     expect(sentBody.email).toBeUndefined();
   });
+
+  it('submits ORCID sign-in to backend JWT endpoint and maps production 403 on mock SAML cleanly', async () => {
+    const { orcidAuthenticate, samlMockAuthenticate } = require('@/lib/api');
+    const signedJwt = buildTestJwt({ id: 'orcid-user', type: 'access', exp: Math.floor(Date.now() / 1000) + 900 });
+
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        token: signedJwt,
+        user: { id: 'orcid-user', fullName: 'Dr. Josiah Carberry', orcid: '0000-0002-1825-0097' },
+      }),
+    }) as any;
+
+    const orcidRes = await orcidAuthenticate({
+      orcid: '0000-0002-1825-0097',
+      fullName: 'Dr. Josiah Carberry',
+    });
+    expect(orcidRes.token).toBe(signedJwt);
+
+    global.fetch = jest.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 403,
+      json: async () => ({ message: 'Mock SAML IdP endpoint is disabled in production.' }),
+    }) as any;
+
+    await expect(
+      samlMockAuthenticate({ eppn: 'elena.vance@stanford.edu' }),
+    ).rejects.toThrow(/disabled in production/i);
+  });
 });

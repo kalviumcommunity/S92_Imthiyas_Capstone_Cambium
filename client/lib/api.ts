@@ -266,6 +266,53 @@ export async function googleAuthenticate(payload: {
   return json;
 }
 
+export async function orcidAuthenticate(payload: {
+  orcid: string;
+  fullName?: string;
+  institution?: string;
+  researchInterests?: string[];
+}) {
+  const res = await apiFetch(`${API_BASE}/auth/orcid`, {
+    method: "POST",
+    timeoutMs: 45000,
+    maxRetries: 1,
+    skipAuthRefresh: true,
+    idempotencyKey: generateRequestId(),
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `ORCID authentication failed (HTTP ${res.status}).`));
+  }
+  return json;
+}
+
+export async function samlMockAuthenticate(payload: {
+  eppn: string;
+  fullName?: string;
+  affiliation?: string;
+}) {
+  const res = await apiFetch(`${API_BASE}/auth/saml/mock-idp`, {
+    method: "POST",
+    timeoutMs: 30000,
+    maxRetries: 0,
+    skipAuthRefresh: true,
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      extractApiErrorMessage(
+        json,
+        res.status === 403
+          ? "Institutional SAML IdP requires university metadata onboarding in production. Sign in with Google, ORCID iD, or your email account."
+          : `Institutional SSO failed (HTTP ${res.status}).`,
+      ),
+    );
+  }
+  return json;
+}
+
 const api = {
   get: async (endpoint: string, config?: any) => {
     const formatted = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;

@@ -83,7 +83,7 @@ const ATTENTION_CARDS: AttentionCardData[] = [
       "A new working group at the intersection of NLP and climate science is forming ahead of NeurIPS 2026. 11 researchers already enrolled.",
     match: 91,
     meta: "Virtual · Kickoff Oct 2, 2026",
-    href: "/collaborate",
+    href: "/workspace",
   },
   {
     badge: "DATASET",

@@ -290,6 +290,37 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Non-destructive lockout check before password verification.
+   * Only genuine failed credential attempts should increment the lockout counter.
+   */
+  async isLoginLocked(
+    emailOrUsername: string,
+    maxAttempts = 5,
+  ): Promise<{ locked: boolean; remaining: number }> {
+    const key = `lockout:failed:${emailOrUsername.toLowerCase()}`;
+    const fullKey = `cambium:rate-limit:${key}`;
+
+    if (this.isConnected && this.client) {
+      try {
+        const raw = await this.client.get(fullKey);
+        const count = raw ? parseInt(raw, 10) || 0 : 0;
+        const remaining = Math.max(0, maxAttempts - count);
+        return { locked: count >= maxAttempts, remaining };
+      } catch (err) {
+        this.logger.warn(`Redis lockout check error: ${err}. Falling back to memory store.`);
+      }
+    }
+
+    const now = Date.now();
+    const record = this.rateLimitStore.get(fullKey);
+    if (!record || record.resetAt <= now) {
+      return { locked: false, remaining: maxAttempts };
+    }
+    const remaining = Math.max(0, maxAttempts - record.count);
+    return { locked: record.count >= maxAttempts, remaining };
+  }
+
+  /**
    * Account Lockout Security: Records failed login attempts.
    * After maxAttempts (default 5), locks account for lockoutSeconds (default 15 minutes).
    */

@@ -242,9 +242,21 @@ export default function SignInPage() {
       {error && (
         <div
           role="alert"
-          className="text-[13px] font-sans text-[#B33D35] dark:text-[#F87171] text-center m-0 p-3 bg-[#FBF1F0] dark:bg-[#2B1B1A] rounded-lg border border-[#B33D35]/30"
+          className="text-[13px] font-sans text-[#B33D35] dark:text-[#F87171] text-center m-0 p-3 bg-[#FBF1F0] dark:bg-[#2B1B1A] rounded-lg border border-[#B33D35]/30 flex flex-col gap-1.5"
         >
-          {error}
+          <span>{error}</span>
+          {error.toLowerCase().includes("invalid credentials") && (
+            <span className="text-[12px] text-[#62685E] dark:text-[#A3B899]">
+              New to Cambium or signed up via Google?{" "}
+              <Link
+                href="/sign-up"
+                className="font-medium text-[#3E6248] dark:text-[#4ADE80] underline underline-offset-2"
+              >
+                Create an email password
+              </Link>{" "}
+              or use <strong>Sign in with Google</strong> above.
+            </span>
+          )}
         </div>
       )}
 
@@ -281,54 +293,6 @@ export default function SignInPage() {
             className="auth-input"
             aria-label="Email address"
           />
-
-          {/* Quick Institutional Demo Chips */}
-          <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-            <span className="text-[10px] font-mono uppercase text-[#85877B] tracking-wider">Test SSO:</span>
-            {[
-              { label: "Oxford", email: "scholar@ox.ac.uk" },
-              { label: "Harvard", email: "researcher@harvard.edu" },
-              { label: "MIT", email: "fellow@mit.edu" },
-              { label: "Stanford", email: "faculty@stanford.edu" },
-            ].map((chip) => (
-              <button
-                key={chip.label}
-                type="button"
-                onClick={() => setEmail(chip.email)}
-                className="text-[10.5px] font-mono px-2 py-0.5 rounded-full bg-[#FAF7F0] border border-[#E4DCCB] hover:border-[#3E6248] text-[#3E6248] transition-colors cursor-pointer"
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Fluid Auth Gateway Expansion */}
-          {/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && (
-            <div className="p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#3E6248]/40 dark:border-[#4ADE80]/40 shadow-xs flex items-center justify-between gap-3 text-[11.5px] animate-in fade-in slide-in-from-top-1.5 duration-150">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse shrink-0" />
-                <div className="truncate">
-                  <span className="font-semibold text-[#202920] dark:text-[#EDEAE2] block font-sans">
-                    {email.includes(".edu") || email.includes(".ac.uk") || email.includes("stanford") || email.includes("mit") || email.includes("ox") || email.includes("harvard")
-                      ? "Institutional Identity Provider Verified"
-                      : "Standard Research Email Recognized"}
-                  </span>
-                  <span className="text-[10.5px] font-mono text-[#62685E] dark:text-[#A3B899]">
-                    {email.includes(".edu") || email.includes(".ac.uk")
-                      ? "InCommon / EduGAIN SAML 2.0 Trust Mesh"
-                      : "Ready for Password or Magic Link Auth"}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowSsoModal(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] text-[11px] font-mono uppercase tracking-wider font-semibold transition-all shrink-0 cursor-pointer border-0 shadow-2xs"
-              >
-                Launch SSO →
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Password field */}

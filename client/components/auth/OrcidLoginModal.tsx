@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { OrcidIcon } from "@/components/auth/AuthIcons";
+import { orcidAuthenticate } from "@/lib/api";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { sanitizeInternalRedirect } from "@/lib/auth-redirect";
 import { useToast } from "@/components/ui/toast";
@@ -65,6 +66,7 @@ export function OrcidLoginModal({
 
   const [inputOrcid, setInputOrcid] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resolvedScholar, setResolvedScholar] = useState<OrcidScholarData | null>(null);
   const mounted = useHydrated();
@@ -121,28 +123,39 @@ export function OrcidLoginModal({
     }
   };
 
-  const handleConfirmLogin = (scholar: OrcidScholarData) => {
-    const userPayload = {
-      id: `orcid-${scholar.orcid}`,
-      username: scholar.name.toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 20),
-      email: `${scholar.name.toLowerCase().replace(/[^a-z0-9]/g, "")}@cambium.scholar`,
-      fullName: scholar.name,
-      institution: scholar.institution,
-      role: "Verified Scholar",
-      orcid: scholar.orcid,
-      interests: scholar.researchInterests || [],
-    };
+  const handleConfirmLogin = async (scholar: OrcidScholarData) => {
+    setError(null);
+    setIsConfirming(true);
+    try {
+      const result = await orcidAuthenticate({
+        orcid: scholar.orcid,
+        fullName: scholar.name,
+        institution: scholar.institution,
+        researchInterests: scholar.researchInterests || [],
+      });
 
-    setAuth(userPayload, `orcid-token-${Date.now()}`);
-    onClose();
+      if (!result?.token || !result?.user) {
+        throw new Error("Server did not issue a valid session token for ORCID iD.");
+      }
 
-    toast({
-      title: "ORCID Researcher Authentication Successful",
-      description: `Authenticated as ${scholar.name} (${scholar.orcid}). Welcome to Cambium.`,
-      variant: "success",
-    });
+      setAuth(result.user, result.token);
+      onClose();
 
-    router.push(sanitizeInternalRedirect(destination, "/dashboard"));
+      toast({
+        title: "ORCID Researcher Authentication Successful",
+        description: `Authenticated as ${result.user.fullName || scholar.name} (${scholar.orcid}). Welcome to Cambium.`,
+        variant: "success",
+      });
+
+      router.push(sanitizeInternalRedirect(destination, "/dashboard"));
+    } catch (err: any) {
+      setError(
+        err?.message ||
+          "Unable to complete ORCID sign-in. Please try again or use Sign in with Google.",
+      );
+    } finally {
+      setIsConfirming(false);
+    }
   };
 
   const handleSelectPreset = (presetOrcid: string) => {
@@ -308,11 +321,21 @@ export function OrcidLoginModal({
               {/* Action Button */}
               <button
                 type="button"
+                disabled={isConfirming}
                 onClick={() => handleConfirmLogin(resolvedScholar)}
-                className="w-full py-2.5 rounded-xl bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer border-0 shadow-sm"
+                className="w-full py-2.5 rounded-xl bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer border-0 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                <span>Continue as {resolvedScholar.name.split(" ")[0]}</span>
-                <ArrowRight className="w-4 h-4" />
+                {isConfirming ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Verifying Session…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Continue as {resolvedScholar.name.split(" ")[0]}</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
               </button>
             </div>
           )}

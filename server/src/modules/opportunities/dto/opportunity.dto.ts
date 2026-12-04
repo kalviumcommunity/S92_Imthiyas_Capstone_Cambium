@@ -93,6 +93,11 @@ export class FilterOpportunityDto {
   @IsOptional()
   @IsString()
   tag?: string;
+
+  @ApiPropertyOptional({ description: 'Filter category (for-you, all, closing-soon, etc.)' })
+  @IsOptional()
+  @IsString()
+  category?: string;
 }
 
 export class RecommendationQueryDto {

@@ -12,11 +12,13 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { RegisterDto, LoginDto } from './dto/auth.dto';
+import { RegisterDto, LoginDto, OrcidLoginDto } from './dto/auth.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { JwtAuthGuard, AuthenticatedUser } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
 
+const ACCESS_COOKIE_NAME = 'cambium_access_token';
+const ACCESS_COOKIE_MAX_AGE_MS = 15 * 60 * 1000; // 15 minutes
 const REFRESH_COOKIE_NAME = 'cambium_refresh_token';
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -25,24 +27,28 @@ const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  private setRefreshCookie(res: Response, refreshToken: string) {
+  private buildCookieOptions(maxAge?: number) {
     const isProduction = process.env.NODE_ENV === 'production';
-    res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
+    const base = {
       httpOnly: true,
       secure: isProduction || process.env.COOKIE_SAME_SITE === 'none',
-      sameSite: (process.env.COOKIE_SAME_SITE as any) || (process.env.NODE_ENV === 'production' ? 'none' : 'lax'),
+      sameSite: (process.env.COOKIE_SAME_SITE as any) || (isProduction ? 'none' : 'lax'),
       path: '/api',
-      maxAge: REFRESH_COOKIE_MAX_AGE_MS,
-    });
+    };
+    return typeof maxAge === 'number' ? { ...base, maxAge } : base;
   }
 
-  private clearRefreshCookie(res: Response) {
-    res.clearCookie(REFRESH_COOKIE_NAME, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production' || process.env.COOKIE_SAME_SITE === 'none',
-      sameSite: (process.env.COOKIE_SAME_SITE as any) || (process.env.NODE_ENV === 'production' ? 'none' : 'lax'),
-      path: '/api',
-    });
+  private setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, this.buildCookieOptions(REFRESH_COOKIE_MAX_AGE_MS));
+    if (accessToken) {
+      res.cookie(ACCESS_COOKIE_NAME, accessToken, this.buildCookieOptions(ACCESS_COOKIE_MAX_AGE_MS));
+    }
+  }
+
+  private clearAuthCookies(res: Response) {
+    const opts = this.buildCookieOptions();
+    res.clearCookie(REFRESH_COOKIE_NAME, opts);
+    res.clearCookie(ACCESS_COOKIE_NAME, opts);
   }
 
   private sanitizeAuthResponse<T extends { refreshToken?: string }>(result: T): Omit<T, 'refreshToken'> {
@@ -57,7 +63,7 @@ export class AuthController {
   @ApiResponse({ status: 201, description: 'User registered with JWT and HttpOnly refresh cookie' })
   async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.authService.register(dto);
-    this.setRefreshCookie(res, result.refreshToken);
+    this.setAuthCookies(res, result.token, result.refreshToken);
     return this.sanitizeAuthResponse(result);
   }
 
@@ -67,7 +73,7 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Authenticated successfully with rotating token pair' })
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.authService.login(dto);
-    this.setRefreshCookie(res, result.refreshToken);
+    this.setAuthCookies(res, result.token, result.refreshToken);
     return this.sanitizeAuthResponse(result);
   }
 
@@ -77,7 +83,17 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Google authenticated successfully' })
   async googleLogin(@Body() dto: GoogleLoginDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.authService.googleLogin(dto);
-    this.setRefreshCookie(res, result.refreshToken);
+    this.setAuthCookies(res, result.token, result.refreshToken);
+    return this.sanitizeAuthResponse(result);
+  }
+
+  @Post('orcid')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify ORCID iD record and issue signed Cambium JWT pair' })
+  @ApiResponse({ status: 200, description: 'ORCID authenticated successfully' })
+  async orcidLogin(@Body() dto: OrcidLoginDto, @Res({ passthrough: true }) res: Response) {
+    const result = await this.authService.orcidLogin(dto);
+    this.setAuthCookies(res, result.token, result.refreshToken);
     return this.sanitizeAuthResponse(result);
   }
 
@@ -95,7 +111,7 @@ export class AuthController {
     const token = cookieToken || bodyRefreshToken;
 
     const result = await this.authService.refreshSession(token);
-    this.setRefreshCookie(res, result.refreshToken);
+    this.setAuthCookies(res, result.token, result.refreshToken);
     return this.sanitizeAuthResponse(result);
   }
 
@@ -113,7 +129,7 @@ export class AuthController {
     const authHeader = req.headers['authorization'];
     const accessToken = authHeader?.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
 
-    this.clearRefreshCookie(res);
+    this.clearAuthCookies(res);
     return this.authService.logout(refreshToken, accessToken);
   }
 

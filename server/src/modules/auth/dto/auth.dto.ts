@@ -74,3 +74,33 @@ export class LoginDto {
   @MaxLength(128)
   password: string;
 }
+
+export class OrcidLoginDto {
+  @ApiProperty({ example: '0000-0002-1825-0097' })
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/, {
+    message: 'ORCID iD must match XXXX-XXXX-XXXX-XXXX',
+  })
+  orcid: string;
+
+  @ApiPropertyOptional({ example: 'Dr. Josiah Carberry' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  fullName?: string;
+
+  @ApiPropertyOptional({ example: 'Brown University' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  institution?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(100, { each: true })
+  researchInterests?: string[];
+}
