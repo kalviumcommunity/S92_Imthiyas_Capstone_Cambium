@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGoogleLogin } from "@react-oauth/google";
@@ -10,7 +10,13 @@ import { OrcidLoginModal } from "@/components/auth/OrcidLoginModal";
 import { InstitutionalSsoModal } from "@/components/auth/InstitutionalSsoModal";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { sanitizeInternalRedirect } from "@/lib/auth-redirect";
-import api from "@/lib/api";
+import {
+  googleAuthenticate,
+  registerUser,
+  sanitizeUsernameFromEmail,
+  warmUpBackend,
+} from "@/lib/api";
+import { isAbortOrTimeoutError } from "@/lib/http-client";
 
 function EyeIcon({ open }: { open: boolean }) {
   return open ? (
@@ -62,6 +68,21 @@ export default function SignUpPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
+
+  const formatAuthError = (err: any, fallback: string) => {
+    if (isAbortOrTimeoutError(err)) {
+      return "Registration server took too long to respond (waking from sleep). Please try again.";
+    }
+    const msg = err?.response?.data?.message || err?.message;
+    if (!msg || msg === "Failed to fetch" || String(msg).includes("Failed to fetch")) {
+      return "Unable to reach the Cambium registration service. Check your connection and retry.";
+    }
+    return Array.isArray(msg) ? msg.join(" · ") : String(msg);
+  };
+
   const loginWithGoogle = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       try {
@@ -78,18 +99,18 @@ export default function SignUpPage() {
             gUser = await gRes.json();
           }
         } catch {
-          // Fallback if client-side fetch fails
+          // Backend will verify access_token directly against Google userinfo
         }
 
-        const realEmail = gUser?.email || "scholar@cambium.research";
+        const realEmail = gUser?.email;
         const realName =
           gUser?.name ||
           gUser?.given_name ||
-          (gUser?.email ? gUser.email.split("@")[0] : "Scholar");
+          (gUser?.email ? gUser.email.split("@")[0] : undefined);
         const realPhoto = gUser?.picture;
         const googleId = gUser?.sub;
 
-        const res = await api.post("/auth/google", {
+        const data = await googleAuthenticate({
           access_token: tokenResponse.access_token,
           email: realEmail,
           fullName: realName,
@@ -97,31 +118,40 @@ export default function SignUpPage() {
           picture: realPhoto,
           googleId,
         });
-        if (res.data?.success && res.data?.token && res.data?.user) {
-          setAuth(res.data.user, res.data.token);
+        if (data?.success && data?.token && data?.user) {
+          setAuth(data.user, data.token);
           router.push(destination);
           return;
         }
         setError("Google registration succeeded, but the server did not issue a valid session token.");
       } catch (err: any) {
-        const backendMsg = err?.response?.data?.message || err?.message;
         setError(
-          backendMsg ||
+          formatAuthError(
+            err,
             "Unable to verify your Google account with the registration service. Please try again.",
+          ),
         );
       } finally {
         setLoading(false);
       }
     },
     onError: () => {
+      setLoading(false);
       setError("Google authentication was cancelled or could not be completed.");
+    },
+    onNonOAuthError: () => {
+      setLoading(false);
+      setError("Google sign-up popup was closed or blocked by your browser.");
     },
   });
 
   const handleGoogleClick = () => {
+    setError(null);
+    setLoading(true);
     try {
       loginWithGoogle();
     } catch {
+      setLoading(false);
       setError("Could not initialize Google authentication service.");
     }
   };
@@ -143,25 +173,19 @@ export default function SignUpPage() {
     setError(null);
     setLoading(true);
     try {
-      const { registerUser } = await import("@/lib/api");
+      const normalizedUsername = sanitizeUsernameFromEmail(email);
       const data = await registerUser({
-        username: email.split("@")[0],
-        email,
+        username: normalizedUsername,
+        email: email.trim(),
         password,
-        fullName: email.split("@")[0],
+        fullName: normalizedUsername,
       });
       if (data.token && data.user) {
         setAuth(data.user, data.token);
         router.push("/welcome");
       }
     } catch (err: any) {
-      if (err.message === "Failed to fetch" || err.message?.includes("fetch")) {
-        setError(
-          "Unable to reach the Cambium registration service. Check your connection and retry.",
-        );
-        return;
-      }
-      setError(err.message || "Registration failed. Please try again.");
+      setError(formatAuthError(err, "Registration failed. Please try again."));
     } finally {
       setLoading(false);
     }
@@ -197,11 +221,12 @@ export default function SignUpPage() {
         <button
           type="button"
           onClick={handleGoogleClick}
+          disabled={loading}
           className="auth-oauth-btn"
           aria-label="Sign up with Google"
         >
           <GoogleIcon />
-          <span>Sign up with Google</span>
+          <span>{loading ? "Connecting with Google…" : "Sign up with Google"}</span>
         </button>
 
         {/* ORCID */}

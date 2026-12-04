@@ -116,12 +116,37 @@ async function performTokenRefresh(): Promise<string | null> {
   return refreshAccessToken();
 }
 
+export function isAbortOrTimeoutError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const anyErr = err as { name?: string; message?: string };
+  const msg = String(anyErr.message || "").toLowerCase();
+  return (
+    anyErr.name === "AbortError" ||
+    anyErr.name === "TimeoutError" ||
+    msg.includes("aborted") ||
+    msg.includes("timeout") ||
+    msg.includes("timed out")
+  );
+}
+
+export function extractApiErrorMessage(payload: any, fallback: string): string {
+  const raw = payload?.message ?? payload?.error;
+  if (Array.isArray(raw)) {
+    const joined = raw.filter(Boolean).map(String).join(" · ");
+    if (joined) return joined;
+  }
+  if (typeof raw === "string" && raw.trim()) {
+    return raw.trim();
+  }
+  return fallback;
+}
+
 export async function apiFetch(
   input: string,
   options: ApiFetchOptions = {},
 ): Promise<Response> {
   const {
-    timeoutMs = 12000,
+    timeoutMs = 30000,
     maxRetries = 2,
     idempotencyKey,
     skipAuthRefresh = false,
@@ -160,7 +185,11 @@ export async function apiFetch(
 
   for (let attempt = 0; attempt < attemptsLimit; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort(new Error(`Request timed out after ${timeoutMs}ms waiting for the Cambium API`));
+    }, timeoutMs);
 
     try {
       const response = await fetch(url, {
@@ -191,9 +220,15 @@ export async function apiFetch(
       return response;
     } catch (err) {
       clearTimeout(timer);
-      lastError = err;
+      const normalizedErr =
+        timedOut || (!options.signal?.aborted && isAbortOrTimeoutError(err))
+          ? new Error(
+              "Request timed out waiting for the Cambium server. If the server was waking up from sleep, please try again.",
+            )
+          : err;
+      lastError = normalizedErr;
       if (!canRetry || attempt + 1 >= attemptsLimit) {
-        throw err;
+        throw normalizedErr;
       }
       await new Promise((r) => setTimeout(r, computeJitteredBackoffMs(attempt)));
     }

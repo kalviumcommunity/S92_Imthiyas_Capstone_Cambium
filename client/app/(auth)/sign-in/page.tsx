@@ -1,16 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGoogleLogin } from "@react-oauth/google";
-import { GraduationCap, Lock } from "lucide-react";
+import { GraduationCap } from "lucide-react";
 import { GoogleIcon, OrcidIcon } from "@/components/auth/AuthIcons";
 import { InstitutionalSsoModal } from "@/components/auth/InstitutionalSsoModal";
 import { OrcidLoginModal } from "@/components/auth/OrcidLoginModal";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { sanitizeInternalRedirect } from "@/lib/auth-redirect";
-import api from "@/lib/api";
+import { googleAuthenticate, loginUser, warmUpBackend } from "@/lib/api";
+import { isAbortOrTimeoutError } from "@/lib/http-client";
 
 function EyeIcon({ open }: { open: boolean }) {
   return open ? (
@@ -63,6 +64,21 @@ export default function SignInPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
+
+  const formatAuthError = (err: any, fallback: string) => {
+    if (isAbortOrTimeoutError(err)) {
+      return "Authentication server took too long to respond (waking from sleep). Please try again.";
+    }
+    const msg = err?.response?.data?.message || err?.message;
+    if (!msg || msg === "Failed to fetch" || String(msg).includes("Failed to fetch")) {
+      return "Unable to reach the Cambium authentication server. Check your connection or try again in a moment.";
+    }
+    return Array.isArray(msg) ? msg.join(" · ") : String(msg);
+  };
+
   const loginWithGoogle = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       try {
@@ -79,18 +95,18 @@ export default function SignInPage() {
             gUser = await gRes.json();
           }
         } catch {
-          // Fallback if client-side fetch fails
+          // Backend will verify access_token directly against Google userinfo
         }
 
-        const realEmail = gUser?.email || "scholar@cambium.research";
+        const realEmail = gUser?.email;
         const realName =
           gUser?.name ||
           gUser?.given_name ||
-          (gUser?.email ? gUser.email.split("@")[0] : "Scholar");
+          (gUser?.email ? gUser.email.split("@")[0] : undefined);
         const realPhoto = gUser?.picture;
         const googleId = gUser?.sub;
 
-        const res = await api.post("/auth/google", {
+        const data = await googleAuthenticate({
           access_token: tokenResponse.access_token,
           email: realEmail,
           fullName: realName,
@@ -98,31 +114,40 @@ export default function SignInPage() {
           picture: realPhoto,
           googleId,
         });
-        if (res.data?.success && res.data?.token && res.data?.user) {
-          setAuth(res.data.user, res.data.token);
+        if (data?.success && data?.token && data?.user) {
+          setAuth(data.user, data.token);
           router.push(destination);
           return;
         }
         setError("Google authentication succeeded, but the server did not issue a valid session token.");
       } catch (err: any) {
-        const backendMsg = err?.response?.data?.message || err?.message;
         setError(
-          backendMsg ||
+          formatAuthError(
+            err,
             "Unable to verify your Google session with the authentication server. Please try again.",
+          ),
         );
       } finally {
         setLoading(false);
       }
     },
     onError: () => {
+      setLoading(false);
       setError("Google authentication was cancelled or could not be completed.");
+    },
+    onNonOAuthError: () => {
+      setLoading(false);
+      setError("Google sign-in popup was closed or blocked by your browser.");
     },
   });
 
   const handleGoogleClick = () => {
+    setError(null);
+    setLoading(true);
     try {
       loginWithGoogle();
     } catch {
+      setLoading(false);
       setError("Could not initialize Google authentication service.");
     }
   };
@@ -140,20 +165,13 @@ export default function SignInPage() {
     setError(null);
     setLoading(true);
     try {
-      const { loginUser } = await import("@/lib/api");
       const data = await loginUser({ usernameOrEmail: email, password });
       if (data.token && data.user) {
         setAuth(data.user, data.token);
         router.push(destination);
       }
     } catch (err: any) {
-      if (err.message === "Failed to fetch" || err.message?.includes("fetch")) {
-        setError(
-          "Unable to reach the Cambium authentication server. Check your connection or try again in a moment.",
-        );
-        return;
-      }
-      setError(err.message || "Sign-in failed. Please verify your credentials and try again.");
+      setError(formatAuthError(err, "Sign-in failed. Please verify your credentials and try again."));
     } finally {
       setLoading(false);
     }
@@ -189,11 +207,12 @@ export default function SignInPage() {
         <button
           type="button"
           onClick={handleGoogleClick}
+          disabled={loading}
           className="auth-oauth-btn"
           aria-label="Sign in with Google"
         >
           <GoogleIcon />
-          <span>Sign in with Google</span>
+          <span>{loading ? "Connecting with Google…" : "Sign in with Google"}</span>
         </button>
 
         {/* ORCID */}
@@ -219,16 +238,12 @@ export default function SignInPage() {
         </button>
       </div>
 
-      {/* Notice & Error messaging */}
-      {searchParams.get("notice") === "auth_required" && !error && (
-        <div className="text-[12.5px] font-sans text-[#3E6248] dark:text-[#4ADE80] text-center m-0 p-3 bg-[#DCE6D7]/40 dark:bg-[#1A281E] rounded-lg border border-[#3E6248]/30 dark:border-[#4ADE80]/30 flex items-center justify-center gap-2">
-          <Lock className="w-3.5 h-3.5 shrink-0" />
-          <span>Institutional authentication is required to access your research workspace. Please sign in to proceed.</span>
-        </div>
-      )}
-
+      {/* Error messaging */}
       {error && (
-        <div className="text-[13px] font-sans text-[#B33D35] dark:text-[#F87171] text-center m-0 p-3 bg-[#FBF1F0] dark:bg-[#2B1B1A] rounded-lg border border-[#B33D35]/30">
+        <div
+          role="alert"
+          className="text-[13px] font-sans text-[#B33D35] dark:text-[#F87171] text-center m-0 p-3 bg-[#FBF1F0] dark:bg-[#2B1B1A] rounded-lg border border-[#B33D35]/30"
+        >
           {error}
         </div>
       )}

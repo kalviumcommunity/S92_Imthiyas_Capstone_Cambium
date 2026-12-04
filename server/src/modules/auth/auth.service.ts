@@ -3,6 +3,7 @@ import {
   BadRequestException,
   UnauthorizedException,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -39,6 +40,7 @@ export interface JwtTokenPayload {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly jwtSecret = getJwtSecret();
   private readonly jwtRefreshSecret = getJwtRefreshSecret();
   private readonly googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || 'dummy-client-id');
@@ -69,16 +71,26 @@ export class AuthService {
 
     const interests = await this.resolveInterests(dto.researchInterests);
 
+    const sanitizedFullName = (dto.fullName || dto.username || 'Scholar').trim().slice(0, 100);
     const user = this.userRepo.create({
-      username: dto.username.toLowerCase(),
-      fullName: dto.fullName,
-      email: dto.email.toLowerCase(),
+      username: dto.username.toLowerCase().slice(0, 50),
+      fullName: sanitizedFullName,
+      email: dto.email.toLowerCase().slice(0, 255),
       passwordHash,
       institution: dto.institution,
       researchInterests: interests,
     });
 
-    const saved = await this.userRepo.save(user);
+    let saved: User;
+    try {
+      saved = await this.userRepo.save(user);
+    } catch (err: any) {
+      if (err?.code === '23505') {
+        throw new BadRequestException('Registration unavailable with the provided account details');
+      }
+      this.logger.error(`Registration save failed: ${err?.message || err}`);
+      throw err;
+    }
     const tokens = this.generateTokenPair(
       saved.id,
       saved.email,
@@ -215,6 +227,9 @@ export class AuthService {
       try {
         const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
           headers: { Authorization: `Bearer ${token}` },
+          signal: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+            ? AbortSignal.timeout(10000)
+            : undefined,
         });
         if (userInfoRes.ok) {
           const gData = await userInfoRes.json();
@@ -224,7 +239,8 @@ export class AuthService {
             photoUrl = gData.picture;
           }
         }
-      } catch {
+      } catch (err: any) {
+        this.logger.warn(`Google userinfo verification failed: ${err?.message || err}`);
         // Fall through cleanly to rejection
       }
     }
@@ -254,6 +270,7 @@ export class AuthService {
     if (!fullName) {
       fullName = email.split('@')[0];
     }
+    fullName = fullName.trim().slice(0, 100);
 
     let user: User | null = null;
     try {
@@ -273,11 +290,16 @@ export class AuthService {
       const salt = await bcrypt.genSalt(12);
       const passwordHash = await bcrypt.hash(randomBytes(32).toString('hex'), salt);
 
-      let username = fullName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || email.split('@')[0];
+      const rawBase = (
+        fullName.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() ||
+        email.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '').toLowerCase() ||
+        'scholar'
+      ).slice(0, 42);
+      const username = rawBase.length >= 3 ? rawBase : `${rawBase}00`.slice(0, 3);
       let uniqueUsername = username;
       let count = 1;
       while (await this.userRepo.findOne({ where: { username: uniqueUsername } })) {
-        uniqueUsername = `${username}${count}`;
+        uniqueUsername = `${username.slice(0, 42)}${count}`;
         count++;
       }
 

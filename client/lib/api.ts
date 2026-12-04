@@ -1,4 +1,10 @@
-import { apiFetch, resolveApiBase, resolveApiV1Base, generateRequestId } from "./http-client";
+import {
+  apiFetch,
+  extractApiErrorMessage,
+  generateRequestId,
+  resolveApiBase,
+  resolveApiV1Base,
+} from "./http-client";
 
 export const API_BASE = resolveApiBase();
 
@@ -171,22 +177,45 @@ export async function removeBookmarkByOpportunity(opportunityId: string): Promis
 }
 
 // 3. Auth API
+export function sanitizeUsernameFromEmail(email: string): string {
+  const localPart = (email.split("@")[0] || "scholar")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/^[._-]+|[._-]+$/g, "")
+    .toLowerCase();
+  const base = localPart.length >= 3 ? localPart : `${localPart || "usr"}_scholar`;
+  return base.slice(0, 50);
+}
+
+export function warmUpBackend(): void {
+  if (typeof window === "undefined") return;
+  fetch(`${resolveApiV1Base()}/network/ping`, {
+    method: "GET",
+    mode: "cors",
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export async function loginUser(credentials: {
   usernameOrEmail: string;
   password: string;
 }) {
-  const res = await fetch(`${API_BASE}/auth/login`, {
+  const identifier = credentials.usernameOrEmail.trim();
+  const payload = identifier.includes("@")
+    ? { email: identifier, username: identifier, password: credentials.password }
+    : { username: identifier, password: credentials.password };
+
+  const res = await apiFetch(`${API_BASE}/auth/login`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Request-Id": generateRequestId() },
-    credentials: "include",
-    body: JSON.stringify({
-      username: credentials.usernameOrEmail,
-      email: credentials.usernameOrEmail,
-      password: credentials.password,
-    }),
+    timeoutMs: 45000,
+    maxRetries: 1,
+    skipAuthRefresh: true,
+    idempotencyKey: generateRequestId(),
+    body: JSON.stringify(payload),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.message || "Login failed");
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Sign-in failed (HTTP ${res.status}).`));
+  }
   return json;
 }
 
@@ -198,14 +227,42 @@ export async function registerUser(data: {
   institution?: string;
   researchInterests?: string[];
 }) {
-  const res = await fetch(`${API_BASE}/auth/register`, {
+  const res = await apiFetch(`${API_BASE}/auth/register`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Request-Id": generateRequestId() },
-    credentials: "include",
+    timeoutMs: 45000,
+    maxRetries: 1,
+    skipAuthRefresh: true,
+    idempotencyKey: generateRequestId(),
     body: JSON.stringify(data),
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.message || "Registration failed");
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Registration failed (HTTP ${res.status}).`));
+  }
+  return json;
+}
+
+export async function googleAuthenticate(payload: {
+  access_token?: string;
+  token?: string;
+  email?: string;
+  fullName?: string;
+  name?: string;
+  picture?: string;
+  googleId?: string;
+}) {
+  const res = await apiFetch(`${API_BASE}/auth/google`, {
+    method: "POST",
+    timeoutMs: 45000,
+    maxRetries: 1,
+    skipAuthRefresh: true,
+    idempotencyKey: generateRequestId(),
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Google authentication failed (HTTP ${res.status}).`));
+  }
   return json;
 }
 

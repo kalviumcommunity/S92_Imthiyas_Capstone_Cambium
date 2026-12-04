@@ -88,4 +88,23 @@ describe('DatabaseDiagnosticService (Advanced DBMS Diagnostics & Pooling)', () =
     expect(report.tableCardinality.opportunities).toBeGreaterThan(0);
     expect(report.tableCardinality.auditLogs).toBeGreaterThan(0);
   });
+
+  it('should execute idempotent core auth/billing schema repair statements on startup', async () => {
+    const executed: string[] = [];
+    const ds: any = {
+      isInitialized: true,
+      query: async (sql: string) => {
+        executed.push(sql);
+        return [];
+      },
+    };
+    const svc = new DatabaseDiagnosticService(ds);
+    await svc.ensureCoreSchemaIntegrity();
+
+    expect(executed.some((s) => s.includes('users ADD COLUMN IF NOT EXISTS organization_id'))).toBe(true);
+    expect(executed.some((s) => s.includes('users ADD COLUMN IF NOT EXISTS department_id'))).toBe(true);
+    expect(executed.some((s) => s.includes('NO FORCE ROW LEVEL SECURITY'))).toBe(true);
+    expect(executed.some((s) => s.includes('CREATE TABLE IF NOT EXISTS subscriptions'))).toBe(true);
+    expect(executed.some((s) => s.includes('CREATE TABLE IF NOT EXISTS invoices'))).toBe(true);
+  });
 });

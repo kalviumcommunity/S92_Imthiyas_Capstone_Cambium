@@ -227,4 +227,36 @@ describe('Suite 11: Auth Redirect Sanitization & Session Refresh Synchronization
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(events).toContain(SESSION_EXPIRED_EVENT);
   });
+
+  it('normalizes abort/timeout errors cleanly and sanitizes Gmail/username login payloads', async () => {
+    const { isAbortOrTimeoutError } = require('@/lib/http-client');
+    const { loginUser, sanitizeUsernameFromEmail } = require('@/lib/api');
+
+    expect(sanitizeUsernameFromEmail('shaik.imthiyas+lab@gmail.com')).toBe('shaik.imthiyas_lab');
+    expect(sanitizeUsernameFromEmail('ai@mit.edu')).toBe('ai_scholar');
+    expect(isAbortOrTimeoutError(new Error('signal is aborted without reason'))).toBe(true);
+
+    // Abort / timeout error in apiFetch must surface a readable timeout message
+    global.fetch = jest.fn().mockRejectedValue(new Error('signal is aborted without reason')) as any;
+    await expect(
+      apiFetch('http://localhost:5000/api/auth/google', {
+        method: 'POST',
+        maxRetries: 0,
+        body: '{}',
+      }),
+    ).rejects.toThrow('Request timed out waiting for the Cambium server');
+
+    // loginUser with plain username must NOT attach an invalid non-email `email` field
+    const loginFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, token: 'jwt', user: { id: 'u-1' } }),
+    });
+    global.fetch = loginFetch as any;
+
+    await loginUser({ usernameOrEmail: 'imthiyas', password: 'StrongPassword!1' });
+    const sentBody = JSON.parse(loginFetch.mock.calls[0][1].body);
+    expect(sentBody.username).toBe('imthiyas');
+    expect(sentBody.email).toBeUndefined();
+  });
 });

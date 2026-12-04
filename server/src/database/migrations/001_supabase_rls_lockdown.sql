@@ -97,8 +97,9 @@ ALTER TABLE IF EXISTS project_milestones ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS project_risks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS compliance_protocols ENABLE ROW LEVEL SECURITY;
 
--- Force RLS even for table owner unless bypassed explicitly by backend context
-ALTER TABLE IF EXISTS users FORCE ROW LEVEL SECURITY;
+-- Note: users keeps ENABLE ROW LEVEL SECURITY (without FORCE ROW LEVEL SECURITY)
+-- so backend service connections can authenticate/register users while anon/authenticated
+-- PostgREST Data API roles stay strictly isolated.
 ALTER TABLE IF EXISTS bookmarks FORCE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS notifications FORCE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS outbox_events FORCE ROW LEVEL SECURITY;
@@ -192,7 +193,7 @@ CREATE POLICY notifications_owner ON notifications
 DROP POLICY IF EXISTS connections_participant ON scholar_connections;
 CREATE POLICY connections_participant ON scholar_connections
   FOR ALL USING (
-    requester_id = public.cambium_actor_uuid() OR recipient_id = public.cambium_actor_uuid()
+    requester_id = public.cambium_actor_uuid() OR addressee_id = public.cambium_actor_uuid()
   );
 
 DROP POLICY IF EXISTS follows_participant ON scholar_follows;
@@ -240,7 +241,7 @@ CREATE POLICY workspace_comments_member ON workspace_comments
 DROP POLICY IF EXISTS proposals_tenant_isolation ON proposals;
 CREATE POLICY proposals_tenant_isolation ON proposals
   FOR ALL USING (
-    lead_investigator_id = public.cambium_actor_uuid()
+    lead_user_id = public.cambium_actor_uuid()
     OR organization_id = public.cambium_actor_org_uuid()
   )
   WITH CHECK (
@@ -255,7 +256,7 @@ CREATE POLICY funding_tenant_isolation ON funding_accounts
 DROP POLICY IF EXISTS compliance_tenant_isolation ON compliance_protocols;
 CREATE POLICY compliance_tenant_isolation ON compliance_protocols
   FOR ALL USING (
-    principal_investigator_id = public.cambium_actor_uuid()
+    pi_user_id = public.cambium_actor_uuid()
     OR organization_id = public.cambium_actor_org_uuid()
   )
   WITH CHECK (organization_id = public.cambium_actor_org_uuid());

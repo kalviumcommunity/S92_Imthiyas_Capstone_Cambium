@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { RedisService } from '../common/redis/redis.service';
 import { TelemetryService, TelemetryMetrics } from '../common/telemetry/telemetry.service';
@@ -46,7 +46,7 @@ export interface DatabaseDiagnosticReport {
 }
 
 @Injectable()
-export class DatabaseDiagnosticService {
+export class DatabaseDiagnosticService implements OnModuleInit {
   private readonly logger = new Logger(DatabaseDiagnosticService.name);
 
   constructor(
@@ -54,6 +54,60 @@ export class DatabaseDiagnosticService {
     @Optional() private readonly redisService?: RedisService,
     @Optional() private readonly telemetryService?: TelemetryService,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    if (process.env.NODE_ENV === 'test' || !this.dataSource?.isInitialized) {
+      return;
+    }
+    await this.ensureCoreSchemaIntegrity();
+  }
+
+  /**
+   * Idempotently ensures critical auth, tenant, and billing columns/tables exist
+   * when managed platforms restart with DB_SYNCHRONIZE=false.
+   */
+  async ensureCoreSchemaIntegrity(): Promise<void> {
+    if (!this.dataSource?.isInitialized) return;
+
+    const statements = [
+      `ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS organization_id UUID`,
+      `ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS department_id UUID`,
+      `CREATE INDEX IF NOT EXISTS idx_users_org ON users(organization_id)`,
+      `CREATE INDEX IF NOT EXISTS idx_users_dept ON users(department_id)`,
+      `ALTER TABLE IF EXISTS users NO FORCE ROW LEVEL SECURITY`,
+      `CREATE TABLE IF NOT EXISTS subscriptions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        tier VARCHAR(50) NOT NULL DEFAULT 'free',
+        cycle VARCHAR(20) NOT NULL DEFAULT 'monthly',
+        status VARCHAR(50) NOT NULL DEFAULT 'active',
+        stripe_customer_id VARCHAR(255),
+        stripe_subscription_id VARCHAR(255),
+        expires_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`,
+      `CREATE TABLE IF NOT EXISTS invoices (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        invoice_number VARCHAR(100) UNIQUE NOT NULL,
+        amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+        currency VARCHAR(10) NOT NULL DEFAULT 'USD',
+        status VARCHAR(50) NOT NULL DEFAULT 'Paid',
+        plan_name VARCHAR(100) NOT NULL,
+        payment_method VARCHAR(100) NOT NULL DEFAULT 'Card (Stripe Test)',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`,
+    ];
+
+    for (const sql of statements) {
+      try {
+        await this.dataSource.query(sql);
+      } catch (err: any) {
+        this.logger.warn(`Startup schema check skipped statement (${err?.message || err})`);
+      }
+    }
+  }
 
   /**
    * Safe, non-destructive diagnostic report on PostgreSQL 16 + pgvector health,
