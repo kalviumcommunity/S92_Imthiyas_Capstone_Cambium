@@ -66,13 +66,19 @@ export class BookmarksService {
       opportunityId: dto.opportunity,
     });
 
-    const saved = await this.bookmarkRepo.save(bookmark);
-
-    return {
-      success: true,
-      message: 'Opportunity bookmarked successfully',
-      data: saved,
-    };
+    try {
+      const saved = await this.bookmarkRepo.save(bookmark);
+      return {
+        success: true,
+        message: 'Opportunity bookmarked successfully',
+        data: saved,
+      };
+    } catch (err: any) {
+      if (err?.code === '23505') {
+        throw new BadRequestException('Opportunity already bookmarked by this user');
+      }
+      throw err;
+    }
   }
 
   /**

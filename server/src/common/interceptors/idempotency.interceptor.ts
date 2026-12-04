@@ -75,11 +75,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const redisKey = `idempotency:${userId}:${req.method}:${req.path}:${idempotencyKey}`;
     const ttlSeconds = options.ttlSeconds || 86400; // Default 24 hours
 
-    // Inspect Redis for previous mutation state
-    const existingRaw = await this.redisService.get(redisKey);
-    if (existingRaw) {
+    const replayOrThrowConflict = (rawRecord: string): Observable<any> | null => {
       try {
-        const record: CachedIdempotencyRecord = JSON.parse(existingRaw);
+        const record: CachedIdempotencyRecord = JSON.parse(rawRecord);
 
         if (record.state === 'PROCESSING') {
           throw new ConflictException(
@@ -100,14 +98,37 @@ export class IdempotencyInterceptor implements NestInterceptor {
         if (err instanceof ConflictException) throw err;
         this.logger.warn(`Failed to parse cached idempotency record: ${err?.message}`);
       }
+      return null;
+    };
+
+    // Inspect Redis for previous completed or active mutation state
+    const existingRaw = await this.redisService.get(redisKey);
+    if (existingRaw) {
+      const hit = replayOrThrowConflict(existingRaw);
+      if (hit) return hit;
     }
 
-    // Set lock in Redis with 60s timeout for processing
+    // Acquire atomic PROCESSING lock (NX) with 60s timeout to prevent TOCTOU double-execution races
     const initialRecord: CachedIdempotencyRecord = {
       state: 'PROCESSING',
       createdAt: new Date().toISOString(),
     };
-    await this.redisService.set(redisKey, JSON.stringify(initialRecord), 60);
+    const serializedLock = JSON.stringify(initialRecord);
+    if (typeof this.redisService.setIfNotExists === 'function') {
+      const acquired = await this.redisService.setIfNotExists(redisKey, serializedLock, 60);
+      if (!acquired) {
+        const concurrentRaw = await this.redisService.get(redisKey);
+        if (concurrentRaw) {
+          const concurrentHit = replayOrThrowConflict(concurrentRaw);
+          if (concurrentHit) return concurrentHit;
+        }
+        throw new ConflictException(
+          'A mutation with this Idempotency-Key is currently in progress. Please retry momentarily.',
+        );
+      }
+    } else {
+      await this.redisService.set(redisKey, serializedLock, 60);
+    }
 
     return next.handle().pipe(
       tap(async (responseBody) => {

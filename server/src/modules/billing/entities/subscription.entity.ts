@@ -29,8 +29,8 @@ export class Subscription {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Index()
-  @Column({ name: 'user_id', type: 'uuid' })
+  @Index({ unique: true })
+  @Column({ name: 'user_id', type: 'uuid', unique: true })
   userId: string;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })

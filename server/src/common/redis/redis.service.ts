@@ -172,6 +172,31 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
+   * Atomic Set-If-Not-Exists (NX) lock acquisition with TTL in seconds.
+   * Returns true if the lock/key was acquired, false if an unexpired key already existed.
+   */
+  async setIfNotExists(key: string, value: string, ttlSeconds = 60): Promise<boolean> {
+    if (this.isConnected && this.client) {
+      try {
+        const res = await this.client.set(key, value, 'EX', ttlSeconds, 'NX');
+        return res === 'OK';
+      } catch (err) {
+        this.logger.warn(`Redis setIfNotExists failed for key "${key}", using memory cache fallback.`);
+      }
+    }
+
+    const existing = this.memoryCache.get(key);
+    const now = Date.now();
+    if (existing && (existing.expiresAt === 0 || existing.expiresAt > now)) {
+      return false;
+    }
+
+    const expiresAt = ttlSeconds > 0 ? now + ttlSeconds * 1000 : 0;
+    this.memoryCache.set(key, { value, expiresAt });
+    return true;
+  }
+
+  /**
    * Generic key delete
    */
   async del(key: string): Promise<void> {

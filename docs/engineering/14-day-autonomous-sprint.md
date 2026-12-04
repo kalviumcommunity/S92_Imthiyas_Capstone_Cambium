@@ -10,7 +10,7 @@
 - **Start Date**: `2026-11-30` (Day 01 executed)
 - **Target Branch**: `maintenance/14-day-engineering-sprint` (branched off `main` @ `384ed84`)
 - **Initial Application State**: Core builds and tests pass locally (`39/39` server Vitest files, `10/10` root Jest suites, `57` Next.js routes); responsive layout defects (`tablet-768` `+6px` overflow, inline non-collapsing grids in `client/app/page.tsx`, uncollapsed mobile sidebars in `intelligence` & `dashboard`) and 3 client ESLint warnings recorded for remediation.
-- **Overall Sprint Status**: `IN PROGRESS` (Days 01–05 Complete; Days 06–14 Planned)
+- **Overall Sprint Status**: `IN PROGRESS` (Days 01–06 Complete; Days 07–14 Planned)
 
 ---
 
@@ -34,8 +34,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | 02 | Responsive engineering | Fix 7 inline landing grids, `/intelligence` rail, `/dashboard` header (`320px–1920px`) | Converted fixed grids to responsive Tailwind breakpoints (`page.tsx`, `intelligence`, `dashboard`, `sw.js`), added `08-responsive-viewports.spec.ts` | Client lint (`0` err), build (`57` routes), Jest (`87/87`), Playwright `9/9` (`320`–`1920`) | `6b869b0` | `PASS` |
 | 03 | Frontend functionality | Audit `/data-management`, `/billing`, `/settings`, `/community`, resolve 3 ESLint warnings | Replaced fake COAR timeout with DOI/URL validation + localStorage catalog persistence; wired `Inspect Manifest` & `Download JSON-LD`; cleared all 3 ESLint warnings | Client lint (`0` err, `0` warn), build (`57` routes), Jest (`87/87`), Playwright (`12/12`) | `9f76600` | `PASS` |
 | 04 | API integration | Route `api.ts` opportunities/audit/contributions through `apiFetch`, eliminate forged `"INTACT"` proofs | Migrated raw `fetch` calls to `apiFetch`, enforced `403`/HTTP error throwing in `verifyAuditLedger`/`exportSignedLedgerProof` + `/audit` UI `UNVERIFIED` / `role="alert"`, added regression test | Jest (`88/88`), Client lint (`0` err, `0` warn), build (`57` routes) | `b21df25` | `PASS` |
-| 05 | Authentication | Verify multi-account auth, session sync, and access boundaries | Synced refresh cookie & Zustand store (`http-client`, `useAuthStore`, `AuthGuard`), aligned SAML cookie `path: '/api'`, removed Google OAuth fake token fallback & sanitized redirects (`sign-in`, `sign-up`, `OrcidLoginModal`), added `/billing` & `/discover` to middleware, fixed `lab/page.tsx` export, added Suite 11 tests | Jest (`92/92`), Server build & Vitest (`186/186`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | Recorded on Day 05 commit | `PASS` |
-| 06 | Database integrity | Audit constraints, idempotency, transactions, and queries | — | — | — | `PLANNED` |
+| 05 | Authentication | Verify multi-account auth, session sync, and access boundaries | Synced refresh cookie & Zustand store (`http-client`, `useAuthStore`, `AuthGuard`), aligned SAML cookie `path: '/api'`, removed Google OAuth fake token fallback & sanitized redirects (`sign-in`, `sign-up`, `OrcidLoginModal`), added `/billing` & `/discover` to middleware, fixed `lab/page.tsx` export, added Suite 11 tests | Jest (`92/92`), Server build & Vitest (`186/186`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | `1c94999` | `PASS` |
+| 06 | Database integrity | Audit constraints, idempotency, transactions, and queries | Added atomic Redis `setIfNotExists` (`NX`) lock in `IdempotencyInterceptor`; added `pessimistic_write` row locks inside `FundingService` transactions; wrapped `ProposalsService.submitForReview` & `BillingService` + unique `Subscription.userId` & UUID invoice numbers in transactions; handled `23505` races & `DECLINED` reactivation (`BookmarksService`, `ConnectionsService`); added `db-integrity-day06.spec.ts` | Server build & Vitest (`40/40` files, `192/192`), Jest (`11/11`, `92/92`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | Recorded on Day 06 commit | `PASS` |
 | 07 | Core workflows | Verify discovery -> bookmark -> workspace -> upload -> collaboration | — | — | — | `PLANNED` |
 | 08 | AI reliability | Verify RAG retrieval scope, citations, timeouts, and empty states | — | — | — | `PLANNED` |
 | 09 | Error handling | Standardize loading, error boundaries, retries, and logging | — | — | — | `PLANNED` |
@@ -104,6 +104,19 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Tests Executed & Results**: Root Jest `11/11` suites / `92/92` tests (`PASS`, `2.169s`), Server Vitest `39/39` files / `186/186` tests (`PASS`, `86.36s`), Server `tsc` (`PASS`), Client ESLint (`0` errors, `0` warnings), Client `npx next build --webpack` (`57` routes `PASS`), `verify-client-bundle-secrets.mjs` (`0` leaks).
 - **Remaining Limitations**: Turbopack's native Google Fonts fetcher encountered a connection issue in this Windows shell while `next build --webpack` fetched fonts and compiled all `57` routes cleanly; live ORCID/SAML browser UI flows still rely on public ORCID/mock IdP helpers unless external IdP credentials are configured. Next recommended step: **Day 06 — Database & Persistence Integrity**.
 
+### Day 06 — Database, Transaction & Idempotency Integrity (`2026-12-05`)
+- **Tasks Selected**: Audit TypeORM constraints, financial transactions, idempotency locking, outbox boundaries, and duplicate-key error handling across `server/src/`.
+- **Problems Discovered & Root Causes**:
+  1. `server/src/common/interceptors/idempotency.interceptor.ts` + `redis.service.ts`: `get()` followed by `set()` created a TOCTOU race allowing simultaneous duplicate mutations with the same `Idempotency-Key` to bypass conflict locking.
+  2. `server/src/modules/institution/funding.service.ts`: `createExpenseRequest()` and `settleExpense()` loaded `FundingAccount` / `ExpenseRequest` and checked balances/status *outside* `dataSource.transaction()` without `pessimistic_write` row locks, allowing concurrent overdrafts and double-settlement.
+  3. `server/src/modules/institution/proposals.service.ts`: `submitForReview()` persisted proposal state outside a transaction prior to calling `outboxService.emit()`, risking state/outbox split on failure.
+  4. `server/src/modules/billing/billing.service.ts` + `subscription.entity.ts`: Non-unique `Subscription.userId`, non-transactional subscription upsert + invoice creation, and 5-digit `Math.random()` invoice numbers risked duplicate user subscriptions, partial writes, and invoice collisions.
+  5. `server/src/modules/connections/connections.service.ts` + `bookmarks.service.ts`: Re-requesting a previously `DECLINED` connection fell through to `INSERT` and hit `@Unique(['requesterId', 'addresseeId'])` (`23505`), while concurrent duplicate bookmark/connection inserts could leak raw `500 QueryFailedError` (`23505`).
+- **Files Modified**: `server/src/common/redis/redis.service.ts`, `server/src/common/interceptors/idempotency.interceptor.ts`, `server/src/modules/institution/funding.service.ts`, `server/src/modules/institution/proposals.service.ts`, `server/src/modules/billing/entities/subscription.entity.ts`, `server/src/modules/billing/billing.service.ts`, `server/src/modules/bookmarks/bookmarks.service.ts`, `server/src/modules/connections/connections.service.ts`, `server/src/database/db-integrity-day06.spec.ts` (created).
+- **Changes Implemented**: Added `RedisService.setIfNotExists()` (`NX`) and atomic lock acquisition in `IdempotencyInterceptor`; moved financial loads, status/budget invariant verification, and updates inside `dataSource.transaction()` with `setLock('pessimistic_write')`; wrapped `ProposalsService.submitForReview()` and `BillingService.createOrUpdateSubscription()` in `dataSource.transaction()` with unique `Subscription.userId` and UUID-backed invoice identifiers (`CAMB-...`); reactivated `DECLINED` connection rows in-place and mapped Postgres `23505` races to `BadRequestException` / `ConflictException`; added 6 Vitest specs in `db-integrity-day06.spec.ts`.
+- **Tests Executed & Results**: Server `tsc` (`PASS`), Server Vitest (`40/40` files, `192/192` tests `PASS` in `99.84s`), Root Jest (`11/11` suites, `92/92` tests `PASS` in `3.784s`), Client ESLint (`0` errors, `0` warnings), Client `npx next build --webpack` (`57` routes `PASS`).
+- **Remaining Limitations**: Live PostgreSQL constraint integration testing requires an active database instance; service unit specs validate transaction boundaries and locking with mocked `DataSource` query builders. Next recommended step: **Day 07 — Core Research Workflow Verification**.
+
 ---
 
 ## 5. Responsive Engineering Results
@@ -120,6 +133,7 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Day 03 Interaction Audit**: Remediated fake timeout submission and 2 dead buttons on `/data-management` (`Inspect Manifest`, `Download JSON-LD`), and eliminated all `3` ESLint warnings across `graph`, `opportunities`, and `ProposalDraftsDesk`.
 - **Day 04 FE/BE Integration**: Migrated remaining `opportunities`, `audit`, and `contributions` callers in `client/lib/api.ts` onto `apiFetch`; eliminated fabricated `"INTACT"` cryptographic ledger proofs on `403`/failure responses and surfaced honest `UNVERIFIED` / `VERIFICATION FAILED` state on `/audit`.
 - **Day 05 Auth & Session Synchronization**: Unified token-refresh cookie & Zustand store sync, Edge middleware protection (`/billing`, `/discover`), Google OAuth honest failure handling, internal redirect sanitization across auth entrypoints, and SAML `/api` cookie path parity.
+- **Day 06 DB & Transaction Integrity**: Hardened atomic idempotency `NX` locking, pessimistic financial row locking inside `FundingService` transactions, transactional outbox `submitForReview`, atomic `BillingService` subscription+invoice transactions with unique `userId` indexing, and Postgres `23505` / declined connection recovery.
 
 ---
 
@@ -134,6 +148,11 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
   - Root Jest: **`11/11` suites, `92/92` tests passed** (`2.169s`, `+4` tests in `11-auth-session-sync.spec.ts`).
   - Server Vitest: **`39/39` files, `186/186` tests passed** (`86.36s`); Server `tsc`: **`PASS`**.
   - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`)**; Secret check: **`0` leaks**.
+- **Day 06 Verified Totals**:
+  - Server TypeScript (`tsc`): **`PASS`** (`0` errors).
+  - Server Vitest: **`40/40` files, `192/192` tests passed** (`99.84s`, `+6` tests in `db-integrity-day06.spec.ts`).
+  - Root Jest: **`11/11` suites, `92/92` tests passed** (`3.784s`).
+  - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`)**.
 
 ---
 
@@ -145,7 +164,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `2026-12-01` | `6b869b0` | `fix(responsive): make landing sections, intelligence rail, and dashboard header responsive across mobile and tablet` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-01` | `9f76600` | `fix(frontend): wire data-management interactions and resolve remaining ESLint warnings` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-02` | `b21df25` | `fix(api): route remaining endpoints through apiFetch and remove fake audit fallback` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
-| `2026-12-03` | Recorded on Day 05 commit | `fix(auth): synchronize refresh cookies, sanitize redirects, and harden OAuth/SAML session handling` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
+| `2026-12-03` | `1c94999` | `fix(auth): synchronize refresh cookies, sanitize redirects, and harden OAuth/SAML session handling` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-05` | Recorded on Day 06 commit | `fix(db): enforce transactional locking, atomic idempotency locks, and unique constraint safety` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
 
 *(Recorded commit SHAs will be appended on subsequent commits without rewriting history.)*
 
@@ -160,14 +180,15 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `BKLG-P3-01` | Resolved (`PASS`) | `graph`, `opportunities`, `ProposalDraftsDesk` | All 3 ESLint warnings resolved on Day 03 (`0` errors, `0` warnings) | No |
 | `BKLG-P0-AUD` | Resolved (`PASS`) | `client/lib/api.ts`, `audit/page.tsx` | Eliminated fake `"INTACT"` audit ledger & proof responses on `403`/errors on Day 04 | No |
 | `BKLG-P0-AUTH` | Resolved (`PASS`) | `http-client`, `useAuthStore`, `AuthGuard`, `sign-in`, `sign-up`, `saml.controller` | Fixed refresh cookie/store desync, removed Google OAuth fake session tokens, sanitized client redirects, aligned SAML `/api` cookie path | No |
+| `BKLG-P0-DB` | Resolved (`PASS`) | `redis.service`, `idempotency.interceptor`, `funding.service`, `proposals.service`, `billing.service`, `subscription.entity`, `bookmarks.service`, `connections.service` | Added atomic NX idempotency locks, transactional `pessimistic_write` locks, atomic billing/proposal transactions, unique `Subscription.userId`, and `23505` / declined connection recovery | No |
 
 ---
 
 ## 10. Final Before/After Assessment
-- *In progress — Day 02 cleared `320px–1920px` responsive overflows, Day 03 cleared fake `/data-management` links & all ESLint warnings, Day 04 unified `api.ts` onto `apiFetch` while removing false audit fallbacks, and Day 05 hardened auth session sync, redirects, SAML cookie path & OAuth error honesty (`92/92` Jest, `186/186` Vitest, `0` ESLint issues). Full comparison concludes Day 14.*
+- *In progress — Day 02 cleared `320px–1920px` responsive overflows, Day 03 cleared `/data-management` dead links & ESLint warnings, Day 04 unified `api.ts` onto `apiFetch` & honest `/audit` error handling, Day 05 hardened auth session sync & OAuth/SAML security, and Day 06 hardened transactional locking, atomic idempotency locks & unique constraint safety (`192/192` Vitest, `92/92` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
 
 ---
 
 ## 11. Final Handover
-- **Status**: `IN PROGRESS` (Days 01–05 Complete).
-- **Next Recommended Action**: Proceed to **Day 06 — Database & Persistence Integrity** on `maintenance/14-day-engineering-sprint`.
+- **Status**: `IN PROGRESS` (Days 01–06 Complete).
+- **Next Recommended Action**: Proceed to **Day 07 — Core Research Workflow Verification** on `maintenance/14-day-engineering-sprint`.

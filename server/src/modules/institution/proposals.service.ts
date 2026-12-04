@@ -218,12 +218,33 @@ export class ProposalsService {
     );
 
     proposal.status = stage;
-    const saved = await this.proposalRepo.save(proposal);
-    await this.outboxService?.emit('proposals', saved.id, 'PROPOSAL_SUBMITTED_FOR_REVIEW', {
-      proposalId: saved.id,
-      status: saved.status,
-      userId: saved.leadUserId,
-    });
+    const saved = this.dataSource
+      ? await this.dataSource.transaction(async (m) => {
+          const updated = await m.getRepository(Proposal).save(proposal);
+          if (this.outboxService) {
+            await this.outboxService.emitWithinTransaction(
+              m,
+              'proposals',
+              updated.id,
+              'PROPOSAL_SUBMITTED_FOR_REVIEW',
+              {
+                proposalId: updated.id,
+                status: updated.status,
+                userId: updated.leadUserId,
+              },
+            );
+          }
+          return updated;
+        })
+      : await (async () => {
+          const updated = await this.proposalRepo.save(proposal);
+          await this.outboxService?.emit('proposals', updated.id, 'PROPOSAL_SUBMITTED_FOR_REVIEW', {
+            proposalId: updated.id,
+            status: updated.status,
+            userId: updated.leadUserId,
+          });
+          return updated;
+        })();
 
     return { success: true, message: `Proposal submitted to ${stage}.`, data: saved };
   }

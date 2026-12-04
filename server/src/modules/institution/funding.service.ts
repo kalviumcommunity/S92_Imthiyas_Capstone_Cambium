@@ -199,44 +199,75 @@ export class FundingService {
     return { success: true, count: data.length, data };
   }
 
+  private async loadAccountLocked(
+    aRepo: Repository<FundingAccount>,
+    accountId: string,
+    usePessimisticLock: boolean,
+  ): Promise<FundingAccount | null> {
+    if (usePessimisticLock && typeof aRepo.createQueryBuilder === 'function') {
+      return aRepo
+        .createQueryBuilder('fa')
+        .setLock('pessimistic_write')
+        .where('fa.id = :id', { id: accountId })
+        .getOne();
+    }
+    return aRepo.findOne({ where: { id: accountId } });
+  }
+
+  private async loadExpenseLocked(
+    eRepo: Repository<ExpenseRequest>,
+    expenseId: string,
+    usePessimisticLock: boolean,
+  ): Promise<ExpenseRequest | null> {
+    if (usePessimisticLock && typeof eRepo.createQueryBuilder === 'function') {
+      return eRepo
+        .createQueryBuilder('ex')
+        .setLock('pessimistic_write')
+        .where('ex.id = :id', { id: expenseId })
+        .getOne();
+    }
+    return eRepo.findOne({ where: { id: expenseId } });
+  }
+
   /**
    * Submit an expense / purchase commitment against a sanctioned funding account.
    * Atomically enforces budget invariant: committed + spent + amount <= sanctionedAmount.
    */
   async createExpenseRequest(user: AuthenticatedUser, dto: CreateExpenseRequestDto) {
-    const account = await this.accountRepo.findOne({ where: { id: dto.fundingAccountId } });
-    if (!account) throw new NotFoundException(`Funding account ${dto.fundingAccountId} not found.`);
-
-    assertTenantRecordAccess(
-      user,
-      {
-        organizationId: account.organizationId,
-        departmentId: account.departmentId,
-        ownerUserId: account.piUserId,
-      },
-      'funding account',
-    );
-
-    if (account.financialState === 'CLOSED') {
-      throw new BadRequestException('Cannot submit expenses against a CLOSED funding account.');
-    }
-
-    const sanctioned = Number(account.sanctionedAmount || 0);
-    const committed = Number(account.committedAmount || 0);
-    const spent = Number(account.spentAmount || 0);
-    const available = sanctioned - committed - spent;
-
-    if (dto.amount > available) {
-      throw new BadRequestException(
-        `Insufficient available funds: requested ${dto.amount}, available ${Math.max(0, available)}.`,
-      );
-    }
-
     const executeCommit = async (
       aRepo: Repository<FundingAccount>,
       eRepo: Repository<ExpenseRequest>,
       lRepo: Repository<BudgetLineItem>,
+      useLock: boolean,
     ) => {
+      const account = await this.loadAccountLocked(aRepo, dto.fundingAccountId, useLock);
+      if (!account) throw new NotFoundException(`Funding account ${dto.fundingAccountId} not found.`);
+
+      assertTenantRecordAccess(
+        user,
+        {
+          organizationId: account.organizationId,
+          departmentId: account.departmentId,
+          ownerUserId: account.piUserId,
+        },
+        'funding account',
+      );
+
+      if (account.financialState === 'CLOSED') {
+        throw new BadRequestException('Cannot submit expenses against a CLOSED funding account.');
+      }
+
+      const sanctioned = Number(account.sanctionedAmount || 0);
+      const committed = Number(account.committedAmount || 0);
+      const spent = Number(account.spentAmount || 0);
+      const available = sanctioned - committed - spent;
+
+      if (dto.amount > available) {
+        throw new BadRequestException(
+          `Insufficient available funds: requested ${dto.amount}, available ${Math.max(0, available)}.`,
+        );
+      }
+
       account.committedAmount = String(committed + dto.amount);
       await aRepo.save(account);
 
@@ -248,40 +279,44 @@ export class FundingService {
         }
       }
 
-      return eRepo.save(
-        eRepo.create({
-          fundingAccountId: account.id,
-          budgetLineItemId: dto.budgetLineItemId || null,
-          departmentId: account.departmentId,
-          projectId: account.projectId,
-          requesterId: user.id,
-          title: dto.title,
-          vendorName: dto.vendorName,
-          invoiceRef: dto.invoiceRef,
-          amount: String(dto.amount),
-          status: 'COMMITTED',
-        }),
-      );
+      return {
+        accountId: account.id,
+        saved: await eRepo.save(
+          eRepo.create({
+            fundingAccountId: account.id,
+            budgetLineItemId: dto.budgetLineItemId || null,
+            departmentId: account.departmentId,
+            projectId: account.projectId,
+            requesterId: user.id,
+            title: dto.title,
+            vendorName: dto.vendorName,
+            invoiceRef: dto.invoiceRef,
+            amount: String(dto.amount),
+            status: 'COMMITTED',
+          }),
+        ),
+      };
     };
 
     const expense = this.dataSource
       ? await this.dataSource.transaction(async (m) => {
-          const saved = await executeCommit(
+          const { accountId, saved } = await executeCommit(
             m.getRepository(FundingAccount),
             m.getRepository(ExpenseRequest),
             m.getRepository(BudgetLineItem),
+            true,
           );
           if (this.outboxService) {
             await this.outboxService.emitWithinTransaction(m, 'expense_requests', saved.id, 'EXPENSE_COMMITTED', {
               expenseId: saved.id,
-              fundingAccountId: account.id,
+              fundingAccountId: accountId,
               amount: saved.amount,
               userId: user.id,
             });
           }
           return saved;
         })
-      : await executeCommit(this.accountRepo, this.expenseRepo, this.lineItemRepo);
+      : (await executeCommit(this.accountRepo, this.expenseRepo, this.lineItemRepo, false)).saved;
 
     return { success: true, message: 'Purchase commitment recorded.', data: expense };
   }
@@ -304,21 +339,22 @@ export class FundingService {
       throw new ForbiddenException('Only authorized Finance Officers or R&D Directors can approve expenses.');
     }
 
-    const expense = await this.expenseRepo.findOne({ where: { id: expenseId } });
-    if (!expense) throw new NotFoundException(`Expense request ${expenseId} not found.`);
-    if (expense.status === 'APPROVED_PAID' || expense.status === 'REJECTED') {
-      throw new BadRequestException(`Expense request is already finalized (${expense.status}).`);
-    }
-
-    const account = await this.accountRepo.findOne({ where: { id: expense.fundingAccountId } });
-    if (!account) throw new NotFoundException('Parent funding account not found.');
-
-    const amount = Number(expense.amount);
     const executeSettle = async (
       aRepo: Repository<FundingAccount>,
       eRepo: Repository<ExpenseRequest>,
       lRepo: Repository<BudgetLineItem>,
+      useLock: boolean,
     ) => {
+      const expense = await this.loadExpenseLocked(eRepo, expenseId, useLock);
+      if (!expense) throw new NotFoundException(`Expense request ${expenseId} not found.`);
+      if (expense.status === 'APPROVED_PAID' || expense.status === 'REJECTED') {
+        throw new BadRequestException(`Expense request is already finalized (${expense.status}).`);
+      }
+
+      const account = await this.loadAccountLocked(aRepo, expense.fundingAccountId, useLock);
+      if (!account) throw new NotFoundException('Parent funding account not found.');
+
+      const amount = Number(expense.amount);
       const nextCommitted = Math.max(0, Number(account.committedAmount || 0) - amount);
       account.committedAmount = String(nextCommitted);
       if (approve) {
@@ -341,15 +377,16 @@ export class FundingService {
       expense.approvedById = approver.id;
       expense.approvedAt = new Date();
       expense.rejectionReason = approve ? null : rejectionReason || 'Rejected during finance audit';
-      return eRepo.save(expense);
+      return { accountId: account.id, requesterId: expense.requesterId, saved: await eRepo.save(expense) };
     };
 
     const settled = this.dataSource
       ? await this.dataSource.transaction(async (m) => {
-          const saved = await executeSettle(
+          const { accountId, requesterId, saved } = await executeSettle(
             m.getRepository(FundingAccount),
             m.getRepository(ExpenseRequest),
             m.getRepository(BudgetLineItem),
+            true,
           );
           if (this.outboxService) {
             await this.outboxService.emitWithinTransaction(
@@ -359,15 +396,15 @@ export class FundingService {
               approve ? 'EXPENSE_APPROVED_PAID' : 'EXPENSE_REJECTED',
               {
                 expenseId: saved.id,
-                fundingAccountId: account.id,
-                userId: expense.requesterId,
+                fundingAccountId: accountId,
+                userId: requesterId,
                 amount: saved.amount,
               },
             );
           }
           return saved;
         })
-      : await executeSettle(this.accountRepo, this.expenseRepo, this.lineItemRepo);
+      : (await executeSettle(this.accountRepo, this.expenseRepo, this.lineItemRepo, false)).saved;
 
     return { success: true, data: settled };
   }

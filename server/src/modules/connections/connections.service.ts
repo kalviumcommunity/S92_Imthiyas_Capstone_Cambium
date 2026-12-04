@@ -52,6 +52,17 @@ export class ConnectionsService {
       if (existing.status === ConnectionStatus.PENDING) {
         throw new ConflictException('A connection request is already pending.');
       }
+      // Reactivate a previously declined connection row instead of triggering unique-constraint 23505
+      existing.requesterId = requesterId;
+      existing.addresseeId = addresseeId;
+      existing.status = ConnectionStatus.PENDING;
+      existing.academicContext = academicContext || 'Shared scientific domain and potential collaboration';
+      const reactivated = await this.connRepo.save(existing);
+      return {
+        success: true,
+        message: 'Connection request dispatched successfully.',
+        data: reactivated,
+      };
     }
 
     const connection = this.connRepo.create({
@@ -61,13 +72,19 @@ export class ConnectionsService {
       academicContext: academicContext || 'Shared scientific domain and potential collaboration',
     });
 
-    const saved = await this.connRepo.save(connection);
-
-    return {
-      success: true,
-      message: 'Connection request dispatched successfully.',
-      data: saved,
-    };
+    try {
+      const saved = await this.connRepo.save(connection);
+      return {
+        success: true,
+        message: 'Connection request dispatched successfully.',
+        data: saved,
+      };
+    } catch (err: any) {
+      if (err?.code === '23505') {
+        throw new ConflictException('A connection request already exists between these scholars.');
+      }
+      throw err;
+    }
   }
 
   /**
@@ -152,7 +169,11 @@ export class ConnectionsService {
     }
 
     const follow = this.followRepo.create({ followerId, followingId });
-    await this.followRepo.save(follow);
+    try {
+      await this.followRepo.save(follow);
+    } catch (err: any) {
+      if (err?.code !== '23505') throw err;
+    }
 
     return { success: true, following: true, message: 'Following scholar feed.' };
   }
