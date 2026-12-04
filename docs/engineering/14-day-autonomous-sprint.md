@@ -10,7 +10,7 @@
 - **Start Date**: `2026-11-30` (Day 01 executed)
 - **Target Branch**: `maintenance/14-day-engineering-sprint` (branched off `main` @ `384ed84`)
 - **Initial Application State**: Core builds and tests pass locally (`39/39` server Vitest files, `10/10` root Jest suites, `57` Next.js routes); responsive layout defects (`tablet-768` `+6px` overflow, inline non-collapsing grids in `client/app/page.tsx`, uncollapsed mobile sidebars in `intelligence` & `dashboard`) and 3 client ESLint warnings recorded for remediation.
-- **Overall Sprint Status**: `IN PROGRESS` (Days 01–06 Complete; Days 07–14 Planned)
+- **Overall Sprint Status**: `IN PROGRESS` (Days 01–07 Complete; Days 08–14 Planned)
 
 ---
 
@@ -35,8 +35,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | 03 | Frontend functionality | Audit `/data-management`, `/billing`, `/settings`, `/community`, resolve 3 ESLint warnings | Replaced fake COAR timeout with DOI/URL validation + localStorage catalog persistence; wired `Inspect Manifest` & `Download JSON-LD`; cleared all 3 ESLint warnings | Client lint (`0` err, `0` warn), build (`57` routes), Jest (`87/87`), Playwright (`12/12`) | `9f76600` | `PASS` |
 | 04 | API integration | Route `api.ts` opportunities/audit/contributions through `apiFetch`, eliminate forged `"INTACT"` proofs | Migrated raw `fetch` calls to `apiFetch`, enforced `403`/HTTP error throwing in `verifyAuditLedger`/`exportSignedLedgerProof` + `/audit` UI `UNVERIFIED` / `role="alert"`, added regression test | Jest (`88/88`), Client lint (`0` err, `0` warn), build (`57` routes) | `b21df25` | `PASS` |
 | 05 | Authentication | Verify multi-account auth, session sync, and access boundaries | Synced refresh cookie & Zustand store (`http-client`, `useAuthStore`, `AuthGuard`), aligned SAML cookie `path: '/api'`, removed Google OAuth fake token fallback & sanitized redirects (`sign-in`, `sign-up`, `OrcidLoginModal`), added `/billing` & `/discover` to middleware, fixed `lab/page.tsx` export, added Suite 11 tests | Jest (`92/92`), Server build & Vitest (`186/186`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | `1c94999` | `PASS` |
-| 06 | Database integrity | Audit constraints, idempotency, transactions, and queries | Added atomic Redis `setIfNotExists` (`NX`) lock in `IdempotencyInterceptor`; added `pessimistic_write` row locks inside `FundingService` transactions; wrapped `ProposalsService.submitForReview` & `BillingService` + unique `Subscription.userId` & UUID invoice numbers in transactions; handled `23505` races & `DECLINED` reactivation (`BookmarksService`, `ConnectionsService`); added `db-integrity-day06.spec.ts` | Server build & Vitest (`40/40` files, `192/192`), Jest (`11/11`, `92/92`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | Recorded on Day 06 commit | `PASS` |
-| 07 | Core workflows | Verify discovery -> bookmark -> workspace -> upload -> collaboration | — | — | — | `PLANNED` |
+| 06 | Database integrity | Audit constraints, idempotency, transactions, and queries | Added atomic Redis `setIfNotExists` (`NX`) lock in `IdempotencyInterceptor`; added `pessimistic_write` row locks inside `FundingService` transactions; wrapped `ProposalsService.submitForReview` & `BillingService` + unique `Subscription.userId` & UUID invoice numbers in transactions; handled `23505` races & `DECLINED` reactivation (`BookmarksService`, `ConnectionsService`); added `db-integrity-day06.spec.ts` | Server build & Vitest (`40/40` files, `192/192`), Jest (`11/11`, `92/92`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | `61818c0` | `PASS` |
+| 07 | Core workflows | Verify discovery -> bookmark -> workspace -> upload -> collaboration | Fixed `useOptimisticBookmarks` & `useOfflineSync` unbookmarking (`DELETE /bookmarks/opportunity/:id`), removed fake random SHA-256 fallback in `workspace/upload/page.tsx` with `role="alert"` error banner, enabled email resolution & owner self-removal guard in `ProjectsService`, wired `inviteWorkspaceMember`/`removeWorkspaceMember`/`linkWorkspaceDoi` + revoke button in `CollaborativeProjectsDesk`, added Suite 12 & server unit test | Server build & Vitest (`40/40` files, `193/193`), Jest (`12/12`, `96/96`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | Recorded on Day 07 commit | `PASS` |
 | 08 | AI reliability | Verify RAG retrieval scope, citations, timeouts, and empty states | — | — | — | `PLANNED` |
 | 09 | Error handling | Standardize loading, error boundaries, retries, and logging | — | — | — | `PLANNED` |
 | 10 | Performance | Baseline chunks/latency/queries and fix measured bottlenecks | — | — | — | `PLANNED` |
@@ -117,6 +117,17 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Tests Executed & Results**: Server `tsc` (`PASS`), Server Vitest (`40/40` files, `192/192` tests `PASS` in `99.84s`), Root Jest (`11/11` suites, `92/92` tests `PASS` in `3.784s`), Client ESLint (`0` errors, `0` warnings), Client `npx next build --webpack` (`57` routes `PASS`).
 - **Remaining Limitations**: Live PostgreSQL constraint integration testing requires an active database instance; service unit specs validate transaction boundaries and locking with mocked `DataSource` query builders. Next recommended step: **Day 07 — Core Research Workflow Verification**.
 
+### Day 07 — Core Research Workflow Verification (`2026-12-05`)
+- **Tasks Selected**: Trace and harden end-to-end research workflows across discovery bookmarking, artifact ingestion/upload, and workspace collaboration (invite, CRediT role validation, revoke, and DOI linking).
+- **Problems Discovered & Root Causes**:
+  1. `client/lib/hooks/useOptimisticQueries.ts` + `useOfflineSync.ts` + `OpportunityCard.tsx`: `useOptimisticBookmarks()` always called `toggleBookmark()` (`POST /bookmarks`) even when unbookmarking, causing `400 BadRequestException` and rollback instead of calling `DELETE /bookmarks/opportunity/:opportunityId`; `OpportunityCard` also OR'd `initialBookmarked` permanently.
+  2. `client/app/(protected)/workspace/upload/page.tsx`: When `uploadArtifactsBatch()` rejected/failed (e.g., unsupported file type, >50 MB size, or network failure), the `catch` block forged random 64-char hex `sha256Hash` values and displayed `"verified"` ingestion success.
+  3. `server/src/modules/projects/dto/invite-member.dto.ts` + `projects.service.ts` + `CollaborativeProjectsDesk.tsx`: Backend only accepted `userId` UUID (failing institutional email invites), allowed `removeMember()` to delete the project owner row, and `CollaborativeProjectsDesk` kept invitations, collaborator revocation, and DOI linking purely in client `localStorage` without calling backend `/projects/:id/members` or `/projects/:id/link-doi` (and sent `'Co-PI & Clinical Lead'` which failed `CRediTRole` enum validation).
+- **Files Modified**: `server/src/modules/projects/dto/invite-member.dto.ts`, `server/src/modules/projects/projects.service.ts`, `server/src/modules/projects/projects.service.spec.ts`, `client/lib/api.ts`, `client/lib/hooks/useOptimisticQueries.ts`, `client/lib/offline/useOfflineSync.ts`, `client/components/OpportunityCard.tsx`, `client/app/(protected)/workspace/upload/page.tsx`, `client/components/workspace/CollaborativeProjectsDesk.tsx`, `client/public/sw.js`, `tests/unit/12-core-workflows.spec.ts` (created).
+- **Changes Implemented**: Added `removeBookmarkByOpportunity`, `inviteWorkspaceMember`, `removeWorkspaceMember`, and `linkWorkspaceDoi` to `api.ts`; fixed optimistic add/remove dispatch and offline remove replay; removed forged random SHA-256 upload fallback in favor of explicit `<div role="alert">` error reporting; enabled institutional `email` lookup + owner self-removal guard in `ProjectsService`; aligned `CRediTRole` (`Co-PI`) and added collaborator revoke action + backend persistence in `CollaborativeProjectsDesk`; bumped `sw.js` cache to `cambium-cache-v22-day07-workflows`; added Suite 12 & `projects.service.spec.ts` tests.
+- **Tests Executed & Results**: Server `tsc` (`PASS`), Server Vitest (`40/40` files, `193/193` tests `PASS` in `111.40s`), Root Jest (`12/12` suites, `96/96` tests `PASS` in `1.991s`), Client ESLint (`0` errors, `0` warnings), Client `npx next build --webpack` (`57` routes `PASS`), `verify-client-bundle-secrets.mjs` (`0` leaks).
+- **Remaining Limitations**: Local demo workspaces (`proj-*` IDs when unauthenticated) continue to operate locally without server UUIDs until signed in. Next recommended step: **Day 08 — AI Integration & Reliability Audit**.
+
 ---
 
 ## 5. Responsive Engineering Results
@@ -134,6 +145,7 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Day 04 FE/BE Integration**: Migrated remaining `opportunities`, `audit`, and `contributions` callers in `client/lib/api.ts` onto `apiFetch`; eliminated fabricated `"INTACT"` cryptographic ledger proofs on `403`/failure responses and surfaced honest `UNVERIFIED` / `VERIFICATION FAILED` state on `/audit`.
 - **Day 05 Auth & Session Synchronization**: Unified token-refresh cookie & Zustand store sync, Edge middleware protection (`/billing`, `/discover`), Google OAuth honest failure handling, internal redirect sanitization across auth entrypoints, and SAML `/api` cookie path parity.
 - **Day 06 DB & Transaction Integrity**: Hardened atomic idempotency `NX` locking, pessimistic financial row locking inside `FundingService` transactions, transactional outbox `submitForReview`, atomic `BillingService` subscription+invoice transactions with unique `userId` indexing, and Postgres `23505` / declined connection recovery.
+- **Day 07 Core Research Workflows**: Fixed optimistic bookmark add/remove (`DELETE /bookmarks/opportunity/:id`), eliminated forged SHA-256 upload fallbacks, enabled institutional email collaboration invites + owner self-removal guards, and wired workspace invite/revoke/DOI persistence in `CollaborativeProjectsDesk`.
 
 ---
 
@@ -153,6 +165,11 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
   - Server Vitest: **`40/40` files, `192/192` tests passed** (`99.84s`, `+6` tests in `db-integrity-day06.spec.ts`).
   - Root Jest: **`11/11` suites, `92/92` tests passed** (`3.784s`).
   - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`)**.
+- **Day 07 Verified Totals**:
+  - Server TypeScript (`tsc`): **`PASS`** (`0` errors).
+  - Server Vitest: **`40/40` files, `193/193` tests passed** (`111.40s`, `+1` email invite & owner guard test in `projects.service.spec.ts`).
+  - Root Jest: **`12/12` suites, `96/96` tests passed** (`1.991s`, `+4` tests in `12-core-workflows.spec.ts`).
+  - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`)**; Secret check: **`0` leaks**.
 
 ---
 
@@ -165,7 +182,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `2026-12-01` | `9f76600` | `fix(frontend): wire data-management interactions and resolve remaining ESLint warnings` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-02` | `b21df25` | `fix(api): route remaining endpoints through apiFetch and remove fake audit fallback` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-03` | `1c94999` | `fix(auth): synchronize refresh cookies, sanitize redirects, and harden OAuth/SAML session handling` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
-| `2026-12-05` | Recorded on Day 06 commit | `fix(db): enforce transactional locking, atomic idempotency locks, and unique constraint safety` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
+| `2026-12-05` | `61818c0` | `fix(db): enforce transactional locking, atomic idempotency locks, and unique constraint safety` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-05` | Recorded on Day 07 commit | `fix(workflows): fix bookmark delete toggle, honest upload failures, and workspace collaboration persistence` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
 
 *(Recorded commit SHAs will be appended on subsequent commits without rewriting history.)*
 
@@ -181,14 +199,15 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `BKLG-P0-AUD` | Resolved (`PASS`) | `client/lib/api.ts`, `audit/page.tsx` | Eliminated fake `"INTACT"` audit ledger & proof responses on `403`/errors on Day 04 | No |
 | `BKLG-P0-AUTH` | Resolved (`PASS`) | `http-client`, `useAuthStore`, `AuthGuard`, `sign-in`, `sign-up`, `saml.controller` | Fixed refresh cookie/store desync, removed Google OAuth fake session tokens, sanitized client redirects, aligned SAML `/api` cookie path | No |
 | `BKLG-P0-DB` | Resolved (`PASS`) | `redis.service`, `idempotency.interceptor`, `funding.service`, `proposals.service`, `billing.service`, `subscription.entity`, `bookmarks.service`, `connections.service` | Added atomic NX idempotency locks, transactional `pessimistic_write` locks, atomic billing/proposal transactions, unique `Subscription.userId`, and `23505` / declined connection recovery | No |
+| `BKLG-P1-WF` | Resolved (`PASS`) | `useOptimisticQueries`, `upload/page`, `CollaborativeProjectsDesk`, `projects.service` | Fixed bookmark DELETE dispatch, removed fake upload SHA-256 fallback, wired email invite/revoke/DOI persistence | No |
 
 ---
 
 ## 10. Final Before/After Assessment
-- *In progress — Day 02 cleared `320px–1920px` responsive overflows, Day 03 cleared `/data-management` dead links & ESLint warnings, Day 04 unified `api.ts` onto `apiFetch` & honest `/audit` error handling, Day 05 hardened auth session sync & OAuth/SAML security, and Day 06 hardened transactional locking, atomic idempotency locks & unique constraint safety (`192/192` Vitest, `92/92` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
+- *In progress — Day 02 cleared responsive overflows, Day 03 cleared `/data-management` dead links & ESLint warnings, Day 04 unified `apiFetch` & `/audit`, Day 05 hardened auth session sync & OAuth/SAML security, Day 06 hardened transactional locking & idempotency, and Day 07 fixed bookmark DELETE sync, honest upload rejections & workspace collaboration persistence (`193/193` Vitest, `96/96` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
 
 ---
 
 ## 11. Final Handover
-- **Status**: `IN PROGRESS` (Days 01–06 Complete).
-- **Next Recommended Action**: Proceed to **Day 07 — Core Research Workflow Verification** on `maintenance/14-day-engineering-sprint`.
+- **Status**: `IN PROGRESS` (Days 01–07 Complete).
+- **Next Recommended Action**: Proceed to **Day 08 — AI Integration & Reliability Audit** on `maintenance/14-day-engineering-sprint`.

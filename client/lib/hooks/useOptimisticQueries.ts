@@ -1,9 +1,11 @@
 "use client";
 
+import { useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getMyBookmarks,
   toggleBookmark,
+  removeBookmarkByOpportunity,
   BookmarkItem,
   getComplianceProtocols,
   reviewComplianceProtocol,
@@ -16,6 +18,7 @@ import { enqueueOutboxAction } from "@/lib/offline/offlineStorage";
 
 export function useOptimisticBookmarks() {
   const queryClient = useQueryClient();
+  const pendingRemovalRef = useRef<Map<string, boolean>>(new Map());
 
   const { data: bookmarks = [], isLoading } = useQuery<BookmarkItem[]>({
     queryKey: ["bookmarks"],
@@ -25,15 +28,20 @@ export function useOptimisticBookmarks() {
 
   const bookmarkMutation = useMutation({
     mutationFn: async (opportunityId: string) => {
+      const shouldRemove = pendingRemovalRef.current.get(opportunityId) === true;
       if (!navigator.onLine) {
         // Enqueue offline action in IndexedDB
         await enqueueOutboxAction({
           action: "TOGGLE_BOOKMARK",
-          payload: { opportunityId },
+          payload: { opportunityId, remove: shouldRemove },
         });
         return { offline: true };
       }
-      await toggleBookmark(opportunityId);
+      if (shouldRemove) {
+        await removeBookmarkByOpportunity(opportunityId);
+      } else {
+        await toggleBookmark(opportunityId);
+      }
       return { offline: false };
     },
     onMutate: async (opportunityId: string) => {
@@ -43,10 +51,11 @@ export function useOptimisticBookmarks() {
       // Snapshot the previous value
       const previousBookmarks = queryClient.getQueryData<BookmarkItem[]>(["bookmarks"]) || [];
 
-      // Check if already bookmarked
+      // Check if already bookmarked BEFORE modifying cache
       const isExisting = previousBookmarks.some(
         (b) => b.opportunityId === opportunityId || b.opportunity?.id === opportunityId
       );
+      pendingRemovalRef.current.set(opportunityId, isExisting);
 
       let updatedBookmarks: BookmarkItem[];
       if (isExisting) {
@@ -79,13 +88,15 @@ export function useOptimisticBookmarks() {
       return { previousBookmarks };
     },
     onError: (err, opportunityId, context) => {
+      pendingRemovalRef.current.delete(opportunityId);
       // Rollback to snapshot on error
       if (context?.previousBookmarks) {
         queryClient.setQueryData(["bookmarks"], context.previousBookmarks);
       }
       console.error("[useOptimisticBookmarks] Mutation error, rolled back:", err);
     },
-    onSettled: () => {
+    onSettled: (_data, _error, opportunityId) => {
+      pendingRemovalRef.current.delete(opportunityId);
       // Invalidate to re-sync with server truth if online
       if (navigator.onLine) {
         queryClient.invalidateQueries({ queryKey: ["bookmarks"] });

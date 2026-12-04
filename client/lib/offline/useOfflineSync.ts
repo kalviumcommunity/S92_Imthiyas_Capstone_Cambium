@@ -7,7 +7,7 @@ import {
   OutboxAction,
   getCachedOpportunities,
 } from "./offlineStorage";
-import { toggleBookmark } from "@/lib/api";
+import { toggleBookmark, removeBookmarkByOpportunity } from "@/lib/api";
 import { useOnlineStatus } from "@/lib/hooks/use-online-status";
 
 export function useOfflineSync() {
@@ -47,7 +47,11 @@ export function useOfflineSync() {
       for (const item of queue) {
         try {
           if (item.action === "TOGGLE_BOOKMARK" && item.payload?.opportunityId) {
-            await toggleBookmark(item.payload.opportunityId);
+            if (item.payload.remove) {
+              await removeBookmarkByOpportunity(item.payload.opportunityId);
+            } else {
+              await toggleBookmark(item.payload.opportunityId);
+            }
           }
           // Remove processed action
           await removeOutboxAction(item.id);

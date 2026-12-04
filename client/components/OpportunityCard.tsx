@@ -29,9 +29,12 @@ export default function OpportunityCard({
   onDelete,
 }: OpportunityCardProps) {
   const { isAuthenticated, user } = useAuthStore();
-  const { isOpportunityBookmarked, toggleBookmark: optimisticToggle } = useOptimisticBookmarks();
+  const { isOpportunityBookmarked, toggleBookmark: optimisticToggle, isLoading: isBookmarksLoading } = useOptimisticBookmarks();
   const currentTime = useCurrentTime();
-  const isBookmarked = isOpportunityBookmarked(opportunity.id) || initialBookmarked;
+  const isBookmarked =
+    isAuthenticated && !isBookmarksLoading
+      ? isOpportunityBookmarked(opportunity.id)
+      : isOpportunityBookmarked(opportunity.id) || initialBookmarked;
 
   const handleBookmarkToggle = () => {
     if (!isAuthenticated) {

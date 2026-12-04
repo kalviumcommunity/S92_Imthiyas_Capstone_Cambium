@@ -305,4 +305,25 @@ describe('ProjectsService', () => {
       ForbiddenException,
     );
   });
+
+  it('should resolve collaborator invitations by institutional email and block owner self-removal', async () => {
+    mockUserRepo.findOne.mockResolvedValueOnce({
+      id: 'u-email-2',
+      email: 'collab@university.edu',
+      fullName: 'Dr. Email Collab',
+    });
+
+    const res = await service.inviteMember('proj-1', 'u-1', {
+      email: 'Collab@University.edu',
+      creditRole: CRediTRole.CO_PI,
+    });
+    expect(res.success).toBe(true);
+    expect(mockUserRepo.findOne).toHaveBeenCalledWith({
+      where: { email: 'collab@university.edu' },
+    });
+
+    await expect(service.removeMember('proj-1', 'u-1', 'u-1')).rejects.toThrow(
+      'Workspace owner cannot remove themselves from membership.',
+    );
+  });
 });

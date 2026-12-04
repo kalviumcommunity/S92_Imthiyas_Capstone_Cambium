@@ -81,6 +81,7 @@ export default function UploadPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [ingestedArtifacts, setIngestedArtifacts] = useState<UploadedArtifact[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -127,24 +128,29 @@ export default function UploadPage() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDragging(false);
+    setUploadError(null);
     if (e.dataTransfer.files) {
       setFiles((prev) => [...prev, ...Array.from(e.dataTransfer.files)]);
     }
   };
 
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadError(null);
     if (e.target.files) {
       setFiles((prev) => [...prev, ...Array.from(e.target.files!)]);
     }
   };
 
   const removeFile = (index: number) => {
+    setUploadError(null);
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleUpload = async () => {
     if (files.length === 0) return;
     setUploading(true);
+    setUploadError(null);
+    setIngestedArtifacts(null);
     setUploadProgress(20);
 
     const interval = setInterval(() => {
@@ -163,23 +169,14 @@ export default function UploadPage() {
         ...historyArtifacts.filter((item) => !results.some((result) => result.id === item.id)),
       ];
       persistHistory(updated);
-    } catch {
+    } catch (err: any) {
       clearInterval(interval);
-      setUploadProgress(100);
-      // Fallback local artifacts
-      const fallback: UploadedArtifact[] = files.map((f, i) => ({
-        id: `art-local-${Date.now()}-${i}`,
-        originalName: f.name,
-        mimeType: f.type || "application/pdf",
-        sizeBytes: f.size,
-        sizeFormatted: formatFileSize(f.size),
-        sha256Hash: Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join(""),
-        uploadedAt: new Date().toISOString(),
-        status: "verified",
-      }));
-      setIngestedArtifacts(fallback);
-
-      persistHistory([...fallback, ...historyArtifacts]);
+      setUploadProgress(0);
+      setIngestedArtifacts(null);
+      setUploadError(
+        err?.message ||
+          "Upload rejected or failed. Verify authentication, file format (PDF, DOCX, CSV, XLSX, BibTeX, LaTeX), and 50 MB size limit."
+      );
     } finally {
       setUploading(false);
     }
@@ -399,6 +396,20 @@ export default function UploadPage() {
               >
                 {uploading ? "Ingesting..." : "Ingest into Workspace"}
               </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Explicit Upload Failure / Rejection Alert */}
+        {uploadError && (
+          <div
+            role="alert"
+            className="p-5 rounded-2xl bg-[#FBF2F0] dark:bg-[#2B1B1A] border border-[#B33D35]/40 text-[#8C3225] dark:text-[#FCA5A5] flex items-start gap-3 shadow-2xs"
+          >
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-[#B33D35] dark:text-[#F87171]" />
+            <div className="text-xs sm:text-sm font-sans space-y-1">
+              <p className="font-semibold m-0">Artifact Ingestion Failed</p>
+              <p className="m-0 opacity-90">{uploadError}</p>
             </div>
           </div>
         )}

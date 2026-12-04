@@ -35,10 +35,14 @@ import {
   resolveProjectComment,
   getMyWorkspaceProjects,
   createWorkspaceProject,
+  inviteWorkspaceMember,
+  removeWorkspaceMember,
+  linkWorkspaceDoi,
   WorkspaceCommentItem,
 } from "@/lib/api";
 
 export interface ProjectMemberDisplay {
+  userId?: string;
   name: string;
   institution: string;
   role: string;
@@ -259,7 +263,7 @@ export function CollaborativeProjectsDesk() {
 
   const [inviteName, setInviteName] = useState("");
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("Co-PI & Clinical Lead");
+  const [inviteRole, setInviteRole] = useState("Co-PI");
   const [generatedInviteLink, setGeneratedInviteLink] = useState("");
 
   const [doiInput, setDoiInput] = useState("");
@@ -306,6 +310,7 @@ export function CollaborativeProjectsDesk() {
         },
         members: Array.isArray(bp.members)
           ? bp.members.map((m: any) => ({
+              userId: m.userId || m.user?.id,
               name: m.user?.fullName || m.user?.username || "Collaborator",
               institution: m.user?.institution || "Cambium Partner",
               role: m.creditRole || "Co-Author",
@@ -544,15 +549,36 @@ Proposal repository verified under institutional provenance protocols.
     triggerToast("Collaborative Research Workspace persisted & initialized ✓");
   };
 
-  const handleInviteCollaborator = (e: React.FormEvent) => {
+  const handleInviteCollaborator = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteName.trim()) return;
+
+    const isPersistedProject = !activeProject.id.startsWith("proj-");
+    let invitedUserId: string | undefined;
+
+    if (isPersistedProject) {
+      if (!inviteEmail.trim()) {
+        triggerToast("Please provide the collaborator's registered institutional email address.");
+        return;
+      }
+      try {
+        const saved = await inviteWorkspaceMember(activeProject.id, {
+          email: inviteEmail.trim(),
+          creditRole: inviteRole,
+        });
+        invitedUserId = saved?.userId;
+      } catch (err: any) {
+        triggerToast(err?.message || "Unable to send collaborator invitation.");
+        return;
+      }
+    }
 
     const token = Math.random().toString(36).substring(2, 10);
     const link = `https://cambium.research/join?invite=${token}&project=${activeProject.id}`;
     setGeneratedInviteLink(link);
 
     const newMember: ProjectMemberDisplay = {
+      userId: invitedUserId,
       name: inviteName.trim(),
       institution: inviteEmail.trim() || "Partner University",
       role: inviteRole,
@@ -574,9 +600,9 @@ Proposal repository verified under institutional provenance protocols.
             activityChangelog: [
               {
                 time: "Just now",
-                actor: "Imthiyas",
+                actor: currentUserName,
                 action: "INVITED_MEMBER",
-                details: `Generated signed CRediT invitation for ${newMember.name} as ${newMember.role}.`,
+                details: `Generated CRediT invitation for ${newMember.name} as ${newMember.role}.`,
               },
               ...p.activityChangelog,
             ],
@@ -585,12 +611,55 @@ Proposal repository verified under institutional provenance protocols.
     );
 
     saveProjectsAndBroadcast(updated);
-    triggerToast(`Signed CRediT invitation generated for ${newMember.name} ✓`);
+    triggerToast(`CRediT invitation dispatched for ${newMember.name} ✓`);
   };
 
-  const handleLinkDoi = (e: React.FormEvent) => {
+  const handleRevokeCollaborator = async (member: ProjectMemberDisplay, memberIndex: number) => {
+    const isPersistedProject = !activeProject.id.startsWith("proj-");
+    if (isPersistedProject && member.userId) {
+      try {
+        await removeWorkspaceMember(activeProject.id, member.userId);
+      } catch (err: any) {
+        triggerToast(err?.message || "Unable to revoke collaborator access.");
+        return;
+      }
+    }
+
+    const updated = projects.map((p) =>
+      p.id === activeProject.id
+        ? {
+            ...p,
+            members: p.members.filter((_, idx) => idx !== memberIndex),
+            activityChangelog: [
+              {
+                time: "Just now",
+                actor: currentUserName,
+                action: "REVOKED_MEMBER",
+                details: `Revoked workspace access for ${member.name} (${member.role}).`,
+              },
+              ...p.activityChangelog,
+            ],
+          }
+        : p
+    );
+
+    saveProjectsAndBroadcast(updated);
+    triggerToast(`Access revoked for ${member.name}`);
+  };
+
+  const handleLinkDoi = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!doiInput.trim()) return;
+
+    const isPersistedProject = !activeProject.id.startsWith("proj-");
+    if (isPersistedProject) {
+      try {
+        await linkWorkspaceDoi(activeProject.id, doiInput.trim());
+      } catch (err: any) {
+        triggerToast(err?.message || "Unable to link DOI to persisted project.");
+        return;
+      }
+    }
 
     const newDoiItem = {
       doi: doiInput.trim(),
@@ -606,7 +675,7 @@ Proposal repository verified under institutional provenance protocols.
             activityChangelog: [
               {
                 time: "Just now",
-                actor: "Imthiyas",
+                actor: currentUserName,
                 action: "LINKED_DOI",
                 details: `Linked DOI reference ${newDoiItem.doi} to Proposal Vault.`,
               },
@@ -823,19 +892,32 @@ Proposal repository verified under institutional provenance protocols.
                       {member.initials}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-[#202920] truncate">
                           {member.name}
                         </span>
-                        <span
-                          className={`text-[9.5px] font-mono px-1.5 py-0.5 rounded font-semibold ${
-                            member.status === "ACCEPTED"
-                              ? "bg-[#DCE6D7] text-[#3E6248]"
-                              : "bg-[#FEF3C7] text-[#B45309]"
-                          }`}
-                        >
-                          {member.status}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`text-[9.5px] font-mono px-1.5 py-0.5 rounded font-semibold ${
+                              member.status === "ACCEPTED"
+                                ? "bg-[#DCE6D7] text-[#3E6248]"
+                                : "bg-[#FEF3C7] text-[#B45309]"
+                            }`}
+                          >
+                            {member.status}
+                          </span>
+                          {member.role !== "Lead PI" && member.userId !== currentUserId && (
+                            <button
+                              type="button"
+                              onClick={() => handleRevokeCollaborator(member, i)}
+                              aria-label={`Revoke ${member.name}`}
+                              title={`Revoke ${member.name}`}
+                              className="p-0.5 rounded text-[#85877B] hover:text-[#B33D35] hover:bg-[#FBF2F0] transition-colors bg-transparent border-0 cursor-pointer"
+                            >
+                              <X size={12} />
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <p className="text-[11px] text-[#62685E] truncate mt-0.5">
                         {member.institution}
@@ -1216,7 +1298,7 @@ Proposal repository verified under institutional provenance protocols.
                   className="w-full px-3 py-2 rounded-lg border border-[#E4DCCB] text-xs text-[#202920] bg-white"
                 >
                   <option value="Lead PI">Lead PI (Project Administration & Funding)</option>
-                  <option value="Co-PI & Clinical Lead">Co-PI & Clinical Validation Lead</option>
+                  <option value="Co-PI">Co-PI &amp; Clinical Validation Lead</option>
                   <option value="Co-Author">Co-Author (Methodology & Investigation)</option>
                   <option value="Data Analyst / Statistician">
                     Data Analyst / Formal Verification Statistician

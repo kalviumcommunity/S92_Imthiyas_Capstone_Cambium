@@ -310,13 +310,20 @@ export class ProjectsService {
       throw new ForbiddenException('Only active project members can invite new collaborators.');
     }
 
-    const invitee = await this.userRepo.findOne({ where: { id: dto.userId } });
+    if (!dto.userId && !dto.email) {
+      throw new BadRequestException('Either userId or email is required to invite a collaborator.');
+    }
+
+    const invitee = dto.userId
+      ? await this.userRepo.findOne({ where: { id: dto.userId } })
+      : await this.userRepo.findOne({ where: { email: dto.email!.trim().toLowerCase() } });
     if (!invitee) {
       throw new NotFoundException('Invited researcher not found.');
     }
 
+    const inviteeId = invitee.id;
     const existingMember = await this.memberRepo.findOne({
-      where: { projectId, userId: dto.userId },
+      where: { projectId, userId: inviteeId },
     });
 
     if (existingMember && existingMember.status !== 'DECLINED') {
@@ -334,7 +341,7 @@ export class ProjectsService {
       } else {
         const created = ctx.memberRepo.create({
           projectId,
-          userId: dto.userId,
+          userId: inviteeId,
           creditRole: assignedRole,
           status: 'INVITED',
         });
@@ -353,7 +360,7 @@ export class ProjectsService {
       if (ctx.notifRepo) {
         await ctx.notifRepo.save(
           ctx.notifRepo.create({
-            userId: dto.userId,
+            userId: inviteeId,
             message: `You were invited to collaborate on "${project.title}" as ${savedMember.creditRole}.`,
             type: 'WORKSPACE_INVITE',
             title: 'Collaboration Invitation',
@@ -366,7 +373,7 @@ export class ProjectsService {
       await ctx.emitOutbox('project_members', savedMember.id, 'MEMBER_INVITED', {
         projectId,
         room: `workspace:${projectId}`,
-        userId: dto.userId,
+        userId: inviteeId,
         creditRole: savedMember.creditRole,
         requesterId,
         timestamp: new Date().toISOString(),
@@ -378,12 +385,12 @@ export class ProjectsService {
     // Fallback when running unit tests without DataSource transaction
     if (!this.dataSource && this.notificationsService) {
       await this.notificationsService.create({
-        user: dto.userId,
+        user: inviteeId,
         message: `You were invited to collaborate on "${project.title}" as ${newMember.creditRole}.`,
       });
     }
 
-    this.eventsService?.dispatchNotification(dto.userId, {
+    this.eventsService?.dispatchNotification(inviteeId, {
       title: 'Collaboration Invitation',
       message: `You were invited to "${project.title}" as ${newMember.creditRole}.`,
       projectId,
@@ -391,7 +398,7 @@ export class ProjectsService {
 
     this.chatGateway?.broadcastMemberInvited?.(projectId, {
       id: newMember.id,
-      userId: dto.userId,
+      userId: inviteeId,
       userName: invitee.fullName,
       creditRole: newMember.creditRole,
       status: 'INVITED',
@@ -895,6 +902,10 @@ export class ProjectsService {
 
     if (!project) {
       throw new NotFoundException(`Project ${projectId} not found.`);
+    }
+
+    if (memberUserId === project.ownerId) {
+      throw new BadRequestException('Workspace owner cannot remove themselves from membership.');
     }
 
     const isOwner = project.ownerId === requesterId;

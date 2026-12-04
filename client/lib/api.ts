@@ -160,6 +160,16 @@ export async function removeBookmark(bookmarkId: string): Promise<void> {
   if (!res.ok) throw new Error("Failed to remove bookmark");
 }
 
+export async function removeBookmarkByOpportunity(opportunityId: string): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/bookmarks/opportunity/${opportunityId}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(json.message || "Failed to remove bookmark");
+  }
+}
+
 // 3. Auth API
 export async function loginUser(credentials: {
   usernameOrEmail: string;
@@ -760,6 +770,39 @@ export async function declineWorkspaceInvitation(projectId: string): Promise<any
   });
   const json = await res.json();
   if (!res.ok) throw new Error(json.message || "Failed to decline invitation");
+  return json.data || json;
+}
+
+export async function inviteWorkspaceMember(
+  projectId: string,
+  payload: { userId?: string; email?: string; creditRole?: string }
+): Promise<any> {
+  const res = await apiFetch(`${getApiV1Base()}/projects/${projectId}/members`, {
+    method: "POST",
+    idempotencyKey: generateRequestId(),
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.message || `Failed to invite collaborator (${res.status})`);
+  return json.data || json;
+}
+
+export async function removeWorkspaceMember(projectId: string, memberUserId: string): Promise<any> {
+  const res = await apiFetch(`${getApiV1Base()}/projects/${projectId}/members/${memberUserId}`, {
+    method: "DELETE",
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.message || `Failed to revoke collaborator (${res.status})`);
+  return json;
+}
+
+export async function linkWorkspaceDoi(projectId: string, doi: string): Promise<any> {
+  const res = await apiFetch(`${getApiV1Base()}/projects/${projectId}/link-doi`, {
+    method: "POST",
+    body: JSON.stringify({ doi }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.message || `Failed to link DOI (${res.status})`);
   return json.data || json;
 }
 
