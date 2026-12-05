@@ -520,7 +520,7 @@ function Hero() {
       {/* Subtle organic radial glow */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_75%_35%,rgba(62,98,72,0.06)_0%,transparent_65%)] dark:bg-[radial-gradient(circle_at_75%_35%,rgba(74,222,128,0.08)_0%,transparent_65%)]" />
 
-      <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center relative z-10">
+      <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center relative z-[45]">
         {/* Asymmetric 7/5 Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start my-auto">
           {/* Left Column: Semantic Typographic Statement (7 Cols) */}
