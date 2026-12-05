@@ -56,8 +56,9 @@ export class HybridSearchService {
     count: number;
     results: ScoredOpportunity[];
   }> {
-    const { query, limit = 20, type, funder } = options;
-    const cleanQuery = query.trim();
+    const limit = Math.max(1, Math.min(options.limit || 20, 50));
+    const { type, funder } = options;
+    const cleanQuery = (options.query || '').trim().slice(0, 500);
 
     if (!cleanQuery) {
       const fallbackList = await this.oppRepo.find({
@@ -152,7 +153,8 @@ export class HybridSearchService {
         .leftJoinAndSelect('opp.tags', 'tag')
         .leftJoinAndSelect('opp.createdBy', 'creator')
         .where('opp.embedding IS NOT NULL')
-        .addSelect(`opp.embedding <=> '${vectorLiteral}'::vector`, 'rawDistance')
+        .addSelect('opp.embedding <=> :vectorLiteral::vector', 'rawDistance')
+        .setParameter('vectorLiteral', vectorLiteral)
         .orderBy('rawDistance', 'ASC')
         .take(limit);
 
@@ -190,6 +192,7 @@ export class HybridSearchService {
 
       if (type) qb.andWhere('opp.type = :type', { type });
       if (funder) qb.andWhere('opp.organization ILIKE :funder', { funder: `%${funder}%` });
+      qb.take(Math.max(limit * 5, 100));
 
       const items = await qb.getMany();
       if (!items.length) return [];
@@ -221,14 +224,19 @@ export class HybridSearchService {
   }
 
   private computeCosineDistance(vecA: number[], vecB: number[]): number {
+    if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecA.length !== vecB.length) {
+      return 1.0;
+    }
     let dot = 0;
     let normA = 0;
     let normB = 0;
-    const len = Math.min(vecA.length, vecB.length);
-    for (let i = 0; i < len; i++) {
-      dot += vecA[i] * vecB[i];
-      normA += vecA[i] * vecA[i];
-      normB += vecB[i] * vecB[i];
+    for (let i = 0; i < vecA.length; i++) {
+      const a = vecA[i];
+      const b = vecB[i];
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return 1.0;
+      dot += a * b;
+      normA += a * a;
+      normB += b * b;
     }
     if (normA === 0 || normB === 0) return 1.0;
     const similarity = dot / (Math.sqrt(normA) * Math.sqrt(normB));

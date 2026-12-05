@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsOptional, IsIn, IsInt, Min, Max } from 'class-validator';
+import { IsString, IsNotEmpty, IsOptional, IsIn, IsInt, Min, Max, MaxLength } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class AutocompleteDto {
@@ -8,6 +8,7 @@ export class AutocompleteDto {
   })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(500)
   prefix: string;
 
   @ApiPropertyOptional({
@@ -16,6 +17,7 @@ export class AutocompleteDto {
   })
   @IsOptional()
   @IsString()
+  @MaxLength(4000)
   context?: string;
 
   @ApiPropertyOptional({

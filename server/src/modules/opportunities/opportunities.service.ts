@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   Optional,
+  Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
@@ -21,6 +22,8 @@ import { MultiTierCacheService } from '../performance/multi-tier-cache.service';
 
 @Injectable()
 export class OpportunitiesService {
+  private readonly logger = new Logger(OpportunitiesService.name);
+
   constructor(
     @InjectRepository(ResearchOpportunity)
     private readonly oppRepo: Repository<ResearchOpportunity>,
@@ -139,33 +142,53 @@ export class OpportunitiesService {
    * with fallback to relational tag intersection.
    */
   async getRecommendations(dto: RecommendationQueryDto) {
-    const limit = dto.limit || 10;
-    const qb = this.oppRepo
-      .createQueryBuilder('opp')
-      .leftJoinAndSelect('opp.tags', 'tag');
+    const limit = Math.max(1, Math.min(Number(dto.limit) || 10, 50));
+    const buildBaseQb = () => {
+      const base = this.oppRepo
+        .createQueryBuilder('opp')
+        .leftJoinAndSelect('opp.tags', 'tag');
+      if (dto.type) {
+        base.andWhere('opp.type = :type', { type: dto.type });
+      }
+      return base;
+    };
 
-    if (dto.type) {
-      qb.andWhere('opp.type = :type', { type: dto.type });
+    const hasValidVector =
+      dto.userEmbedding &&
+      Array.isArray(dto.userEmbedding) &&
+      dto.userEmbedding.length === 768 &&
+      dto.userEmbedding.every((v) => typeof v === 'number' && Number.isFinite(v));
+
+    let data: ResearchOpportunity[] = [];
+
+    if (hasValidVector) {
+      try {
+        const vectorLiteral = `[${dto.userEmbedding!.join(',')}]`;
+        const vectorQb = buildBaseQb()
+          .andWhere('opp.embedding IS NOT NULL')
+          .addSelect('opp.embedding <=> :vectorLiteral::vector', 'cosine_distance')
+          .setParameter('vectorLiteral', vectorLiteral)
+          .orderBy('cosine_distance', 'ASC')
+          .take(limit);
+        data = await vectorQb.getMany();
+      } catch (err: any) {
+        this.logger.warn(`pgvector recommendation query unavailable (${err.message}); falling back to tag/recent matching.`);
+      }
     }
 
-    // 1. Vector semantic search if user embedding is provided
-    if (dto.userEmbedding && Array.isArray(dto.userEmbedding) && dto.userEmbedding.length > 0) {
-      const vectorLiteral = `[${dto.userEmbedding.join(',')}]`;
-      qb.andWhere('opp.embedding IS NOT NULL')
-        .addSelect(`opp.embedding <=> :vectorLiteral`, 'cosine_distance')
-        .setParameter('vectorLiteral', vectorLiteral)
-        .orderBy('cosine_distance', 'ASC');
-    } else if (dto.interests && Array.isArray(dto.interests) && dto.interests.length > 0) {
-      // 2. Relational taxonomy matching across normalized tags
-      qb.andWhere('tag.name IN (:...interests)', { interests: dto.interests })
-        .orderBy('opp.createdAt', 'DESC');
-    } else {
-      qb.orderBy('opp.createdAt', 'DESC');
+    if (data.length === 0) {
+      const fallbackQb = buildBaseQb();
+      if (dto.interests && Array.isArray(dto.interests) && dto.interests.length > 0) {
+        fallbackQb
+          .andWhere('tag.name IN (:...interests)', { interests: dto.interests })
+          .orderBy('opp.createdAt', 'DESC');
+      } else {
+        fallbackQb.orderBy('opp.createdAt', 'DESC');
+      }
+      fallbackQb.take(limit);
+      data = await fallbackQb.getMany();
     }
 
-    qb.take(limit);
-
-    const data = await qb.getMany();
     return {
       success: true,
       count: data.length,

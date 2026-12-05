@@ -129,10 +129,10 @@ export class LlmAutocompleteService {
    */
   async autocomplete(dto: AutocompleteDto): Promise<AutocompleteResult> {
     const startTime = Date.now();
-    const prefix = dto.prefix.trim();
+    const prefix = dto.prefix.trim().slice(0, 500);
     const mode = dto.mode || 'search';
-    const limit = dto.limit || 5;
-    const context = dto.context?.trim() || '';
+    const limit = Math.max(1, Math.min(dto.limit || 5, 10));
+    const context = dto.context?.trim().slice(0, 2000) || '';
 
     if (!prefix) {
       return {
@@ -235,12 +235,27 @@ Rules:
 
       const data = await response.json();
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) return null;
+      if (!rawText || typeof rawText !== 'string') return null;
 
-      const parsed = JSON.parse(rawText);
+      // Strip accidental markdown JSON fences if returned by model
+      const cleanJson = rawText
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+      const parsed = JSON.parse(cleanJson);
+      if (!parsed || typeof parsed !== 'object') return null;
+
+      const suggestions = Array.isArray(parsed.suggestions)
+        ? parsed.suggestions
+            .filter((s: unknown): s is string => typeof s === 'string' && s.trim().length > 0)
+            .slice(0, limit)
+        : [];
+
       return {
-        completion: parsed.completion || '',
-        suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
+        completion: typeof parsed.completion === 'string' ? parsed.completion : '',
+        suggestions,
       };
     } finally {
       clearTimeout(timeout);

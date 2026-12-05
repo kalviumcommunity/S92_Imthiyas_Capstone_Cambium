@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { generateRequestId, resolveApiV1Base } from "../http-client";
 
 export interface AutocompleteResponse {
   prefix: string;
@@ -34,11 +35,13 @@ export function useAiAutocomplete(options: UseAiAutocompleteOptions = {}) {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [source, setSource] = useState<string>("gemini-1.5-flash");
   const [latencyMs, setLatencyMs] = useState<number>(0);
+  const [isDegraded, setIsDegraded] = useState<boolean>(false);
   const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [isOpen, setIsOpen] = useState<boolean>(false);
 
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const activeRequestIdRef = useRef<number>(0);
 
   const generateClientFallback = useCallback(
     (prefix: string, currentMode: "search" | "copilot" | "keywords", maxItems: number) => {
@@ -63,11 +66,21 @@ export function useAiAutocomplete(options: UseAiAutocompleteOptions = {}) {
         setSuggestions(defaults.slice(0, maxItems));
       }
       setSource("cambium-scholarly-rag");
+      setIsDegraded(true);
       setLatencyMs(4);
       setIsOpen(true);
     },
     []
   );
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   const updateValue = useCallback((nextValue: string) => {
     setValue(nextValue);
@@ -83,7 +96,8 @@ export function useAiAutocomplete(options: UseAiAutocompleteOptions = {}) {
 
   const fetchCompletions = useCallback(
     async (prefixText: string) => {
-      const clean = prefixText.trim();
+      const clean = prefixText.trim().slice(0, 500);
+      const boundedLimit = Math.max(1, Math.min(limit, 10));
       if (!clean) {
         setGhostText("");
         setSuggestions([]);
@@ -98,46 +112,58 @@ export function useAiAutocomplete(options: UseAiAutocompleteOptions = {}) {
 
       const controller = new AbortController();
       abortControllerRef.current = controller;
+      const reqSeq = ++activeRequestIdRef.current;
       setIsLoading(true);
 
       const startTime = performance.now();
-      const rawBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1").replace(/\/$/, "");
-      const apiV1Base = rawBase.endsWith("/api/v1") ? rawBase : `${rawBase}/api/v1`;
-      const apiUrl = `${apiV1Base}/ai/autocomplete`; // normalized endpoint
-
-
+      const apiUrl = `${resolveApiV1Base()}/ai/autocomplete`;
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        "X-Request-Id": generateRequestId(),
+      };
+      if (typeof window !== "undefined") {
+        const token = localStorage.getItem("cambium_token") || localStorage.getItem("cambium_access_token");
+        if (token) {
+          headers["Authorization"] = `Bearer ${token}`;
+        }
+      }
 
       try {
         const res = await fetch(apiUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
+          credentials: "include",
           signal: controller.signal,
           body: JSON.stringify({
             prefix: clean,
-            context,
+            context: context ? context.slice(0, 2000) : undefined,
             mode,
-            limit,
+            limit: boundedLimit,
           }),
         });
+
+        if (reqSeq !== activeRequestIdRef.current) return;
 
         if (res.ok) {
           const data: AutocompleteResponse = await res.json();
           setGhostText(data.completion || "");
-          setSuggestions(data.suggestions || []);
+          setSuggestions(Array.isArray(data.suggestions) ? data.suggestions.slice(0, boundedLimit) : []);
           setSource(data.source || "gemini-1.5-flash");
+          setIsDegraded(false);
           setLatencyMs(Math.round(performance.now() - startTime));
           setIsOpen(Boolean(data.suggestions && data.suggestions.length > 0));
         } else {
-          // Client-side instant scholarly fallback if backend API is offline
-          generateClientFallback(clean, mode, limit);
+          // Graceful client scholarly fallback if backend requires session or returns 5xx
+          generateClientFallback(clean, mode, boundedLimit);
         }
       } catch (err: any) {
-        if (err.name !== "AbortError") {
-          // Client-side fallback on network error
-          generateClientFallback(clean, mode, limit);
+        if (err?.name !== "AbortError" && reqSeq === activeRequestIdRef.current) {
+          generateClientFallback(clean, mode, boundedLimit);
         }
       } finally {
-        setIsLoading(false);
+        if (reqSeq === activeRequestIdRef.current) {
+          setIsLoading(false);
+        }
       }
     },
     [context, mode, limit, generateClientFallback]
@@ -218,6 +244,7 @@ export function useAiAutocomplete(options: UseAiAutocompleteOptions = {}) {
     isLoading,
     source,
     latencyMs,
+    isDegraded,
     isOpen,
     setIsOpen,
     selectedIndex,

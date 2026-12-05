@@ -114,13 +114,13 @@ export class RecommendationQueryDto {
 
   @ApiPropertyOptional({
     type: [Number],
-    description: '1536-dimensional query embedding vector for pgvector semantic search',
+    description: '768-dimensional query embedding vector for pgvector semantic search',
   })
   @IsOptional()
   @IsArray()
   userEmbedding?: number[];
 
-  @ApiPropertyOptional({ default: 10 })
+  @ApiPropertyOptional({ default: 10, minimum: 1, maximum: 50 })
   @IsOptional()
   limit?: number;
 }

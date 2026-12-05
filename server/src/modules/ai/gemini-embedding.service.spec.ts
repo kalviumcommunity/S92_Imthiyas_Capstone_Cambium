@@ -36,4 +36,33 @@ describe('GeminiEmbeddingService', () => {
     expect(results.length).toBe(3);
     expect(results[0].embedding.length).toBe(768);
   });
+
+  it('should degrade safely to deterministic fallback on malformed Gemini vector or API error', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    const prevFetch = global.fetch;
+    process.env.GEMINI_API_KEY = 'valid-looking-gemini-test-key-12345';
+
+    try {
+      global.fetch = (async () => ({
+        ok: true,
+        json: async () => ({ embedding: { values: [NaN, 1, 2] } }),
+      })) as any;
+
+      const malformedRes = await service.generateEmbedding('Graph spectral methods');
+      expect(malformedRes.dimension).toBe(768);
+      expect(malformedRes.isMockFallback).toBe(true);
+      expect(malformedRes.embedding.every(Number.isFinite)).toBe(true);
+
+      global.fetch = (async () => {
+        throw new Error('network timeout');
+      }) as any;
+
+      const timeoutRes = await service.generateEmbedding('Quantum error correction');
+      expect(timeoutRes.dimension).toBe(768);
+      expect(timeoutRes.isMockFallback).toBe(true);
+    } finally {
+      process.env.GEMINI_API_KEY = prevKey;
+      global.fetch = prevFetch;
+    }
+  });
 });

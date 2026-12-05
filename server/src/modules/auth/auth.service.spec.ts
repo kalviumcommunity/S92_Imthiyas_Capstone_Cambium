@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AuthService } from './auth.service';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { validate } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
+import { FilterOpportunityDto } from '../opportunities/dto/opportunity.dto';
 
 describe('AuthService', () => {
   let authService: AuthService;
@@ -197,10 +200,6 @@ describe('AuthService', () => {
   });
 
   it('should accept category query param in FilterOpportunityDto without whitelist rejection', async () => {
-    const { validate } = await import('class-validator');
-    const { plainToInstance } = await import('class-transformer');
-    const { FilterOpportunityDto } = await import('../opportunities/dto/opportunity.dto');
-
     const dto = plainToInstance(FilterOpportunityDto, { category: 'for-you', search: '' });
     const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
     expect(errors).toHaveLength(0);

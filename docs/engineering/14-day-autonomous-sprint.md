@@ -10,7 +10,7 @@
 - **Start Date**: `2026-11-30` (Day 01 executed)
 - **Target Branch**: `maintenance/14-day-engineering-sprint` (branched off `main` @ `384ed84`)
 - **Initial Application State**: Core builds and tests pass locally (`39/39` server Vitest files, `10/10` root Jest suites, `57` Next.js routes); responsive layout defects (`tablet-768` `+6px` overflow, inline non-collapsing grids in `client/app/page.tsx`, uncollapsed mobile sidebars in `intelligence` & `dashboard`) and 3 client ESLint warnings recorded for remediation.
-- **Overall Sprint Status**: `IN PROGRESS` (Days 01–07 Complete; Days 08–14 Planned)
+- **Overall Sprint Status**: `IN PROGRESS` (Days 01–08 Complete; Days 09–14 Planned)
 
 ---
 
@@ -36,8 +36,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | 04 | API integration | Route `api.ts` opportunities/audit/contributions through `apiFetch`, eliminate forged `"INTACT"` proofs | Migrated raw `fetch` calls to `apiFetch`, enforced `403`/HTTP error throwing in `verifyAuditLedger`/`exportSignedLedgerProof` + `/audit` UI `UNVERIFIED` / `role="alert"`, added regression test | Jest (`88/88`), Client lint (`0` err, `0` warn), build (`57` routes) | `b21df25` | `PASS` |
 | 05 | Authentication | Verify multi-account auth, session sync, and access boundaries | Synced refresh cookie & Zustand store (`http-client`, `useAuthStore`, `AuthGuard`), aligned SAML cookie `path: '/api'`, removed Google OAuth fake token fallback & sanitized redirects (`sign-in`, `sign-up`, `OrcidLoginModal`), added `/billing` & `/discover` to middleware, fixed `lab/page.tsx` export, added Suite 11 tests | Jest (`92/92`), Server build & Vitest (`186/186`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | `1c94999` | `PASS` |
 | 06 | Database integrity | Audit constraints, idempotency, transactions, and queries | Added atomic Redis `setIfNotExists` (`NX`) lock in `IdempotencyInterceptor`; added `pessimistic_write` row locks inside `FundingService` transactions; wrapped `ProposalsService.submitForReview` & `BillingService` + unique `Subscription.userId` & UUID invoice numbers in transactions; handled `23505` races & `DECLINED` reactivation (`BookmarksService`, `ConnectionsService`); added `db-integrity-day06.spec.ts` | Server build & Vitest (`40/40` files, `192/192`), Jest (`11/11`, `92/92`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | `61818c0` | `PASS` |
-| 07 | Core workflows | Verify discovery -> bookmark -> workspace -> upload -> collaboration | Fixed `useOptimisticBookmarks` & `useOfflineSync` unbookmarking (`DELETE /bookmarks/opportunity/:id`), removed fake random SHA-256 fallback in `workspace/upload/page.tsx` with `role="alert"` error banner, enabled email resolution & owner self-removal guard in `ProjectsService`, wired `inviteWorkspaceMember`/`removeWorkspaceMember`/`linkWorkspaceDoi` + revoke button in `CollaborativeProjectsDesk`, added Suite 12 & server unit test | Server build & Vitest (`40/40` files, `193/193`), Jest (`12/12`, `96/96`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | Recorded on Day 07 commit | `PASS` |
-| 08 | AI reliability | Verify RAG retrieval scope, citations, timeouts, and empty states | — | — | — | `PLANNED` |
+| 07 | Core workflows | Verify discovery -> bookmark -> workspace -> upload -> collaboration | Fixed `useOptimisticBookmarks` & `useOfflineSync` unbookmarking (`DELETE /bookmarks/opportunity/:id`), removed fake random SHA-256 fallback in `workspace/upload/page.tsx` with `role="alert"` error banner, enabled email resolution & owner self-removal guard in `ProjectsService`, wired `inviteWorkspaceMember`/`removeWorkspaceMember`/`linkWorkspaceDoi` + revoke button in `CollaborativeProjectsDesk`, added Suite 12 & server unit test | Server build & Vitest (`40/40` files, `193/193`), Jest (`12/12`, `96/96`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | `807ea35` | `PASS` |
+| 08 | AI reliability | Verify RAG retrieval scope, citations, timeouts, and empty states | Fixed `useAiAutocomplete` auth headers/URL resolution/`isDegraded`/unmount abort handling; added Gemini `5s` timeout + finite/768-dim vector validation & `AutocompleteDto` bounds; parameterized `HybridSearchService` pgvector query & guarded `getRecommendations` embedding dims; improved client RAG `2+` char alphanumeric indexing (`R01`, `AI`), `topK` bounds, dark-theme citations, and empty-evidence callout | Server build & Vitest (`40/40` files, `200/200`), Jest (`12/12`, `99/99`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | Recorded on Day 08 commit | `PASS` |
 | 09 | Error handling | Standardize loading, error boundaries, retries, and logging | — | — | — | `PLANNED` |
 | 10 | Performance | Baseline chunks/latency/queries and fix measured bottlenecks | — | — | — | `PLANNED` |
 | 11 | Accessibility and browsers | Audit headings, keyboard nav, contrast, focus, reduced motion | — | — | — | `PLANNED` |
@@ -128,6 +128,18 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Tests Executed & Results**: Server `tsc` (`PASS`), Server Vitest (`40/40` files, `193/193` tests `PASS` in `111.40s`), Root Jest (`12/12` suites, `96/96` tests `PASS` in `1.991s`), Client ESLint (`0` errors, `0` warnings), Client `npx next build --webpack` (`57` routes `PASS`), `verify-client-bundle-secrets.mjs` (`0` leaks).
 - **Remaining Limitations**: Local demo workspaces (`proj-*` IDs when unauthenticated) continue to operate locally without server UUIDs until signed in. Next recommended step: **Day 08 — AI Integration & Reliability Audit**.
 
+### Day 08 — AI Integration, Embedding Bounds & RAG Reliability (`2026-12-05`)
+- **Tasks Selected**: Audit AI embeddings, LLM autocomplete endpoints/hooks, pgvector semantic queries, client-side RAG tokenization/citation bounds, provider error degradation, and empty-evidence UX.
+- **Problems Discovered & Root Causes**:
+  1. `client/lib/ai/useAiAutocomplete.ts`: Used raw `fetch()` defaulting to `http://localhost:5000/api/v1` even on production Vercel (and duplicating `/api/v1` when `NEXT_PUBLIC_API_URL` ended in `/api`), omitted `Authorization: Bearer` & `credentials: "include"` against JWT-protected `POST /api/v1/ai/autocomplete`, and lacked unmount `AbortController` cleanup / stale request ordering guards.
+  2. `server/src/modules/ai/gemini-embedding.service.ts` + `llm-autocomplete.service.ts` + `autocomplete.dto.ts`: External Gemini `embedContent` fetch lacked an `AbortSignal.timeout(5000)` deadline and finite-number check on returned vectors; `AutocompleteDto` lacked `@MaxLength` limits on `prefix`/`context`; `queryGeminiLlm` did not strip markdown code fences (` ```json `) before `JSON.parse`.
+  3. `server/src/modules/opportunities/hybrid-search.service.ts` + `opportunities.service.ts` + `opportunity.dto.ts`: `fetchSemanticCandidates()` interpolated `vectorLiteral` directly inside SQL `addSelect`, `computeCosineDistance()` did not guard mismatched vector lengths or non-finite values, and `getRecommendations()` forwarded unvalidated `userEmbedding` dimensions directly into `<=>` vector SQL.
+  4. `client/lib/ai/rag-engine.ts` + `GlobalRagAssistant.tsx`: Tokenizer `/\b[a-z]{3,}\b/g` stripped 2-character academic acronyms (`AI`, `ML`) and alphanumeric grant codes (`R01`, `CO2`), `topK` lacked upper/lower bounds, citation snippets appended ellipsis unconditionally, and `GlobalRagAssistant` lacked explicit dark-mode citation styling and an unmatched-evidence indicator.
+- **Files Modified**: `server/src/modules/ai/dto/autocomplete.dto.ts`, `server/src/modules/ai/gemini-embedding.service.ts`, `server/src/modules/ai/llm-autocomplete.service.ts`, `server/src/modules/opportunities/hybrid-search.service.ts`, `server/src/modules/opportunities/opportunities.service.ts`, `server/src/modules/opportunities/dto/opportunity.dto.ts`, `server/src/modules/ai/gemini-embedding.service.spec.ts`, `server/src/modules/ai/llm-autocomplete.service.spec.ts`, `server/src/modules/opportunities/opportunities.service.spec.ts`, `server/src/modules/auth/auth.service.spec.ts`, `client/lib/ai/useAiAutocomplete.ts`, `client/lib/ai/rag-engine.ts`, `client/components/ai/GlobalRagAssistant.tsx`, `client/public/sw.js`, `tests/unit/08-client-rag-engine.spec.ts`.
+- **Changes Implemented**: Wired `resolveApiV1Base()`, `generateRequestId()`, Bearer/cookie auth headers, `isDegraded` flag, request sequence guard, and unmount aborts into `useAiAutocomplete`; added `5s` timeout, `8000`-char slice, `concurrency` cap, and finite 768-dim validation in `GeminiEmbeddingService`; bounded `AutocompleteDto` (`500`/`4000` chars) and fenced JSON parsing in `LlmAutocompleteService`; parameterized pgvector `<=>` SQL + finite/768-dim validation + safe relational fallback in `HybridSearchService`/`OpportunitiesService`; upgraded RAG tokenizer to `/\b[a-z0-9]{2,}\b/g`, clamped `topK` `[1..10]`, added `hasGroundedEvidence`, improved `GlobalRagAssistant` dark-mode citations & unmatched-evidence callout, and bumped `sw.js` cache to `cambium-cache-v25-day08-ai-rag`.
+- **Tests Executed & Results**: Server `tsc` (`PASS`), Server Vitest (`40/40` files, `200/200` tests `PASS` in `110.79s`), Root Jest (`12/12` suites, `99/99` tests `PASS` in `8.394s`), Client ESLint (`0` errors, `0` warnings), Client `npx next build --webpack` (`57` routes `PASS`), `verify-client-bundle-secrets.mjs` (`0` leaks).
+- **Remaining Limitations**: Client-side RAG remains intentionally corpus-grounded offline without exposing external LLM API keys in browser bundles; live Gemini calls on the server depend on `GEMINI_API_KEY` configuration in Render. Next recommended step: **Day 09 — Error Handling & Resilience Engineering**.
+
 ---
 
 ## 5. Responsive Engineering Results
@@ -146,6 +158,7 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Day 05 Auth & Session Synchronization**: Unified token-refresh cookie & Zustand store sync, Edge middleware protection (`/billing`, `/discover`), Google OAuth honest failure handling, internal redirect sanitization across auth entrypoints, and SAML `/api` cookie path parity.
 - **Day 06 DB & Transaction Integrity**: Hardened atomic idempotency `NX` locking, pessimistic financial row locking inside `FundingService` transactions, transactional outbox `submitForReview`, atomic `BillingService` subscription+invoice transactions with unique `userId` indexing, and Postgres `23505` / declined connection recovery.
 - **Day 07 Core Research Workflows**: Fixed optimistic bookmark add/remove (`DELETE /bookmarks/opportunity/:id`), eliminated forged SHA-256 upload fallbacks, enabled institutional email collaboration invites + owner self-removal guards, and wired workspace invite/revoke/DOI persistence in `CollaborativeProjectsDesk`.
+- **Day 08 AI & RAG Reliability**: Hardened `useAiAutocomplete` auth & URL resolution, Gemini embedding/LLM timeouts & JSON parsing, parameterized `HybridSearchService` / `OpportunitiesService` 768-dim vector validation, and `rag-engine` alphanumeric tokenization (`R01`, `AI`) & empty-evidence UX.
 
 ---
 
@@ -170,6 +183,11 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
   - Server Vitest: **`40/40` files, `193/193` tests passed** (`111.40s`, `+1` email invite & owner guard test in `projects.service.spec.ts`).
   - Root Jest: **`12/12` suites, `96/96` tests passed** (`1.991s`, `+4` tests in `12-core-workflows.spec.ts`).
   - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`)**; Secret check: **`0` leaks**.
+- **Day 08 Verified Totals**:
+  - Server TypeScript (`tsc`): **`PASS`** (`0` errors).
+  - Server Vitest: **`40/40` files, `200/200` tests passed** (`110.79s`, `+3` AI/vector tests across `gemini-embedding.service.spec.ts`, `llm-autocomplete.service.spec.ts`, `opportunities.service.spec.ts`).
+  - Root Jest: **`12/12` suites, `99/99` tests passed** (`8.394s`, `+1` alphanumeric/bounds RAG test in `08-client-rag-engine.spec.ts`).
+  - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`)**; Secret check: **`0` leaks**.
 
 ---
 
@@ -183,7 +201,10 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `2026-12-02` | `b21df25` | `fix(api): route remaining endpoints through apiFetch and remove fake audit fallback` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-03` | `1c94999` | `fix(auth): synchronize refresh cookies, sanitize redirects, and harden OAuth/SAML session handling` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-05` | `61818c0` | `fix(db): enforce transactional locking, atomic idempotency locks, and unique constraint safety` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
-| `2026-12-05` | Recorded on Day 07 commit | `fix(workflows): fix bookmark delete toggle, honest upload failures, and workspace collaboration persistence` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
+| `2026-12-05` | `807ea35` | `fix(workflows): fix bookmark delete toggle, honest upload failures, and workspace collaboration persistence` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-05` | `35b1778` | `fix(auth): heal production users schema on boot, resolve Google/email 500s, and eliminate signal abort errors` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-05` | `ddaf62e` | `fix(auth,db,csp): resolve OAuth COOP/CSP blocks, non-destructive lockout, ORCID/SAML JWTs, SSE cookies & schema drift` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-05` | Recorded on Day 08 commit | `fix(ai,rag): harden autocomplete auth, Gemini timeouts, pgvector bounds & RAG grounding` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
 
 *(Recorded commit SHAs will be appended on subsequent commits without rewriting history.)*
 
@@ -200,14 +221,15 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `BKLG-P0-AUTH` | Resolved (`PASS`) | `http-client`, `useAuthStore`, `AuthGuard`, `sign-in`, `sign-up`, `saml.controller` | Fixed refresh cookie/store desync, removed Google OAuth fake session tokens, sanitized client redirects, aligned SAML `/api` cookie path | No |
 | `BKLG-P0-DB` | Resolved (`PASS`) | `redis.service`, `idempotency.interceptor`, `funding.service`, `proposals.service`, `billing.service`, `subscription.entity`, `bookmarks.service`, `connections.service` | Added atomic NX idempotency locks, transactional `pessimistic_write` locks, atomic billing/proposal transactions, unique `Subscription.userId`, and `23505` / declined connection recovery | No |
 | `BKLG-P1-WF` | Resolved (`PASS`) | `useOptimisticQueries`, `upload/page`, `CollaborativeProjectsDesk`, `projects.service` | Fixed bookmark DELETE dispatch, removed fake upload SHA-256 fallback, wired email invite/revoke/DOI persistence | No |
+| `BKLG-P1-AI` | Resolved (`PASS`) | `useAiAutocomplete`, `GeminiEmbeddingService`, `LlmAutocompleteService`, `HybridSearchService`, `OpportunitiesService`, `rag-engine`, `GlobalRagAssistant` | Fixed raw autocomplete auth/URL bug, added Gemini timeouts & vector dimension guards, parameterized pgvector SQL, improved RAG tokenization & empty-evidence UX | No |
 
 ---
 
 ## 10. Final Before/After Assessment
-- *In progress — Day 02 cleared responsive overflows, Day 03 cleared `/data-management` dead links & ESLint warnings, Day 04 unified `apiFetch` & `/audit`, Day 05 hardened auth session sync & OAuth/SAML security, Day 06 hardened transactional locking & idempotency, and Day 07 fixed bookmark DELETE sync, honest upload rejections & workspace collaboration persistence (`193/193` Vitest, `96/96` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
+- *In progress — Day 02 cleared responsive overflows, Day 03 cleared `/data-management` dead links & ESLint warnings, Day 04 unified `apiFetch` & `/audit`, Day 05 hardened auth session sync & OAuth/SAML security, Day 06 hardened transactional locking & idempotency, Day 07 fixed bookmark DELETE sync, honest upload rejections & workspace collaboration persistence, and Day 08 hardened AI/RAG authentication, timeouts, vector bounds & citation grounding (`200/200` Vitest, `99/99` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
 
 ---
 
 ## 11. Final Handover
-- **Status**: `IN PROGRESS` (Days 01–07 Complete).
-- **Next Recommended Action**: Proceed to **Day 08 — AI Integration & Reliability Audit** on `maintenance/14-day-engineering-sprint`.
+- **Status**: `IN PROGRESS` (Days 01–08 Complete).
+- **Next Recommended Action**: Proceed to **Day 09 — Error Handling & Resilience Engineering** on `maintenance/14-day-engineering-sprint`.

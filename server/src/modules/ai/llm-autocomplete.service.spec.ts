@@ -59,4 +59,42 @@ describe('LlmAutocompleteService', () => {
     expect(res.suggestions[0]).toContain('synthetic-nano-bio-computation');
     expect(res.completion.length).toBeGreaterThan(0);
   });
+
+  it('should strip markdown JSON fences from Gemini responses and bound limit', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    const prevFetch = global.fetch;
+    process.env.GEMINI_API_KEY = 'valid-looking-gemini-test-key-12345';
+
+    try {
+      global.fetch = (async () => ({
+        ok: true,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: '```json\n{"completion":" in lattice cryptography","suggestions":["post-quantum key exchange in lattice cryptography","post-quantum signature schemes","extra-3"]}\n```',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      })) as any;
+
+      const res = await service.autocomplete({
+        prefix: 'post-quantum key exchange',
+        mode: 'search',
+        limit: 2,
+      });
+
+      expect(res.source).toBe('gemini-1.5-flash');
+      expect(res.completion).toBe(' in lattice cryptography');
+      expect(res.suggestions).toHaveLength(2);
+    } finally {
+      process.env.GEMINI_API_KEY = prevKey;
+      global.fetch = prevFetch;
+    }
+  });
 });

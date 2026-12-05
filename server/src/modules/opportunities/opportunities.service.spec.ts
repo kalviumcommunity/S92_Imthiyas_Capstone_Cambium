@@ -62,4 +62,28 @@ describe('OpportunitiesService', () => {
     mockOppRepo.findOne.mockResolvedValue(null);
     await expect(oppService.findOne('non-existent-id')).rejects.toThrow(NotFoundException);
   });
+
+  it('should ignore malformed userEmbedding dimensions and fall back safely to tag/recent matching', async () => {
+    const qbMock = {
+      leftJoinAndSelect: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      addSelect: vi.fn().mockReturnThis(),
+      setParameter: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      take: vi.fn().mockReturnThis(),
+      getMany: vi.fn().mockResolvedValue([{ id: 'opp-fallback-1', title: 'NSF AI Grant' }]),
+    };
+    mockOppRepo.createQueryBuilder.mockReturnValue(qbMock);
+
+    const res = await oppService.getRecommendations({
+      userEmbedding: [0.1, 0.2, 0.3], // invalid dimension (!== 768)
+      interests: ['Artificial Intelligence'],
+      limit: 200, // exceeds cap of 50
+    });
+
+    expect(res.success).toBe(true);
+    expect(res.count).toBe(1);
+    expect(qbMock.addSelect).not.toHaveBeenCalled();
+    expect(qbMock.take).toHaveBeenCalledWith(50);
+  });
 });

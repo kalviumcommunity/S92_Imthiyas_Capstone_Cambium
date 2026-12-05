@@ -261,31 +261,39 @@ export function GlobalRagAssistant() {
                       </div>
 
                       {/* Evidence Citations */}
-                      {m.citations && m.citations.length > 0 && (
-                        <div className="mt-2.5 pt-2 border-t border-[#E4DCCB]/60 space-y-1">
-                          <span className="font-mono text-[9px] uppercase tracking-wider text-[#62685E] font-bold block">
+                      {m.citations && m.citations.length > 0 ? (
+                        <div className="mt-2.5 pt-2 border-t border-[#E4DCCB]/60 dark:border-[#28382C] space-y-1">
+                          <span className="font-mono text-[9px] uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-bold block">
                             Grounded Line Citations:
                           </span>
                           {m.citations.map((c, i) => (
                             <div
                               key={i}
-                              className="p-1.5 rounded bg-[#FAF7F0] border border-[#E4DCCB] font-mono text-[10px] text-[#202920]"
+                              className="p-1.5 rounded bg-[#FAF7F0] dark:bg-[#121B14] border border-[#E4DCCB] dark:border-[#28382C] font-mono text-[10px] text-[#202920] dark:text-[#EDEAE2]"
                             >
-                              <span className="font-semibold text-[#3E6248]">
+                              <span className="font-semibold text-[#3E6248] dark:text-[#4ADE80]">
                                 [{c.section}, p. {c.page}, {c.line}]
                               </span>{" "}
-                              <span className="text-[#62685E]">{c.title}</span>
-                              <div className="text-[9px] text-[#85877B] truncate mt-0.5">
+                              <span className="text-[#62685E] dark:text-[#A3B899]">{c.title}</span>
+                              <div className="text-[9px] text-[#85877B] dark:text-[#7E8B7B] truncate mt-0.5">
                                 &ldquo;{c.snippet}&rdquo;
                               </div>
                             </div>
                           ))}
                         </div>
+                      ) : (
+                        m.sender === "ai" &&
+                        m.id !== "welcome-1" &&
+                        !m.id.startsWith("err-") && (
+                          <div className="mt-2 pt-2 border-t border-[#E4DCCB]/60 dark:border-[#28382C] font-mono text-[10px] text-[#85877B] dark:text-[#A3B899]">
+                            No matching citations found in local index — refine keywords to ground response.
+                          </div>
+                        )
                       )}
 
                       {/* Source attribution */}
                       {m.modelUsed && (
-                        <div className="mt-1 text-[9px] font-mono text-[#85877B]">
+                        <div className="mt-1 text-[9px] font-mono text-[#85877B] dark:text-[#7E8B7B]">
                           Model: {m.modelUsed} ({m.source})
                         </div>
                       )}
@@ -294,8 +302,8 @@ export function GlobalRagAssistant() {
                 ))}
 
                 {isLoading && (
-                  <div className="flex items-center gap-2 p-3 bg-white border border-[#E4DCCB] rounded-xl text-xs text-[#62685E] shadow-2xs w-fit">
-                    <RefreshCw className="w-3.5 h-3.5 text-[#3E6248] animate-spin" />
+                  <div className="flex items-center gap-2 p-3 bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] rounded-xl text-xs text-[#62685E] dark:text-[#A3B899] shadow-2xs w-fit">
+                    <RefreshCw className="w-3.5 h-3.5 text-[#3E6248] dark:text-[#4ADE80] animate-spin" />
                     <span>Synthesizing grounded scholarly response...</span>
                   </div>
                 )}

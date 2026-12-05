@@ -43,6 +43,7 @@ export interface RagResponse {
   source: "gemini-flash" | "offline-grounded-rag";
   modelUsed: string;
   citations: RagCitation[];
+  hasGroundedEvidence?: boolean;
   latencyMs: number;
   persona: string;
 }
@@ -201,7 +202,7 @@ class LocalVectorRetriever {
     let index = 0;
     for (const chunk of corpus) {
       const text = `${chunk.title} ${chunk.section} ${chunk.content} ${chunk.keywords.join(" ")}`.toLowerCase();
-      const words = text.match(/\b[a-z]{3,}\b/g) || [];
+      const words = text.match(/\b[a-z0-9]{2,}\b/g) || [];
       for (const w of words) {
         if (!this.vocabulary.has(w)) {
           this.vocabulary.set(w, index++);
@@ -212,7 +213,7 @@ class LocalVectorRetriever {
 
   private vectorize(text: string): number[] {
     const vec = new Array(this.vocabulary.size).fill(0);
-    const words = text.toLowerCase().match(/\b[a-z]{3,}\b/g) || [];
+    const words = text.toLowerCase().match(/\b[a-z0-9]{2,}\b/g) || [];
     if (words.length === 0) return vec;
 
     for (const w of words) {
@@ -334,9 +335,21 @@ export async function queryRagEngine(options: {
   topK?: number;
 }): Promise<RagResponse> {
   const startTime = Date.now();
-  const query = options.query.trim();
+  const query = options.query.trim().slice(0, 1000);
   const persona = options.persona || "General Assistant";
-  const topK = options.topK || 3;
+  const topK = Math.max(1, Math.min(options.topK || 3, 10));
+
+  if (!query) {
+    return {
+      answer: synthesizeOfflineRag({ query: "", persona, retrieved: [] }),
+      source: "offline-grounded-rag",
+      modelUsed: "Cambium In-Process Semantic RAG Engine",
+      citations: [],
+      hasGroundedEvidence: false,
+      latencyMs: Date.now() - startTime,
+      persona,
+    };
+  }
 
   const retriever = getRetriever();
   const retrieved = retriever.search(query, topK);
@@ -347,7 +360,7 @@ export async function queryRagEngine(options: {
     section: chunk.section,
     page: chunk.page || 1,
     line: chunk.lines || "L1-L20",
-    snippet: chunk.content.slice(0, 140) + "...",
+    snippet: chunk.content.length > 140 ? chunk.content.slice(0, 140) + "..." : chunk.content,
     similarity,
   }));
 
@@ -378,6 +391,7 @@ export async function queryRagEngine(options: {
     source: "offline-grounded-rag",
     modelUsed: "Cambium In-Process Semantic RAG Engine",
     citations,
+    hasGroundedEvidence: citations.length > 0,
     latencyMs: Date.now() - startTime,
     persona,
   };

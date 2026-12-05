@@ -25,7 +25,7 @@ export class GeminiEmbeddingService {
    */
   async generateEmbedding(text: string): Promise<EmbeddingResult> {
     const apiKey = this.getApiKey();
-    const cleanText = text.trim();
+    const cleanText = text.trim().slice(0, 8000);
 
     if (!cleanText) {
       return {
@@ -42,6 +42,7 @@ export class GeminiEmbeddingService {
         const response = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(5000),
           body: JSON.stringify({
             model: `models/${this.defaultModel}`,
             content: {
@@ -54,7 +55,10 @@ export class GeminiEmbeddingService {
         if (response.ok) {
           const data = await response.json();
           const values: number[] = data?.embedding?.values || [];
-          if (values.length === this.targetDimension) {
+          if (
+            values.length === this.targetDimension &&
+            values.every((v) => typeof v === 'number' && Number.isFinite(v))
+          ) {
             return {
               embedding: values,
               dimension: this.targetDimension,
@@ -62,6 +66,9 @@ export class GeminiEmbeddingService {
               isMockFallback: false,
             };
           }
+          this.logger.warn(
+            `Gemini API returned invalid vector shape (len=${values.length}). Using deterministic fallback.`,
+          );
         } else {
           const errorText = await response.text();
           this.logger.warn(`Gemini API returned status ${response.status}: ${errorText}. Using deterministic fallback.`);
@@ -84,9 +91,10 @@ export class GeminiEmbeddingService {
    * Batch generation with rate-limiting support.
    */
   async generateBatchEmbeddings(texts: string[], concurrency = 5): Promise<EmbeddingResult[]> {
+    const boundedConcurrency = Math.max(1, Math.min(concurrency || 5, 10));
     const results: EmbeddingResult[] = [];
-    for (let i = 0; i < texts.length; i += concurrency) {
-      const chunk = texts.slice(i, i + concurrency);
+    for (let i = 0; i < texts.length; i += boundedConcurrency) {
+      const chunk = texts.slice(i, i + boundedConcurrency);
       const chunkResults = await Promise.all(chunk.map((t) => this.generateEmbedding(t)));
       results.push(...chunkResults);
     }

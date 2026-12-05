@@ -62,5 +62,23 @@ describe('Suite 08: Client-Side Scholarly RAG Engine & Semantic Retrieval', () =
     });
 
     expect(res.answer).toContain('Suggested Actions');
+    expect(res.hasGroundedEvidence).toBe(false);
+    expect(res.citations).toEqual([]);
+  });
+
+  it('should index short alphanumeric grant codes (R01, IRB) and clamp topK bounds safely', async () => {
+    const res: RagResponse = await queryRagEngine({
+      query: 'NIH R01 human subjects IRB',
+      topK: 99,
+    });
+
+    expect(res.hasGroundedEvidence).toBe(true);
+    expect(res.citations.length).toBeGreaterThan(0);
+    expect(res.citations.length).toBeLessThanOrEqual(10);
+    expect(res.citations.some((c) => c.title.includes('NIH') || c.title.includes('IRB'))).toBe(true);
+
+    const blankRes = await queryRagEngine({ query: '   ' });
+    expect(blankRes.hasGroundedEvidence).toBe(false);
+    expect(blankRes.citations).toEqual([]);
   });
 });
