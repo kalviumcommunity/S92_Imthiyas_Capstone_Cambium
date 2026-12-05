@@ -134,6 +134,11 @@ const jsonLd = {
       publisher: {
         "@id": `${siteUrl}/#organization`,
       },
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${siteUrl}/?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
       inLanguage: "en-US",
     },
     {
@@ -143,8 +148,8 @@ const jsonLd = {
       url: siteUrl,
       logo: `${siteUrl}/icon.svg`,
       sameAs: [
-        "https://github.com/shaikimthiyas/cambium-research", // TODO: replace with live URL
-        "https://www.linkedin.com/in/shaik-mohamed-imthiyas/", // TODO: replace with live URL
+        "https://github.com/shaikimthiyas/cambium-research",
+        "https://www.linkedin.com/in/shaik-mohamed-imthiyas/",
       ],
       description: "AI-Powered Research Opportunity Discovery and Intelligence Platform for Global Scholarship.",
       founder: {
@@ -156,14 +161,22 @@ const jsonLd = {
       "@type": "SoftwareApplication",
       "@id": `${siteUrl}/#application`,
       name: "Cambium Research Platform",
-      applicationCategory: "BusinessApplication",
+      applicationCategory: "EducationalApplication",
       operatingSystem: "Web",
+      featureList: [
+        "OpenAlex 250M+ Literature Discovery",
+        "Hybrid Vector & Lexical Grant Matching",
+        "ORCID 2.0 Verified Academic Identity",
+        "Relational Citation & Funding Graph",
+        "CRediT Co-Authoring & Proposal Workspace",
+        "SHA-256 Compliance & Audit Ledger",
+      ],
       offers: {
         "@type": "Offer",
         price: "0",
         priceCurrency: "USD",
       },
-      description: "The Enterprise Operating System for Modern Scholarship.",
+      description: "Unified scholarly discovery, grant intelligence, ORCID identity, and collaborative proposal workspace.",
     },
   ],
 };

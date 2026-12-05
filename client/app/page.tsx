@@ -4,7 +4,8 @@ import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import CambiumLogo from '@/components/CambiumLogo'
-import { ArrowUpRight, User, AlertCircle, Sparkles, Check, Flame, Bookmark, FileText, Compass, Search, ExternalLink, ShieldCheck, Bell, Calendar as CalendarIcon, Plus, LayoutGrid, Shield, Database, Building2, Key, BookOpen, MessageSquare, HelpCircle, Settings, Share2, Heart } from 'lucide-react'
+import { ArrowUpRight, User, AlertCircle, Sparkles, Check, Flame, Bookmark, FileText, Compass, Search, ExternalLink, ShieldCheck, Bell, Calendar as CalendarIcon, Plus, LayoutGrid, Shield, Database, Building2, Key, BookOpen, MessageSquare, HelpCircle, Settings, Share2, Heart, Loader2, Network } from 'lucide-react'
+import { resolveApiV1Base } from '@/lib/http-client'
 import { CambiumIntroPreloader } from '@/components/landing/CambiumIntroPreloader'
 import { PlatformCollageSection } from '@/components/landing/PlatformCollageSection'
 import {
@@ -506,118 +507,254 @@ function EcosystemGraph({ dark, selectedCategory = 'all' }: { dark?: boolean; se
   )
 }
 
-// ─── Editorial Hero Section (Pure First Viewport Experience) ─────────────────
+// ─── Editorial Hero Section (Unified Cambium OS Command Workbench) ──────────
+type HeroWorkbenchTab = "search" | "graph" | "workspace" | "identity";
+
+interface HeroGrantPreview {
+  id: string;
+  title: string;
+  organization: string;
+  type: string;
+  deadline?: string | null;
+}
+
+const DEFAULT_HERO_PAPERS: ScholarlyWork[] = [
+  {
+    id: "W4391204810",
+    type: "paper",
+    title: "Variational Quantum Eigensolvers for Molecular Ground-State Estimation",
+    authors: ["M. Cerezo", "A. Arrasmith", "P. J. Coles"],
+    venue: "Nature Reviews Physics",
+    year: 2025,
+    date: "2025-04-12",
+    doi: "10.1038/s42254-024-00712-9",
+    doiUrl: "https://openalex.org/works?search=Variational+Quantum+Eigensolvers",
+    abstract: "Benchmarking barren-plateau mitigation and error-resilient ansatz architectures across noisy superconducting quantum processors.",
+    cited: 412,
+    citedByCount: 412,
+    openAccessPdf: null,
+    topics: ["Quantum ML", "Quantum Chemistry"],
+    reason: "OpenAlex indexed work matching Quantum ML",
+  },
+  {
+    id: "W4388491023",
+    type: "paper",
+    title: "Spatial Transcriptomics and Equivariant Graph Learning in Tissue Microenvironments",
+    authors: ["L. He", "R. Patel", "S. Wang"],
+    venue: "Cell Systems",
+    year: 2026,
+    date: "2026-01-19",
+    doi: "10.1016/j.cels.2025.101284",
+    doiUrl: "https://openalex.org/works?search=Spatial+Transcriptomics+Graph+Learning",
+    abstract: "Self-supervised geometric representation learning linking cellular morphology directly with ligand-receptor signaling.",
+    cited: 138,
+    citedByCount: 138,
+    openAccessPdf: null,
+    topics: ["Spatial Biology", "Graph Neural Networks"],
+    reason: "OpenAlex indexed work matching Spatial Biology",
+  },
+];
+
+const DEFAULT_HERO_GRANTS: HeroGrantPreview[] = [
+  {
+    id: "hero-grant-nsf",
+    title: "NSF Secure and Trustworthy Cyberspace (SaTC) — Frontier Track",
+    organization: "National Science Foundation",
+    type: "GRANT",
+    deadline: "Rolling 2026",
+  },
+  {
+    id: "hero-grant-nih",
+    title: "NIH R01: Translational Single-Cell & RNA Therapeutics Consortium",
+    organization: "National Institutes of Health",
+    type: "GRANT",
+    deadline: "Oct 2026",
+  },
+];
+
+const HERO_PILLARS: {
+  id: HeroWorkbenchTab;
+  title: string;
+  subtitle: string;
+  badge: string;
+}[] = [
+  {
+    id: "search",
+    title: "Literature & Grants",
+    subtitle: "Search OpenAlex & funding inline",
+    badge: "OpenAlex + RRF Grants",
+  },
+  {
+    id: "graph",
+    title: "Knowledge Graph",
+    subtitle: "Trace papers, labs & awards",
+    badge: "Constellation Index",
+  },
+  {
+    id: "workspace",
+    title: "Proposal Workspace",
+    subtitle: "Draft aims & CRediT roles",
+    badge: "CRediT Co-Authoring",
+  },
+  {
+    id: "identity",
+    title: "ORCID & Audit",
+    subtitle: "Verify provenance & IRB logs",
+    badge: "ORCID 2.0 + SHA-256",
+  },
+];
+
 function Hero() {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<HeroWorkbenchTab>("search");
   const [heroQuery, setHeroQuery] = useState("");
+  const [lastSearchedQuery, setLastSearchedQuery] = useState("Quantum ML");
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [hasRunLiveSearch, setHasRunLiveSearch] = useState(false);
+  const [previewPapers, setPreviewPapers] = useState<ScholarlyWork[]>(DEFAULT_HERO_PAPERS);
+  const [previewGrants, setPreviewGrants] = useState<HeroGrantPreview[]>(DEFAULT_HERO_GRANTS);
+  const [activeGraphNode, setActiveGraphNode] = useState<string>("paper");
+  const searchSeqRef = useRef(0);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+
+  const runInlineDiscovery = async (rawQuery: string) => {
+    const clean = rawQuery.trim();
+    if (!clean) return;
+
+    const seq = ++searchSeqRef.current;
+    setActiveTab("search");
+    setLastSearchedQuery(clean);
+    setIsSearching(true);
+    setSearchError(null);
+
+    const grantPromise = (async (): Promise<HeroGrantPreview[]> => {
+      try {
+        const res = await fetch(
+          `${resolveApiV1Base()}/opportunities/hybrid?q=${encodeURIComponent(clean)}&limit=2`,
+          { signal: AbortSignal.timeout(6500) },
+        );
+        if (!res.ok) return [];
+        const json = await res.json();
+        const items = Array.isArray(json?.results) ? json.results : [];
+        return items
+          .map((item: any) => item?.opportunity || item)
+          .filter((opp: any) => opp?.title)
+          .slice(0, 2)
+          .map((opp: any, idx: number) => ({
+            id: String(opp.id || `grant-${idx}`),
+            title: String(opp.title),
+            organization: String(opp.organization || "Research Funder"),
+            type: String(opp.type || "OPPORTUNITY").toUpperCase(),
+            deadline: opp.deadline ? new Date(opp.deadline).toLocaleDateString("en-US", { month: "short", year: "numeric" }) : null,
+          }));
+      } catch {
+        return [];
+      }
+    })();
+
+    const [papersResult, grantsResult] = await Promise.allSettled([
+      fetchScholarlyWorks({ query: clean, limit: 2 }),
+      grantPromise,
+    ]);
+
+    if (seq !== searchSeqRef.current) return;
+
+    const papers = papersResult.status === "fulfilled" ? papersResult.value.slice(0, 2) : [];
+    const grants = grantsResult.status === "fulfilled" ? grantsResult.value.slice(0, 2) : [];
+
+    setHasRunLiveSearch(true);
+    setPreviewPapers(papers);
+    setPreviewGrants(
+      grants.length > 0
+        ? grants
+        : DEFAULT_HERO_GRANTS.filter(
+            (g) =>
+              g.title.toLowerCase().includes(clean.toLowerCase()) ||
+              g.organization.toLowerCase().includes(clean.toLowerCase()),
+          ),
+    );
+
+    if (papersResult.status === "rejected" && grants.length === 0) {
+      setSearchError("Could not reach external OpenAlex service right now. You can retry or open full discovery.");
+    }
+    setIsSearching(false);
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const urlQuery = new URLSearchParams(window.location.search).get("q");
+    if (urlQuery && urlQuery.trim()) {
+      setHeroQuery(urlQuery.trim());
+      void runInlineDiscovery(urlQuery.trim());
+    }
+  }, []);
 
   const handleHeroSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (heroQuery.trim()) {
-      router.push(`/discover?q=${encodeURIComponent(heroQuery.trim())}`);
-    }
+    const target = heroQuery.trim() || lastSearchedQuery || "Quantum ML";
+    setHeroQuery(target);
+    void runInlineDiscovery(target);
   };
 
+  const fullDiscoverHref = `/discover?q=${encodeURIComponent(heroQuery.trim() || lastSearchedQuery)}`;
+  const discoverCtaHref = isAuthenticated
+    ? fullDiscoverHref
+    : `/sign-in?redirect=${encodeURIComponent(fullDiscoverHref)}`;
+
   return (
-    <section className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] min-h-[calc(100vh-80px)] flex flex-col justify-between pt-8 md:pt-14 pb-8 md:pb-10 px-6 relative overflow-hidden border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200">
+    <section
+      id="hero"
+      className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] min-h-[calc(100vh-80px)] flex flex-col justify-between pt-8 md:pt-12 pb-8 md:pb-10 px-4 sm:px-6 relative overflow-hidden border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
+    >
       {/* Subtle organic radial glow */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_75%_35%,rgba(62,98,72,0.06)_0%,transparent_65%)] dark:bg-[radial-gradient(circle_at_75%_35%,rgba(74,222,128,0.08)_0%,transparent_65%)]" />
 
-      <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center">
-        {/* Asymmetric 7/5 Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start my-auto">
-          {/* Left Column: Semantic Typographic Statement (7 Cols) */}
-          <div className="lg:col-span-7 flex flex-col items-start">
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD] dark:bg-[#131C15] mb-6 shadow-2xs">
+      <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center relative z-10 min-w-0">
+        {/* Balanced 12-Column Enterprise Showcase */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center my-auto min-w-0">
+          {/* Left Column: Complete Platform Narrative, Primary Actions & Interactive Pillar Nav (5 Cols) */}
+          <div className="lg:col-span-5 flex flex-col items-start min-w-0">
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD] dark:bg-[#131C15] mb-5 shadow-2xs max-w-full">
               <img
                 src="/public_logo/cambium-logo-light.svg"
-                alt="Cambium Fibonacci Golden Spiral"
+                alt="Cambium Research Spiral Mark"
                 className="w-4 h-4 object-contain shrink-0 dark:hidden"
               />
               <img
                 src="/public_logo/cambium-logo-dark.svg"
-                alt="Cambium Fibonacci Golden Spiral"
+                alt="Cambium Research Spiral Mark"
                 className="w-4 h-4 object-contain shrink-0 hidden dark:block"
               />
-              <span className="font-sans text-[11px] font-semibold tracking-wider text-[#3E6248] dark:text-[#4ADE80] uppercase">
-                The Research Operating System
+              <span className="font-sans text-[11px] font-semibold tracking-wider text-[#3E6248] dark:text-[#4ADE80] uppercase truncate">
+                The Enterprise Research OS
               </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse shrink-0" />
             </div>
 
-            <h1 className="font-serif text-[clamp(2.75rem,5.6vw,4.75rem)] text-[#202920] dark:text-[#EDEAE2] font-normal leading-[1.08] tracking-tight mb-8">
+            <h1 className="font-serif text-[clamp(2.35rem,4.6vw,3.95rem)] text-[#202920] dark:text-[#EDEAE2] font-normal leading-[1.08] tracking-tight mb-5">
               Your research <br />
               <span className="italic text-[#3E6248] dark:text-[#4ADE80]">world, connected.</span>
             </h1>
 
-            {/* Three Pillar Metadata Anchors */}
-            <div className="flex items-center gap-8 pt-4 border-t border-[#E4DCCB] dark:border-[#233327] w-full max-w-lg">
-              {[
-                ['Academic', 'Identity'],
-                ['Research', 'Workspace'],
-                ['Intelligent', 'Discovery'],
-              ].map(([sub, label]) => (
-                <div key={label}>
-                  <div className="font-sans text-xs uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-medium">{sub}</div>
-                  <div className="font-serif text-base font-semibold text-[#202920] dark:text-[#EDEAE2] mt-0.5">{label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Right Column: Narrative Context, Search & Actions (5 Cols) */}
-          <div className="lg:col-span-5 lg:pt-8 flex flex-col items-start gap-6">
-            <p className="font-sans text-[17px] md:text-[19px] font-normal text-[#202920]/90 dark:text-[#EDEAE2]/90 leading-[1.62] tracking-normal">
-              Discover ideas, build your academic identity, collaborate with researchers, explore opportunities, and organize the knowledge behind your work — all in one living research environment.
+            <p className="font-sans text-[15.5px] md:text-[17px] font-normal text-[#202920]/85 dark:text-[#EDEAE2]/85 leading-[1.6] mb-6">
+              Search 250M+ OpenAlex publications and active NSF/NIH/ERC grants, map citation networks, verify your ORCID identity, and co-author proposals with inspectable audit trails — in one cohesive environment.
             </p>
 
-            {/* Live Search Ecosystem Bridge Form */}
-            <form onSubmit={handleHeroSearch} className="w-full space-y-2">
-              <div className="relative flex items-center w-full">
-                <Search className="w-4 h-4 absolute left-3.5 text-[#85877B] dark:text-[#7E8B7B]" />
-                <input
-                  type="text"
-                  value={heroQuery}
-                  onChange={(e) => setHeroQuery(e.target.value)}
-                  placeholder="Search 250M+ papers, grants, or topics..."
-                  className="w-full pl-10 pr-24 py-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#131C15] text-xs sm:text-sm text-[#202920] dark:text-[#EDEAE2] placeholder-[#85877B] dark:placeholder-[#7E8B7B] focus:outline-none focus:ring-1 focus:ring-[#3E6248] dark:focus:ring-[#4ADE80] transition-all shadow-xs"
-                />
-                <button
-                  type="submit"
-                  className="absolute right-1.5 px-3 py-1.5 rounded-lg bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] text-xs font-mono font-semibold transition-all cursor-pointer shadow-2xs"
-                >
-                  Search
-                </button>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-mono text-[#85877B] dark:text-[#7E8B7B]">
-                <span>Trending:</span>
-                {["Quantum ML", "RNA Therapeutics", "NSF SaTC", "Spatial Biology"].map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => router.push(`/discover?q=${encodeURIComponent(tag)}`)}
-                    className="px-2 py-0.5 rounded-md bg-[#F2EBDD] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248] dark:hover:border-[#4ADE80] text-[#62685E] dark:text-[#A3B899] transition-colors cursor-pointer"
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            </form>
-
-            <div className="flex flex-wrap items-center gap-4 w-full sm:w-auto pt-1">
+            {/* Primary Conversion Buttons */}
+            <div className="flex flex-wrap items-center gap-3 w-full mb-7">
               {isAuthenticated ? (
                 <>
                   <Link
                     href="/dashboard"
-                    className="w-full sm:w-auto bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-8 py-3.5 rounded-xl font-sans text-sm font-semibold tracking-tight transition-all shadow-md shadow-[#3E6248]/25 hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2 group no-underline border border-[#66866A]/40 dark:border-[#4ADE80]/40"
+                    className="flex-1 sm:flex-none bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-6 py-3 rounded-xl font-sans text-sm font-semibold tracking-tight transition-all shadow-md shadow-[#3E6248]/20 hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2 group no-underline border border-[#66866A]/40 dark:border-[#4ADE80]/40"
                   >
                     <span>Enter Dashboard</span>
-                    <ArrowUpRight className="w-4 h-4 text-[#FAF7F0]/80 dark:text-[#0E140F]/80 group-hover:text-[#FAF7F0] dark:group-hover:text-[#0E140F] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                   </Link>
                   <Link
                     href="/workspace"
-                    className="w-full sm:w-auto border border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248] dark:hover:border-[#4ADE80] text-[#202920] dark:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#131C15] px-8 py-3.5 rounded-xl font-sans text-sm font-medium transition-colors bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center no-underline"
+                    className="flex-1 sm:flex-none border border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248] dark:hover:border-[#4ADE80] text-[#202920] dark:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#131C15] px-6 py-3 rounded-xl font-sans text-sm font-medium transition-colors bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center no-underline"
                   >
                     Resume Workspace
                   </Link>
@@ -626,19 +763,441 @@ function Hero() {
                 <>
                   <Link
                     href="/sign-up"
-                    className="w-full sm:w-auto bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-8 py-3.5 rounded-xl font-sans text-sm font-semibold tracking-tight transition-all shadow-md shadow-[#3E6248]/25 hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2 group no-underline border border-[#66866A]/40 dark:border-[#4ADE80]/40"
+                    className="flex-1 sm:flex-none bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-6 py-3 rounded-xl font-sans text-sm font-semibold tracking-tight transition-all shadow-md shadow-[#3E6248]/20 hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2 group no-underline border border-[#66866A]/40 dark:border-[#4ADE80]/40"
                   >
-                    <span>Get started — it's free</span>
-                    <ArrowUpRight className="w-4 h-4 text-[#FAF7F0]/80 dark:text-[#0E140F]/80 group-hover:text-[#FAF7F0] dark:group-hover:text-[#0E140F] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    <span>Start Free Account</span>
+                    <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                   </Link>
                   <a
                     href="#knowledge-network"
-                    className="w-full sm:w-auto border border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248] dark:hover:border-[#4ADE80] text-[#202920] dark:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#131C15] px-8 py-3.5 rounded-xl font-sans text-sm font-medium transition-colors bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center no-underline"
+                    className="flex-1 sm:flex-none border border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248] dark:hover:border-[#4ADE80] text-[#202920] dark:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#131C15] px-6 py-3 rounded-xl font-sans text-sm font-medium transition-colors bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center no-underline"
                   >
-                    Explore Cambium
+                    Explore Architecture
                   </a>
                 </>
               )}
+            </div>
+
+            {/* Interactive 4-Pillar Capability Selector (Controls Right Workbench) */}
+            <div className="w-full pt-4 border-t border-[#E4DCCB] dark:border-[#233327]">
+              <div className="text-[10.5px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] mb-2.5">
+                Inspect Live Platform Capabilities
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {HERO_PILLARS.map((pillar) => {
+                  const selected = activeTab === pillar.id;
+                  return (
+                    <button
+                      key={pillar.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setActiveTab(pillar.id)}
+                      className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer min-w-0 ${
+                        selected
+                          ? "bg-white dark:bg-[#18231B] border-[#3E6248] dark:border-[#4ADE80] shadow-xs"
+                          : "bg-[#F2EBDD]/60 dark:bg-[#131C15]/70 border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248]/50 dark:hover:border-[#4ADE80]/40"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className={`font-serif text-[14px] font-medium truncate ${selected ? "text-[#3E6248] dark:text-[#4ADE80]" : "text-[#202920] dark:text-[#EDEAE2]"}`}>
+                          {pillar.title}
+                        </span>
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${selected ? "bg-[#3E6248] dark:bg-[#4ADE80]" : "bg-[#85877B]/40"}`} />
+                      </div>
+                      <div className="font-sans text-[11.5px] text-[#62685E] dark:text-[#A3B899] truncate mt-0.5">
+                        {pillar.subtitle}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Interactive Unified Cambium Workbench (7 Cols) */}
+          <div className="lg:col-span-7 w-full min-w-0">
+            <div className="rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] shadow-[0_24px_60px_-16px_rgba(32,41,32,0.12)] dark:shadow-[0_24px_60px_-16px_rgba(0,0,0,0.6)] overflow-hidden">
+              {/* Workbench Chrome Bar & Tab Switcher */}
+              <div className="px-3.5 py-2.5 bg-[#F2EBDD]/70 dark:bg-[#18231B] border-b border-[#E4DCCB] dark:border-[#233327] flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("search")}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono transition-colors cursor-pointer border-0 whitespace-nowrap ${
+                      activeTab === "search"
+                        ? "bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] font-semibold"
+                        : "bg-transparent text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
+                    }`}
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>Live Search</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("graph")}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono transition-colors cursor-pointer border-0 whitespace-nowrap ${
+                      activeTab === "graph"
+                        ? "bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] font-semibold"
+                        : "bg-transparent text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
+                    }`}
+                  >
+                    <Network className="w-3.5 h-3.5" />
+                    <span>Knowledge Graph</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("workspace")}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono transition-colors cursor-pointer border-0 whitespace-nowrap ${
+                      activeTab === "workspace"
+                        ? "bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] font-semibold"
+                        : "bg-transparent text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>Workspace</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("identity")}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-mono transition-colors cursor-pointer border-0 whitespace-nowrap ${
+                      activeTab === "identity"
+                        ? "bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] font-semibold"
+                        : "bg-transparent text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
+                    }`}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Identity &amp; Audit</span>
+                  </button>
+                </div>
+
+                <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#FAF7F0] dark:bg-[#0E140F] border border-[#E4DCCB] dark:border-[#233327] text-[#3E6248] dark:text-[#4ADE80] hidden xl:inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80]" />
+                  {HERO_PILLARS.find((p) => p.id === activeTab)?.badge}
+                </span>
+              </div>
+
+              {/* Workbench Panel Content */}
+              <div className="p-4 sm:p-5 space-y-4">
+                {activeTab === "search" && (
+                  <>
+                    {/* Inline Search Form — Inspect Results In-Place Before Navigating */}
+                    <form onSubmit={handleHeroSearch} className="space-y-2.5">
+                      <div className="relative flex items-center w-full">
+                        <Search className="w-4 h-4 absolute left-3.5 text-[#85877B] dark:text-[#7E8B7B]" />
+                        <input
+                          type="text"
+                          value={heroQuery}
+                          onChange={(e) => setHeroQuery(e.target.value)}
+                          placeholder="Search 250M+ papers, grants, or topics — preview inline..."
+                          aria-label="Search papers, grants, or research topics inline"
+                          className="w-full pl-10 pr-24 py-2.5 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] text-xs sm:text-sm text-[#202920] dark:text-[#EDEAE2] placeholder-[#85877B] dark:placeholder-[#7E8B7B] focus:outline-none focus:ring-1 focus:ring-[#3E6248] dark:focus:ring-[#4ADE80] transition-all"
+                        />
+                        <button
+                          type="submit"
+                          disabled={isSearching}
+                          className="absolute right-1.5 px-3.5 py-1.5 rounded-lg bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] text-xs font-mono font-semibold transition-all cursor-pointer shadow-2xs disabled:opacity-60 border-0"
+                        >
+                          {isSearching ? "Searching…" : "Preview"}
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-[#62685E] dark:text-[#A3B899]">
+                        <span>Try live query:</span>
+                        {["Quantum ML", "RNA Therapeutics", "NSF SaTC", "Spatial Biology"].map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => {
+                              setHeroQuery(tag);
+                              void runInlineDiscovery(tag);
+                            }}
+                            className={`px-2 py-0.5 rounded-md border transition-colors cursor-pointer ${
+                              lastSearchedQuery === tag && hasRunLiveSearch
+                                ? "bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] border-[#3E6248] dark:border-[#4ADE80]"
+                                : "bg-[#FAF7F0] dark:bg-[#18231B] border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248] dark:hover:border-[#4ADE80] text-[#62685E] dark:text-[#A3B899]"
+                            }`}
+                          >
+                            {tag}
+                          </button>
+                        ))}
+                      </div>
+                    </form>
+
+                    {/* Live / Grounded Preview Output */}
+                    <div className="pt-2 border-t border-[#E4DCCB] dark:border-[#233327] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#62685E] dark:text-[#A3B899]">
+                        <span className="truncate">
+                          {hasRunLiveSearch
+                            ? `Live preview for "${lastSearchedQuery}"`
+                            : "Indexed literature & active opportunity preview"}
+                        </span>
+                        <span className="shrink-0 text-[#3E6248] dark:text-[#4ADE80]">
+                          {previewPapers.length + previewGrants.length} visible matches
+                        </span>
+                      </div>
+
+                      {isSearching ? (
+                        <div className="py-8 flex flex-col items-center justify-center gap-2 text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
+                          <Loader2 className="w-5 h-5 animate-spin text-[#3E6248] dark:text-[#4ADE80]" />
+                          <span>Querying OpenAlex works &amp; Cambium grant index…</span>
+                        </div>
+                      ) : (
+                        <div className="space-y-2 max-h-[290px] overflow-y-auto pr-0.5">
+                          {searchError && (
+                            <div className="p-2.5 rounded-lg bg-[#FBF1F0] dark:bg-[#2B1B1A] border border-[#B33D35]/30 text-[11.5px] text-[#B33D35] dark:text-[#F87171]">
+                              {searchError}
+                            </div>
+                          )}
+
+                          {previewPapers.map((paper) => (
+                            <a
+                              key={paper.id}
+                              href={paper.doiUrl || "https://openalex.org"}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] hover:border-[#3E6248] dark:hover:border-[#4ADE80] transition-colors no-underline group"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                    <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] font-semibold">
+                                      Paper · {paper.year}
+                                    </span>
+                                    <span className="text-[10.5px] font-mono text-[#62685E] dark:text-[#A3B899] truncate">
+                                      {paper.venue}
+                                    </span>
+                                  </div>
+                                  <div className="font-sans text-[13px] font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] line-clamp-1">
+                                    {paper.title}
+                                  </div>
+                                  <div className="text-[11px] font-sans text-[#62685E] dark:text-[#A3B899] truncate mt-0.5">
+                                    {paper.authors.slice(0, 3).join(", ")} · {paper.citedByCount.toLocaleString()} citations
+                                  </div>
+                                </div>
+                                <ExternalLink className="w-3.5 h-3.5 text-[#85877B] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] shrink-0 mt-1" />
+                              </div>
+                            </a>
+                          ))}
+
+                          {previewGrants.map((grant) => (
+                            <Link
+                              key={grant.id}
+                              href={discoverCtaHref}
+                              className="block p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD]/60 dark:bg-[#18231B] hover:border-[#3E6248] dark:hover:border-[#4ADE80] transition-colors no-underline group"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 mb-1 flex-wrap">
+                                    <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#3E6248]/10 dark:bg-[#4ADE80]/15 text-[#3E6248] dark:text-[#4ADE80] font-semibold">
+                                      {grant.type}
+                                    </span>
+                                    <span className="text-[10.5px] font-mono text-[#62685E] dark:text-[#A3B899] truncate">
+                                      {grant.organization}
+                                      {grant.deadline ? ` · ${grant.deadline}` : ""}
+                                    </span>
+                                  </div>
+                                  <div className="font-sans text-[13px] font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] line-clamp-1">
+                                    {grant.title}
+                                  </div>
+                                </div>
+                                <ArrowUpRight className="w-3.5 h-3.5 text-[#85877B] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] shrink-0 mt-1" />
+                              </div>
+                            </Link>
+                          ))}
+
+                          {!isSearching && previewPapers.length === 0 && previewGrants.length === 0 && (
+                            <div className="p-4 rounded-xl border border-dashed border-[#E4DCCB] dark:border-[#233327] text-center text-xs text-[#62685E] dark:text-[#A3B899]">
+                              No matching previews found for &ldquo;{lastSearchedQuery}&rdquo;. Try broader keywords or open full discovery.
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Explicit Navigation Choice Footer */}
+                      <div className="pt-2.5 border-t border-[#E4DCCB]/70 dark:border-[#233327] flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                        <span className="font-sans text-[#62685E] dark:text-[#A3B899]">
+                          Inspect sources inline above before opening a workspace.
+                        </span>
+                        <Link
+                          href={discoverCtaHref}
+                          className="font-mono font-semibold text-[#3E6248] dark:text-[#4ADE80] hover:underline inline-flex items-center gap-1 no-underline"
+                        >
+                          <span>{isAuthenticated ? "Open Full Discovery Feed" : "Sign in to Save Results"}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {activeTab === "graph" && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-serif text-base font-medium text-[#202920] dark:text-[#EDEAE2]">
+                          Relational Citation &amp; Grant Constellation
+                        </div>
+                        <div className="font-sans text-xs text-[#62685E] dark:text-[#A3B899]">
+                          Click a node to inspect connected investigators, publications, and funding streams.
+                        </div>
+                      </div>
+                      <Link
+                        href={isAuthenticated ? "/graph" : "/sign-in?redirect=%2Fgraph"}
+                        className="text-xs font-mono font-semibold text-[#3E6248] dark:text-[#4ADE80] hover:underline shrink-0 no-underline inline-flex items-center gap-1"
+                      >
+                        <span>Full Explorer</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {[
+                        {
+                          id: "paper",
+                          badge: "PRIMARY WORK",
+                          title: "Neuro-Symbolic Chemical Inference",
+                          detail: "Connected to NSF SaTC + 2 co-authors + DOI 10.1016/cels",
+                        },
+                        {
+                          id: "grant",
+                          badge: "FUNDING STREAM",
+                          title: "NSF-BIO Neuromorphic Computing",
+                          detail: "Matches 2 active drafts + FAIR DMP requirement",
+                        },
+                        {
+                          id: "author",
+                          badge: "ORCID INVESTIGATOR",
+                          title: "Lead PI · ORCID 0000-0002-1825-0097",
+                          detail: "Maintains CRediT attribution & lab membership",
+                        },
+                        {
+                          id: "dataset",
+                          badge: "FAIR ARTIFACT",
+                          title: "Zenodo Reproducibility Bundle",
+                          detail: "SHA-256 checksum verified + linked to Specific Aims",
+                        },
+                      ].map((node) => {
+                        const selected = activeGraphNode === node.id;
+                        return (
+                          <button
+                            key={node.id}
+                            type="button"
+                            onClick={() => setActiveGraphNode(node.id)}
+                            className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                              selected
+                                ? "bg-[#FAF7F0] dark:bg-[#18231B] border-[#3E6248] dark:border-[#4ADE80]"
+                                : "bg-[#FAF7F0]/60 dark:bg-[#0E140F] border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248]/50"
+                            }`}
+                          >
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold block">
+                              {node.badge}
+                            </span>
+                            <span className="font-sans text-[13px] font-semibold text-[#202920] dark:text-[#EDEAE2] block mt-0.5">
+                              {node.title}
+                            </span>
+                            <span className="font-sans text-[11px] text-[#62685E] dark:text-[#A3B899] block mt-1">
+                              {node.detail}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === "workspace" && (
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-serif text-base font-medium text-[#202920] dark:text-[#EDEAE2]">
+                          Collaborative Proposal &amp; Literature Workspace
+                        </div>
+                        <div className="font-sans text-xs text-[#62685E] dark:text-[#A3B899]">
+                          Co-author grant aims with CRediT roles, DOI linking, and real-time section review.
+                        </div>
+                      </div>
+                      <Link
+                        href={isAuthenticated ? "/workspace" : "/sign-in?redirect=%2Fworkspace"}
+                        className="text-xs font-mono font-semibold text-[#3E6248] dark:text-[#4ADE80] hover:underline shrink-0 no-underline inline-flex items-center gap-1"
+                      >
+                        <span>Open Workspace</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] space-y-2.5">
+                      <div className="flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-[#3E6248] dark:text-[#4ADE80] font-semibold">
+                          PROJECT · NSF SPECIFIC AIMS DRAFT
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80]">
+                          UNDER REVIEW
+                        </span>
+                      </div>
+                      <div className="text-xs font-sans text-[#202920] dark:text-[#EDEAE2] leading-relaxed">
+                        &ldquo;Specific Aim 1 establishes bounded-treewidth convergence proofs before linking empirical Zenodo validation datasets into Section 3.2.&rdquo;
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {["Lead PI (Conceptualization)", "Co-PI (Methodology)", "Data Analyst (FAIR DMP)", "2 Linked DOIs"].map((chip) => (
+                          <span
+                            key={chip}
+                            className="text-[10.5px] font-mono px-2 py-0.5 rounded border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] text-[#62685E] dark:text-[#A3B899]"
+                          >
+                            {chip}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === "identity" && (
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-serif text-base font-medium text-[#202920] dark:text-[#EDEAE2]">
+                          ORCID Attribution, IRB Compliance &amp; Audit Ledger
+                        </div>
+                        <div className="font-sans text-xs text-[#62685E] dark:text-[#A3B899]">
+                          Verified identity profiles paired with tamper-evident SHA-256 governance receipts.
+                        </div>
+                      </div>
+                      <Link
+                        href={isAuthenticated ? "/audit" : "/sign-in?redirect=%2Faudit"}
+                        className="text-xs font-mono font-semibold text-[#3E6248] dark:text-[#4ADE80] hover:underline shrink-0 no-underline inline-flex items-center gap-1"
+                      >
+                        <span>Inspect Ledger</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F]">
+                        <div className="text-[10px] font-mono uppercase text-[#3E6248] dark:text-[#4ADE80] font-semibold">
+                          ORCID PUBLIC API v3.0
+                        </div>
+                        <div className="font-sans text-[13px] font-semibold text-[#202920] dark:text-[#EDEAE2] mt-0.5">
+                          ISO 7064 Checksum Verified
+                        </div>
+                        <div className="font-sans text-[11px] text-[#62685E] dark:text-[#A3B899] mt-1">
+                          Connects publications, h-index metrics, and OpenAlex works directly to your Cambium profile.
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F]">
+                        <div className="text-[10px] font-mono uppercase text-[#3E6248] dark:text-[#4ADE80] font-semibold">
+                          GOVERNANCE &amp; COMPLIANCE
+                        </div>
+                        <div className="font-sans text-[13px] font-semibold text-[#202920] dark:text-[#EDEAE2] mt-0.5">
+                          RBAC + SHA-256 Receipt Chain
+                        </div>
+                        <div className="font-sans text-[11px] text-[#62685E] dark:text-[#A3B899] mt-1">
+                          Proposal state changes, file uploads, and IRB reviews emit verifiable hash-chained entries.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

@@ -24,7 +24,7 @@ test.describe("08: Responsive Engineering — Mobile, Tablet & Desktop Viewports
       const metrics = await page.evaluate(() => {
         const vw = window.innerWidth;
         const docScrollW = document.documentElement.scrollWidth;
-        const sections = ["#identity", "#community", "#opportunities", "#research", "#collaboration", "#intelligence-showcase", "#portfolio-showcase"];
+        const sections = ["#hero", "#identity", "#community", "#opportunities", "#research", "#collaboration", "#intelligence-showcase", "#portfolio-showcase"];
         const sectionOverflows = sections
           .map((sel) => {
             const el = document.querySelector(sel);
