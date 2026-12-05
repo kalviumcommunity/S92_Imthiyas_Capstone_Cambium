@@ -290,7 +290,7 @@ export function HeroSmartSearch({ isAuthenticated }: HeroSmartSearchProps) {
   const showGrants = activeTab === "all" || activeTab === "grants";
 
   return (
-    <div ref={containerRef} className="w-full relative z-30">
+    <div ref={containerRef} className="w-full relative z-[60]">
       <form onSubmit={handleSubmit} className="w-full space-y-2.5">
         <div className="relative flex items-center w-full">
           <Search className="w-4 h-4 absolute left-3.5 text-[#85877B] dark:text-[#7E8B7B] z-10 pointer-events-none" />
@@ -374,7 +374,7 @@ export function HeroSmartSearch({ isAuthenticated }: HeroSmartSearchProps) {
           id="hero-search-suggestions"
           role="listbox"
           aria-label="Research query suggestions"
-          className="absolute left-0 right-0 mt-2 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#131C15] shadow-xl overflow-hidden z-40"
+          className="absolute left-0 right-0 mt-2 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#131C15] shadow-xl overflow-hidden z-[60]"
         >
           <div className="px-3 py-1.5 border-b border-[#E4DCCB]/70 dark:border-[#233327] flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#85877B] dark:text-[#7E8B7B]">
             <span>{query.trim() ? "Suggested Research Queries" : "Popular Searches"}</span>
@@ -415,7 +415,7 @@ export function HeroSmartSearch({ isAuthenticated }: HeroSmartSearchProps) {
         <div
           role="region"
           aria-label={`Search preview for ${activeQueryLabel}`}
-          className="absolute left-0 right-0 mt-2 rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#131C15] shadow-2xl overflow-hidden z-40"
+          className="absolute left-0 right-0 mt-2 rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#131C15] shadow-2xl overflow-hidden z-[60]"
         >
           {/* Header & Tabs */}
           <div className="px-3.5 py-2.5 bg-[#F2EBDD]/70 dark:bg-[#18231B] border-b border-[#E4DCCB] dark:border-[#233327] flex flex-wrap items-center justify-between gap-2">
@@ -431,9 +431,9 @@ export function HeroSmartSearch({ isAuthenticated }: HeroSmartSearchProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition-colors cursor-pointer border-0 ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono cursor-pointer border-0 ${
                     activeTab === tab.id
-                      ? "bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] font-semibold"
+                      ? "bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] font-semibold"
                       : "bg-transparent text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
                   }`}
                 >
