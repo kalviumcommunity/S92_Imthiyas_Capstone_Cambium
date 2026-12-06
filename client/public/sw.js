@@ -3,7 +3,7 @@
 // Enterprise PWA Caching & Field Researcher Offline Strategy
 // ====================================================================
 
-const CACHE_NAME = "cambium-cache-v27-hero-smart-search";
+const CACHE_NAME = "cambium-cache-v28-day09-resilience";
 const STATIC_ASSETS = [
   "/favicon.svg",
   "/favicon-light.svg",

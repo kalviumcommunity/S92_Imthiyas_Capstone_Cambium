@@ -1,0 +1,112 @@
+import {
+  ExceptionFilter,
+  Catch,
+  ArgumentsHost,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import type { Request, Response } from 'express';
+import { SreErrorClassifier } from '../resilience/sre-error-classifier';
+
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger(AllExceptionsFilter.name);
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    if (host.getType() !== 'http') {
+      throw exception;
+    }
+
+    const ctx = host.switchToHttp();
+    const res = ctx.getResponse<Response>();
+    const req = ctx.getRequest<Request & { requestId?: string }>();
+
+    const incomingReqId = req?.headers?.['x-request-id'];
+    const requestId =
+      req?.requestId ||
+      (typeof incomingReqId === 'string' && incomingReqId.trim().length > 0
+        ? incomingReqId.trim().slice(0, 64)
+        : randomUUID());
+
+    const path = req?.originalUrl?.split('?')[0] || req?.url?.split('?')[0] || '/';
+    const method = req?.method || 'GET';
+
+    let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
+    let message: string | string[] =
+      'An unexpected internal error occurred. Reference requestId for diagnostics.';
+
+    if (exception instanceof HttpException) {
+      statusCode = exception.getStatus();
+      const exceptionResponse = exception.getResponse();
+      if (typeof exceptionResponse === 'string') {
+        message = exceptionResponse;
+      } else if (exceptionResponse && typeof exceptionResponse === 'object') {
+        const body = exceptionResponse as Record<string, unknown>;
+        if (typeof body.message === 'string' || Array.isArray(body.message)) {
+          message = body.message;
+        } else if (typeof body.error === 'string') {
+          message = body.error;
+        } else {
+          message = exception.message;
+        }
+      } else {
+        message = exception.message;
+      }
+    } else {
+      // Map well-known Postgres / TypeORM driver codes safely without leaking SQL or schema info
+      const pgCode =
+        (exception as any)?.code || (exception as any)?.driverError?.code;
+      if (pgCode === '23505') {
+        statusCode = HttpStatus.CONFLICT;
+        message = 'A record with these unique details already exists.';
+      } else if (pgCode === '23503' || pgCode === '22P02' || pgCode === '23502') {
+        statusCode = HttpStatus.BAD_REQUEST;
+        message = 'Invalid reference or malformed identifier supplied.';
+      }
+    }
+
+    const classification = SreErrorClassifier.classify(exception);
+
+    if (res && typeof res.setHeader === 'function') {
+      res.setHeader('X-Request-Id', requestId);
+      res.setHeader('X-Cambium-Incident-Code', classification.incidentCode);
+      res.setHeader('X-Cambium-Error-Category', classification.category);
+      res.setHeader('X-Cambium-Retriable', String(classification.isRetriable));
+    }
+
+    if (statusCode >= 500) {
+      const safeDetail =
+        exception instanceof Error ? exception.message.slice(0, 240) : String(exception).slice(0, 240);
+      this.logger.error(
+        JSON.stringify({
+          level: 'error',
+          requestId,
+          method,
+          path,
+          statusCode,
+          incidentCode: classification.incidentCode,
+          category: classification.category,
+          detail: safeDetail,
+        }),
+      );
+    }
+
+    const payload = {
+      success: false,
+      statusCode,
+      message,
+      requestId,
+      incidentCode: classification.incidentCode,
+      errorCategory: classification.category,
+      retriable: classification.isRetriable,
+      timestamp: new Date().toISOString(),
+      path,
+    };
+
+    if (typeof res?.status === 'function') {
+      res.status(statusCode).json(payload);
+    }
+  }
+}

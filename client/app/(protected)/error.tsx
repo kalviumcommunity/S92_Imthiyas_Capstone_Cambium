@@ -12,7 +12,10 @@ export default function ProtectedRouteError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("[Cambium Protected Route Exception]", error);
+    console.error("[Cambium Protected Route Exception]", {
+      name: error?.name || "Error",
+      digest: error?.digest,
+    });
   }, [error]);
 
   return (
@@ -32,12 +35,17 @@ export default function ProtectedRouteError({
           <p className="text-xs text-[#62685E] dark:text-[#8FA89B] leading-relaxed max-w-sm mx-auto">
             This workspace view encountered a temporary rendering fault. Your underlying research artifacts, drafts, and knowledge constellations are preserved.
           </p>
+          {error?.digest && (
+            <div className="inline-flex items-center px-2.5 py-1 rounded bg-[#FAF7F0] dark:bg-[#1E2B21] border border-[#E4DCCB] dark:border-[#28382C] font-mono text-[10.5px] text-[#62685E] dark:text-[#A3B899]">
+              Reference Digest: {error.digest}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
           <button
             onClick={() => reset()}
-            className="w-full sm:w-auto px-6 py-2.5 rounded-full bg-[#3E6248] hover:bg-[#293E30] text-[#FAF7F0] text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer border-0"
+            className="w-full sm:w-auto px-6 py-2.5 rounded-full bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] text-xs font-mono font-semibold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer border-0"
           >
             <RefreshCw size={14} />
             <span>Retry View</span>
@@ -45,7 +53,7 @@ export default function ProtectedRouteError({
 
           <Link
             href="/dashboard"
-            className="w-full sm:w-auto px-6 py-2.5 rounded-full border border-[#E4DCCB] dark:border-[#28382C] bg-[#FAF7F0] dark:bg-[#1E2B21] hover:bg-white text-xs font-mono font-medium text-[#202920] dark:text-[#EDEAE2] flex items-center justify-center gap-2 transition-all no-underline shadow-2xs"
+            className="w-full sm:w-auto px-6 py-2.5 rounded-full border border-[#E4DCCB] dark:border-[#28382C] bg-[#FAF7F0] dark:bg-[#1E2B21] hover:bg-white dark:hover:bg-[#253529] text-xs font-mono font-medium text-[#202920] dark:text-[#EDEAE2] flex items-center justify-center gap-2 transition-all no-underline shadow-2xs"
           >
             <Home size={14} className="text-[#3E6248] dark:text-[#4ADE80]" />
             <span>Dashboard</span>
@@ -53,7 +61,7 @@ export default function ProtectedRouteError({
 
           <Link
             href="/workspace"
-            className="w-full sm:w-auto px-5 py-2.5 rounded-full border border-[#E4DCCB] dark:border-[#28382C] bg-transparent hover:bg-[#FAF7F0] text-xs font-mono font-medium text-[#62685E] dark:text-[#A3B899] flex items-center justify-center gap-2 transition-all no-underline"
+            className="w-full sm:w-auto px-5 py-2.5 rounded-full border border-[#E4DCCB] dark:border-[#28382C] bg-transparent hover:bg-[#FAF7F0] dark:hover:bg-[#1E2B21] text-xs font-mono font-medium text-[#62685E] dark:text-[#A3B899] flex items-center justify-center gap-2 transition-all no-underline"
           >
             <Layers size={14} />
             <span>Workspace</span>

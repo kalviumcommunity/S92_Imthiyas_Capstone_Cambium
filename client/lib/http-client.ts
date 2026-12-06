@@ -13,7 +13,32 @@ export interface ApiFetchOptions extends RequestInit {
   skipAuthRefresh?: boolean;
 }
 
-const RETRIABLE_STATUS = new Set([502, 503, 504]);
+const RETRIABLE_STATUS = new Set([429, 502, 503, 504]);
+
+export function parseRetryAfterMs(headerValue: string | null | undefined, maxCapMs = 10000): number | null {
+  if (!headerValue) return null;
+  const trimmed = headerValue.trim();
+  const numericSec = Number(trimmed);
+  if (Number.isFinite(numericSec) && numericSec > 0) {
+    return Math.min(maxCapMs, Math.round(numericSec * 1000));
+  }
+  const parsedDateMs = Date.parse(trimmed);
+  if (!Number.isNaN(parsedDateMs)) {
+    const delta = parsedDateMs - Date.now();
+    if (delta > 0) return Math.min(maxCapMs, delta);
+  }
+  return null;
+}
+
+export function formatCorrelationDiagnostic(payload?: {
+  requestId?: string;
+  incidentCode?: string;
+}): string {
+  const parts: string[] = [];
+  if (payload?.incidentCode) parts.push(payload.incidentCode);
+  if (payload?.requestId) parts.push(`Ref: ${payload.requestId.slice(0, 24)}`);
+  return parts.join(" · ");
+}
 let inflightRefreshPromise: Promise<string | null> | null = null;
 
 export function resolveApiBase(): string {
@@ -212,8 +237,10 @@ export async function apiFetch(
         }
       }
 
-      if (RETRIABLE_STATUS.has(response.status) && canRetry && attempt + 1 < attemptsLimit) {
-        await new Promise((r) => setTimeout(r, computeJitteredBackoffMs(attempt)));
+      if (RETRIABLE_STATUS.has(response.status) && canRetry && attempt + 1 < attemptsLimit && !options.signal?.aborted) {
+        const retryHeader = typeof response.headers?.get === "function" ? response.headers.get("Retry-After") : null;
+        const retryDelayMs = parseRetryAfterMs(retryHeader) ?? computeJitteredBackoffMs(attempt);
+        await new Promise((r) => setTimeout(r, retryDelayMs));
         continue;
       }
 
@@ -227,7 +254,7 @@ export async function apiFetch(
             )
           : err;
       lastError = normalizedErr;
-      if (!canRetry || attempt + 1 >= attemptsLimit) {
+      if (options.signal?.aborted || !canRetry || attempt + 1 >= attemptsLimit) {
         throw normalizedErr;
       }
       await new Promise((r) => setTimeout(r, computeJitteredBackoffMs(attempt)));

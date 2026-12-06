@@ -1,8 +1,10 @@
 import {
   apiFetch,
   computeJitteredBackoffMs,
+  formatCorrelationDiagnostic,
   generateRequestId,
   isRequestSafeToRetry,
+  parseRetryAfterMs,
 } from '@/lib/http-client';
 import { verifyAuditLedger, exportSignedLedgerProof } from '@/lib/api';
 
@@ -101,5 +103,28 @@ describe('Suite 10: HTTP Network Resilience, Correlation IDs & Safe Retry Rules'
 
     await expect(verifyAuditLedger()).rejects.toThrow(/Forbidden resource|Institutional leadership/i);
     await expect(exportSignedLedgerProof()).rejects.toThrow(/Forbidden resource|Institutional leadership/i);
+  });
+
+  it('should parse Retry-After headers with upper cap, retry 429 on safe GET, and format correlation diagnostics', async () => {
+    expect(parseRetryAfterMs('2', 10000)).toBe(2000);
+    expect(parseRetryAfterMs('999', 10000)).toBe(10000);
+    expect(parseRetryAfterMs('invalid')).toBeNull();
+    expect(
+      formatCorrelationDiagnostic({ requestId: 'req-day09-abc', incidentCode: 'SRE-NET-002' }),
+    ).toBe('SRE-NET-002 · Ref: req-day09-abc');
+
+    const mockFetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: { get: (k: string) => (k === 'Retry-After' ? '0.01' : null) },
+      })
+      .mockResolvedValueOnce({ ok: true, status: 200 });
+    global.fetch = mockFetch as any;
+
+    const res = await apiFetch('http://localhost:5000/api/v1/opportunities', { maxRetries: 1 });
+    expect(res.status).toBe(200);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });

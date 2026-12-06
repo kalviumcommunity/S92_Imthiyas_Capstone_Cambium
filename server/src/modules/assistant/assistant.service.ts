@@ -212,6 +212,7 @@ Quote exact appendix benchmarks and parameter settings (e.g. [Appendix C.4, L310
               {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                signal: AbortSignal.timeout(8000),
                 body: JSON.stringify({
                   contents: [
                     { role: 'user', parts: [{ text: delimitedPrompt }] },

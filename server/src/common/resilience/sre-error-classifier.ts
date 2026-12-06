@@ -34,6 +34,7 @@ export class SreErrorClassifier {
     // 2. Transient network errors
     if (
       lower.includes('econnreset') ||
+      lower.includes('econnrefused') ||
       lower.includes('etimedout') ||
       lower.includes('connection refused') ||
       lower.includes('socket hang up') ||

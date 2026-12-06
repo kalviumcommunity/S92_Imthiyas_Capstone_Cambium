@@ -49,6 +49,7 @@ export class EmailService {
             Authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json',
           },
+          signal: AbortSignal.timeout(6000),
           body: JSON.stringify({
             from: this.getSenderEmail(),
             to,

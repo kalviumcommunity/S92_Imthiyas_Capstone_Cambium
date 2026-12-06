@@ -10,7 +10,7 @@
 - **Start Date**: `2026-11-30` (Day 01 executed)
 - **Target Branch**: `maintenance/14-day-engineering-sprint` (branched off `main` @ `384ed84`)
 - **Initial Application State**: Core builds and tests pass locally (`39/39` server Vitest files, `10/10` root Jest suites, `57` Next.js routes); responsive layout defects (`tablet-768` `+6px` overflow, inline non-collapsing grids in `client/app/page.tsx`, uncollapsed mobile sidebars in `intelligence` & `dashboard`) and 3 client ESLint warnings recorded for remediation.
-- **Overall Sprint Status**: `IN PROGRESS` (Days 01–08 Complete; Days 09–14 Planned)
+- **Overall Sprint Status**: `IN PROGRESS` (Days 01–09 Complete; Days 10–14 Planned)
 
 ---
 
@@ -37,8 +37,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | 05 | Authentication | Verify multi-account auth, session sync, and access boundaries | Synced refresh cookie & Zustand store (`http-client`, `useAuthStore`, `AuthGuard`), aligned SAML cookie `path: '/api'`, removed Google OAuth fake token fallback & sanitized redirects (`sign-in`, `sign-up`, `OrcidLoginModal`), added `/billing` & `/discover` to middleware, fixed `lab/page.tsx` export, added Suite 11 tests | Jest (`92/92`), Server build & Vitest (`186/186`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | `1c94999` | `PASS` |
 | 06 | Database integrity | Audit constraints, idempotency, transactions, and queries | Added atomic Redis `setIfNotExists` (`NX`) lock in `IdempotencyInterceptor`; added `pessimistic_write` row locks inside `FundingService` transactions; wrapped `ProposalsService.submitForReview` & `BillingService` + unique `Subscription.userId` & UUID invoice numbers in transactions; handled `23505` races & `DECLINED` reactivation (`BookmarksService`, `ConnectionsService`); added `db-integrity-day06.spec.ts` | Server build & Vitest (`40/40` files, `192/192`), Jest (`11/11`, `92/92`), Client lint (`0`/`0`), `next build --webpack` (`57` routes) | `61818c0` | `PASS` |
 | 07 | Core workflows | Verify discovery -> bookmark -> workspace -> upload -> collaboration | Fixed `useOptimisticBookmarks` & `useOfflineSync` unbookmarking (`DELETE /bookmarks/opportunity/:id`), removed fake random SHA-256 fallback in `workspace/upload/page.tsx` with `role="alert"` error banner, enabled email resolution & owner self-removal guard in `ProjectsService`, wired `inviteWorkspaceMember`/`removeWorkspaceMember`/`linkWorkspaceDoi` + revoke button in `CollaborativeProjectsDesk`, added Suite 12 & server unit test | Server build & Vitest (`40/40` files, `193/193`), Jest (`12/12`, `96/96`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | `807ea35` | `PASS` |
-| 08 | AI reliability | Verify RAG retrieval scope, citations, timeouts, and empty states | Fixed `useAiAutocomplete` auth headers/URL resolution/`isDegraded`/unmount abort handling; added Gemini `5s` timeout + finite/768-dim vector validation & `AutocompleteDto` bounds; parameterized `HybridSearchService` pgvector query & guarded `getRecommendations` embedding dims; improved client RAG `2+` char alphanumeric indexing (`R01`, `AI`), `topK` bounds, dark-theme citations, and empty-evidence callout | Server build & Vitest (`40/40` files, `200/200`), Jest (`12/12`, `99/99`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | Recorded on Day 08 commit | `PASS` |
-| 09 | Error handling | Standardize loading, error boundaries, retries, and logging | — | — | — | `PLANNED` |
+| 08 | AI reliability | Verify RAG retrieval scope, citations, timeouts, and empty states | Fixed `useAiAutocomplete` auth headers/URL resolution/`isDegraded`/unmount abort handling; added Gemini `5s` timeout + finite/768-dim vector validation & `AutocompleteDto` bounds; parameterized `HybridSearchService` pgvector query & guarded `getRecommendations` embedding dims; improved client RAG `2+` char alphanumeric indexing (`R01`, `AI`), `topK` bounds, dark-theme citations, and empty-evidence callout | Server build & Vitest (`40/40` files, `200/200`), Jest (`12/12`, `99/99`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | `fdd8d75` | `PASS` |
+| 09 | Error handling | Standardize loading, error boundaries, retries, and logging | Added global `AllExceptionsFilter` (`X-Request-Id`, `X-Cambium-Incident-Code`, Postgres `23505`/`23503`/`22P02` safe mapping, zero stack-trace leaks); extended `SreErrorClassifier` (`ECONNREFUSED`); added `8s`/`6s` timeouts on Gemini/Resend external fetches; added `Retry-After` parsing + `429` retries + signal-abort guard in `http-client.ts`; added `error.digest` reference + dark-mode parity across root/global/protected error boundaries; added `all-exceptions.filter.spec.ts` & Suite 10 test | Server build & Vitest (`41/41` files, `203/203`), Jest (`12/12`, `100/100`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | Recorded on Day 09 commit | `PASS` |
 | 10 | Performance | Baseline chunks/latency/queries and fix measured bottlenecks | — | — | — | `PLANNED` |
 | 11 | Accessibility and browsers | Audit headings, keyboard nav, contrast, focus, reduced motion | — | — | — | `PLANNED` |
 | 12 | Automated testing | Add regression specs for fixes delivered across Days 02–11 | — | — | — | `PLANNED` |
@@ -140,6 +140,18 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Tests Executed & Results**: Server `tsc` (`PASS`), Server Vitest (`40/40` files, `200/200` tests `PASS` in `110.79s`), Root Jest (`12/12` suites, `99/99` tests `PASS` in `8.394s`), Client ESLint (`0` errors, `0` warnings), Client `npx next build --webpack` (`57` routes `PASS`), `verify-client-bundle-secrets.mjs` (`0` leaks).
 - **Remaining Limitations**: Client-side RAG remains intentionally corpus-grounded offline without exposing external LLM API keys in browser bundles; live Gemini calls on the server depend on `GEMINI_API_KEY` configuration in Render. Next recommended step: **Day 09 — Error Handling & Resilience Engineering**.
 
+### Day 09 — Error Handling, Timeout Boundaries & Retry Resilience (`2026-12-06`)
+- **Tasks Selected**: Audit unhandled server exceptions, `X-Request-Id` header propagation, external HTTP timeouts, client retry/backoff logic (`Retry-After` / `429` / signal aborts), and Next.js error boundaries (`error.tsx`, `global-error.tsx`, `(protected)/error.tsx`).
+- **Problems Discovered & Root Causes**:
+  1. `server/src/app.module.ts`: No global NestJS `ExceptionFilter` was registered; guard/pipe errors or raw Postgres driver errors lacked unified `X-Request-Id` / `X-Cambium-Incident-Code` correlation metadata and risked inconsistent error payloads.
+  2. `server/src/modules/assistant/assistant.service.ts` + `email.service.ts`: Outbound `fetch()` calls to `generativelanguage.googleapis.com` and `api.resend.com` lacked `AbortSignal.timeout(...)` deadlines; `SreErrorClassifier` did not match Node's uppercase/combined `ECONNREFUSED` string directly.
+  3. `client/lib/http-client.ts`: `apiFetch` ignored server `Retry-After` headers, did not retry idempotent `429 Too Many Requests`, and did not check caller `options.signal?.aborted` before backoff sleeps.
+  4. `client/app/error.tsx` + `global-error.tsx` + `(protected)/error.tsx`: Error boundaries omitted opaque `error.digest` reference badges, lacked dark-mode palette parity on `error.tsx`/`global-error.tsx`, and logged full raw error objects instead of clean metadata.
+- **Files Modified**: `server/src/common/filters/all-exceptions.filter.ts` (created), `server/src/common/filters/all-exceptions.filter.spec.ts` (created), `server/src/app.module.ts`, `server/src/common/resilience/sre-error-classifier.ts`, `server/src/modules/assistant/assistant.service.ts`, `server/src/modules/email/email.service.ts`, `client/lib/http-client.ts`, `client/app/error.tsx`, `client/app/global-error.tsx`, `client/app/(protected)/error.tsx`, `client/public/sw.js`, `tests/unit/10-http-resilience.spec.ts`.
+- **Changes Implemented**: Added global `AllExceptionsFilter` mapping `HttpException` and Postgres codes (`23505` -> `409`, `23503`/`22P02`/`23502` -> `400`) while redacting internal `500` details and setting `X-Request-Id` + `X-Cambium-*` headers; extended `SreErrorClassifier` for `econnrefused`; bounded Gemini (`8s`) & Resend (`6s`) fetches; added `parseRetryAfterMs` (10s cap), `429` safe retries, abort checks, and `formatCorrelationDiagnostic` to `http-client.ts`; added safe `error.digest` display + Living Materials dark-mode parity across error boundaries; bumped `sw.js` cache to `cambium-cache-v28-day09-resilience`; added 3 Vitest specs & 1 Jest spec.
+- **Tests Executed & Results**: Server `tsc` (`PASS`), Server Vitest (`41/41` files, `203/203` tests `PASS` in `55.62s`), Root Jest (`12/12` suites, `100/100` tests `PASS` in `4.37s`), Client ESLint (`0` errors, `0` warnings), Client `npx next build --webpack` (`57` routes `PASS`), `verify-client-bundle-secrets.mjs` (`0` leaks).
+- **Remaining Limitations**: Route-level `loading.tsx` skeletons remain prioritized for heavy workspace/intelligence hubs; automated frontend React DOM rendering of Next.js `error.tsx` boundaries is verified via static build + TypeScript rather than synthetic Next crash injection. Next recommended step: **Day 10 — Performance Engineering**.
+
 ---
 
 ## 5. Responsive Engineering Results
@@ -159,6 +171,7 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 - **Day 06 DB & Transaction Integrity**: Hardened atomic idempotency `NX` locking, pessimistic financial row locking inside `FundingService` transactions, transactional outbox `submitForReview`, atomic `BillingService` subscription+invoice transactions with unique `userId` indexing, and Postgres `23505` / declined connection recovery.
 - **Day 07 Core Research Workflows**: Fixed optimistic bookmark add/remove (`DELETE /bookmarks/opportunity/:id`), eliminated forged SHA-256 upload fallbacks, enabled institutional email collaboration invites + owner self-removal guards, and wired workspace invite/revoke/DOI persistence in `CollaborativeProjectsDesk`.
 - **Day 08 AI & RAG Reliability**: Hardened `useAiAutocomplete` auth & URL resolution, Gemini embedding/LLM timeouts & JSON parsing, parameterized `HybridSearchService` / `OpportunitiesService` 768-dim vector validation, and `rag-engine` alphanumeric tokenization (`R01`, `AI`) & empty-evidence UX.
+- **Day 09 Error Handling & Resilience**: Registered global `AllExceptionsFilter` with `X-Request-Id` / `SRE-*` headers and zero stack-trace leaks, added `8s`/`6s` external fetch timeouts, added `Retry-After` / `429` retry support in `apiFetch`, and unified dark-mode + `digest` recovery across error boundaries.
 
 ---
 
@@ -188,6 +201,11 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
   - Server Vitest: **`40/40` files, `200/200` tests passed** (`110.79s`, `+3` AI/vector tests across `gemini-embedding.service.spec.ts`, `llm-autocomplete.service.spec.ts`, `opportunities.service.spec.ts`).
   - Root Jest: **`12/12` suites, `99/99` tests passed** (`8.394s`, `+1` alphanumeric/bounds RAG test in `08-client-rag-engine.spec.ts`).
   - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`)**; Secret check: **`0` leaks**.
+- **Day 09 Verified Totals**:
+  - Server TypeScript (`tsc`): **`PASS`** (`0` errors).
+  - Server Vitest: **`41/41` files, `203/203` tests passed** (`55.62s`, `+3` specs in `all-exceptions.filter.spec.ts`).
+  - Root Jest: **`12/12` suites, `100/100` tests passed** (`4.37s`, `+1` `Retry-After`/`429`/correlation test in `10-http-resilience.spec.ts`).
+  - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`)**; Secret check: **`0` leaks**.
 
 ---
 
@@ -204,7 +222,12 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `2026-12-05` | `807ea35` | `fix(workflows): fix bookmark delete toggle, honest upload failures, and workspace collaboration persistence` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-05` | `35b1778` | `fix(auth): heal production users schema on boot, resolve Google/email 500s, and eliminate signal abort errors` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-05` | `ddaf62e` | `fix(auth,db,csp): resolve OAuth COOP/CSP blocks, non-destructive lockout, ORCID/SAML JWTs, SSE cookies & schema drift` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
-| `2026-12-05` | Recorded on Day 08 commit | `fix(ai,rag): harden autocomplete auth, Gemini timeouts, pgvector bounds & RAG grounding` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
+| `2026-12-05` | `fdd8d75` | `fix(ai,rag): harden autocomplete auth, Gemini timeouts, pgvector bounds & RAG grounding` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-05` | `1bb407c` | `feat(landing,seo): upgrade Hero into unified interactive Cambium OS workbench with live inline OpenAlex & grant search` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-05` | `7811a0b` | `refactor(landing): restore roomy 7/5 Hero with Tab-complete HeroSmartSearch and inline preview popover` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-05` | `7e2e0ec` | `fix(landing): elevate HeroSmartSearch popover z-index and tab pill active contrast` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-05` | `6186535` | `fix(ui): keep HeroSmartSearch popover above CookieConsent banner` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
+| `2026-12-06` | Recorded on Day 09 commit | `fix(resilience): add global AllExceptionsFilter, external fetch timeouts, Retry-After handling & dark error boundaries` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
 
 *(Recorded commit SHAs will be appended on subsequent commits without rewriting history.)*
 
@@ -222,14 +245,15 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `BKLG-P0-DB` | Resolved (`PASS`) | `redis.service`, `idempotency.interceptor`, `funding.service`, `proposals.service`, `billing.service`, `subscription.entity`, `bookmarks.service`, `connections.service` | Added atomic NX idempotency locks, transactional `pessimistic_write` locks, atomic billing/proposal transactions, unique `Subscription.userId`, and `23505` / declined connection recovery | No |
 | `BKLG-P1-WF` | Resolved (`PASS`) | `useOptimisticQueries`, `upload/page`, `CollaborativeProjectsDesk`, `projects.service` | Fixed bookmark DELETE dispatch, removed fake upload SHA-256 fallback, wired email invite/revoke/DOI persistence | No |
 | `BKLG-P1-AI` | Resolved (`PASS`) | `useAiAutocomplete`, `GeminiEmbeddingService`, `LlmAutocompleteService`, `HybridSearchService`, `OpportunitiesService`, `rag-engine`, `GlobalRagAssistant` | Fixed raw autocomplete auth/URL bug, added Gemini timeouts & vector dimension guards, parameterized pgvector SQL, improved RAG tokenization & empty-evidence UX | No |
+| `BKLG-P1-RES` | Resolved (`PASS`) | `AllExceptionsFilter`, `SreErrorClassifier`, `AssistantService`, `EmailService`, `http-client.ts`, `error.tsx`, `global-error.tsx`, `(protected)/error.tsx` | Added global `APP_FILTER` with correlation headers & Postgres mapping, outbound API timeouts, `Retry-After`/`429` handling, and dark-mode `digest` error boundaries | No |
 
 ---
 
 ## 10. Final Before/After Assessment
-- *In progress — Day 02 cleared responsive overflows, Day 03 cleared `/data-management` dead links & ESLint warnings, Day 04 unified `apiFetch` & `/audit`, Day 05 hardened auth session sync & OAuth/SAML security, Day 06 hardened transactional locking & idempotency, Day 07 fixed bookmark DELETE sync, honest upload rejections & workspace collaboration persistence, and Day 08 hardened AI/RAG authentication, timeouts, vector bounds & citation grounding (`200/200` Vitest, `99/99` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
+- *In progress — Day 02 cleared responsive overflows, Day 03 cleared `/data-management` dead links & ESLint warnings, Day 04 unified `apiFetch` & `/audit`, Day 05 hardened auth session sync & OAuth/SAML security, Day 06 hardened transactional locking & idempotency, Day 07 fixed bookmark DELETE sync, honest upload rejections & workspace collaboration persistence, Day 08 hardened AI/RAG authentication, timeouts, vector bounds & citation grounding, and Day 09 hardened global exception filtering, external fetch timeouts, `Retry-After` handling & error boundaries (`203/203` Vitest, `100/100` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
 
 ---
 
 ## 11. Final Handover
-- **Status**: `IN PROGRESS` (Days 01–08 Complete).
-- **Next Recommended Action**: Proceed to **Day 09 — Error Handling & Resilience Engineering** on `maintenance/14-day-engineering-sprint`.
+- **Status**: `IN PROGRESS` (Days 01–09 Complete).
+- **Next Recommended Action**: Proceed to **Day 10 — Performance Engineering** on `maintenance/14-day-engineering-sprint`.

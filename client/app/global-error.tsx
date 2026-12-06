@@ -11,8 +11,10 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Log fatal root-level error
-    console.error("[Cambium GlobalError caught]", error);
+    console.error("[Cambium GlobalError]", {
+      name: error?.name || "Error",
+      digest: error?.digest,
+    });
   }, [error]);
 
   return (
@@ -135,6 +137,19 @@ export default function GlobalError({
             border-top: 1px solid #E4DCCB;
             padding-top: 16px;
           }
+          @media (prefers-color-scheme: dark) {
+            body { background-color: #0E140F; color: #EDEAE2; }
+            .container { background: #131C15; border-color: #233327; }
+            .badge { background: #18231B; border-color: rgba(74, 222, 128, 0.3); color: #4ADE80; }
+            .badge-dot { background: #4ADE80; }
+            h1 { color: #EDEAE2; }
+            p { color: #A3B899; }
+            .btn-primary { background: #4ADE80; color: #0E140F; }
+            .btn-primary:hover { background: #22C55E; }
+            .btn-secondary { background: #18231B; color: #EDEAE2; border-color: #233327; }
+            .btn-secondary:hover { background: #1F2E23; }
+            .footer-note { border-top-color: #233327; color: #7E8B7B; }
+          }
         `}} />
       </head>
       <body>
@@ -147,6 +162,7 @@ export default function GlobalError({
           <p>
             Cambium caught an unexpected runtime fault during page orchestration.
             Your academic notes, active citations, and session ledger remain safe.
+            {error?.digest ? ` Reference Digest: ${error.digest}` : ""}
           </p>
           <div className="btn-group">
             <button className="btn-primary" onClick={() => reset()}>
