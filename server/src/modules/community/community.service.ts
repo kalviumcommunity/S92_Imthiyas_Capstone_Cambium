@@ -30,13 +30,14 @@ export class CommunityService {
    * Retrieve community feed with optional filtering by post primitive or tag
    */
   async getFeed(params?: { type?: string; tag?: string; limit?: number }) {
+    const limit = Math.min(Math.max(Number(params?.limit) || 20, 1), 100);
     const qb = this.postRepo
       .createQueryBuilder('post')
       .leftJoinAndSelect('post.author', 'author')
       .leftJoinAndSelect('post.comments', 'comments')
       .leftJoinAndSelect('comments.author', 'commentAuthor')
       .orderBy('post.createdAt', 'DESC')
-      .take(params?.limit || 20);
+      .take(limit);
 
     if (params?.type && params.type !== 'all') {
       qb.andWhere('post.type = :type', { type: params.type });

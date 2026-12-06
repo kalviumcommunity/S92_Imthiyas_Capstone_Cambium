@@ -2,10 +2,8 @@ import React from "react";
 import GlobalSidebar from "@/components/GlobalSidebar";
 import MobileNavigation from "@/components/MobileNavigation";
 import OfflineBanner from "@/components/OfflineBanner";
-import { CommandPalette } from "@/components/ui/command-palette";
-import { ShortcutsModal } from "@/components/ui/shortcuts-modal";
 import { ToastProvider } from "@/components/ui/toast";
-import { GlobalRagAssistant } from "@/components/ai/GlobalRagAssistant";
+import { ProtectedGlobalOverlays } from "@/components/ProtectedGlobalOverlays";
 import { AuthGuard } from "@/components/auth/AuthGuard";
 
 export default function ProtectedLayout({
@@ -29,10 +27,8 @@ export default function ProtectedLayout({
             {children}
           </div>
 
-          {/* Global Overlays, Floating AI & Modals */}
-          <CommandPalette />
-          <ShortcutsModal />
-          <GlobalRagAssistant />
+          {/* Global Overlays, Floating AI & Modals (dynamically code-split) */}
+          <ProtectedGlobalOverlays />
         </div>
       </AuthGuard>
     </ToastProvider>

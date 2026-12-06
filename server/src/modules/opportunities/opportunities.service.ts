@@ -35,36 +35,52 @@ export class OpportunitiesService {
   ) {}
 
   /**
-   * Find all opportunities with TypeORM QueryBuilder and relational joins.
+   * Find all opportunities with TypeORM QueryBuilder, bounded pagination, and L1/L2 caching.
    */
   async findAll(filters: FilterOpportunityDto) {
-    const qb = this.oppRepo
-      .createQueryBuilder('opp')
-      .leftJoinAndSelect('opp.tags', 'tag')
-      .leftJoinAndSelect('opp.createdBy', 'creator')
-      .orderBy('opp.createdAt', 'DESC');
+    const limit = Math.min(Math.max(Number(filters.limit) || 50, 1), 100);
+    const offset = Math.max(Number(filters.offset) || 0, 0);
 
-    if (filters.type) {
-      qb.andWhere('opp.type = :type', { type: filters.type });
-    }
+    const fetchPage = async () => {
+      const qb = this.oppRepo
+        .createQueryBuilder('opp')
+        .leftJoinAndSelect('opp.tags', 'tag')
+        .leftJoinAndSelect('opp.createdBy', 'creator')
+        .orderBy('opp.createdAt', 'DESC')
+        .take(limit)
+        .skip(offset);
 
-    if (filters.tag) {
-      qb.andWhere('tag.name ILIKE :tag', { tag: `%${filters.tag}%` });
-    }
+      if (filters.type) {
+        qb.andWhere('opp.type = :type', { type: filters.type });
+      }
 
-    if (filters.search) {
-      qb.andWhere(
-        '(opp.title ILIKE :search OR opp.organization ILIKE :search OR opp.description ILIKE :search)',
-        { search: `%${filters.search}%` },
-      );
-    }
+      if (filters.tag) {
+        qb.andWhere('tag.name ILIKE :tag', { tag: `%${filters.tag}%` });
+      }
 
-    const [data, count] = await qb.getManyAndCount();
-    return {
-      success: true,
-      count,
-      data,
+      if (filters.search) {
+        qb.andWhere(
+          '(opp.title ILIKE :search OR opp.organization ILIKE :search OR opp.description ILIKE :search)',
+          { search: `%${filters.search}%` },
+        );
+      }
+
+      const [data, count] = await qb.getManyAndCount();
+      return {
+        success: true,
+        count,
+        limit,
+        offset,
+        data,
+      };
     };
+
+    if (this.cacheService) {
+      const cacheKey = `opp:list:${filters.type || 'all'}:${filters.tag || ''}:${filters.search || ''}:${filters.category || ''}:${limit}:${offset}`;
+      return this.cacheService.wrap(cacheKey, fetchPage, 60, ['opportunities']);
+    }
+
+    return fetchPage();
   }
 
   /**
@@ -120,21 +136,36 @@ export class OpportunitiesService {
   }
 
   /**
-   * Get upcoming deadlines using SQL timestamptz predicate.
+   * Get upcoming deadlines using SQL timestamptz predicate (bounded and L1/L2 cached).
    */
-  async getUpcomingDeadlines() {
-    const opportunities = await this.oppRepo
-      .createQueryBuilder('opp')
-      .leftJoinAndSelect('opp.tags', 'tag')
-      .where('opp.deadline >= CURRENT_TIMESTAMP')
-      .orderBy('opp.deadline', 'ASC')
-      .getMany();
+  async getUpcomingDeadlines(limit = 50) {
+    const cappedLimit = Math.min(Math.max(Number(limit) || 50, 1), 100);
+    const fetchDeadlines = async () => {
+      const opportunities = await this.oppRepo
+        .createQueryBuilder('opp')
+        .leftJoinAndSelect('opp.tags', 'tag')
+        .where('opp.deadline >= CURRENT_TIMESTAMP')
+        .orderBy('opp.deadline', 'ASC')
+        .take(cappedLimit)
+        .getMany();
 
-    return {
-      success: true,
-      count: opportunities.length,
-      data: opportunities,
+      return {
+        success: true,
+        count: opportunities.length,
+        data: opportunities,
+      };
     };
+
+    if (this.cacheService) {
+      return this.cacheService.wrap(
+        `opp:deadlines:upcoming:${cappedLimit}`,
+        fetchDeadlines,
+        120,
+        ['opportunities'],
+      );
+    }
+
+    return fetchDeadlines();
   }
 
   /**
@@ -214,6 +245,7 @@ export class OpportunitiesService {
     });
 
     const saved = await this.oppRepo.save(opp);
+    await this.invalidateOpportunityCaches();
     return {
       success: true,
       message: 'Research opportunity created successfully',
@@ -254,6 +286,7 @@ export class OpportunitiesService {
       }
 
       await queryRunner.commitTransaction();
+      await this.invalidateOpportunityCaches();
       return {
         success: true,
         count: createdEntities.length,
@@ -293,6 +326,7 @@ export class OpportunitiesService {
     }
 
     const updated = await this.oppRepo.save(opp);
+    await this.invalidateOpportunityCaches();
     return {
       success: true,
       message: 'Research opportunity updated successfully',
@@ -322,6 +356,7 @@ export class OpportunitiesService {
     }
 
     const saved = await this.oppRepo.save(opp);
+    await this.invalidateOpportunityCaches();
     return {
       success: true,
       message: 'Opportunity tags updated successfully',
@@ -339,6 +374,7 @@ export class OpportunitiesService {
     }
 
     await this.oppRepo.remove(opp);
+    await this.invalidateOpportunityCaches();
     return {
       success: true,
       message: 'Research opportunity deleted successfully',
@@ -347,22 +383,52 @@ export class OpportunitiesService {
   }
 
   /**
-   * Helper: Resolves, normalizes, and deduplicates taxonomy tags in the database.
+   * Invalidates cached stats, paginated opportunity lists, and deadline queries on write mutations.
+   */
+  private async invalidateOpportunityCaches(): Promise<void> {
+    if (!this.cacheService) return;
+    await Promise.all([
+      this.cacheService.invalidate('opp:stats:global'),
+      this.cacheService.invalidateByPrefix('opp:list:'),
+      this.cacheService.invalidateByPrefix('opp:deadlines:'),
+    ]);
+  }
+
+  /**
+   * Helper: Batch-resolves, normalizes, and deduplicates taxonomy tags without N+1 queries.
    */
   private async resolveTags(rawTags?: string[]): Promise<Tag[]> {
     if (!rawTags || !Array.isArray(rawTags) || rawTags.length === 0) {
       return [];
     }
 
-    const resolved: Tag[] = [];
-    for (const raw of rawTags) {
-      const trimmed = raw.trim();
-      if (!trimmed) continue;
+    const uniqueNames = Array.from(
+      new Set(rawTags.map((raw) => raw.trim()).filter(Boolean)),
+    );
+    if (uniqueNames.length === 0) {
+      return [];
+    }
 
-      let tag = await this.tagRepo.findOne({ where: { name: trimmed } });
+    const existingTags: Tag[] =
+      typeof this.tagRepo.find === 'function'
+        ? await this.tagRepo.find({
+            where: uniqueNames.map((name) => ({ name })),
+          })
+        : (
+            await Promise.all(
+              uniqueNames.map((name) => this.tagRepo.findOne({ where: { name } })),
+            )
+          ).filter((t): t is Tag => Boolean(t));
+
+    const existingByName = new Map(existingTags.map((t) => [t.name, t]));
+    const resolved: Tag[] = [];
+
+    for (const name of uniqueNames) {
+      let tag = existingByName.get(name);
       if (!tag) {
-        tag = this.tagRepo.create({ name: trimmed });
+        tag = this.tagRepo.create({ name });
         tag = await this.tagRepo.save(tag);
+        existingByName.set(name, tag);
       }
       resolved.push(tag);
     }

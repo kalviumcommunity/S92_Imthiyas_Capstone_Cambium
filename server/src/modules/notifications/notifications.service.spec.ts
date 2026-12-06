@@ -72,9 +72,22 @@ describe('NotificationsService (Persistent, Paginated, IDOR-Safe)', () => {
   });
 
   it('should return paginated list with total and unreadCount', async () => {
+    const events: string[] = [];
+    mockRepo.findAndCount.mockImplementationOnce(async () => {
+      events.push('findAndCount:start');
+      await Promise.resolve();
+      return [[{ id: 'n-1', userId: 'u-1', message: 'Invite', isRead: false }], 1];
+    });
+    mockRepo.count.mockImplementationOnce(async () => {
+      events.push('count:start');
+      await Promise.resolve();
+      return 1;
+    });
+
     const res = await service.findByUserId('u-1', { limit: 10, offset: 0 });
     expect(res.success).toBe(true);
     expect(res.total).toBe(1);
     expect(res.unreadCount).toBe(1);
+    expect(events).toEqual(['findAndCount:start', 'count:start']);
   });
 });

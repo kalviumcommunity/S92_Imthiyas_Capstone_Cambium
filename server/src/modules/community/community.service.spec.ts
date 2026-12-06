@@ -168,4 +168,18 @@ describe('CommunityService', () => {
     expect(mockCommentRepo.remove).toHaveBeenCalled();
     expect(mockPostRepo.save).toHaveBeenCalled();
   });
+
+  it('should clamp excessive limit parameters on getFeed to protect query performance', async () => {
+    const qbMock = {
+      leftJoinAndSelect: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      take: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      getMany: vi.fn().mockResolvedValue([]),
+    };
+    mockPostRepo.createQueryBuilder.mockReturnValueOnce(qbMock);
+
+    await service.getFeed({ limit: 5000 });
+    expect(qbMock.take).toHaveBeenCalledWith(100);
+  });
 });

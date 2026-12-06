@@ -86,4 +86,70 @@ describe('OpportunitiesService', () => {
     expect(qbMock.addSelect).not.toHaveBeenCalled();
     expect(qbMock.take).toHaveBeenCalledWith(50);
   });
+
+  it('should enforce pagination bounds on findAll and use cache when available', async () => {
+    const qbMock = {
+      leftJoinAndSelect: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      take: vi.fn().mockReturnThis(),
+      skip: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      getManyAndCount: vi.fn().mockResolvedValue([[{ id: 'opp-1' }], 1]),
+    };
+    mockOppRepo.createQueryBuilder.mockReturnValue(qbMock);
+
+    const mockCache = {
+      wrap: vi.fn((_key, fn) => fn()),
+      invalidate: vi.fn().mockResolvedValue(undefined),
+      invalidateByPrefix: vi.fn().mockResolvedValue(1),
+    };
+    const cachedService = new OpportunitiesService(
+      mockOppRepo as any,
+      mockTagRepo as any,
+      mockDataSource as any,
+      mockCache as any,
+    );
+
+    const res = await cachedService.findAll({ limit: 999, offset: 20 });
+    expect(res.success).toBe(true);
+    expect(qbMock.take).toHaveBeenCalledWith(100);
+    expect(qbMock.skip).toHaveBeenCalledWith(20);
+    expect(mockCache.wrap).toHaveBeenCalled();
+  });
+
+  it('should batch-resolve tags without N+1 queries and invalidate caches on create', async () => {
+    mockTagRepo.find = vi.fn().mockResolvedValue([{ id: 't-1', name: 'AI' }]);
+    mockTagRepo.create.mockImplementation((d: any) => d);
+    mockTagRepo.save.mockImplementation((d: any) => Promise.resolve({ id: 't-2', ...d }));
+    mockOppRepo.create.mockImplementation((d: any) => d);
+    mockOppRepo.save.mockImplementation((d: any) => Promise.resolve({ id: 'opp-new', ...d }));
+
+    const mockCache = {
+      wrap: vi.fn((_key, fn) => fn()),
+      invalidate: vi.fn().mockResolvedValue(undefined),
+      invalidateByPrefix: vi.fn().mockResolvedValue(1),
+    };
+    const cachedService = new OpportunitiesService(
+      mockOppRepo as any,
+      mockTagRepo as any,
+      mockDataSource as any,
+      mockCache as any,
+    );
+
+    await cachedService.create(
+      {
+        title: 'Quantum ML Grant',
+        type: 'Grant' as any,
+        organization: 'NSF',
+        tags: ['AI', 'AI', 'Quantum'],
+      },
+      'user-1',
+    );
+
+    expect(mockTagRepo.find).toHaveBeenCalledTimes(1);
+    expect(mockTagRepo.findOne).not.toHaveBeenCalled();
+    expect(mockCache.invalidate).toHaveBeenCalledWith('opp:stats:global');
+    expect(mockCache.invalidateByPrefix).toHaveBeenCalledWith('opp:list:');
+    expect(mockCache.invalidateByPrefix).toHaveBeenCalledWith('opp:deadlines:');
+  });
 });

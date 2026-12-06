@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import CambiumLogo from '@/components/CambiumLogo'
 import { ArrowUpRight, User, AlertCircle, Sparkles, Check, Flame, Bookmark, FileText, Compass, Search, ExternalLink, ShieldCheck, Bell, Calendar as CalendarIcon, Plus, LayoutGrid, Shield, Database, Building2, Key, BookOpen, MessageSquare, HelpCircle, Settings, Share2, Heart, Loader2, Network } from 'lucide-react'
 import { resolveApiV1Base } from '@/lib/http-client'
 import { CambiumIntroPreloader } from '@/components/landing/CambiumIntroPreloader'
-import { PlatformCollageSection } from '@/components/landing/PlatformCollageSection'
 import { HeroSmartSearch } from '@/components/landing/HeroSmartSearch'
 import {
   CountUpMetric,
@@ -19,9 +19,16 @@ import {
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { useTheme } from '@/lib/theme-provider'
 import { getNaturalScholarContributionLevel, getScholarContributionDetails, SCHOLAR_ACTIVITY_BADGES } from '@/lib/scholarHeatmap'
-import { HexContributionGraph } from '@/components/portfolio/HexContributionGraph'
 import { fetchScholarlyWorks, fetchScholarlyResearchers, fetchTrendingTopics, type ScholarlyWork } from '@/lib/scholarly-api'
 import { useAuthStore } from '@/lib/store/useAuthStore'
+
+const PlatformCollageSection = dynamic(
+  () => import('@/components/landing/PlatformCollageSection').then((mod) => mod.PlatformCollageSection),
+)
+
+const HexContributionGraph = dynamic(
+  () => import('@/components/portfolio/HexContributionGraph').then((mod) => mod.HexContributionGraph),
+)
 
 // ─── Design System Tokens (Cambium Master Living Materials System) ────────────
 // ─── Design System Tokens (Cambium Master Living Materials System — 10/10 Production) ───

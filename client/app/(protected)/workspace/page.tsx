@@ -1,23 +1,61 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo, Suspense } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CitationModal, CitationItem } from "@/components/ui/citation-modal";
-import { AiProgressModal } from "@/components/ui/ai-progress-modal";
-import { ConflictModal } from "@/components/ui/conflict-modal";
-import { SessionLockModal } from "@/components/ui/session-lock-modal";
-import { SplitPaneReader } from "@/components/workspace/SplitPaneReader";
-import { CollaborativeProjectsDesk } from "@/components/workspace/CollaborativeProjectsDesk";
-import { ProposalDraftsDesk } from "@/components/workspace/ProposalDraftsDesk";
-import { AiAutocompleteCopilotStudio } from "@/components/ai/AiAutocompleteCopilotStudio";
-import { ProjectDigitalTwinOverview } from "@/components/workspace/ProjectDigitalTwinOverview";
+import type { CitationItem } from "@/components/ui/citation-modal";
 import { PresenceBar } from "@/components/workspace/PresenceBar";
 import { useToast } from "@/components/ui/toast";
 import CambiumLogo from "@/components/CambiumLogo";
 import { uploadArtifact, type UploadedArtifact } from "@/lib/api";
 import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 import { useBrowserStorageValue } from "@/lib/hooks/use-browser-storage";
+
+const CitationModal = dynamic(
+  () => import("@/components/ui/citation-modal").then((mod) => mod.CitationModal),
+  { ssr: false }
+);
+
+const AiProgressModal = dynamic(
+  () => import("@/components/ui/ai-progress-modal").then((mod) => mod.AiProgressModal),
+  { ssr: false }
+);
+
+const ConflictModal = dynamic(
+  () => import("@/components/ui/conflict-modal").then((mod) => mod.ConflictModal),
+  { ssr: false }
+);
+
+const SessionLockModal = dynamic(
+  () => import("@/components/ui/session-lock-modal").then((mod) => mod.SessionLockModal),
+  { ssr: false }
+);
+
+const SplitPaneReader = dynamic(
+  () => import("@/components/workspace/SplitPaneReader").then((mod) => mod.SplitPaneReader),
+  { ssr: false }
+);
+
+const CollaborativeProjectsDesk = dynamic(
+  () => import("@/components/workspace/CollaborativeProjectsDesk").then((mod) => mod.CollaborativeProjectsDesk),
+  { ssr: false }
+);
+
+const ProposalDraftsDesk = dynamic(
+  () => import("@/components/workspace/ProposalDraftsDesk").then((mod) => mod.ProposalDraftsDesk),
+  { ssr: false }
+);
+
+const AiAutocompleteCopilotStudio = dynamic(
+  () => import("@/components/ai/AiAutocompleteCopilotStudio").then((mod) => mod.AiAutocompleteCopilotStudio),
+  { ssr: false }
+);
+
+const ProjectDigitalTwinOverview = dynamic(
+  () => import("@/components/workspace/ProjectDigitalTwinOverview").then((mod) => mod.ProjectDigitalTwinOverview),
+  { ssr: false }
+);
 
 // ─── Design Tokens (SSOT from 01_Design Systems) ───────────────────────────
 
@@ -3348,31 +3386,39 @@ function WorkspacePageContent() {
         </div>
       )}
 
-      {/* ── Modals & Overlays ── */}
-      <CitationModal
-        isOpen={showCitationModal}
-        onClose={() => setShowCitationModal(false)}
-        item={selectedCitationItem}
-      />
+      {/* ── Modals & Overlays (mounted on demand to avoid eager chunk load) ── */}
+      {showCitationModal && (
+        <CitationModal
+          isOpen={showCitationModal}
+          onClose={() => setShowCitationModal(false)}
+          item={selectedCitationItem}
+        />
+      )}
 
-      <AiProgressModal
-        isOpen={showAiModal}
-        onClose={() => setShowAiModal(false)}
-        title="Literature Topology & AI Synthesis"
-      />
+      {showAiModal && (
+        <AiProgressModal
+          isOpen={showAiModal}
+          onClose={() => setShowAiModal(false)}
+          title="Literature Topology & AI Synthesis"
+        />
+      )}
 
-      <ConflictModal
-        isOpen={showConflictModal}
-        onClose={() => setShowConflictModal(false)}
-        onResolve={(strategy) => {
-          setSyncStatus("synced");
-        }}
-      />
+      {showConflictModal && (
+        <ConflictModal
+          isOpen={showConflictModal}
+          onClose={() => setShowConflictModal(false)}
+          onResolve={(strategy) => {
+            setSyncStatus("synced");
+          }}
+        />
+      )}
 
-      <SessionLockModal
-        isOpen={showLockModal}
-        onUnlock={() => setShowLockModal(false)}
-      />
+      {showLockModal && (
+        <SessionLockModal
+          isOpen={showLockModal}
+          onUnlock={() => setShowLockModal(false)}
+        />
+      )}
     </div>
   );
 }

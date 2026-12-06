@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsArray, IsDateString, IsUrl } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, IsArray, IsDateString, IsUrl, IsInt, Min, Max } from 'class-validator';
+import { Type } from 'class-transformer';
 import { OpportunityType } from '../entities/research-opportunity.entity';
 
 export class CreateOpportunityDto {
@@ -98,6 +99,21 @@ export class FilterOpportunityDto {
   @IsOptional()
   @IsString()
   category?: string;
+
+  @ApiPropertyOptional({ default: 50, minimum: 1, maximum: 100, description: 'Max number of opportunities to return' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @ApiPropertyOptional({ default: 0, minimum: 0, description: 'Pagination offset' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  offset?: number;
 }
 
 export class RecommendationQueryDto {
