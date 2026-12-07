@@ -9,7 +9,9 @@ import {
   Header,
   HttpStatus,
   HttpCode,
+  BadRequestException,
   ForbiddenException,
+  PayloadTooLargeException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
@@ -18,6 +20,7 @@ import { SamlService } from './saml.service';
 
 const REFRESH_COOKIE_NAME = 'cambium_refresh_token';
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_SAML_ASSERTION_BYTES = 256 * 1024;
 
 @ApiTags('Institutional SAML 2.0 SSO')
 @Controller('api/auth/saml')
@@ -58,6 +61,14 @@ export class SamlController {
       );
     }
 
+    if (typeof samlResponse !== 'string' || !samlResponse.trim()) {
+      throw new BadRequestException('SAMLResponse payload must be a non-empty string.');
+    }
+
+    if (Buffer.byteLength(samlResponse, 'utf8') > MAX_SAML_ASSERTION_BYTES) {
+      throw new PayloadTooLargeException('SAMLResponse exceeds maximum allowed assertion payload size.');
+    }
+
     let rawXml = samlResponse;
     // Check if response is base64 encoded
     if (!samlResponse.trim().startsWith('<')) {
@@ -68,7 +79,11 @@ export class SamlController {
       }
     }
 
-    if (process.env.SAML_IDP_CERT && !/<ds:Signature[\s>]/i.test(rawXml)) {
+    if (/<!(?:DOCTYPE|ENTITY)\b/i.test(rawXml)) {
+      throw new BadRequestException('XML DOCTYPE and ENTITY declarations are prohibited in SAML assertions.');
+    }
+
+    if (process.env.SAML_IDP_CERT && !/<(?:ds:)?Signature[\s>]/i.test(rawXml)) {
       throw new UnauthorizedException('SAML assertion is missing required XML digital signature (<ds:Signature>).');
     }
 

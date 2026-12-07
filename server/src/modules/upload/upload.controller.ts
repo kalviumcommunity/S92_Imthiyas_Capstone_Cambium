@@ -11,6 +11,7 @@ import {
   HttpCode,
   HttpStatus,
   BadRequestException,
+  NotFoundException,
   UseGuards,
   ParseUUIDPipe,
 } from '@nestjs/common';
@@ -26,7 +27,7 @@ import {
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import * as fs from 'fs';
-import { UploadService, UploadedArtifactMetadata } from './upload.service';
+import { UploadService, UploadedArtifactMetadata, MAX_FILE_SIZE_BYTES } from './upload.service';
 import { PdfOcrService } from './ocr/pdf-ocr.service';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -48,7 +49,11 @@ export class UploadController {
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_FILE_SIZE_BYTES, files: 1 },
+    }),
+  )
   @ApiOperation({
     summary: 'Upload a single research artifact (PDF, DOCX, CSV, XLSX, BibTeX, LaTeX)',
   })
@@ -88,7 +93,11 @@ export class UploadController {
 
   @Post('batch')
   @HttpCode(HttpStatus.CREATED)
-  @UseInterceptors(FilesInterceptor('files', 10))
+  @UseInterceptors(
+    FilesInterceptor('files', 10, {
+      limits: { fileSize: MAX_FILE_SIZE_BYTES, files: 10 },
+    }),
+  )
   @ApiOperation({ summary: 'Batch upload up to 10 research artifacts simultaneously' })
   @ApiConsumes('multipart/form-data')
   async uploadBatch(
@@ -139,6 +148,10 @@ export class UploadController {
   ): void {
     const meta = this.uploadService.getArtifactMetadata(id, user.id, this.isAdmin(user));
 
+    if (!fs.existsSync(meta.filePath)) {
+      throw new NotFoundException('Stored artifact file is no longer available on disk');
+    }
+
     res.setHeader('Content-Type', meta.mimeType);
     res.setHeader('Content-Length', meta.sizeBytes);
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -150,6 +163,13 @@ export class UploadController {
     res.setHeader('X-Artifact-SHA256', meta.sha256Hash);
 
     const stream = fs.createReadStream(meta.filePath);
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ message: 'Failed to stream artifact' });
+      } else {
+        res.end();
+      }
+    });
     stream.pipe(res);
   }
 

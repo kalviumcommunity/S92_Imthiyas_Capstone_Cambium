@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ExecutionContext,
   ForbiddenException,
+  PayloadTooLargeException,
   UnauthorizedException,
   ValidationPipe,
 } from '@nestjs/common';
@@ -33,7 +34,7 @@ import { EmailController } from '../modules/email/email.controller';
 import { IngestionController } from '../modules/ingestion/ingestion.controller';
 import { PerformanceController } from '../modules/performance/performance.controller';
 import { UploadController } from '../modules/upload/upload.controller';
-import { UploadService } from '../modules/upload/upload.service';
+import { UploadService, MAX_FILE_SIZE_BYTES } from '../modules/upload/upload.service';
 import { AssistantController } from '../modules/assistant/assistant.controller';
 import { AssistantService } from '../modules/assistant/assistant.service';
 import { ProjectsService } from '../modules/projects/projects.service';
@@ -464,5 +465,51 @@ describe('Cambium Adversarial Security Regression Suite (Multi-Actor Matrix)', (
     expect(sanitizeInternalRedirect('/\\evil.example/phish')).toBe('/dashboard');
     expect(sanitizeInternalRedirect('javascript:alert(1)')).toBe('/dashboard');
     expect(sanitizeInternalRedirect('/workspace/123?tab=files')).toBe('/workspace/123?tab=files');
+  });
+
+  // ---------------------------------------------------------------------------
+  // Scenario 11: SAML ACS Empty Payload, Oversize XML & XXE Defense
+  // ---------------------------------------------------------------------------
+  it('Scenario 11: rejects malformed SAML payloads, oversized XML, and XXE <!DOCTYPE>/<!ENTITY> declarations', async () => {
+    const samlController = new SamlController(new SamlService());
+    const mockRes: any = { cookie: vi.fn() };
+
+    await expect(samlController.consumeAssertion('', mockRes)).rejects.toThrow(BadRequestException);
+
+    const oversized = '<samlp:Response>' + 'X'.repeat(300 * 1024) + '</samlp:Response>';
+    await expect(samlController.consumeAssertion(oversized, mockRes)).rejects.toThrow(PayloadTooLargeException);
+
+    const xxeXml = '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><samlp:Response>&xxe;</samlp:Response>';
+    await expect(samlController.consumeAssertion(xxeXml, mockRes)).rejects.toThrow(BadRequestException);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Scenario 12: Upload Limits & Disguised Binary Rejection
+  // ---------------------------------------------------------------------------
+  it('Scenario 12: rejects oversized artifacts (>50MB) and disguised ELF/MZ executables', async () => {
+    const uploadSvc = new UploadService();
+    await expect(
+      uploadSvc.saveArtifact(
+        {
+          originalname: 'huge.pdf',
+          mimetype: 'application/pdf',
+          size: MAX_FILE_SIZE_BYTES + 1,
+          buffer: Buffer.from('%PDF-1.7'),
+        },
+        ACTORS.userA.id,
+      ),
+    ).rejects.toThrow(PayloadTooLargeException);
+
+    await expect(
+      uploadSvc.saveArtifact(
+        {
+          originalname: 'malicious.pdf',
+          mimetype: 'application/pdf',
+          size: 32,
+          buffer: Buffer.concat([Buffer.from([0x7f, 0x45, 0x4c, 0x46]), Buffer.from('ELF')]),
+        },
+        ACTORS.userA.id,
+      ),
+    ).rejects.toThrow(BadRequestException);
   });
 });
