@@ -10,7 +10,7 @@
 - **Start Date**: `2026-11-30` (Day 01 executed)
 - **Target Branch**: `maintenance/14-day-engineering-sprint` (branched off `main` @ `384ed84`)
 - **Initial Application State**: Core builds and tests pass locally (`39/39` server Vitest files, `10/10` root Jest suites, `57` Next.js routes); responsive layout defects (`tablet-768` `+6px` overflow, inline non-collapsing grids in `client/app/page.tsx`, uncollapsed mobile sidebars in `intelligence` & `dashboard`) and 3 client ESLint warnings recorded for remediation.
-- **Overall Sprint Status**: `IN PROGRESS` (Days 01–11 Complete; Days 12–14 Planned)
+- **Overall Sprint Status**: `IN PROGRESS` (Days 01–12 Complete; Days 13–14 Planned)
 
 ---
 
@@ -40,8 +40,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | 08 | AI reliability | Verify RAG retrieval scope, citations, timeouts, and empty states | Fixed `useAiAutocomplete` auth headers/URL resolution/`isDegraded`/unmount abort handling; added Gemini `5s` timeout + finite/768-dim vector validation & `AutocompleteDto` bounds; parameterized `HybridSearchService` pgvector query & guarded `getRecommendations` embedding dims; improved client RAG `2+` char alphanumeric indexing (`R01`, `AI`), `topK` bounds, dark-theme citations, and empty-evidence callout | Server build & Vitest (`40/40` files, `200/200`), Jest (`12/12`, `99/99`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | `fdd8d75` | `PASS` |
 | 09 | Error handling | Standardize loading, error boundaries, retries, and logging | Added global `AllExceptionsFilter` (`X-Request-Id`, `X-Cambium-Incident-Code`, Postgres `23505`/`23503`/`22P02` safe mapping, zero stack-trace leaks); extended `SreErrorClassifier` (`ECONNREFUSED`); added `8s`/`6s` timeouts on Gemini/Resend external fetches; added `Retry-After` parsing + `429` retries + signal-abort guard in `http-client.ts`; added `error.digest` reference + dark-mode parity across root/global/protected error boundaries; added `all-exceptions.filter.spec.ts` & Suite 10 test | Server build & Vitest (`41/41` files, `203/203`), Jest (`12/12`, `100/100`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | `6d74bef` | `PASS` |
 | 10 | Performance | Baseline chunks/latency/queries and fix measured bottlenecks | Bounded & cached `OpportunitiesService.findAll`/`getUpcomingDeadlines` (`1..100` cap, L1/L2 wrap + mutation cache invalidation) & eliminated `resolveTags` N+1 lookup; parallelized `NotificationsService.findByUserId` queries via `Promise.all`; clamped `CommunityService.getFeed` max limit to `100`; code-split `workspace` desks/modals (`198.0 KB` -> `73.3 KB`, `-63%`), protected layout overlays (`109.9 KB` -> `58.6 KB`, `-46.7%`), and below-fold landing sections (`203.3 KB` -> `181.3 KB`, `-10.8%`); enabled `optimizePackageImports`; bumped `sw.js` to `v29` | Server build & Vitest (`41/41` files, `206/206`), Jest (`12/12`, `100/100`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | `2f85e68` | `PASS` |
-| 11 | Accessibility and browsers | Audit headings, keyboard nav, contrast, focus, reduced motion | Added global WCAG `.skip-to-main` link in `RootLayout`; fixed `<main id="main-content">` landmark hierarchy across `/`, `(auth)/layout.tsx` (`<h1>` across mobile/desktop on all auth pages), `(protected)/layout.tsx`, and removed duplicate mockup `<main>` in `page.tsx`; promoted `/settings` `SectionTitle` to `<h1>`; restored `:focus-visible` outlines on standalone `input.outline-none` / `search` inputs in `globals.css`; expanded global `@media (prefers-reduced-motion: reduce)` (`scroll-behavior: auto` + animation/transition reset); added distinct `aria-label`s on `<nav>` landmarks, Escape-key closing + `aria-live="polite"` + dark contrast parity in `GlobalRagAssistant` & `MobileNavigation`, `role="tablist"`/`role="tab"` in `HeroSmartSearch`; bumped `sw.js` to `v30`; expanded `05-accessibility-audit.spec.ts` | Playwright Axe + viewport E2E (`16/16` passed: `05` + `08`), Server build & Vitest (`41/41`, `206/206`), Jest (`12/12`, `100/100`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | Recorded on Day 11 commit | `PASS` |
-| 12 | Automated testing | Add regression specs for fixes delivered across Days 02–11 | — | — | — | `PLANNED` |
+| 11 | Accessibility and browsers | Audit headings, keyboard nav, contrast, focus, reduced motion | Added global WCAG `.skip-to-main` link in `RootLayout`; fixed `<main id="main-content">` landmark hierarchy across `/`, `(auth)/layout.tsx` (`<h1>` across mobile/desktop on all auth pages), `(protected)/layout.tsx`, and removed duplicate mockup `<main>` in `page.tsx`; promoted `/settings` `SectionTitle` to `<h1>`; restored `:focus-visible` outlines on standalone `input.outline-none` / `search` inputs in `globals.css`; expanded global `@media (prefers-reduced-motion: reduce)` (`scroll-behavior: auto` + animation/transition reset); added distinct `aria-label`s on `<nav>` landmarks, Escape-key closing + `aria-live="polite"` + dark contrast parity in `GlobalRagAssistant` & `MobileNavigation`, `role="tablist"`/`role="tab"` in `HeroSmartSearch`; bumped `sw.js` to `v30`; expanded `05-accessibility-audit.spec.ts` | Playwright Axe + viewport E2E (`16/16` passed: `05` + `08`), Server build & Vitest (`41/41`, `206/206`), Jest (`12/12`, `100/100`), Client lint (`0`/`0`), `next build --webpack` (`57` routes), secret check (`0` leaks) | `b2e242d` | `PASS` |
+| 12 | Automated testing | Add regression specs for fixes delivered across Days 02–11 | Added `bookmarks.service.spec.ts` (5 specs covering duplicate/23505 guards, IDOR delete rejection, `removeByOpportunity`), `assistant.service.spec.ts` (4 specs covering hybrid grant/eligibility tools, `<untrusted_source_data>` bounding, Gemini 503 degradation, SSE streaming), and `tests/unit/13-sprint-regression-guards.spec.ts` (3 specs covering OpenAlex `fetchScholarlyWorks`, `http-client` error/correlation helpers, and Day 10–11 accessibility & code-splitting invariants) | Server build & Vitest (`43/43` files, `215/215`), Jest (`13/13`, `103/103`), Client lint (`0`/`0`), secret check (`0` leaks) | Recorded on Day 12 commit | `PASS` |
 | 13 | Security hardening | Focused security regression & release-safety verification | — | — | — | `PLANNED` |
 | 14 | Final integration | Full regression comparison vs Day 01 baseline & final handover | — | — | — | `PLANNED` |
 
@@ -221,6 +221,11 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
   - Server Vitest: **`41/41` files, `206/206` tests passed** (`138.12s`).
   - Root Jest: **`12/12` suites, `100/100` tests passed** (`7.322s`).
   - Client ESLint: **`0` errors, `0` warnings**; Next.js Build (`--webpack`): **`57` routes compiled (`PASS`, `33.9s` compile, `16.7s` TypeScript, `8.3s` static gen)**; Secret check: **`0` leaks**.
+- **Day 12 Verified Totals**:
+  - Server TypeScript (`tsc`): **`PASS`** (`0` errors).
+  - Server Vitest: **`43/43` files, `215/215` tests passed** (`+9` tests across `bookmarks.service.spec.ts` and `assistant.service.spec.ts`).
+  - Root Jest: **`13/13` suites, `103/103` tests passed** (`2.806s`, `+3` tests in `13-sprint-regression-guards.spec.ts`).
+  - Client ESLint: **`0` errors, `0` warnings**; Secret check: **`0` leaks**.
 
 ---
 
@@ -244,7 +249,8 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 | `2026-12-05` | `6186535` | `fix(ui): keep HeroSmartSearch popover above CookieConsent banner` | `maintenance/14-day-engineering-sprint` -> `main` | Pushed to `origin` & `personal` |
 | `2026-12-06` | `6d74bef` | `fix(resilience): add global AllExceptionsFilter, external fetch timeouts, Retry-After handling & dark error boundaries` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
 | `2026-12-06` | `2f85e68` | `perf(day10): code-split workspace/overlays/landing chunks and optimize backend pagination, batching & caching` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
-| `2026-12-07` | Recorded on Day 11 commit | `fix(a11y): add skip-to-main navigation, semantic h1/main landmarks, focus-visible input rings & reduced-motion reset` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
+| `2026-12-07` | `b2e242d` | `fix(a11y): add skip-to-main navigation, semantic h1/main landmarks, focus-visible input rings & reduced-motion reset` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
+| `2026-12-07` | Recorded on Day 12 commit | `test(day12): add Bookmarks, Assistant RAG & cross-sprint Days 02-11 regression suites` | `maintenance/14-day-engineering-sprint` -> `main` | Dual-remote push (`origin` & `personal`) |
 
 *(Recorded commit SHAs will be appended on subsequent commits without rewriting history.)*
 
@@ -269,10 +275,10 @@ Captured `2026-11-30` in [`docs/engineering/14-day-sprint-baseline.md`](file:///
 ---
 
 ## 10. Final Before/After Assessment
-- *In progress — Day 02 cleared responsive overflows, Day 03 cleared `/data-management` dead links & ESLint warnings, Day 04 unified `apiFetch` & `/audit`, Day 05 hardened auth session sync & OAuth/SAML security, Day 06 hardened transactional locking & idempotency, Day 07 fixed bookmark DELETE sync, honest upload rejections & workspace collaboration persistence, Day 08 hardened AI/RAG authentication, timeouts, vector bounds & citation grounding, Day 09 hardened global exception filtering, external fetch timeouts, `Retry-After` handling & error boundaries, Day 10 reduced initial client JS chunks and eliminated backend query/caching bottlenecks, and Day 11 enforced WCAG 2.2 AA landmarks, heading hierarchy, keyboard focus rings, ARIA states, and reduced-motion compliance (`16/16` Playwright E2E, `206/206` Vitest, `100/100` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
+- *In progress — Days 02–11 cleared responsive, functional, API, auth, DB, workflow, AI, resilience, performance, and accessibility items, and Day 12 added Bookmarks, Assistant RAG, and cross-sprint automated regression coverage (`215/215` Vitest, `103/103` Jest, `0` ESLint issues). Full comparison concludes Day 14.*
 
 ---
 
 ## 11. Final Handover
-- **Status**: `IN PROGRESS` (Days 01–11 Complete).
-- **Next Recommended Action**: Proceed to **Day 12 — Automated Testing & Regression Suite** on `maintenance/14-day-engineering-sprint`.
+- **Status**: `IN PROGRESS` (Days 01–12 Complete).
+- **Next Recommended Action**: Proceed to **Day 13 — Security Hardening & Release Safety** on `maintenance/14-day-engineering-sprint`.
