@@ -17,9 +17,9 @@ export default function ResetPasswordSuccessPage() {
       </div>
 
       <div className="space-y-2">
-        <h2 className="font-serif text-[28px] font-normal text-[#202920] leading-tight m-0">
+        <h1 className="font-serif text-[28px] font-normal text-[#202920] leading-tight m-0">
           Password reset complete
-        </h2>
+        </h1>
         <p className="text-sm font-serif text-[#62685E] leading-relaxed m-0">
           Your scholarly identity is secure. You can now sign in with your updated credentials.
         </p>

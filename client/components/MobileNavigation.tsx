@@ -40,15 +40,23 @@ export default function MobileNavigation() {
     setDrawerPath(open ? pathname : null);
   };
 
-  // Lock body scroll when drawer is open
+  // Lock body scroll and close on Escape when drawer is open
   useEffect(() => {
-    if (drawerOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
+    if (!drawerOpen) {
       document.body.style.overflow = "";
+      return;
     }
+
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDrawerPath(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [drawerOpen]);
 
@@ -197,7 +205,10 @@ export default function MobileNavigation() {
             </div>
 
             {/* Scrollable Navigation Items */}
-            <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-1">
+            <nav
+              aria-label="Mobile drawer navigation"
+              className="flex-1 overflow-y-auto px-2 py-3 space-y-1"
+            >
               {NAV_ITEMS.map((item) => {
                 const active = isActive(item.href);
                 const Icon = item.icon;

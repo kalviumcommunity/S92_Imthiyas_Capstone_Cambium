@@ -115,9 +115,9 @@ function Toast({
 function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
     <div className="mb-8">
-      <h2 className="font-serif text-[26px] sm:text-[30px] font-normal tracking-[-0.01em] text-[#202920] dark:text-[#EDEAE2] m-0">
+      <h1 className="font-serif text-[26px] sm:text-[30px] font-normal tracking-[-0.01em] text-[#202920] dark:text-[#EDEAE2] m-0">
         {title}
-      </h2>
+      </h1>
       {subtitle && (
         <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] mt-1.5 leading-relaxed">
           {subtitle}

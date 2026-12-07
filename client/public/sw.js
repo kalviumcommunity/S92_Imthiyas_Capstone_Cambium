@@ -3,7 +3,7 @@
 // Enterprise PWA Caching & Field Researcher Offline Strategy
 // ====================================================================
 
-const CACHE_NAME = "cambium-cache-v29-day10-performance";
+const CACHE_NAME = "cambium-cache-v30-day11-accessibility";
 const STATIC_ASSETS = [
   "/favicon.svg",
   "/favicon-light.svg",

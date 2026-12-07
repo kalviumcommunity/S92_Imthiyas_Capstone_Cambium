@@ -419,7 +419,7 @@ export function HeroSmartSearch({ isAuthenticated }: HeroSmartSearchProps) {
         >
           {/* Header & Tabs */}
           <div className="px-3.5 py-2.5 bg-[#F2EBDD]/70 dark:bg-[#18231B] border-b border-[#E4DCCB] dark:border-[#233327] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
+            <div role="tablist" aria-label="Filter preview results" className="flex items-center gap-1">
               {(
                 [
                   { id: "all", label: `All (${papers.length + grants.length})` },
@@ -430,6 +430,8 @@ export function HeroSmartSearch({ isAuthenticated }: HeroSmartSearchProps) {
                 <button
                   key={tab.id}
                   type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-mono cursor-pointer border-0 ${
                     activeTab === tab.id

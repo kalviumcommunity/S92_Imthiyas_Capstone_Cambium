@@ -73,4 +73,25 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
     const criticalViolations = results.violations.filter((v) => v.impact === "critical");
     expect(criticalViolations, `Found critical accessibility violations on '/agent-reader': ${JSON.stringify(criticalViolations, null, 2)}`).toEqual([]);
   });
+
+  test("Skip-to-main link, single primary landmark, mobile h1, and reduced-motion styles work across Landing & Auth", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/");
+    await page.waitForLoadState("domcontentloaded");
+
+    await page.keyboard.press("Tab");
+    const skipHref = await page.evaluate(() => document.activeElement?.getAttribute("href"));
+    expect(skipHref).toBe("#main-content");
+
+    const mainCountLanding = await page.locator("main").count();
+    expect(mainCountLanding).toBe(1);
+    const scrollBehavior = await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior);
+    expect(scrollBehavior).toBe("auto");
+
+    await page.goto("/sign-in");
+    await page.waitForLoadState("domcontentloaded");
+    const h1CountSignIn = await page.locator("main h1").count();
+    expect(h1CountSignIn).toBe(1);
+  });
 });

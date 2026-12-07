@@ -193,9 +193,9 @@ export default function SignInPage() {
 
       {/* Heading */}
       <div className="flex flex-col gap-1.5">
-        <h2 className="font-serif text-[32px] font-normal leading-[1.14] tracking-[-0.02em] text-[#202920] dark:text-[#EDEAE2] m-0">
+        <h1 className="font-serif text-[32px] font-normal leading-[1.14] tracking-[-0.02em] text-[#202920] dark:text-[#EDEAE2] m-0">
           Sign in to your account
-        </h2>
+        </h1>
         <p className="text-[14px] text-[#62685E] dark:text-[#A3B899] font-sans m-0">
           Welcome back to your research workspace.
         </p>

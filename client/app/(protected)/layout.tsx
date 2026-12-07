@@ -22,7 +22,11 @@ export default function ProtectedLayout({
           <GlobalSidebar />
 
           {/* Screen Content Container with Rapid Spatial Context Shift */}
-          <div className="flex-1 min-w-0 h-full overflow-hidden flex flex-col pb-14 md:pb-0 animate-in fade-in zoom-in-[0.99] duration-150 ease-out">
+          <div
+            id="main-content"
+            tabIndex={-1}
+            className="flex-1 min-w-0 h-full overflow-hidden flex flex-col pb-14 md:pb-0 animate-in fade-in zoom-in-[0.99] duration-150 ease-out outline-none"
+          >
             <OfflineBanner />
             {children}
           </div>

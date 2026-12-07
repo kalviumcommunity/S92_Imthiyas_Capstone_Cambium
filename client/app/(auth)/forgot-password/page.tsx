@@ -22,9 +22,9 @@ export default function ForgotPasswordPage() {
           <div className="inline-flex items-center gap-2 rounded-full border border-[#D97706]/30 bg-[#FEF3C7]/70 px-3 py-1 text-[11px] font-mono uppercase tracking-wider text-[#8A5A12]">
             Controlled Pilot Support
           </div>
-          <h2 className="font-serif text-[28px] font-normal text-[#202920] leading-tight">
+          <h1 className="font-serif text-[28px] font-normal text-[#202920] leading-tight">
             Coordinator-assisted password reset
-          </h2>
+          </h1>
           <p className="text-sm text-[#62685E] leading-relaxed">
             Self-service automated email password reset is not enabled during the controlled mentor pilot. To reset credentials for{" "}
             <span className="font-medium text-[#202920]">{email || "your account"}</span>, contact the Pilot Coordinator or sign in with Google / ORCID.
@@ -53,9 +53,9 @@ export default function ForgotPasswordPage() {
     <div className="w-full min-h-[440px] flex flex-col justify-center space-y-7 animate-in fade-in duration-200 font-sans">
       <div className="space-y-2">
 
-        <h2 className="font-serif text-[30px] font-normal text-[#202920] leading-tight">
+        <h1 className="font-serif text-[30px] font-normal text-[#202920] leading-tight">
           Reset your password
-        </h2>
+        </h1>
         <p className="text-sm text-[#62685E] font-sans leading-relaxed">
           Enter your academic email to receive a secure password recovery link.
         </p>

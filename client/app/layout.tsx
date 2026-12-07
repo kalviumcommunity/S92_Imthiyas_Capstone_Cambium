@@ -222,6 +222,9 @@ export default function RootLayout({
         />
       </head>
       <body suppressHydrationWarning className="min-h-screen bg-canvas text-ink-primary font-sans antialiased transition-colors duration-200">
+        <a href="#main-content" className="skip-to-main">
+          Skip to main content
+        </a>
         <QueryProvider>
           <LanguageProvider>
             <ThemeProvider>

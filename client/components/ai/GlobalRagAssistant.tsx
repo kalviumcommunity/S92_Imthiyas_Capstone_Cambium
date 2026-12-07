@@ -91,6 +91,17 @@ export function GlobalRagAssistant() {
     return () => window.removeEventListener("open-cambium-rag" as any, handleTrigger);
   }, []);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [isOpen]);
+
   const handleSend = useCallback(async (customQuery?: string) => {
     const q = (customQuery || query).trim();
     if (!q || isLoading) return;
@@ -188,6 +199,7 @@ export function GlobalRagAssistant() {
 
             <div className="flex items-center gap-1 shrink-0">
               <button
+                type="button"
                 onClick={() => setIsMinimized(!isMinimized)}
                 aria-label={isMinimized ? "Maximize RAG chat window" : "Minimize RAG chat window"}
                 className="p-1 rounded text-emerald-100 hover:text-white hover:bg-white/10 transition-colors"
@@ -196,6 +208,7 @@ export function GlobalRagAssistant() {
                 {isMinimized ? <Maximize2 size={13} /> : <Minimize2 size={13} />}
               </button>
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Close RAG chat window"
                 className="p-1 rounded text-emerald-100 hover:text-white hover:bg-white/10 transition-colors"
@@ -220,6 +233,8 @@ export function GlobalRagAssistant() {
                 ).map((p) => (
                   <button
                     key={p}
+                    type="button"
+                    aria-pressed={activePersona === p}
                     onClick={() => setActivePersona(p)}
                     className={`px-2.5 py-0.5 rounded-full font-medium transition-colors whitespace-nowrap cursor-pointer ${
                       activePersona === p
@@ -233,7 +248,11 @@ export function GlobalRagAssistant() {
               </div>
 
               {/* Chat Messages Log */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3 font-sans text-xs bg-[#FAF7F0] dark:bg-[#0E140F]">
+              <div
+                aria-live="polite"
+                aria-label="Copilot conversation history"
+                className="flex-1 overflow-y-auto p-4 space-y-3 font-sans text-xs bg-[#FAF7F0] dark:bg-[#0E140F]"
+              >
                 {messages.map((m) => (
                   <div
                     key={m.id}
@@ -250,8 +269,8 @@ export function GlobalRagAssistant() {
                     >
                       {/* Persona tag for AI message */}
                       {m.sender === "ai" && (
-                        <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#E4DCCB]/60 text-[10px] font-mono text-[#62685E]">
-                          <span className="font-semibold text-[#3E6248]">{m.persona}</span>
+                        <div className="flex items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[#E4DCCB]/60 dark:border-[#28382C] text-[10px] font-mono text-[#62685E] dark:text-[#A3B899]">
+                          <span className="font-semibold text-[#3E6248] dark:text-[#4ADE80]">{m.persona}</span>
                           <span>{m.timestamp}</span>
                         </div>
                       )}

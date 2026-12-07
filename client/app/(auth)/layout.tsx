@@ -79,13 +79,13 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
         <div className="flex flex-col justify-center gap-6 w-full max-w-[500px] ml-auto mr-4 lg:mr-8 xl:mr-12 my-auto py-4 relative z-10">
           <div>
-            <h1 className="text-3xl lg:text-4xl xl:text-[44px] text-[#202920] dark:text-[#EDEAE2] mb-4 font-serif font-normal leading-[1.14] tracking-[-0.02em]">
+            <p className="text-3xl lg:text-4xl xl:text-[44px] text-[#202920] dark:text-[#EDEAE2] mb-4 font-serif font-normal leading-[1.14] tracking-[-0.02em]">
               Your research world,{" "}
               <em className="italic text-[#3E6248] dark:text-[#4ADE80] font-serif">
                 finally
               </em>{" "}
               connected.
-            </h1>
+            </p>
             <p className="text-[16px] text-[#62685E] dark:text-[#A3B899] font-sans leading-relaxed">
               Build your verified scholarly identity, organize your literature, discover grants and fellowships, and collaborate with researchers worldwide.
             </p>
@@ -96,7 +96,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       </div>
 
       {/* Right Column (Auth Forms) — Parchment canvas */}
-      <div className="flex flex-col justify-center min-h-[100svh] md:h-full md:min-h-0 px-6 sm:px-10 lg:px-14 py-8 md:py-5 overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] relative">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex flex-col justify-center min-h-[100svh] md:h-full md:min-h-0 px-6 sm:px-10 lg:px-14 py-8 md:py-5 overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] relative outline-none"
+      >
         <div className="absolute top-6 right-6 z-20">
           <ThemeToggle variant="minimal" />
         </div>
@@ -115,7 +119,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <div className="w-full max-w-[420px] mx-auto md:mx-0 md:mr-auto md:ml-4 lg:md:ml-8 xl:md:ml-12 animate-fade-up">
           {children}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

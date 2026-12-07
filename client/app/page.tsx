@@ -1664,8 +1664,8 @@ function WorkspaceSection() {
                 </div>
               </aside>
 
-              {/* Col 2: Center Content Workspace */}
-              <main className="p-7 overflow-hidden bg-[#FAF7F0] dark:bg-[#131C15] flex flex-col justify-between">
+              {/* Col 2: Center Content Workspace Preview */}
+              <div role="region" aria-label="Workspace preview" className="p-7 overflow-hidden bg-[#FAF7F0] dark:bg-[#131C15] flex flex-col justify-between">
                 <div>
                   {/* Greeting (Wednesday, October 7 — Photo 2 Match) */}
                   <div className="mb-6">
@@ -1805,7 +1805,7 @@ function WorkspaceSection() {
                     Open Full Live Research Desk (/dashboard) ↗
                   </Link>
                 </div>
-              </main>
+              </div>
 
               {/* Col 3: Right Aside Rail (Photo 2 Match) */}
               <aside className="w-[285px] bg-[#FAF7F0] dark:bg-[#131C15] p-5 flex flex-col justify-between gap-5 relative">
@@ -3868,24 +3868,26 @@ export default function App() {
         onComplete={() => setReplayDismissed(true)}
       />
       <Nav />
-      <Hero />
-      <KnowledgeGraphSection />
-      <TrustSection />
-      <ProblemSection />
-      <LifecycleSection />
-      <IdentitySection />
-      <WorkspaceSection />
-      <CommunitySection />
-      <ActivitySection />
-      <OpportunitiesSection />
-      <PaperSection />
-      <CollaborationSection />
-      <IntelligenceSection />
-      <PortfolioSection />
-      <PlatformCollageSection />
-      <EcosystemMapSection />
-      <TestimonialsSection />
-      <CTASection />
+      <main id="main-content" tabIndex={-1} className="outline-none">
+        <Hero />
+        <KnowledgeGraphSection />
+        <TrustSection />
+        <ProblemSection />
+        <LifecycleSection />
+        <IdentitySection />
+        <WorkspaceSection />
+        <CommunitySection />
+        <ActivitySection />
+        <OpportunitiesSection />
+        <PaperSection />
+        <CollaborationSection />
+        <IntelligenceSection />
+        <PortfolioSection />
+        <PlatformCollageSection />
+        <EcosystemMapSection />
+        <TestimonialsSection />
+        <CTASection />
+      </main>
       <Footer />
     </div>
   )

@@ -244,7 +244,10 @@ export default function GlobalSidebar() {
       </div>
 
       {/* Middle Scrollable Navigation List (flex-1 min-h-0) */}
-      <nav className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2 space-y-1 no-scrollbar">
+      <nav
+        aria-label="Primary sidebar navigation"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2 space-y-1 no-scrollbar"
+      >
         {NAV_ITEMS.map((item) => {
           const active = isActive(item.href);
           const Icon = item.icon;
