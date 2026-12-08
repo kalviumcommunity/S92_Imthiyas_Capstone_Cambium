@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { resolveApiBase } from "@/lib/http-client";
+import { clearFrontendQueryCache } from "@/lib/query-client";
 import {
   SESSION_EXPIRED_EVENT,
   SESSION_WINDOW_SECONDS,
@@ -129,6 +130,7 @@ export const useAuthStore = create<AuthState>((set) => {
         }).catch(() => {});
 
         clearClientSessionStorage();
+        clearFrontendQueryCache();
       }
       set({ user: null, token: null, isAuthenticated: false });
     },

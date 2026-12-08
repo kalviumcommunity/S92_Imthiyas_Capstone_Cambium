@@ -14,6 +14,7 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { CommunityService } from './community.service';
 import { CreatePostDto } from './dto/create-post.dto';
+import { UpdatePostDto } from './dto/update-post.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -78,9 +79,10 @@ export class CommunityController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update an existing academic post (Author only)' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async updatePost(
     @Param('id') postId: string,
-    @Body() dto: Partial<CreatePostDto>,
+    @Body() dto: UpdatePostDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.communityService.updatePost(postId, user.id, dto);
