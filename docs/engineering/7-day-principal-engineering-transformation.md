@@ -1,0 +1,201 @@
+# Cambium Research — 7-Day Principal Engineering Transformation Report
+
+> Consolidated technical audit, transformation ledger, architecture reconstruction, and release-gate evidence for **Cambium Research**. Only verified empirical evidence is marked `VERIFIED` or `PASS`; unverified or unexecuted items remain strictly `NOT VERIFIED` / `PLANNED` / `PARTIAL` / `MOCKED` until tested.
+
+---
+
+## 1. Sprint Objectives & Governance
+
+- **Mission**: Transform Cambium Research into a demonstrably dependable, secure, consistent, and maintainable research operating system across `7` consecutive engineering days without adding unnecessary distributed infrastructure (modular monolith first).
+- **Engineering Branch**: `engineering/7-day-system-transformation` (branched cleanly from `main` @ `8ba8990` after completion of the 14-day autonomous sprint).
+- **Merge & Deploy Policy**: **No auto-merge to `main` and no automatic production deploy.** All daily commits accrue on `engineering/7-day-system-transformation` for independent engineering ownership review and consolidated PR verification.
+- **Priority Hierarchy**: `P0 Security & Data Integrity` > `P1 Core Functionality` > `P2 Reliability` > `P3 Engineering Quality & Maintainability` > `P4 Optimization & Polish`.
+
+---
+
+## 2. Initial Architecture & Quality Baseline (`2026-12-08`, Commit `8ba8990`)
+
+### 2.1 Runtime Stack & Package Manifest Inventory (Verified)
+- **Monorepo (`package.json`)**: Node `>=20 <25`, `npm >=10`, Jest `30.5.2` + `ts-jest 29.4.15`, Playwright `1.64.1` + `@axe-core/playwright 4.14.0`.
+- **Frontend (`client/package.json`)**: **Next.js `^16.4.6`** + **React `^19.0.0`** (note: legacy docs/comments reference Next 15), Tailwind CSS `^3.4.17`, `@tanstack/react-query ^5.67.2`, `zustand ^5.0.3`, `zod ^4.6.7`, `react-hook-form ^7.54.2`, `socket.io-client ^4.8.4`, `@react-oauth/google ^0.13.5`.
+- **Backend (`server/package.json`)**: **NestJS `^12.0.1`** + **Express `^5.2.1`** + **TypeORM `^1.1.1`** + **TypeScript `^7.0.2`** + **Vitest `^5.0.0`** (note: legacy docs reference NestJS 10), `pg ^8.23.0`, `pgvector ^0.3.0`, `ioredis ^5.11.1`, `bullmq ^6.3.15`, `google-auth-library ^11.1.0`, `socket.io ^4.8.4`.
+
+### 2.2 Day 1 Clean Verification Baseline (`engineering/7-day-system-transformation` @ `8ba8990`)
+
+| Check / Gate | Command Executed | Observed Result | Status |
+| :--- | :--- | :--- | :--- |
+| Server TypeScript Build | `npm --prefix server run build` | `tsc` exited `0` (`0` errors) | `PASS` |
+| Server Unit, Security & Integration Suite | `npm --prefix server run test` | `43 passed (43)` files, `217 passed (217)` tests (`149.83s`) | `PASS` |
+| Root Jest Regression Suite | `npx jest --runInBand --no-cache` | `13 passed, 13 total` suites, `103 passed, 103 total` tests (`11.806s`) | `PASS` |
+| Client ESLint | `npm --prefix client run lint` | `0` errors, `0` warnings | `PASS` |
+| Client Bundle Secret Hygiene | `node scripts/verify-client-bundle-secrets.mjs` | `0` leaks across `client/` and env examples | `PASS` |
+| Environment Config Audit | `node scripts/verify-env.mjs` | `9` passed, `3` dev warnings (`JWT_SECRET`, `AUDIT_HMAC_SECRET`, `OPENALEX_POLITE_EMAIL`), `0` critical errors | `PASS` |
+| Live Multi-Account E2E & Cross-Control Audit | *(Scheduled Day 2 & Day 5)* | Not yet re-executed across all `48` routes & synthetic multi-user IDOR harness | `NOT VERIFIED` |
+
+---
+
+## 3. Day-by-Day Execution Tracker
+
+| Day | Focus | Primary Targets | Key Verified Deliverables | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Day 1** | System-Wide Audit & Architecture Reconstruction | Full repo inventory (`48` pages, `28` controllers/`146` routes, `33` entities, CI/CD, baseline) | Created `engineering/7-day-system-transformation`, mapped real architecture & trust boundaries, built `P0`–`P4` defect ledger, verified baseline checks | `PASS` |
+| **Day 2** | Frontend Engineering & Interaction Functionality | All `48` pages, `raw fetch` / `localStorage` / `setTimeout` UI controls, forms, `8` viewports, WCAG 2.2 AA | — | `PLANNED` |
+| **Day 3** | Backend Engineering & API Contract Reliability | All `28` controllers (`146` endpoints), ValidationPipe/DTOs, HTTP error semantics, prefix consistency | — | `PLANNED` |
+| **Day 4** | Database Engineering & Distributed Reliability | `33` TypeORM entities vs `schema.sql` (`41` FKs), institutional entity relations, TXs, outbox, cache isolation | — | `PLANNED` |
+| **Day 5** | Security, Identity, Multi-Tenancy & AI Safety | Synthetic multi-actor IDOR tests, RLS/CSP/CORS, SAML/OAuth, file uploads, prompt-injection & tool scope | — | `PLANNED` |
+| **Day 6** | Defect Resolution, Fault Injection & Test Automation | Fix remaining `P0`–`P2` bugs, failure-mode specs, Playwright E2E journeys, log redaction | — | `PLANNED` |
+| **Day 7** | Full System Integration, Deployment & Acceptance | Cross-layer parity, `render.yaml` / `vercel.json` / `ci.yml` fixes, 10-gate acceptance ledger | — | `PLANNED` |
+
+---
+
+## 4. Architecture Reconstruction & System Findings (Day 1)
+
+### 4.1 Verified System Architecture Diagram
+
+```mermaid
+flowchart TB
+  subgraph Trust_Client["Trust Boundary 1: Browser & Edge"]
+    U["Scholar Browser (React 19 UI, Zustand Auth Store, TanStack Query)"]
+    SW["Service Worker (sw.js)"]
+    MW["Next.js 16.4.6 Middleware / App Router (48 pages, 57 build routes)"]
+    U --> MW
+    U --> SW
+  end
+
+  subgraph Trust_API["Trust Boundary 2: NestJS 12 Modular Monolith (:5000)"]
+    GUARDS["Global RateLimiterGuard -> ValidationPipe -> Interceptors (Telemetry, Idempotency, Audit, ETag, GracefulDegradation) -> AllExceptionsFilter"]
+    MODS["28 Controllers / 146 Endpoints (Auth, SAML, Users, Projects, Opportunities, Bookmarks, Notifications, Billing, Institution, Upload, Assistant, Events, Chat)"]
+    WS["Socket.IO ChatGateway (/chat) + RedisIoAdapter"]
+    SSE["EventsController SSE (/api/v1/events/stream)"]
+    OUTBOX["OutboxRelayService & BullMQ QueuesModule (fallback in-memory)"]
+    GUARDS --> MODS
+    MODS --> OUTBOX
+  end
+
+  subgraph Trust_Data["Trust Boundary 3: Data & State Stores"]
+    PG["PostgreSQL 16 + pgvector HNSW (33 TypeORM entities, 41 schema.sql FKs, 001_supabase_rls_lockdown.sql)"]
+    REDIS["Redis (Refresh token revocation, Redlock NX, L2 Cache, BullMQ)"]
+    DISK["Local Disk Artifact Store (uploads/artifacts + SHA-256 metadata)"]
+  end
+
+  subgraph Trust_Ext["Trust Boundary 4: External Integrations (Timeouts + SSRF Policy)"]
+    EXT_AI["Google Gemini API (2.0-flash / 1.5-flash, text-embedding)"]
+    EXT_SCHOLAR["OpenAlex / Europe PMC / Crossref / arXiv / ORCID"]
+    EXT_AUTH["Google OAuth 2.0 & Institutional SAML IdPs"]
+    EXT_MAIL["Resend Email API (fallback outbox simulation)"]
+  end
+
+  MW -->|"apiFetch + Cookie credentials"| GUARDS
+  U -.->|"Public catalog metadata"| EXT_SCHOLAR
+  MODS --> PG
+  MODS --> REDIS
+  MODS --> DISK
+  MODS -->|"AbortSignal timeouts"| EXT_AI
+  MODS --> EXT_AUTH
+  MODS --> EXT_MAIL
+```
+
+### 4.2 Quantitative Repository Audit Summary (Day 1)
+
+| Layer | Audited Scope | Measured Key Facts & Risks |
+| :--- | :--- | :--- |
+| **Frontend (`client/app/`)** | **`48` `page.tsx` routes** (`45` Client Components, `3` Server Components: `/privacy`, `/terms`, `/disclaimer` via `<LegalViewer />`) | - **Monolith Pages (`>1,400` lines)**: `/` (`3,895`), `/workspace` (`3,439`), `/discover` (`2,283`), `/opportunities` (`2,010`), `/settings` (`1,839`), `/publications` (`1,780`), `/welcome` (`1,745`), `/os` (`1,589`), `/community` (`1,508`), `/profile` (`1,460`), `/reader` (`1,415`).<br>- **`7` pages + `9` shared modules** still call raw `fetch(...)` directly (`opportunities`, `settings`, `welcome`, `community`, `profile`, `sign-in`, `sign-up`, `PaymentCheckoutModal.tsx`, `GlobalSidebar.tsx`, `useSocket.ts`, etc.).<br>- **`13` pages** read/write `localStorage` directly and **`27` pages** invoke `setTimeout(...)` — requires Day 2 classification into legitimate UX timers vs `MOCKED` persistence.<br>- **`17` routes** lack route-level `loading.tsx` skeletons. |
+| **Backend (`server/src/`)** | **`28` controllers**, **`146` endpoints** | - **Guard Coverage**: `27/28` controllers declare class/method `@UseGuards(...)`. Only `SamlController` (`api/auth/saml`, `4` endpoints) is unguarded (expected for SSO initiation/ACS, `mock-idp` blocks `production`, Day 13 added XXE/size limits).<br>- **Inconsistent Route Prefixes**: Mix of triple aliases (`['projects', 'api/projects', 'api/v1/projects']`), v1-only (`'api/v1/funding'`), unprefixed (`'billing'`), and unversioned (`'api/relationships'`, `'api/telemetry'`, `'api/auth/saml'`).<br>- **Oversized Services**: `projects.service.ts` (`968` lines), `auth.service.ts` (`716` lines), `contributions.service.ts` (`659` lines). |
+| **Database (`server/src/`)** | **`33` entity files**, `schema.sql` (`41` `REFERENCES`), `001_supabase_rls_lockdown.sql` | - **ORM-to-SQL Drift Risk**: `11` entities under `modules/institution/entities/` (`budget_line_items`, `compliance_protocols`, `departments`, `expense_requests`, `funding_accounts`, `organizations`, `project_milestones`, `project_risks`, `proposal_reviews`, `proposal_revisions`, `proposals`) declare **zero** TypeORM `@ManyToOne` / `@JoinColumn` relation decorators (`fks: 0` in entity AST), relying strictly on `schema.sql` constraints without ORM-level relation checks. |
+| **CI/CD & Hosting** | [`.github/workflows/ci.yml`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/.github/workflows/ci.yml), [`render.yaml`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/render.yaml), [`client/vercel.json`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/vercel.json) | - `render.yaml` uses `npm install` (non-deterministic) on `cambium-client` and injects Render `host` without protocol check for `NEXT_PUBLIC_API_URL`.<br>- `ci.yml` push/PR branch filter omits `engineering/**` (`main, master, develop, feature/final-project-submission, feat/**`).<br>- Next 15 / Nest 10 labels in docs/comments lag behind actual `next 16.4.6` / `@nestjs/core 12.0.1`. |
+
+---
+
+## 5. Changes Implemented (By Day)
+
+- **Day 1 (`2026-12-08`)**: Created branch `engineering/7-day-system-transformation` cleanly from `main` (`8ba8990`); performed full read-only repository reconnaissance and clean baseline verification; authored consolidated transformation report (`this document`). No runtime code altered on Day 1 per protocol ("First inspect the repository, establish the baseline, map the architecture and create the engineering branch").
+
+---
+
+## 6. Files and Modules Modified
+
+- **Day 1**:
+  - [`docs/engineering/7-day-principal-engineering-transformation.md`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/docs/engineering/7-day-principal-engineering-transformation.md) *(created)*
+
+---
+
+## 7. API and Database Changes
+
+- *(None implemented on Day 1 — `28` controllers / `146` endpoints and `33` entities cataloged for Days 3–4 remediation.)*
+
+---
+
+## 8. Security Findings (`NOT VERIFIED` until Day 5 where noted)
+
+1. **`P0` — Multi-Account Runtime Isolation (`NOT VERIFIED` end-to-end against live DB)**: Unit specs cover mocked `ProjectsService`, `BookmarksService`, `NotificationsService`, `UsersController`, `UploadController`, and `CrossTenantIsolation`, but synthetic multi-actor (`User A`, `User B`, `Collaborator`, `Institution Admin`) end-to-end HTTP checks against real PostgreSQL/RLS remain queued for Day 5.
+2. **`P1` — Client Raw `fetch()` Auth & Telemetry Bypass (`PARTIAL`)**: `7` pages and `9` UI/lib files bypass `apiFetch` (`http-client.ts`), risking missed JWT refresh rotation, correlation headers, or retry safety if used for authenticated Cambium API calls (audited Day 2).
+3. **`P2` — Dependency Advisories (`npm audit`, verified pre-branch on Day 13)**: Upstream advisories logged in `client` (`cross-spawn` critical on Windows spawn path, `ws`/`minimatch` high/mod) and `server` (`engine.io`/`ws`/`minimatch`). Deferred pending explicit lockfile triage on Day 5/Day 7.
+
+---
+
+## 9. Frontend Interaction Audit (Queued Day 2)
+
+- Baseline flags **`7` raw `fetch` pages**, **`13` `localStorage` pages**, **`27` `setTimeout` pages**, and **`17` pages missing `loading.tsx`** (`NOT VERIFIED` interactive action matrix — full button/form/control classification executes on **Day 2**).
+
+---
+
+## 10. Bug and Error Resolution Ledger (`P0`–`P4` Day 1 Inventory)
+
+| ID | Priority | Category | Component / File | Problem & Root Cause (Observed Day 1) | Status | Target Day |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `TRN-01` | **P0** | Security / Auth | Multi-tenant controllers + `001_supabase_rls_lockdown.sql` | Synthetic cross-user/cross-institution IDOR & RLS enforcement untested end-to-end against live DB | `NOT VERIFIED` | Day 5 |
+| `TRN-02` | **P1** | Functional / Integration | `PaymentCheckoutModal.tsx`, `community`, `profile`, `opportunities`, `settings`, `data-management` | Client pages/modals mix raw `fetch()`, `localStorage`, and `setTimeout()` patterns; need full audit separating legitimate UI debounce from simulated (`MOCKED`) writes | `PARTIAL` | Day 2 |
+| `TRN-03` | **P1** | Reliability / API | `server/src/modules/*/*.controller.ts` | Mixed controller route prefixes (`billing`, triple-aliased routes, v1-only modules) and inconsistent pagination/4xx/5xx error contracts across `146` endpoints | `PARTIAL` | Day 3 |
+| `TRN-04` | **P2** | DB Integrity | `server/src/modules/institution/entities/*` vs `schema.sql` | `11` institutional entities omit TypeORM `@ManyToOne`/`@JoinColumn` relation decorators despite `41` FK declarations in `schema.sql` | `PARTIAL` | Day 4 |
+| `TRN-05` | **P2** | Deployment / CI | `render.yaml`, `.github/workflows/ci.yml` | Client Render build uses `npm install` (not `npm ci`) & sets `host` without protocol check; CI triggers omit `engineering/**` | `FAIL` | Day 7 |
+| `TRN-06` | **P3** | Maintainability | `page.tsx` (`3895L`), `workspace/page.tsx` (`3439L`), `projects.service.ts` (`968L`) | Oversized monolith UI & service files increase regression blast radius; audit safe modular extraction targets where justified | `PARTIAL` | Days 2–4 |
+| `TRN-07` | **P3** | UX / Consistency | `17` App Router routes lacking `loading.tsx` | Missing route-level loading skeletons causes abrupt transitions on slower networks | `PARTIAL` | Day 2 |
+
+---
+
+## 11. Automated Testing Evidence
+
+- **Day 1 Clean Baseline (Measured)**:
+  - Server Vitest: `43/43` files, `217/217` tests (`PASS`, `149.83s`)
+  - Root Jest: `13/13` suites, `103/103` tests (`PASS`, `11.806s`)
+  - Client ESLint: `0` errors, `0` warnings (`PASS`)
+
+---
+
+## 12. Performance Measurements
+
+- **Pre-Transformation Baseline (Carried from `8ba8990` / Day 10 webpack build)**:
+  - `/workspace`: `73.3 KB` initial chunk; `(protected)/layout`: `58.6 KB`; `/`: `181.3 KB` (`VERIFIED` prior to Day 1; re-benchmark post-Days 2–4 planned on Day 6).
+
+---
+
+## 13. Deployment and CI/CD Findings (Day 1 Reconnaissance)
+
+- `render.yaml`: Client build command should align to deterministic `npm ci`; verify `NEXT_PUBLIC_API_URL` protocol formatting when wired via Render `host`.
+- `ci.yml`: Add `engineering/**` branch pattern or document PR-based validation targeting `main`.
+- `client/vercel.json`: Configures clean security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
+
+---
+
+## 14. Remaining Risks
+
+- Live PostgreSQL + Redis + multi-account E2E execution against seeded relational data has not yet run on `engineering/7-day-system-transformation` (`NOT VERIFIED` until Days 4–6).
+- `13` client routes still rely partially on browser `localStorage` state where offline/pilot features overlap (`BKLG-P1-01` / `TRN-02`).
+
+---
+
+## 15. Before-and-After Comparison
+
+*(To be populated sequentially against Day 1 Baseline as Days 2–7 deliver verified engineering changes.)*
+
+---
+
+## 16. Final Acceptance Assessment
+
+- **Current Status (`Day 1`)**: `IN PROGRESS` (`Day 1/7` Audit & Baseline Complete — Release Gates remain `NOT VERIFIED` until Days 2–7 completion).
+
+---
+
+## 17. Recommended Next Engineering Priorities
+
+- **Immediate Next Step (`Day 2`)**: Audit all `48` routes & interactive controls (especially raw `fetch`, `localStorage`, and `setTimeout` flows in `PaymentCheckoutModal.tsx`, `community`, `profile`, `opportunities`, `settings`, `data-management`, `billing`), wire real endpoints cleanly or mark unavailable, close `loading.tsx` / `<main>` gaps where safe, and re-verify viewports & WCAG 2.2 AA.
