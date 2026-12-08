@@ -5,9 +5,9 @@ permissions:
 
 on:
   push:
-    branches: [main, master, develop, feature/final-project-submission, feat/**]
+    branches: [main, master, develop, feature/final-project-submission, feat/**, engineering/**]
   pull_request:
-    branches: [main, master, feature/final-project-submission, feat/**]
+    branches: [main, master, feature/final-project-submission, feat/**, engineering/**]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -229,10 +229,11 @@ jobs:
         with:
           node-version: 20
 
-      - name: Verify Client Bundle & Env Secret Hygiene
+      - name: Verify Client Bundle, Docs & Env Secret Hygiene
         run: |
           node scripts/verify-client-bundle-secrets.mjs
           node scripts/verify-env.mjs --templates
+          node scripts/docs/verify-docs.mjs
 
       - name: Audit Client Production Dependencies (0 High/Critical Allowed)
         run: npm --prefix client audit --omit=dev
