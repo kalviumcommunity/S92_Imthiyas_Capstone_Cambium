@@ -46,6 +46,9 @@ import { ProjectRisk } from '../modules/institution/entities/project-risk.entity
 import { ComplianceProtocol } from '../modules/institution/entities/compliance-protocol.entity';
 import { Subscription } from '../modules/billing/entities/subscription.entity';
 import { Invoice } from '../modules/billing/entities/invoice.entity';
+import { UserPrivacyPreference } from '../modules/privacy/entities/user-privacy-preference.entity';
+import { ConsentRecord } from '../modules/privacy/entities/consent-record.entity';
+import { PrivacyRequest } from '../modules/privacy/entities/privacy-request.entity';
 
 export const getDatabaseConfig = (): TypeOrmModuleOptions => {
   const isProd = process.env.NODE_ENV === 'production';
@@ -124,6 +127,9 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
     ComplianceProtocol,
     Subscription,
     Invoice,
+    UserPrivacyPreference,
+    ConsentRecord,
+    PrivacyRequest,
   ];
 
   // Connection pool & query timeout sizing (safe for managed free-tier PG / PgBouncer)
