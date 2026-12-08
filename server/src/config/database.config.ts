@@ -53,6 +53,9 @@ import { DocumentChunk } from '../modules/ai/entities/document-chunk.entity';
 import { AiConversation } from '../modules/ai/entities/ai-conversation.entity';
 import { AiMessage } from '../modules/ai/entities/ai-message.entity';
 import { AiRequestTelemetry } from '../modules/ai/entities/ai-request-telemetry.entity';
+import { AnalyticsEvent } from '../modules/analytics/entities/analytics-event.entity';
+import { AiTelemetryEvent } from '../modules/analytics/entities/ai-telemetry-event.entity';
+import { ClientErrorEvent } from '../modules/analytics/entities/client-error-event.entity';
 
 export const getDatabaseConfig = (): TypeOrmModuleOptions => {
   const isProd = process.env.NODE_ENV === 'production';
@@ -138,6 +141,9 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
     AiConversation,
     AiMessage,
     AiRequestTelemetry,
+    AnalyticsEvent,
+    AiTelemetryEvent,
+    ClientErrorEvent,
   ];
 
   // Connection pool & query timeout sizing (safe for managed free-tier PG / PgBouncer)
