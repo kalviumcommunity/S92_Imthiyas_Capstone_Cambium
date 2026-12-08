@@ -321,15 +321,49 @@ function SectionHeading({ children, action }: { children: React.ReactNode; actio
   );
 }
 
+function downloadPortfolioBlob(filename: string, content: string, mimeType: string) {
+  if (typeof window === "undefined") return;
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 // ─── Share Modal ──────────────────────────────────────────────────────────────
 
 function ShareModal({ onClose }: { onClose: () => void }) {
   const [copied, setCopied] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
 
   function handleCopy() {
     setCopied(true);
     navigator.clipboard?.writeText(window.location.href);
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  function handleDownloadDossier() {
+    downloadPortfolioBlob(
+      "cambium_research_dossier.json",
+      JSON.stringify(
+        {
+          scholar: "Imthiyas, Ph.D.",
+          affiliation: "AMET University & MIT CSAIL Affiliate",
+          orcid: "0000-0002-1825-0097",
+          exportedAt: new Date().toISOString(),
+          pinnedArtifacts: PINNED_ARTIFACTS,
+        },
+        null,
+        2,
+      ),
+      "application/json",
+    );
+    setDownloaded(true);
+    setTimeout(() => setDownloaded(false), 2400);
   }
 
   return (
@@ -381,11 +415,12 @@ function ShareModal({ onClose }: { onClose: () => void }) {
             {copied ? <Check size={14} className="text-[#3E6248]" /> : <Copy size={14} className="text-[#85877B]" />}
           </button>
           <button
-            onClick={() => alert("Downloading verified dossier PDF...")}
+            type="button"
+            onClick={handleDownloadDossier}
             className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold border border-[#E4DCCB] rounded-xl text-[#202920] hover:bg-[#FAF7F0] transition-all cursor-pointer"
           >
-            <span>Download Research Dossier (PDF)</span>
-            <Download size={14} className="text-[#85877B]" />
+            <span>{downloaded ? "Research Dossier Exported ✓" : "Download Research Dossier (JSON)"}</span>
+            {downloaded ? <Check size={14} className="text-[#3E6248]" /> : <Download size={14} className="text-[#85877B]" />}
           </button>
         </div>
 
@@ -516,6 +551,38 @@ export default function ResearchPortfolioPage() {
   const [savedPubs, setSavedPubs] = useState<Set<number>>(new Set());
   const [hoveredNetwork, setHoveredNetwork] = useState<number | null>(null);
   const [summaryState, setSummaryState] = useState<ContributionSummaryResponse | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  function handlePortfolioExport(option: string) {
+    if (option === "Export Research CV (PDF)") {
+      window.print();
+      setExportNotice("Opened print dialog for Research CV PDF.");
+    } else if (option === "Export Publications Matrix") {
+      const rows = [
+        "Name,Description,Language,Citations",
+        ...PINNED_ARTIFACTS.map(
+          (a) => `"${a.name.replace(/"/g, '""')}","${a.desc.replace(/"/g, '""')}","${a.lang}",${a.citations}`,
+        ),
+      ].join("\n");
+      downloadPortfolioBlob("cambium_publications_matrix.csv", rows, "text/csv;charset=utf-8");
+      setExportNotice("Exported Publications Matrix CSV.");
+    } else if (option === "Download BibTeX Citations") {
+      const bib = PINNED_ARTIFACTS.map(
+        (a, idx) =>
+          `@misc{cambium2026_${idx + 1},\n  title={${a.name}},\n  author={Imthiyas},\n  year={2026},\n  note={${a.desc}}\n}`,
+      ).join("\n\n");
+      downloadPortfolioBlob("cambium_citations.bib", bib, "application/x-bibtex");
+      setExportNotice("Downloaded BibTeX citations (.bib).");
+    } else {
+      downloadPortfolioBlob(
+        "cambium_institutional_audit.json",
+        JSON.stringify({ summary: summaryState, artifacts: PINNED_ARTIFACTS, exportedAt: new Date().toISOString() }, null, 2),
+        "application/json",
+      );
+      setExportNotice("Exported Institutional Audit Report JSON.");
+    }
+    setTimeout(() => setExportNotice(null), 3000);
+  }
 
   function toggleSaved(i: number) {
     setSavedPubs((prev) => {
@@ -609,13 +676,13 @@ export default function ResearchPortfolioPage() {
                 >
                   {following ? "✓ Connected" : "+ Connect"}
                 </button>
-                <button
-                  onClick={() => alert("Direct messaging Imthiyas...")}
-                  className="px-4 py-2 rounded-full text-xs font-semibold border border-[#E4DCCB] text-[#202920] bg-white hover:bg-[#FAF7F0] transition-colors cursor-pointer flex items-center gap-1.5"
+                <Link
+                  href="/messages"
+                  className="px-4 py-2 rounded-full text-xs font-semibold border border-[#E4DCCB] text-[#202920] bg-white hover:bg-[#FAF7F0] transition-colors cursor-pointer flex items-center gap-1.5 no-underline"
                 >
                   <Mail size={13} className="text-[#3E6248]" />
                   <span>Message</span>
-                </button>
+                </Link>
                 <Link
                   href="/workspace"
                   className="px-4 py-2 rounded-full text-xs font-semibold border border-[#E4DCCB] text-[#202920] bg-white hover:bg-[#FAF7F0] transition-colors cursor-pointer flex items-center gap-1.5 no-underline"
@@ -1167,13 +1234,19 @@ export default function ResearchPortfolioPage() {
                 ].map((option) => (
                   <button
                     key={option}
-                    onClick={() => alert(`Exporting ${option}...`)}
-                    className="w-full text-left text-xs font-medium text-[#62685E] hover:text-[#3E6248] transition-colors cursor-pointer py-1"
+                    type="button"
+                    onClick={() => handlePortfolioExport(option)}
+                    className="w-full text-left text-xs font-medium text-[#62685E] hover:text-[#3E6248] transition-colors cursor-pointer py-1 bg-transparent border-0"
                   >
                     {option} →
                   </button>
                 ))}
               </div>
+              {exportNotice && (
+                <p role="status" className="mt-3 text-[11px] font-mono text-[#3E6248]">
+                  {exportNotice}
+                </p>
+              )}
             </section>
           </div>
         </div>

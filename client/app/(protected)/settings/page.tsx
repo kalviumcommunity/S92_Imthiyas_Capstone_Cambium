@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useSyncExternalStore } from "react";
+import { apiFetch, extractApiErrorMessage, resolveApiV1Base } from "@/lib/http-client";
 import {
   User,
   Dna,
@@ -346,23 +347,28 @@ function AccountSection({ showToast }: { showToast: (m: string) => void }) {
     setIsSaving(true);
     try {
       if (user?.id) {
-        const token = typeof window !== "undefined" ? localStorage.getItem("cambium_token") : null;
-        const apiBase = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1").replace(/\/api\/v1\/?$/, "");
-        await fetch(`${apiBase}/api/users/${user.id}`, {
+        const res = await apiFetch(`${resolveApiV1Base()}/users/${user.id}`, {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({ fullName: name, email, institution }),
         });
+        if (!res.ok) {
+          const errPayload = await res.json().catch(() => ({}));
+          throw new Error(extractApiErrorMessage(errPayload, `HTTP ${res.status}`));
+        }
       }
       if (user) {
         setUser({ ...user, name, email, institution });
       }
-      showToast("Account details synchronized to PostgreSQL.");
-    } catch {
-      showToast("Account details saved in local session.");
+      showToast(user?.id ? "Account details synchronized to PostgreSQL." : "Account preferences updated in local session.");
+    } catch (err) {
+      if (user) {
+        setUser({ ...user, name, email, institution });
+      }
+      const msg = err instanceof Error ? err.message : "Network unavailable";
+      showToast(`Saved in local session — backend sync failed (${msg}).`);
     } finally {
       setIsSaving(false);
     }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   X,
   CreditCard,
@@ -13,7 +13,9 @@ import {
   Sparkles,
   Zap,
   Info,
+  AlertCircle,
 } from "lucide-react";
+import { apiFetch, extractApiErrorMessage, resolveApiBase } from "@/lib/http-client";
 import {
   useSubscriptionStore,
   type SubscriptionTier,
@@ -53,10 +55,20 @@ export function PaymentCheckoutModal({
   const [grantCode, setGrantCode] = useState("NIH-R01-HG012345");
   const [departmentCode, setDepartmentCode] = useState("BIO-ENG-2026");
 
-  // Processing state
+  // Processing & validation state
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStep, setProcessingStep] = useState<string>("");
   const [isCompleted, setIsCompleted] = useState(false);
+  const [billingError, setBillingError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isProcessing) onClose();
+    };
+    window.addEventListener("keydown", handleEsc);
+    return () => window.removeEventListener("keydown", handleEsc);
+  }, [isOpen, isProcessing, onClose]);
 
   if (!isOpen) return null;
 
@@ -80,22 +92,31 @@ export function PaymentCheckoutModal({
   }
 
   const handleExecutePayment = async () => {
-    setIsProcessing(true);
-    setProcessingStep("Verifying academic credentials and routing...");
+    setBillingError(null);
 
-    await new Promise((r) => setTimeout(r, 700));
+    if (channel === "card") {
+      if (!cardName.trim() || cardNumber.replace(/\s+/g, "").length < 4 || !cardExp.trim() || !cardCvc.trim()) {
+        setBillingError("Please enter valid cardholder name, card digits, expiry date, and CVC.");
+        return;
+      }
+    } else if (channel === "upi") {
+      if (!upiId.includes("@")) {
+        setBillingError("Please enter a valid UPI Virtual Payment Address containing '@'.");
+        return;
+      }
+    } else if (!grantCode.trim() || !departmentCode.trim()) {
+      setBillingError("Please provide both a Federal Grant / Project Code and Department Cost Center.");
+      return;
+    }
+
+    setIsProcessing(true);
     setProcessingStep(
       channel === "card"
-        ? "Authorizing university P-Card via 3D Secure / Stripe gateway..."
+        ? "Submitting card billing authorization to Cambium Billing API..."
         : channel === "upi"
-        ? "Verifying instant UPI VPA handle & bank routing..."
-        : "Validating federal grant PO voucher & university cost center..."
+        ? "Submitting UPI billing activation to Cambium Billing API..."
+        : "Submitting federal grant voucher authorization to Cambium Billing API..."
     );
-
-    await new Promise((r) => setTimeout(r, 800));
-    setProcessingStep("Provisioning dedicated high-throughput vector compute partition...");
-
-    await new Promise((r) => setTimeout(r, 600));
 
     let paymentInfo: PaymentMethodInfo = {
       type: "card",
@@ -108,48 +129,63 @@ export function PaymentCheckoutModal({
       paymentInfo = {
         type: "upi",
         label: "Instant Scholarly UPI",
-        identifier: upiId || "scholar@upi",
+        identifier: upiId.trim(),
       };
     } else if (channel === "grant_po") {
       paymentInfo = {
         type: "grant_po",
         label: "Federal Grant PO Voucher",
-        identifier: grantCode || "GRANT-PO-2026",
+        identifier: grantCode.trim(),
       };
     }
 
-    upgradePlan(targetPlan, cycle, paymentInfo);
-
-    // Sync subscription tier to backend (mock billing endpoint)
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-      const token = typeof window !== "undefined" ? localStorage.getItem("cambium_access_token") : null;
-      if (token) {
-        fetch(`${apiUrl}/api/billing/subscribe`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ tier: targetPlan, cycle }),
-        }).catch((err) => {
-          console.warn("[Billing] Backend sync warning (non-blocking):", err);
-        });
+      const apiRoot = resolveApiBase().replace(/\/api$/, "");
+      const res = await apiFetch(`${apiRoot}/billing/subscribe`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tier: targetPlan,
+          cycle,
+          paymentMethodId: `${paymentInfo.type}:${paymentInfo.identifier}`,
+        }),
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          extractApiErrorMessage(
+            payload,
+            `Subscription billing endpoint rejected activation (HTTP ${res.status}). Please ensure you are signed in.`,
+          ),
+        );
       }
-    } catch {
-      // Non-blocking catch
-    }
 
-    setIsProcessing(false);
-    setIsCompleted(true);
-
-    if (onSuccess) {
-      onSuccess(targetPlan);
+      upgradePlan(targetPlan, cycle, paymentInfo);
+      setIsCompleted(true);
+      if (onSuccess) {
+        onSuccess(targetPlan);
+      }
+    } catch (err) {
+      setBillingError(
+        err instanceof Error
+          ? err.message
+          : "Unable to complete subscription activation. Check authentication or backend connectivity.",
+      );
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="checkout-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+    >
       <div className="bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modal Header */}
         <div className="px-6 py-5 border-b border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between bg-white/70 dark:bg-[#18231B]/70">
@@ -161,7 +197,7 @@ export function PaymentCheckoutModal({
               <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80]">
                 Enterprise Payment Gateway
               </div>
-              <h2 className="text-lg font-serif font-semibold text-[#202920] dark:text-[#EDEAE2] m-0 leading-tight">
+              <h2 id="checkout-modal-title" className="text-lg font-serif font-semibold text-[#202920] dark:text-[#EDEAE2] m-0 leading-tight">
                 Complete Subscription
               </h2>
             </div>
@@ -497,6 +533,16 @@ export function PaymentCheckoutModal({
               </div>
 
               {/* Security & Guarantee Disclaimer */}
+              {billingError && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl border border-[#B33D35]/40 bg-[#FBF2F0] dark:bg-[#2B1B1A] text-xs text-[#B33D35] dark:text-[#F87171] flex items-start gap-2"
+                >
+                  <AlertCircle size={15} className="shrink-0 mt-0.5" />
+                  <span>{billingError}</span>
+                </div>
+              )}
+
               <div className="flex items-center gap-2 text-[11px] text-[#85877B] dark:text-[#7E8B7B]">
                 <ShieldCheck size={14} className="text-[#3E6248] dark:text-[#4ADE80] shrink-0" />
                 <span>

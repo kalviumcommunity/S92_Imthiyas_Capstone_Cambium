@@ -33,6 +33,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import { useSubscriptionStore } from "@/lib/store/useSubscriptionStore";
 import CambiumLogo from "@/components/CambiumLogo";
 import LanguageSelector from "@/components/LanguageSelector";
@@ -93,22 +94,7 @@ export default function GlobalSidebar() {
   useEffect(() => {
     const fetchNotifCount = async () => {
       try {
-        const isLocal =
-          typeof window !== 'undefined' &&
-          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-        const defaultApi = isLocal ? 'http://localhost:5000' : 'https://cambium-api-ufj3.onrender.com';
-        const rawUrl = (process.env.NEXT_PUBLIC_API_URL || defaultApi).replace(/\/$/, '');
-        const apiV1 = rawUrl.endsWith('/v1')
-          ? rawUrl
-          : `${rawUrl.replace(/\/api$/, '')}/api/v1`;
-        const token =
-          typeof window !== 'undefined'
-            ? localStorage.getItem('cambium_token') || localStorage.getItem('cambium_access_token')
-            : null;
-        if (!token) return;
-        const res = await fetch(`${apiV1}/notifications/count`, {
-          headers: { Authorization: `Bearer ${token}` },
-          credentials: 'include',
+        const res = await apiFetch(`${resolveApiV1Base()}/notifications/count`, {
           signal: AbortSignal.timeout(4000),
         });
         if (res.ok) {

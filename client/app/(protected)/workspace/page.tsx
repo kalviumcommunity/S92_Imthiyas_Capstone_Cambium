@@ -971,6 +971,7 @@ function Toolbar({
   onLockSession: () => void;
 }) {
   const router = useRouter();
+  const { toast } = useToast();
 
   return (
     <div
@@ -1115,10 +1116,22 @@ function Toolbar({
         {
           icon: icons.share,
           label: "Share Workspace Link",
-          onClick: () => {
+          onClick: async () => {
             if (typeof window !== "undefined") {
-              navigator.clipboard.writeText(window.location.href);
-              alert("Workspace URL copied to clipboard for collaboration!");
+              try {
+                await navigator.clipboard.writeText(window.location.href);
+                toast({
+                  title: "Workspace Link Copied",
+                  description: "Collaboration URL copied cleanly to your clipboard.",
+                  variant: "success",
+                });
+              } catch {
+                toast({
+                  title: "Copy Unavailable",
+                  description: "Copy the workspace address directly from your browser bar.",
+                  variant: "warning",
+                });
+              }
             }
           },
         },

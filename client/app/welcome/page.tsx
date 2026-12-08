@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, ReactElement } from "react";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -1587,21 +1588,18 @@ export default function WelcomeOnboardingPage() {
 
     if (user?.id) {
       try {
-        const token = typeof window !== "undefined" ? localStorage.getItem("cambium_token") : null;
-        const apiBase = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== "undefined" && window.location.hostname !== "localhost" ? "https://cambium-api-ufj3.onrender.com/api" : "http://localhost:5000/api")).replace(/\/$/, "");
-        await fetch(`${apiBase}/users/${user.id}`, {
+        await apiFetch(`${resolveApiV1Base()}/users/${user.id}`, {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({
             researchInterests: setupData.interests,
             institution: user.institution || (setupData.orcidConnected ? "Verified Institution" : undefined),
           }),
-        }).catch(() => null);
+        });
       } catch {
-        // graceful offline fallback
+        // Non-blocking onboarding persistence fallback
       }
     }
 

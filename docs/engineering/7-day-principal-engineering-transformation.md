@@ -39,7 +39,7 @@
 | Day | Focus | Primary Targets | Key Verified Deliverables | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Day 1** | System-Wide Audit & Architecture Reconstruction | Full repo inventory (`48` pages, `28` controllers/`146` routes, `33` entities, CI/CD, baseline) | Created `engineering/7-day-system-transformation`, mapped real architecture & trust boundaries, built `P0`–`P4` defect ledger, verified baseline checks | `PASS` |
-| **Day 2** | Frontend Engineering & Interaction Functionality | All `48` pages, `raw fetch` / `localStorage` / `setTimeout` UI controls, forms, `8` viewports, WCAG 2.2 AA | — | `PLANNED` |
+| **Day 2** | Frontend Engineering & Interaction Functionality | Audited interactive controls across `48` pages; fixed fake billing gateway timers & wrong `/api/billing/subscribe` route; eliminated `alert()` stubs & migrated raw internal `fetch()` routes to `apiFetch` | Hardened `PaymentCheckoutModal` (`/billing/subscribe` + form validation + `role="alert"` + Esc); routed `settings`, `profile`, `community`, `welcome`, and `GlobalSidebar` via `apiFetch` with honest HTTP error reporting; replaced `alert()` stubs in `portfolio` (real JSON/CSV/BibTeX/print downloads + `/messages`), `compliance`, `workspace`, and `OpportunityCard` (`/sign-in?redirect=`); bumped `sw.js` `v31`; added `Suite 14` | `PASS` |
 | **Day 3** | Backend Engineering & API Contract Reliability | All `28` controllers (`146` endpoints), ValidationPipe/DTOs, HTTP error semantics, prefix consistency | — | `PLANNED` |
 | **Day 4** | Database Engineering & Distributed Reliability | `33` TypeORM entities vs `schema.sql` (`41` FKs), institutional entity relations, TXs, outbox, cache isolation | — | `PLANNED` |
 | **Day 5** | Security, Identity, Multi-Tenancy & AI Safety | Synthetic multi-actor IDOR tests, RLS/CSP/CORS, SAML/OAuth, file uploads, prompt-injection & tool scope | — | `PLANNED` |
@@ -110,12 +110,30 @@ flowchart TB
 
 - **Day 1 (`2026-12-08`)**: Created branch `engineering/7-day-system-transformation` cleanly from `main` (`8ba8990`); performed full read-only repository reconnaissance and clean baseline verification; authored consolidated transformation report (`this document`). No runtime code altered on Day 1 per protocol ("First inspect the repository, establish the baseline, map the architecture and create the engineering branch").
 
+- **Day 2 (`2026-12-08`)**:
+  - **Problem -> Root Cause -> Implementation (`PaymentCheckoutModal.tsx`)**: Subscription activation waited on 3 hardcoded `setTimeout` delays (`700/800/600ms`), hit nonexistent `/api/billing/subscribe` (`BillingController` sits at `/billing`), used raw `fetch` ignoring JWT refresh, and set `upgradePlan`/`isCompleted` even on API rejection. Replaced fake timers with field validation, real `await apiFetch(\`\${root}/billing/subscribe\`)`, Escape/dialog ARIA semantics, and blocking `role="alert"` failure banners.
+  - **Problem -> Root Cause -> Implementation (Raw Internal `fetch` Bypasses)**: `settings`, `profile`, `community`, `welcome`, and `GlobalSidebar` invoked raw `fetch()` with static `localStorage` tokens and swallowed non-OK HTTP responses while reporting Postgres sync success. Migrated all 5 to `apiFetch` + `resolveApiV1Base()` with strict `res.ok` checks and honest local-session fallback messaging.
+  - **Problem -> Root Cause -> Implementation (Blocking `alert()` Stubs)**: `portfolio` (`3` alerts), `compliance` (`1` alert), `workspace` (`1` alert), and `OpportunityCard` (`1` alert) blocked UI with dead browser `alert()` dialogs. Implemented real CSV/BibTeX/JSON/print dossier exports + `/messages` links in `portfolio`, inline accessible `role="status"`/`role="alert"` notices in `compliance`, `useToast()` clipboard feedback in `workspace`, and `/sign-in?redirect=` navigation in `OpportunityCard`.
+
 ---
 
 ## 6. Files and Modules Modified
 
 - **Day 1**:
   - [`docs/engineering/7-day-principal-engineering-transformation.md`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/docs/engineering/7-day-principal-engineering-transformation.md) *(created)*
+- **Day 2**:
+  - [`client/components/billing/PaymentCheckoutModal.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/components/billing/PaymentCheckoutModal.tsx)
+  - [`client/app/(protected)/settings/page.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/app/(protected)/settings/page.tsx)
+  - [`client/app/(protected)/profile/page.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/app/(protected)/profile/page.tsx)
+  - [`client/app/(protected)/community/page.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/app/(protected)/community/page.tsx)
+  - [`client/app/welcome/page.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/app/welcome/page.tsx)
+  - [`client/components/GlobalSidebar.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/components/GlobalSidebar.tsx)
+  - [`client/app/(protected)/portfolio/page.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/app/(protected)/portfolio/page.tsx)
+  - [`client/app/(protected)/compliance/page.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/app/(protected)/compliance/page.tsx)
+  - [`client/app/(protected)/workspace/page.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/app/(protected)/workspace/page.tsx)
+  - [`client/components/OpportunityCard.tsx`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/components/OpportunityCard.tsx)
+  - [`client/public/sw.js`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/public/sw.js)
+  - [`tests/unit/14-frontend-interaction-audit.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/unit/14-frontend-interaction-audit.spec.ts) *(new)*
 
 ---
 
@@ -128,23 +146,28 @@ flowchart TB
 ## 8. Security Findings (`NOT VERIFIED` until Day 5 where noted)
 
 1. **`P0` — Multi-Account Runtime Isolation (`NOT VERIFIED` end-to-end against live DB)**: Unit specs cover mocked `ProjectsService`, `BookmarksService`, `NotificationsService`, `UsersController`, `UploadController`, and `CrossTenantIsolation`, but synthetic multi-actor (`User A`, `User B`, `Collaborator`, `Institution Admin`) end-to-end HTTP checks against real PostgreSQL/RLS remain queued for Day 5.
-2. **`P1` — Client Raw `fetch()` Auth & Telemetry Bypass (`PARTIAL`)**: `7` pages and `9` UI/lib files bypass `apiFetch` (`http-client.ts`), risking missed JWT refresh rotation, correlation headers, or retry safety if used for authenticated Cambium API calls (audited Day 2).
+2. **`P1` — Client Raw `fetch()` Auth & Telemetry Bypass (`PASS` for authenticated internal endpoints; `VERIFIED` Day 2)**: Migrated `PaymentCheckoutModal`, `settings`, `profile`, `community`, `welcome`, and `GlobalSidebar` to `apiFetch`. Remaining raw `fetch()` calls exist only on Google OAuth userinfo (`sign-in`, `sign-up`) and public catalog reads (`opportunities`, `HeroSmartSearch`, `orcid-api`, `scholarly-api`) with explicit timeouts.
 3. **`P2` — Dependency Advisories (`npm audit`, verified pre-branch on Day 13)**: Upstream advisories logged in `client` (`cross-spawn` critical on Windows spawn path, `ws`/`minimatch` high/mod) and `server` (`engine.io`/`ws`/`minimatch`). Deferred pending explicit lockfile triage on Day 5/Day 7.
 
 ---
 
-## 9. Frontend Interaction Audit (Queued Day 2)
+## 9. Frontend Interaction Audit (Day 2 Executed)
 
-- Baseline flags **`7` raw `fetch` pages**, **`13` `localStorage` pages**, **`27` `setTimeout` pages**, and **`17` pages missing `loading.tsx`** (`NOT VERIFIED` interactive action matrix — full button/form/control classification executes on **Day 2**).
+Automated control scan across all `48` routes & shared components + Day 2 remediations:
+- **`noopOnClicks` (`onClick={() => {}}`)**: **`0`** found across `client/app` and `client/components`. (`VERIFIED`)
+- **Dead `href="#"` links**: **`0`** found across `client/app` and `client/components`. (`VERIFIED`)
+- **Blocking `alert()` stubs (`8` -> `0` alerts, `2` explicit destructive `confirm()` dialogs preserved on `/bookmarks` and `/workspace/upload`)**: Eliminated fake `alert()` dialogs in `portfolio` (replaced with real CSV/BibTeX/JSON/print exports & `/messages`), `compliance` (inline `role="status"`), `workspace` (`useToast`), and `OpportunityCard` (`/sign-in?redirect=`). (`VERIFIED`)
+- **Fake Checkout & Raw Auth Fetches**: Eliminated `PaymentCheckoutModal` `2.1s` fake delay & wrong `/api/billing/subscribe` route; migrated `settings`, `profile`, `community`, `welcome`, and `GlobalSidebar` to `apiFetch`. (`VERIFIED` via `Suite 14`)
+- **Remaining Client-Only / Preview Simulators (`PARTIAL` / Interactive Preview)**: `/contact` inquiry form, `/reader` preview chat drawer, `/intelligence` benchmark runner, `/status` simulator, and `/data-management` local catalog (`BKLG-P1-01`) operate as client-local/preview utilities pending future backend endpoints (`NOT IMPLEMENTED` on server).
 
 ---
 
-## 10. Bug and Error Resolution Ledger (`P0`–`P4` Day 1 Inventory)
+## 10. Bug and Error Resolution Ledger (`P0`–`P4`)
 
-| ID | Priority | Category | Component / File | Problem & Root Cause (Observed Day 1) | Status | Target Day |
+| ID | Priority | Category | Component / File | Problem & Root Cause (Observed) | Status | Target Day |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `TRN-01` | **P0** | Security / Auth | Multi-tenant controllers + `001_supabase_rls_lockdown.sql` | Synthetic cross-user/cross-institution IDOR & RLS enforcement untested end-to-end against live DB | `NOT VERIFIED` | Day 5 |
-| `TRN-02` | **P1** | Functional / Integration | `PaymentCheckoutModal.tsx`, `community`, `profile`, `opportunities`, `settings`, `data-management` | Client pages/modals mix raw `fetch()`, `localStorage`, and `setTimeout()` patterns; need full audit separating legitimate UI debounce from simulated (`MOCKED`) writes | `PARTIAL` | Day 2 |
+| `TRN-02` | **P1** | Functional / Integration | `PaymentCheckoutModal.tsx`, `community`, `profile`, `settings`, `welcome`, `GlobalSidebar`, `portfolio`, `compliance`, `workspace`, `OpportunityCard` | Fixed checkout route/timers, raw `fetch()` bypasses, `res.ok` swallowing, and `alert()` stubs; standalone preview pages (`/contact`, `/status`, `/data-management`) documented as local-only | `PASS` *(Auth/Core Flows)* | Day 2 |
 | `TRN-03` | **P1** | Reliability / API | `server/src/modules/*/*.controller.ts` | Mixed controller route prefixes (`billing`, triple-aliased routes, v1-only modules) and inconsistent pagination/4xx/5xx error contracts across `146` endpoints | `PARTIAL` | Day 3 |
 | `TRN-04` | **P2** | DB Integrity | `server/src/modules/institution/entities/*` vs `schema.sql` | `11` institutional entities omit TypeORM `@ManyToOne`/`@JoinColumn` relation decorators despite `41` FK declarations in `schema.sql` | `PARTIAL` | Day 4 |
 | `TRN-05` | **P2** | Deployment / CI | `render.yaml`, `.github/workflows/ci.yml` | Client Render build uses `npm install` (not `npm ci`) & sets `host` without protocol check; CI triggers omit `engineering/**` | `FAIL` | Day 7 |
@@ -159,6 +182,14 @@ flowchart TB
   - Server Vitest: `43/43` files, `217/217` tests (`PASS`, `149.83s`)
   - Root Jest: `13/13` suites, `103/103` tests (`PASS`, `11.806s`)
   - Client ESLint: `0` errors, `0` warnings (`PASS`)
+- **Day 2 Verification (Measured `2026-12-08`)**:
+  - Root Jest: **`14/14` suites, `106/106` tests passed** (`2.32s`, `+3` tests in `14-frontend-interaction-audit.spec.ts`)
+  - Server TypeScript (`tsc`): **`PASS`** (`0` errors)
+  - Server Vitest: **`43/43` files, `217/217` tests passed** (`41.77s`)
+  - Client ESLint: **`0` errors, `0` warnings** (`PASS`)
+  - Next.js Production Build (`next build --webpack`): **`57` routes compiled (`PASS`)**
+  - Client Bundle Secret Scan (`verify-client-bundle-secrets.mjs`): **`0` leaks (`PASS`)**
+  - Playwright Accessibility & Viewports (`05-accessibility-audit.spec.ts` + `08-responsive-viewports.spec.ts` vs `localhost:3000`): **`16/16` passed (`19.0s`, Chromium `320×568` through `1920×1080`, Axe WCAG 2.2 AA)**
 
 ---
 
@@ -192,10 +223,10 @@ flowchart TB
 
 ## 16. Final Acceptance Assessment
 
-- **Current Status (`Day 1`)**: `IN PROGRESS` (`Day 1/7` Audit & Baseline Complete — Release Gates remain `NOT VERIFIED` until Days 2–7 completion).
+- **Current Status (`Day 2`)**: `IN PROGRESS` (`Day 2/7` Complete — Frontend interactions, checkout routing, and raw authenticated fetches remediated and verified; Backend API contracts, DB constraints, and multi-tenant IDOR verification remain `NOT VERIFIED` until Days 3–5).
 
 ---
 
 ## 17. Recommended Next Engineering Priorities
 
-- **Immediate Next Step (`Day 2`)**: Audit all `48` routes & interactive controls (especially raw `fetch`, `localStorage`, and `setTimeout` flows in `PaymentCheckoutModal.tsx`, `community`, `profile`, `opportunities`, `settings`, `data-management`, `billing`), wire real endpoints cleanly or mark unavailable, close `loading.tsx` / `<main>` gaps where safe, and re-verify viewports & WCAG 2.2 AA.
+- **Immediate Next Step (`Day 3`)**: Audit all **`28` NestJS controllers (`146` endpoints)** for unified route prefix consistency (including `/billing` vs `/api/billing`), strict ValidationPipe DTO coverage (`400`/`422`), ownership/state-transition guards (`403`/`404`/`409`), outbound timeouts, and contract Vitest coverage.

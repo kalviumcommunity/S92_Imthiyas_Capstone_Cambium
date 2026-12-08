@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
 import { useRealtimeEvents } from "@/lib/realtime/useRealtimeEvents";
 import {
@@ -469,7 +470,7 @@ export default function CommunityPage() {
     triggerToast("Comment added to scholarly discourse ✓");
   };
 
-  const handleCreateAcademicPost = (e: React.FormEvent) => {
+  const handleCreateAcademicPost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!composerTitle.trim() || !composerContent.trim()) return;
 
@@ -555,31 +556,29 @@ export default function CommunityPage() {
 
     sendMessage(newPost.content, "community");
 
-    // Persist post to backend Community API asynchronously
+    // Persist post to backend Community API and report honest sync outcome
     try {
-      const apiBase = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== "undefined" && window.location.hostname !== "localhost" ? "https://cambium-api-ufj3.onrender.com/api" : "http://localhost:5000/api")).replace(/\/$/, "");
-      const token = typeof window !== "undefined" ? (localStorage.getItem("cambium_access_token") || localStorage.getItem("cambium_token")) : null;
-      if (token) {
-        fetch(`${apiBase}/community/posts`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            title: newPost.title,
-            content: newPost.content,
-            type: newPost.type,
-            tags: newPost.tags,
-            doiReference: newPost.doiReference,
-          }),
-        }).catch((err) => console.warn("[Community] Backend sync warning (non-blocking):", err));
+      const res = await apiFetch(`${resolveApiV1Base()}/community/posts`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: newPost.title,
+          content: newPost.content,
+          type: newPost.type,
+          tags: newPost.tags,
+          doiReference: newPost.doiReference,
+        }),
+      });
+      if (!res.ok) {
+        triggerToast(`Published in local view — server sync returned HTTP ${res.status}`);
+        return;
       }
+      triggerToast("Your academic post has been published & synchronized ✓");
     } catch {
-      // Non-blocking fallback
+      triggerToast("Published in local feed — backend API offline");
     }
-
-    triggerToast("Your academic post has been published to the global scholar mesh ✓");
   };
 
   // DSA Inverted Index for Community Posts

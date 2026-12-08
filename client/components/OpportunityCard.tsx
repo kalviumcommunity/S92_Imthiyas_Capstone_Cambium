@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { ResearchOpportunity } from "@/lib/api";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { useOptimisticBookmarks } from "@/lib/hooks/useOptimisticQueries";
@@ -28,6 +29,8 @@ export default function OpportunityCard({
   onBookmarkChanged,
   onDelete,
 }: OpportunityCardProps) {
+  const router = useRouter();
+  const pathname = usePathname();
   const { isAuthenticated, user } = useAuthStore();
   const { isOpportunityBookmarked, toggleBookmark: optimisticToggle, isLoading: isBookmarksLoading } = useOptimisticBookmarks();
   const currentTime = useCurrentTime();
@@ -38,7 +41,7 @@ export default function OpportunityCard({
 
   const handleBookmarkToggle = () => {
     if (!isAuthenticated) {
-      alert("Please sign in to bookmark research opportunities.");
+      router.push(`/sign-in?redirect=${encodeURIComponent(pathname || "/opportunities")}`);
       return;
     }
 

@@ -29,15 +29,20 @@ export default function ComplianceWorkspacePage() {
   const [selectedProtocol, setSelectedProtocol] = useState<ProtocolEntity>(protocols[0] || {} as any);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadedProtocolNames, setUploadedProtocolNames] = useState<string[]>([]);
+  const [amendmentNotice, setAmendmentNotice] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const handleProtocolUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setUploadError(null);
     setIsUploading(true);
     try {
       const art = await uploadArtifact(file);
       setUploadedProtocolNames((prev) => [art.originalName, ...prev]);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Failed to upload IRB protocol artifact.");
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -81,13 +86,32 @@ export default function ComplianceWorkspacePage() {
   const handleSubmitAmendment = () => {
     setActiveTab("icf-diff");
     const targetTitle = selectedProtocol?.title || "IRB-2026-0819";
-    alert(`Amendment workflow initiated for ${targetTitle}. Reviewing ICF v2.2 side-by-side diff.`);
+    setAmendmentNotice(
+      `Amendment workflow initiated for ${targetTitle}. Reviewing ICF v2.2 side-by-side diff below.`,
+    );
   };
 
   return (
     <div className="flex-1 min-w-0 h-screen overflow-y-auto bg-[#FAF7F0] text-[#202920] font-sans p-6 sm:p-10 selection:bg-[#3E6248]/20 selection:text-[#173F35]">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Header Breadcrumb */}
+        {uploadError && (
+          <div role="alert" className="rounded-xl border border-[#B33D35]/40 bg-[#FBF2F0] px-4 py-3 text-xs font-sans text-[#B33D35]">
+            {uploadError}
+          </div>
+        )}
+        {amendmentNotice && (
+          <div role="status" className="rounded-xl border border-[#66866A]/40 bg-[#DCE6D7]/70 px-4 py-3 text-xs font-sans text-[#202920] flex items-center justify-between gap-3">
+            <span>{amendmentNotice}</span>
+            <button
+              type="button"
+              onClick={() => setAmendmentNotice(null)}
+              className="text-[11px] font-mono font-semibold text-[#3E6248] hover:underline bg-transparent border-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E4DCCB] pb-6">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/60 border border-[#66866A]/30 mb-3">

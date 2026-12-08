@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { apiFetch, extractApiErrorMessage, resolveApiV1Base } from "@/lib/http-client";
 import { fetchLiveOrcidScholar, OrcidScholarData } from "@/lib/orcid-api";
 
 // ─── Profile Data Structure ───────────────────────────────────────────────────
@@ -351,35 +352,39 @@ export default function ProfileCalibrationPage() {
         photo: profile.photo || undefined,
       });
 
+      let syncedRemote = !user?.id;
       if (user?.id) {
-        const token = typeof window !== "undefined" ? localStorage.getItem("cambium_token") : null;
-        const apiBase = (process.env.NEXT_PUBLIC_API_URL || (typeof window !== "undefined" && window.location.hostname !== "localhost" ? "https://cambium-api-ufj3.onrender.com/api" : "http://localhost:5000/api")).replace(/\/$/, "");
-        await fetch(`${apiBase}/users/${user.id}`, {
+        const res = await apiFetch(`${resolveApiV1Base()}/users/${user.id}`, {
           method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             fullName: profile.name,
             institution: profile.institution,
             researchInterests: profile.interests,
           }),
-        }).catch(() => null);
+        });
+        if (!res.ok) {
+          const errPayload = await res.json().catch(() => ({}));
+          throw new Error(extractApiErrorMessage(errPayload, `HTTP ${res.status}`));
+        }
+        syncedRemote = true;
       }
 
       toast({
-        title: "Scholarly Profile Locked & Verified",
-        description: "Your academic identity is locked into read-only mode and permanently persisted across sessions.",
+        title: syncedRemote ? "Scholarly Profile Locked & Verified" : "Profile Saved Locally",
+        description: syncedRemote
+          ? "Your academic identity is locked and persisted to Cambium registry."
+          : "Academic identity saved in local session.",
         variant: "success",
       });
-      setLastSaved("Locked & Synchronized");
-    } catch {
+      setLastSaved(syncedRemote ? "Locked & Synchronized" : "Saved Locally");
+    } catch (err) {
       toast({
-        title: "Profile Saved Locally",
-        description: "Academic identity saved and locked in local storage.",
-        variant: "success",
+        title: "Profile Saved Locally (Sync Warning)",
+        description: err instanceof Error ? err.message : "Backend sync unavailable; retained in local browser storage.",
+        variant: "warning",
       });
+      setLastSaved("Saved Locally (Sync Pending)");
     } finally {
       setIsSaving(false);
     }
