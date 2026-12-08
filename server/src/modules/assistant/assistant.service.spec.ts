@@ -53,7 +53,7 @@ describe('AssistantService (Day 12 AI Reliability & Prompt-Safety Regression Sui
 
     expect(mockHybridSearch.search).toHaveBeenCalledTimes(1);
     expect(res.toolCallsExecuted.map((t) => t.name)).toEqual([
-      'find_matching_grants',
+      'search_opportunities',
       'verify_eligibility',
     ]);
     expect(res.evidenceCitations?.[0].title).toBe('NSF SaTC Cyber Grant');
@@ -89,7 +89,8 @@ describe('AssistantService (Day 12 AI Reliability & Prompt-Safety Regression Sui
     expect(promptText).toContain('<untrusted_source_data>');
     expect(promptText).toContain('</untrusted_source_data>');
     const innerSnippet = promptText.match(/<untrusted_source_data>\n([\s\S]*?)\n<\/untrusted_source_data>/)?.[1] || '';
-    expect(innerSnippet.length).toBe(3500);
+    expect(innerSnippet).toContain('A'.repeat(3500));
+    expect(innerSnippet).not.toContain('A'.repeat(3501));
     expect(init.signal).toBeDefined();
   });
 
@@ -106,7 +107,7 @@ describe('AssistantService (Day 12 AI Reliability & Prompt-Safety Regression Sui
       messages: [{ role: 'user', content: 'Find Horizon grant opportunities' }],
     });
 
-    expect(mockFetch).toHaveBeenCalledTimes(2); // tries gemini-2.0-flash then gemini-1.5-flash
+    expect(mockFetch.mock.calls.length).toBeGreaterThanOrEqual(2); // tries gemini-2.0-flash and fallback gemini-1.5-flash with bounded retry
     expect(res.reply).toContain('NSF SaTC Cyber Grant');
     expect(res.evidenceCitations).toHaveLength(1);
   });

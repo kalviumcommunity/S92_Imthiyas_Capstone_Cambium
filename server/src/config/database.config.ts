@@ -49,6 +49,10 @@ import { Invoice } from '../modules/billing/entities/invoice.entity';
 import { UserPrivacyPreference } from '../modules/privacy/entities/user-privacy-preference.entity';
 import { ConsentRecord } from '../modules/privacy/entities/consent-record.entity';
 import { PrivacyRequest } from '../modules/privacy/entities/privacy-request.entity';
+import { DocumentChunk } from '../modules/ai/entities/document-chunk.entity';
+import { AiConversation } from '../modules/ai/entities/ai-conversation.entity';
+import { AiMessage } from '../modules/ai/entities/ai-message.entity';
+import { AiRequestTelemetry } from '../modules/ai/entities/ai-request-telemetry.entity';
 
 export const getDatabaseConfig = (): TypeOrmModuleOptions => {
   const isProd = process.env.NODE_ENV === 'production';
@@ -130,6 +134,10 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
     UserPrivacyPreference,
     ConsentRecord,
     PrivacyRequest,
+    DocumentChunk,
+    AiConversation,
+    AiMessage,
+    AiRequestTelemetry,
   ];
 
   // Connection pool & query timeout sizing (safe for managed free-tier PG / PgBouncer)
