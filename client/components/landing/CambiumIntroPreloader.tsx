@@ -48,9 +48,21 @@ export function CambiumIntroPreloader({
   const completedRef = useRef(false);
   const visible = !dismissed || (forceShow && !fadingOut);
 
-  // Quicker, snappier welcome sequence (~2.2s active + 450ms silky fade-out)
-  const TOTAL_DURATION_MS = 2200;
-  const FADE_OUT_DURATION_MS = 450;
+  // Concise, non-blocking welcome sequence (<= 780ms active + 260ms silky fade-out)
+  const TOTAL_DURATION_MS = 780;
+  const FADE_OUT_DURATION_MS = 260;
+
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      !forceShow
+    ) {
+      completedRef.current = true;
+      setDismissed(true);
+      onComplete?.();
+    }
+  }, [forceShow, onComplete]);
 
   const finalize = useCallback(
     (fadeMs: number) => {

@@ -21,6 +21,9 @@ import {
   RagResponse,
   RagCitation,
 } from "@/lib/ai/rag-engine";
+import { AnimatePresence, m as Motion } from "framer-motion";
+import { CAMBIUM_DURATION, CAMBIUM_EASING } from "@/lib/motion/motion-tokens";
+import { listItemVariants, modalVariants } from "@/lib/motion/variants";
 
 interface ChatMessage {
   id: string;
@@ -158,31 +161,45 @@ export function GlobalRagAssistant() {
 
   return (
     <aside aria-label="Cambium Scholarly RAG Copilot">
-      {/* Floating Launcher Button */}
-      {!isOpen && (
-        <button
-          onClick={() => setIsOpen(true)}
-          title="Open Cambium Scholarly RAG Copilot"
-          aria-label="Open Cambium Scholarly RAG Copilot"
-          className="fixed bottom-6 right-6 max-sm:bottom-[76px] max-sm:right-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-[#3E6248] dark:bg-[#1E3A26] text-white shadow-xl hover:bg-[#204033] dark:hover:bg-[#284E34] hover:scale-105 transition-all duration-200 border border-[#FAF7F0]/20 dark:border-[#4ADE80]/30 cursor-pointer group"
-        >
-          <Sparkles className="w-4 h-4 text-emerald-300 animate-pulse" />
-          <span className="font-sans text-xs font-semibold tracking-wide">Ask Cambium RAG AI</span>
-          <span className="w-2 h-2 rounded-full bg-emerald-400 group-hover:bg-emerald-300" />
-        </button>
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {/* Floating Launcher Button */}
+        {!isOpen && (
+          <Motion.button
+            key="rag-copilot-launcher"
+            type="button"
+            onClick={() => setIsOpen(true)}
+            initial={{ opacity: 0.01, y: 12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: CAMBIUM_DURATION.fast, ease: [...CAMBIUM_EASING.livingEaseOut] }}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            title="Open Cambium Scholarly RAG Copilot"
+            aria-label="Open Cambium Scholarly RAG Copilot"
+            className="fixed bottom-6 right-6 max-sm:bottom-[76px] max-sm:right-6 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-[#3E6248] dark:bg-[#1E3A26] text-white shadow-xl hover:bg-[#204033] dark:hover:bg-[#284E34] transition-colors border border-[#FAF7F0]/20 dark:border-[#4ADE80]/30 cursor-pointer group"
+          >
+            <Sparkles className="w-4 h-4 text-emerald-300" />
+            <span className="font-sans text-xs font-semibold tracking-wide">Ask Cambium RAG AI</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-400 group-hover:bg-emerald-300" />
+          </Motion.button>
+        )}
 
-      {/* Floating RAG Modal Window */}
-      {isOpen && (
-        <div
-          role="region"
-          aria-label="Cambium RAG Copilot Chat Window"
-          className={`fixed right-6 z-50 bg-[#FAF7F0] dark:bg-[#121B14] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl shadow-2xl overflow-hidden flex flex-col transition-all duration-200 max-sm:right-3 max-sm:left-3 ${
-            isMinimized
-              ? "bottom-20 w-80 max-sm:w-auto h-14"
-              : "bottom-20 w-[420px] max-w-[94vw] h-[580px] max-h-[calc(100vh-100px)]"
-          }`}
-        >
+        {/* Floating RAG Modal Window */}
+        {isOpen && (
+          <Motion.div
+            key="rag-copilot-window"
+            role="region"
+            aria-label="Cambium RAG Copilot Chat Window"
+            variants={modalVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className={`fixed right-6 z-50 bg-[#FAF7F0] dark:bg-[#121B14] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl shadow-2xl overflow-hidden flex flex-col transition-[height,width] duration-200 max-sm:right-3 max-sm:left-3 ${
+              isMinimized
+                ? "bottom-20 w-80 max-sm:w-auto h-14"
+                : "bottom-20 w-[420px] max-w-[94vw] h-[580px] max-h-[calc(100vh-100px)]"
+            }`}
+          >
           {/* Header Bar */}
           <div className="flex items-center justify-between px-4 py-3 bg-[#3E6248] text-white select-none shrink-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -254,8 +271,11 @@ export function GlobalRagAssistant() {
                 className="flex-1 overflow-y-auto p-4 space-y-3 font-sans text-xs bg-[#FAF7F0] dark:bg-[#0E140F]"
               >
                 {messages.map((m) => (
-                  <div
+                  <Motion.div
                     key={m.id}
+                    variants={listItemVariants}
+                    initial="hidden"
+                    animate="visible"
                     className={`flex flex-col ${
                       m.sender === "user" ? "items-end" : "items-start"
                     }`}
@@ -317,7 +337,7 @@ export function GlobalRagAssistant() {
                         </div>
                       )}
                     </div>
-                  </div>
+                  </Motion.div>
                 ))}
 
                 {isLoading && (
@@ -356,8 +376,9 @@ export function GlobalRagAssistant() {
               </form>
             </>
           )}
-        </div>
-      )}
+          </Motion.div>
+        )}
+      </AnimatePresence>
     </aside>
   );
 }

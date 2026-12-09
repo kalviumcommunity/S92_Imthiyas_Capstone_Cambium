@@ -11,6 +11,8 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { fetchScholarlyWorks } from "@/lib/scholarly-api";
 import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
 import { API_BASE } from "@/lib/api";
+import { m } from "framer-motion";
+import { panelVariants } from "@/lib/motion/variants";
 
 // ─── Utility ──────────────────────────────────────────────────────────────────
 
@@ -1876,7 +1878,13 @@ function OpportunityHubContent() {
                   {activeSort} <IconChevron dir={showSort ? "up" : "down"} size={10} />
                 </button>
                 {showSort && (
-                  <div className="absolute right-0 top-full mt-1 bg-surface border border-border rounded-md shadow-lg z-20 py-1 min-w-[164px] animate-fade-in" role="listbox">
+                  <m.div
+                    variants={panelVariants}
+                    initial="hidden"
+                    animate="visible"
+                    className="absolute right-0 top-full mt-1 bg-surface border border-border rounded-md shadow-lg z-20 py-1 min-w-[164px]"
+                    role="listbox"
+                  >
                     {SORT_OPTIONS.map((opt) => (
                       <button
                         key={opt}
@@ -1891,12 +1899,12 @@ function OpportunityHubContent() {
                         {opt}
                       </button>
                     ))}
-                  </div>
+                  </m.div>
                 )}
               </div>
             </div>
 
-            <p className="text-xs text-faint mb-3">{filteredExploreOpps.length} opportunities available</p>
+            <p aria-live="polite" className="text-xs text-faint mb-3">{filteredExploreOpps.length} opportunities available</p>
 
             {filteredExploreOpps.length > 0 ? (
               <div className="divide-y divide-soft">
@@ -1912,16 +1920,21 @@ function OpportunityHubContent() {
                 ))}
               </div>
             ) : (
-              <div className="bg-surface border border-border rounded-md p-8 text-center my-4">
+              <m.div
+                variants={panelVariants}
+                initial="hidden"
+                animate="visible"
+                className="bg-surface border border-border rounded-md p-8 text-center my-4"
+              >
                 <p className="text-sm font-medium text-ink mb-1">No opportunities match your criteria</p>
                 <p className="text-xs text-muted mb-4">Try relaxing your search terms or clearing active filters.</p>
                 <button
                   onClick={() => { setSearchQuery(""); setActiveFilters({}); setActiveTab("for-you"); }}
-                  className="text-xs font-semibold text-accent bg-accent-light px-3 py-1.5 rounded hover:bg-accent-light/80 transition-colors cursor-pointer"
+                  className="text-xs font-semibold text-accent bg-accent-light px-3 py-1.5 rounded hover:bg-accent-light/80 transition-all active:scale-95 cursor-pointer"
                 >
                   Reset all filters
                 </button>
-              </div>
+              </m.div>
             )}
           </section>
 

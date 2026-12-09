@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,7 +32,7 @@ export default function FeatureZigZag() {
        * 1. ACADEMIC IDENTITY (Text Left, UI Card Right)
        * ------------------------------------------------------------------- */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        <motion.div
+        <m.div
           className="lg:col-span-6 space-y-6 text-left"
           initial={{ opacity: 0, x: -20 }}
           whileInView={{ opacity: 1, x: 0 }}
@@ -69,10 +69,10 @@ export default function FeatureZigZag() {
               <span>Verifiable institutional credentials from accredited universities</span>
             </li>
           </ul>
-        </motion.div>
+        </m.div>
 
         {/* UI Card (Imthiyas Profile) */}
-        <motion.div
+        <m.div
           className="lg:col-span-6"
           initial={{ opacity: 0, x: 20 }}
           whileInView={{ opacity: 1, x: 0 }}
@@ -140,14 +140,14 @@ export default function FeatureZigZag() {
               </p>
             </div>
           </Card>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* -------------------------------------------------------------------
        * 2. RESEARCH WORKSPACE (Center Text, UI Card Below)
        * ------------------------------------------------------------------- */}
       <section className="space-y-10 text-center">
-        <motion.div
+        <m.div
           className="max-w-3xl mx-auto space-y-4"
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -161,10 +161,10 @@ export default function FeatureZigZag() {
           <p className="text-base text-ink-muted leading-relaxed">
             Write manuscripts with native LaTeX formulations, live citation lookups, and bi-directional reference linking directly to global databases.
           </p>
-        </motion.div>
+        </m.div>
 
         {/* UI Card (Document Editor) */}
-        <motion.div
+        <m.div
           className="max-w-4xl mx-auto"
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -209,14 +209,14 @@ export default function FeatureZigZag() {
               </div>
             </div>
           </Card>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* -------------------------------------------------------------------
        * 3. COMMUNITY (Text Left, UI Card Right)
        * ------------------------------------------------------------------- */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        <motion.div
+        <m.div
           className="lg:col-span-6 space-y-6 text-left"
           initial={{ opacity: 0, x: -20 }}
           whileInView={{ opacity: 1, x: 0 }}
@@ -235,10 +235,10 @@ export default function FeatureZigZag() {
               <a href="/opportunities">Browse Active Problem Rooms →</a>
             </Button>
           </div>
-        </motion.div>
+        </m.div>
 
         {/* UI Card (Dr. Arjun Rao Post) */}
-        <motion.div
+        <m.div
           className="lg:col-span-6"
           initial={{ opacity: 0, x: 20 }}
           whileInView={{ opacity: 1, x: 0 }}
@@ -288,7 +288,7 @@ export default function FeatureZigZag() {
               <Button size="sm" className="h-7 text-xs">Join Discussion</Button>
             </div>
           </Card>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* -------------------------------------------------------------------
@@ -296,7 +296,7 @@ export default function FeatureZigZag() {
        * ------------------------------------------------------------------- */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         {/* UI Card (GitHub-style 2026 Contribution Graph) */}
-        <motion.div
+        <m.div
           className="lg:col-span-6 order-2 lg:order-1"
           initial={{ opacity: 0, x: -20 }}
           whileInView={{ opacity: 1, x: 0 }}
@@ -362,10 +362,10 @@ export default function FeatureZigZag() {
               </div>
             </div>
           </Card>
-        </motion.div>
+        </m.div>
 
         {/* Text Right */}
-        <motion.div
+        <m.div
           className="lg:col-span-6 order-1 lg:order-2 space-y-6 text-left"
           initial={{ opacity: 0, x: 20 }}
           whileInView={{ opacity: 1, x: 0 }}
@@ -382,14 +382,14 @@ export default function FeatureZigZag() {
           <p className="text-sm text-ink-muted leading-relaxed">
             Cambium automatically aggregates activity across GitHub, Zenodo, institutional repositories, and preprint servers into one clear narrative of scholarly progress.
           </p>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* -------------------------------------------------------------------
        * 5. OPPORTUNITY DISCOVERY (Center Text, Tabs, UI Cards Below)
        * ------------------------------------------------------------------- */}
       <section className="space-y-10 text-center">
-        <motion.div
+        <m.div
           className="max-w-3xl mx-auto space-y-4"
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -403,7 +403,7 @@ export default function FeatureZigZag() {
           <p className="text-base text-ink-muted leading-relaxed">
             AI-indexed research calls, NSF/NIH grants, IEEE/ACM conference deadlines, and philanthropic fellowships refreshed hourly.
           </p>
-        </motion.div>
+        </m.div>
 
         {/* Tabs for Opportunity Switching */}
         <div className="max-w-4xl mx-auto">
@@ -521,7 +521,7 @@ export default function FeatureZigZag() {
        * ------------------------------------------------------------------- */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         {/* UI Card (Foundation Models Literature) */}
-        <motion.div
+        <m.div
           className="lg:col-span-6 order-2 lg:order-1"
           initial={{ opacity: 0, x: -20 }}
           whileInView={{ opacity: 1, x: 0 }}
@@ -563,10 +563,10 @@ export default function FeatureZigZag() {
               </Button>
             </div>
           </Card>
-        </motion.div>
+        </m.div>
 
         {/* Text Right */}
-        <motion.div
+        <m.div
           className="lg:col-span-6 order-1 lg:order-2 space-y-6 text-left"
           initial={{ opacity: 0, x: 20 }}
           whileInView={{ opacity: 1, x: 0 }}
@@ -583,14 +583,14 @@ export default function FeatureZigZag() {
           <p className="text-sm text-ink-muted leading-relaxed">
             By indexing full-text mathematical proofs, methodology descriptions, and code artifacts, Cambium matches papers to your exact laboratory hypotheses.
           </p>
-        </motion.div>
+        </m.div>
       </section>
 
       {/* -------------------------------------------------------------------
        * 7. COLLABORATION (Center Text, 3 Researcher Cards Below)
        * ------------------------------------------------------------------- */}
       <section className="space-y-10 text-center">
-        <motion.div
+        <m.div
           className="max-w-3xl mx-auto space-y-4"
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -604,7 +604,7 @@ export default function FeatureZigZag() {
           <p className="text-base text-ink-muted leading-relaxed">
             Search over 250,000 verified academic profiles filtered by methodology, domain taxonomy, and publication history.
           </p>
-        </motion.div>
+        </m.div>
 
         {/* 3 Researcher Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">

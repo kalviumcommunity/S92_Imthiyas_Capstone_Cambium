@@ -98,15 +98,18 @@ export default function OpportunityCard({
 
           <div className="flex items-center gap-1.5">
             <button
+              type="button"
               onClick={handleBookmarkToggle}
+              aria-pressed={isBookmarked}
+              aria-label={isBookmarked ? "Remove bookmark" : "Save bookmark"}
               title={isBookmarked ? "Bookmarked" : "Save Bookmark"}
-              className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+              className={`p-1.5 rounded-lg border transition-all duration-150 active:scale-95 cursor-pointer ${
                 isBookmarked
                   ? "bg-blue-600/20 border-blue-500 text-blue-400"
                   : "bg-slate-800/80 border-slate-700/80 text-slate-400 hover:text-white hover:border-slate-600"
               }`}
             >
-              <Bookmark className={`w-4 h-4 ${isBookmarked ? "fill-current" : ""}`} />
+              <Bookmark className={`w-4 h-4 transition-transform duration-150 ${isBookmarked ? "fill-current scale-105" : ""}`} />
             </button>
 
             {isCreator && onDelete && (

@@ -25,6 +25,8 @@ import LanguageSelector from "@/components/LanguageSelector";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { NAV_ITEMS, type NavItem } from "@/components/GlobalSidebar";
+import { m } from "framer-motion";
+import { CAMBIUM_SPRING } from "@/lib/motion/motion-tokens";
 
 export default function MobileNavigation() {
   const pathname = usePathname() || "";
@@ -306,13 +308,22 @@ export default function MobileNavigation() {
             <Link
               key={tab.href}
               href={tab.href}
-              className={`flex flex-col items-center justify-center flex-1 h-full min-h-[44px] no-underline transition-colors ${
+              aria-current={active ? "page" : undefined}
+              className={`relative flex flex-col items-center justify-center flex-1 h-full min-h-[44px] no-underline transition-colors ${
                 active
                   ? "text-[#3E6248] dark:text-[#4ADE80]"
                   : "text-[#85877B] dark:text-[#7E8B7B] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
               }`}
             >
-              <Icon size={18} className={active ? "scale-110 transition-transform" : ""} />
+              {active && (
+                <m.span
+                  layoutId="cambium-mobile-tab-bar"
+                  aria-hidden="true"
+                  transition={CAMBIUM_SPRING.tabIndicator}
+                  className="absolute top-0 left-3 right-3 h-0.5 rounded-b-full bg-[#3E6248] dark:bg-[#4ADE80]"
+                />
+              )}
+              <Icon size={18} className={active ? "scale-110 transition-transform duration-150" : "transition-transform duration-150"} />
               <span className="text-[10px] font-sans font-medium mt-0.5 tracking-tight truncate max-w-[64px]">
                 {tab.label}
               </span>

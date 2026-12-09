@@ -2,19 +2,20 @@
 
 import React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
+import { CAMBIUM_DURATION, CAMBIUM_EASING, CAMBIUM_VIEWPORT } from "@/lib/motion/motion-tokens";
 import { Button } from "@/components/ui/button";
 import { ArrowRight, Compass } from "lucide-react";
 
 export default function BottomCta() {
   return (
     <section className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto my-20">
-      <motion.div
+      <m.div
         className="rounded-3xl border border-border bg-gradient-to-b from-card to-parchment-50 p-10 sm:p-16 lg:p-20 text-center shadow-elevation2 relative overflow-hidden"
-        initial={{ opacity: 0, y: 24 }}
+        initial={{ opacity: 0.01, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-100px" }}
-        transition={{ duration: 0.7 }}
+        viewport={CAMBIUM_VIEWPORT}
+        transition={{ duration: CAMBIUM_DURATION.editorial, ease: [...CAMBIUM_EASING.livingEaseOut] }}
       >
         {/* Subtle decorative background spiral or blur */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-accent/30 blur-3xl rounded-full pointer-events-none -z-0" />
@@ -58,7 +59,7 @@ export default function BottomCta() {
             </Button>
           </div>
         </div>
-      </motion.div>
+      </m.div>
     </section>
   );
 }

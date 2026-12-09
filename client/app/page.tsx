@@ -17,6 +17,9 @@ import {
   TypedPhrase,
 } from '@/components/landing/MotionPrimitives'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
+import { MotionProvider } from '@/components/motion/MotionProvider'
+import gsap from 'gsap'
+import { runReducedMotionSafeGsap } from '@/lib/motion/gsap-utils'
 import { useTheme } from '@/lib/theme-provider'
 import { getNaturalScholarContributionLevel, getScholarContributionDetails, SCHOLAR_ACTIVITY_BADGES } from '@/lib/scholarHeatmap'
 import { fetchScholarlyWorks, fetchScholarlyResearchers, fetchTrendingTopics, type ScholarlyWork } from '@/lib/scholarly-api'
@@ -518,9 +521,26 @@ function EcosystemGraph({ dark, selectedCategory = 'all' }: { dark?: boolean; se
 // ─── Editorial Hero Section (Spacious 7/5 Split + Smart Search Popover) ───
 function Hero() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const heroRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    return runReducedMotionSafeGsap(heroRef.current, () => {
+      const targets = heroRef.current?.querySelectorAll('[data-hero-reveal]');
+      if (!targets || targets.length === 0) return;
+      gsap.from(targets, {
+        y: 14,
+        opacity: 0.01,
+        duration: 0.52,
+        stagger: 0.07,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    });
+  }, []);
 
   return (
     <section
+      ref={heroRef}
       id="hero"
       className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] min-h-[calc(100vh-80px)] flex flex-col justify-between pt-8 md:pt-14 pb-8 md:pb-10 px-6 relative border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
     >
@@ -532,7 +552,7 @@ function Hero() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start my-auto">
           {/* Left Column: Semantic Typographic Statement (7 Cols) */}
           <div className="lg:col-span-7 flex flex-col items-start">
-            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD] dark:bg-[#131C15] mb-6 shadow-2xs">
+            <div data-hero-reveal className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD] dark:bg-[#131C15] mb-6 shadow-2xs">
               <img
                 src="/public_logo/cambium-logo-light.svg"
                 alt="Cambium Fibonacci Golden Spiral"
@@ -549,13 +569,13 @@ function Hero() {
               <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" />
             </div>
 
-            <h1 className="font-serif text-[clamp(2.75rem,5.6vw,4.75rem)] text-[#202920] dark:text-[#EDEAE2] font-normal leading-[1.08] tracking-tight mb-8">
+            <h1 data-hero-reveal className="font-serif text-[clamp(2.75rem,5.6vw,4.75rem)] text-[#202920] dark:text-[#EDEAE2] font-normal leading-[1.08] tracking-tight mb-8">
               Your research <br />
               <span className="italic text-[#3E6248] dark:text-[#4ADE80]">world, connected.</span>
             </h1>
 
             {/* Three Pillar Metadata Anchors */}
-            <div className="flex items-center gap-8 pt-4 border-t border-[#E4DCCB] dark:border-[#233327] w-full max-w-lg">
+            <div data-hero-reveal className="flex items-center gap-8 pt-4 border-t border-[#E4DCCB] dark:border-[#233327] w-full max-w-lg">
               {[
                 ['Academic', 'Identity'],
                 ['Research', 'Workspace'],
@@ -571,14 +591,14 @@ function Hero() {
 
           {/* Right Column: Narrative Context, Upgraded Live Command Search & Actions (5 Cols) */}
           <div className="lg:col-span-5 lg:pt-8 flex flex-col items-start gap-6">
-            <p className="font-sans text-[17px] md:text-[19px] font-normal text-[#202920]/90 dark:text-[#EDEAE2]/90 leading-[1.62] tracking-normal">
+            <p data-hero-reveal className="font-sans text-[17px] md:text-[19px] font-normal text-[#202920]/90 dark:text-[#EDEAE2]/90 leading-[1.62] tracking-normal">
               Discover 250M+ OpenAlex papers, track active NSF/NIH/ERC grants, verify your ORCID identity, map citation networks, and co-author proposals — all in one living research environment.
             </p>
 
             {/* Live Smart Search with Tab Ghost Autocomplete, Keyboard Dropdown & Inline Popover */}
             <HeroSmartSearch isAuthenticated={isAuthenticated} />
 
-            <div className="flex flex-wrap items-center gap-4 w-full sm:w-auto pt-1">
+            <div data-hero-reveal className="flex flex-wrap items-center gap-4 w-full sm:w-auto pt-1">
               {isAuthenticated ? (
                 <>
                   <Link
@@ -3860,6 +3880,7 @@ export default function App() {
   }, []);
 
   return (
+    <MotionProvider>
     <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] transition-colors duration-200" style={{ fontFamily: "var(--font-sans), 'Instrument Sans', system-ui, sans-serif" }}>
       <ScrollProgressBar />
       <CambiumIntroPreloader
@@ -3890,5 +3911,6 @@ export default function App() {
       </main>
       <Footer />
     </div>
+    </MotionProvider>
   )
 }

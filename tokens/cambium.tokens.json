@@ -301,5 +301,29 @@
         "fontWeight": 500
       }
     }
+  },
+  "motion": {
+    "duration": {
+      "instant": { "$type": "duration", "$value": "90ms" },
+      "fast": { "$type": "duration", "$value": "150ms" },
+      "normal": { "$type": "duration", "$value": "260ms" },
+      "editorial": { "$type": "duration", "$value": "520ms" },
+      "slow": { "$type": "duration", "$value": "720ms" }
+    },
+    "easing": {
+      "living-ease-out": { "$type": "cubicBezier", "$value": [0.16, 1, 0.3, 1] },
+      "botanical-settle": { "$type": "cubicBezier", "$value": [0.22, 1, 0.36, 1] },
+      "exit": { "$type": "cubicBezier", "$value": [0.4, 0, 1, 1] }
+    },
+    "spring": {
+      "snappy": { "stiffness": 420, "damping": 32, "mass": 0.9 },
+      "gentle": { "stiffness": 240, "damping": 26, "mass": 1 },
+      "tab-indicator": { "stiffness": 380, "damping": 30, "mass": 0.85 }
+    },
+    "stagger": {
+      "tight": { "$type": "duration", "$value": "35ms" },
+      "standard": { "$type": "duration", "$value": "60ms" },
+      "editorial": { "$type": "duration", "$value": "85ms" }
+    }
   }
 }
