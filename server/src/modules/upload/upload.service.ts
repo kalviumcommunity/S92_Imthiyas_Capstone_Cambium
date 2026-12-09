@@ -243,11 +243,16 @@ export class UploadService {
    */
   getArtifactMetadata(id: string, requesterId?: string, isAdmin = false): UploadedArtifactMetadata {
     const meta = this.metadataStore.get(id);
-    if (!meta || !fs.existsSync(meta.filePath)) {
+    if (!meta) {
       throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
     }
-    if (requesterId && !isAdmin && meta.uploaderId !== requesterId) {
-      throw new ForbiddenException('Access denied: cannot access another scholar artifact');
+    if (requesterId !== undefined) {
+      if (!isAdmin && (!requesterId || meta.uploaderId !== requesterId)) {
+        throw new ForbiddenException('Access denied: cannot access another scholar artifact');
+      }
+    }
+    if (!fs.existsSync(meta.filePath)) {
+      throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
     }
     return meta;
   }

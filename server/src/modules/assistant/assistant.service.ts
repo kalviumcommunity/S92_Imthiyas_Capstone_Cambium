@@ -510,10 +510,13 @@ export class AssistantService {
     let artifactBlocksExternal = false;
     const artifactId = request.context?.artifactId;
     if (artifactId && this.uploadService) {
+      if (!caller?.id) {
+        throw new ForbiddenException('Authentication required for artifact-scoped AI context');
+      }
       const meta = this.uploadService.getArtifactMetadata(
         artifactId,
-        caller?.id,
-        caller?.role === UserRole.SUPER_ADMIN,
+        caller.id,
+        caller.role === UserRole.SUPER_ADMIN,
       );
       if (meta.dataClassification === 'RESTRICTED' || !meta.aiProcessingAllowed) {
         artifactBlocksExternal = true;

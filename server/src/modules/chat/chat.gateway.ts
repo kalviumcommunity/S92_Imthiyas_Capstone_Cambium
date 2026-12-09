@@ -544,7 +544,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     if (!token) return null;
 
     try {
-      const decoded = jwt.verify(token, getJwtSecret()) as AuthenticatedUser & { type?: string };
+      const decoded = jwt.verify(token, getJwtSecret(), {
+        algorithms: ['HS256'],
+      }) as AuthenticatedUser & { type?: string };
       if (!decoded?.id || (decoded.type && decoded.type !== 'access')) {
         return null;
       }
@@ -568,9 +570,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       return room === `user:${userId}`;
     }
 
-    // Extract projectId from workspace:<id>, project:<id>, draft:<id>, or bare UUID
+    // Any prefixed scoped channel (workspace:, project:, draft:, org:, dept:, admin:, proposal:) MUST match a valid resource ACL
     const stripped = room.replace(/^(workspace|project|draft):/, '');
-    if (UUID_REGEX.test(stripped) && this.projectRepo) {
+    if (UUID_REGEX.test(stripped)) {
+      if (!this.projectRepo) return false;
       const project = await this.projectRepo.findOne({ where: { id: stripped } });
       if (!project) return false;
       if (project.ownerId === userId) return true;
@@ -584,8 +587,12 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       return false;
     }
 
-    // Non-UUID named collaborative channels (e.g., general) require authenticated session
-    return true;
+    if (room.includes(':')) {
+      return false;
+    }
+
+    // Named non-scoped collaborative channels (e.g., general, lobby, methodology, community)
+    return /^[a-z0-9_-]{2,48}$/i.test(room);
   }
 
   private broadcastPresence(room: string) {

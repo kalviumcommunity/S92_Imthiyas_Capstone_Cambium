@@ -42,7 +42,7 @@
 | **Day 2** | Frontend Engineering & Interaction Functionality | Audited interactive controls across `48` pages; fixed fake billing gateway timers & wrong `/api/billing/subscribe` route; eliminated `alert()` stubs & migrated raw internal `fetch()` routes to `apiFetch` | Hardened `PaymentCheckoutModal` (`/billing/subscribe` + form validation + `role="alert"` + Esc); routed `settings`, `profile`, `community`, `welcome`, and `GlobalSidebar` via `apiFetch` with honest HTTP error reporting; replaced `alert()` stubs in `portfolio` (real JSON/CSV/BibTeX/print downloads + `/messages`), `compliance`, `workspace`, and `OpportunityCard` (`/sign-in?redirect=`); bumped `sw.js` `v31`; added `Suite 14` | `PASS` |
 | **Day 3** | Backend Engineering & API Contract Reliability | Audited `30` controllers (`163` endpoints), global `ValidationPipe` (`forbidNonWhitelisted`), `AllExceptionsFilter`, UUID params & ownership | Added `class-validator` DTOs for `ingestion`, `performance`, `email`, `events`, `saml`, `connections`, `community`, `projects`, `opportunities`, `funding`, `proposals`, `risks`; added `ParseUUIDPipe` across UUID params; enforced creator/admin ownership in `OpportunitiesService`; scoped `ExecutionComplianceService.listRisks` to caller/role; mapped `400`/`413` in `AllExceptionsFilter`; added `/api/v1` aliases on `telemetry`, `relationships`, `saml`; added `day3-api-contracts.spec.ts` | `PASS` |
 | **Day 4** | Database Engineering & Distributed Reliability | Live PostgreSQL migrations `001`–`005`, institutional entity FKs (`TRN-04`), `N+1` elimination, TX concurrency, cache tenant keys & optimistic locking | Fixed `003_ai_rag_and_memory.sql` `vector(768)`/`vector` compatibility and applied `001`–`005` idempotently (`5/5` tracked on PG 17.10); added `@ManyToOne`/`@JoinColumn` relations across `9` institutional entities; removed `FundingService.listAccounts` `N+1` via `In(...)` batching; mapped `OptimisticLockVersionMismatchError` to `409 Conflict`; added `MultiTierCacheService.buildScopedKey`; verified live backup (`45` tables, SHA-256) and `day4-database-reliability.spec.ts` | `PASS` |
-| **Day 5** | Security, Identity, Multi-Tenancy & AI Safety | Synthetic multi-actor IDOR tests, RLS/CSP/CORS, SAML/OAuth, file uploads, prompt-injection & tool scope | — | `PLANNED` |
+| **Day 5** | Security, Identity, Multi-Tenancy & AI Safety | Synthetic multi-actor IDOR, JWT/SAML, artifact uploads, WebSocket ACL, AI retrieval & PII redaction | Fixed `UploadService.getArtifactMetadata` existence oracle, enforced caller identity on `AssistantService` `artifactId`, pinned `HS256` & denied unrecognized prefixed WS rooms in `ChatGateway`, removed hardcoded SAML fallback secret & sanitized `institutionId`/`RelayState`; added `day5-security-isolation.spec.ts` (`6/6`) | `PASS` |
 | **Day 6** | Defect Resolution, Fault Injection & Test Automation | Fix remaining `P0`–`P2` bugs, failure-mode specs, Playwright E2E journeys, log redaction | — | `PLANNED` |
 | **Day 7** | Full System Integration, Deployment & Acceptance | Cross-layer parity, `render.yaml` / `vercel.json` / `ci.yml` fixes, 10-gate acceptance ledger | — | `PLANNED` |
 
@@ -127,6 +127,11 @@ flowchart TB
   - **Problem -> Root Cause -> Implementation (`P2` Institutional `N+1` Query & Missing ORM Relations `TRN-04`)**: `FundingService.listAccounts` executed `N` sequential `lineItemRepo.find` queries per account, and `9` institutional entities lacked TypeORM `@ManyToOne`/`@JoinColumn` decorators matching `schema.sql`. Batched `BudgetLineItem` lookups with `In(accountIds)` + in-memory grouping (`0` queries when empty) and added acyclic `@ManyToOne`/`@JoinColumn` definitions across `Department`, `Proposal`, `FundingAccount`, `BudgetLineItem`, `ExpenseRequest`, `ProposalRevision`, `ProposalReview`, `ProjectMilestone`, and `ComplianceProtocol`.
   - **Problem -> Root Cause -> Implementation (`P2` Optimistic Lock `500` Leakage & Cache Key Scoping)**: `AllExceptionsFilter` did not classify TypeORM `OptimisticLockVersionMismatchError` (falling back to `500`), and `MultiTierCacheService` lacked a tenant/user namespace helper. Mapped `OptimisticLockVersionMismatchError` to `409 Conflict` with safe message and added `MultiTierCacheService.buildScopedKey(domain, scope, key)`. Verified live PostgreSQL cryptographic backup (`45` tables, `2155.4 KB` gzipped, SHA-256 verified) via `scripts/backup-db.mjs`.
 
+- **Day 5 (`2026-12-09`)**:
+  - **Problem -> Root Cause -> Implementation (`P0/P1` Artifact Metadata Existence Oracle & Missing Caller Guard)**: `UploadService.getArtifactMetadata` checked `fs.existsSync` before ownership validation (creating a `404` vs `403` oracle) and `AssistantService.validateAccessAndExternalConsent` passed `caller?.id` (`undefined` for anonymous callers) without rejecting unauthenticated `artifactId` access. Reordered ownership verification before filesystem existence checks in `UploadService` and required authenticated `caller?.id` on `artifactId` context in `AssistantService`.
+  - **Problem -> Root Cause -> Implementation (`P0/P1` SAML Hardcoded Secret Fallback & Injection Risk)**: `SamlService` carried a local `cambium-super-secure-production-secret-key-2026` fallback instead of `getJwtSecret()`/`getJwtRefreshSecret()`, omitted `id`/`type: 'access'` claims expected by `JwtAuthGuard`, and interpolated `institutionId`/`relayState` without strict bounds. Migrated `SamlService` to shared `jwt.config` secrets with explicit `HS256`, constrained `institutionId` to `^[a-z0-9-]{2,64}$`, and restricted `RelayState` to relative paths.
+  - **Problem -> Root Cause -> Implementation (`P1` WebSocket Prefixed Room & Algorithm Pinning)**: `ChatGateway.authenticateSocket` did not pin `algorithms: ['HS256']`, and `authorizeRoomAccess` allowed unrecognized prefixed rooms (e.g., `proposal:<uuid>`, `workspace:non-uuid`) to fall through to `return true`. Pinned `HS256` and denied any prefixed room (`room.includes(':')`) outside verified `user:<self>` or authorized UUID project ACLs.
+
 ---
 
 ## 6. Files and Modules Modified
@@ -154,6 +159,9 @@ flowchart TB
   - Migrations & DB Integrity: [`003_ai_rag_and_memory.sql`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/database/migrations/003_ai_rag_and_memory.sql), `9` institutional entities (`department.entity.ts`, `proposal.entity.ts`, `funding-account.entity.ts`, `budget-line-item.entity.ts`, `expense-request.entity.ts`, `proposal-revision.entity.ts`, `proposal-review.entity.ts`, `project-milestone.entity.ts`, `compliance-protocol.entity.ts`)
   - Query Batching, Optimistic Lock & Cache Isolation: [`funding.service.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/institution/funding.service.ts), [`all-exceptions.filter.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/common/filters/all-exceptions.filter.ts), [`multi-tier-cache.service.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/performance/multi-tier-cache.service.ts)
   - New Spec: [`day4-database-reliability.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/qa/day4-database-reliability.spec.ts)
+- **Day 5**:
+  - Security Fixes: [`upload.service.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/upload/upload.service.ts), [`assistant.service.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/assistant/assistant.service.ts), [`chat.gateway.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/chat/chat.gateway.ts), [`saml.service.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/auth/saml/saml.service.ts)
+  - New Multi-Actor Security Suite: [`day5-security-isolation.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/qa/day5-security-isolation.spec.ts)
 
 ---
 
@@ -172,9 +180,9 @@ flowchart TB
 
 ## 8. Security Findings (`NOT VERIFIED` until Day 5 where noted)
 
-1. **`P0` — Multi-Account Runtime Isolation (`NOT VERIFIED` end-to-end against live DB)**: Unit specs cover mocked `ProjectsService`, `BookmarksService`, `NotificationsService`, `UsersController`, `UploadController`, and `CrossTenantIsolation`, but synthetic multi-actor (`User A`, `User B`, `Collaborator`, `Institution Admin`) end-to-end HTTP checks against real PostgreSQL/RLS remain queued for Day 5.
-2. **`P1` — Client Raw `fetch()` Auth & Telemetry Bypass (`PASS` for authenticated internal endpoints; `VERIFIED` Day 2)**: Migrated `PaymentCheckoutModal`, `settings`, `profile`, `community`, `welcome`, and `GlobalSidebar` to `apiFetch`. Remaining raw `fetch()` calls exist only on Google OAuth userinfo (`sign-in`, `sign-up`) and public catalog reads (`opportunities`, `HeroSmartSearch`, `orcid-api`, `scholarly-api`) with explicit timeouts.
-3. **`P2` — Dependency Advisories (`npm audit`, verified pre-branch on Day 13)**: Upstream advisories logged in `client` (`cross-spawn` critical on Windows spawn path, `ws`/`minimatch` high/mod) and `server` (`engine.io`/`ws`/`minimatch`). Deferred pending explicit lockfile triage on Day 5/Day 7.
+1. **`P0` — Multi-Account Runtime Isolation (`PASS` across NestJS HTTP controllers, uploads, WebSockets & AI retrieval; live E2E browser journeys queued for Day 6)**: Verified `alg:none` JWT rejection, refresh-token misuse rejection, revoked Redis JTI denial, `UsersController` & `UploadController` cross-user IDOR blocking, SAML injection hardening, `ChatGateway` prefixed-room ACLs, and `AssistantService` caller/artifact/conversation isolation + PII redaction (`day5-security-isolation.spec.ts`, `6/6`). Note: `SamlController` checks XML `<ds:Signature>` presence when `SAML_IDP_CERT` is set (`PARTIAL` full XML cryptographic signature verification unless backed by IdP cert library).
+2. **`P1` — Client Raw `fetch()` Auth & Telemetry Bypass (`PASS` for authenticated internal endpoints; `VERIFIED` Day 2)**: Migrated `PaymentCheckoutModal`, `settings`, `profile`, `community`, `welcome`, and `GlobalSidebar` to `apiFetch`. Remaining raw `fetch()` calls exist only on Google OAuth userinfo (`sign-in`, `sign-up`) and public catalog reads (`opportunities`, `HeroSmartSearch`, `orcid-api`, `scholarly-api`) with explicit timeouts. Client bundle secret scan confirmed `0` secret leaks.
+3. **`P2` — Dependency Advisories (`npm audit --omit=dev`, verified Day 5)**: Root `package.json`: `0` vulnerabilities. `client` & `server` report `3` high transitive Socket.IO advisories (`ws 8.0.0–8.22.2` unbounded pong DoS; `engine.io <=6.6.12` upgrade/memory DoS) mitigated in runtime by JWT-authenticated handshakes and `maxHttpBufferSize: 1e6`; lockfile kept stable per release policy pending explicit Socket.IO major/minor bump window.
 
 ---
 
@@ -193,7 +201,7 @@ Automated control scan across all `48` routes & shared components + Day 2 remedi
 
 | ID | Priority | Category | Component / File | Problem & Root Cause (Observed) | Status | Target Day |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `TRN-01` | **P0** | Security / Auth | Multi-tenant controllers + `001_supabase_rls_lockdown.sql` | Synthetic cross-user/cross-institution IDOR & RLS enforcement untested end-to-end against live DB | `NOT VERIFIED` | Day 5 |
+| `TRN-01` | **P0** | Security / Auth | Multi-tenant controllers, `SamlService`, `UploadService`, `ChatGateway`, `AssistantService` | Fixed artifact existence oracle, AI missing-caller `artifactId` check, SAML secret/open-redirect bugs, and WS prefixed room bypass; verified via synthetic multi-actor HTTP/WS/AI suite (`day5-security-isolation.spec.ts`) | `PASS` | Day 5 |
 | `TRN-02` | **P1** | Functional / Integration | `PaymentCheckoutModal.tsx`, `community`, `profile`, `settings`, `welcome`, `GlobalSidebar`, `portfolio`, `compliance`, `workspace`, `OpportunityCard` | Fixed checkout route/timers, raw `fetch()` bypasses, `res.ok` swallowing, and `alert()` stubs; standalone preview pages (`/contact`, `/status`, `/data-management`) documented as local-only | `PASS` *(Auth/Core Flows)* | Day 2 |
 | `TRN-03` | **P1** | Reliability / API | `server/src/modules/*/*.controller.ts`, `opportunities.service.ts`, `all-exceptions.filter.ts` | Replaced inline raw `@Body()` types across `12` controllers with `class-validator` DTOs, added `ParseUUIDPipe`, fixed opportunity ownership & risk-list isolation, added `/api/v1` aliases on `telemetry`/`relationships`/`saml`, and mapped `400`/`413` in `AllExceptionsFilter` | `PASS` | Day 3 |
 | `TRN-04` | **P2** | DB Integrity | `server/src/modules/institution/entities/*` vs `schema.sql` | Reconciled institutional entities with `@ManyToOne`/`@JoinColumn` relations (`9` entities), fixed `003` migration & applied `001`–`005` idempotently, removed `FundingService.listAccounts` `N+1`, and mapped optimistic lock `409` | `PASS` | Day 4 |
@@ -229,6 +237,11 @@ Automated control scan across all `48` routes & shared components + Day 2 remedi
   - Live Backup Snapshot (`node scripts/backup-db.mjs`): **`45` tables dumped (`2155.4 KB` gzipped), SHA-256 verified**
   - Server TypeScript (`npm --prefix server run build`): **`PASS`** (`0` errors)
   - Server Vitest (`npm --prefix server run test`): **`55/55` files, `272/272` tests passed** (`141.28s`, including `+6` DB/concurrency/cache/lock tests in `day4-database-reliability.spec.ts`)
+- **Day 5 Verification (Measured `2026-12-09`)**:
+  - Client Bundle Secret Scan (`node scripts/verify-client-bundle-secrets.mjs`): **`0` leaks (`PASS`)**
+  - Server TypeScript (`tsc` via `npm --prefix server run build`): **`PASS`** (`0` errors)
+  - Server Vitest (`npm --prefix server run test`): **`56/56` files, `278/278` tests passed** (`119.21s`, including `+6` multi-actor security tests in `day5-security-isolation.spec.ts`)
+  - Production Dependency Audit (`npm audit --omit=dev`): Root **`0` vulnerabilities**; `client`/`server` **`3` high transitive Socket.IO (`ws`/`engine.io`) advisories documented**
 
 ---
 
@@ -262,10 +275,10 @@ Automated control scan across all `48` routes & shared components + Day 2 remedi
 
 ## 16. Final Acceptance Assessment
 
-- **Current Status (`Day 4`)**: `IN PROGRESS` (`Day 4/7` Complete — Frontend, Backend APIs, Live PG Migrations `001`–`005`, `N+1` elimination, ORM relations, optimistic lock `409`, cache tenant scoping, and cryptographic backup verified; Security/Multi-Tenancy/AI Safety queued for Day 5).
+- **Current Status (`Day 5`)**: `IN PROGRESS` (`Day 5/7` Complete — Frontend, Backend APIs, Database integrity/migrations/backups, and Multi-Actor Security/SAML/WS/AI isolation verified; Fault-injection error scenarios, log PII redaction, and full-stack live Playwright E2E queued for Day 6).
 
 ---
 
 ## 17. Recommended Next Engineering Priorities
 
-- **Immediate Next Step (`Day 5`)**: Security, Identity, Multi-Tenancy & AI Safety — execute synthetic multi-actor (`User A`, `User B`, `Workspace Owner`, `Collaborator`, `Institution Admin`, `Standard Researcher`) isolation specs across controllers/uploads/AI retrieval/WebSockets, audit JWT/SAML/CORS/CSP/file-upload magic bytes & AI prompt injection defenses, and triage `npm audit --omit=dev`.
+- **Immediate Next Step (`Day 6`)**: Defect Resolution, Fault Injection & Automated E2E Testing — redact URI credentials/secrets in `AllExceptionsFilter` structured logs, run failure-mode & log-redaction tests, start live Next.js + NestJS + PostgreSQL stack and execute Playwright end-to-end workflows + accessibility/viewport checks.
