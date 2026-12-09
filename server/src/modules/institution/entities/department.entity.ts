@@ -5,7 +5,10 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { Organization } from './organization.entity';
 
 @Entity('departments')
 export class Department {
@@ -15,6 +18,10 @@ export class Department {
   @Index()
   @Column({ name: 'organization_id', type: 'uuid' })
   organizationId: string;
+
+  @ManyToOne(() => Organization, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'organization_id' })
+  organization?: Organization;
 
   @Column({ type: 'varchar', length: 255 })
   name: string;

@@ -5,7 +5,12 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { FundingAccount } from './funding-account.entity';
+import { BudgetLineItem } from './budget-line-item.entity';
+import { Department } from './department.entity';
 
 export type ExpenseStatus = 'PENDING_APPROVAL' | 'COMMITTED' | 'APPROVED_PAID' | 'REJECTED';
 
@@ -18,12 +23,24 @@ export class ExpenseRequest {
   @Column({ name: 'funding_account_id', type: 'uuid' })
   fundingAccountId: string;
 
+  @ManyToOne(() => FundingAccount, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'funding_account_id' })
+  fundingAccount?: FundingAccount;
+
   @Column({ name: 'budget_line_item_id', type: 'uuid', nullable: true })
   budgetLineItemId?: string | null;
+
+  @ManyToOne(() => BudgetLineItem, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'budget_line_item_id' })
+  budgetLineItem?: BudgetLineItem | null;
 
   @Index()
   @Column({ name: 'department_id', type: 'uuid', nullable: true })
   departmentId?: string | null;
+
+  @ManyToOne(() => Department, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'department_id' })
+  department?: Department | null;
 
   @Column({ name: 'project_id', type: 'uuid', nullable: true })
   projectId?: string | null;

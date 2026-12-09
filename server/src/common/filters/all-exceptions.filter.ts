@@ -58,7 +58,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // Map well-known Express parser, Multer, and Postgres / TypeORM driver codes safely without leaking SQL or schema info
       const errAny = exception as any;
       const pgCode = errAny?.code || errAny?.driverError?.code;
-      if (pgCode === '23505') {
+      if (errAny?.name === 'OptimisticLockVersionMismatchError') {
+        statusCode = HttpStatus.CONFLICT;
+        message = 'The record was modified concurrently. Refresh and retry your update.';
+      } else if (pgCode === '23505') {
         statusCode = HttpStatus.CONFLICT;
         message = 'A record with these unique details already exists.';
       } else if (pgCode === '23503' || pgCode === '22P02' || pgCode === '23502') {

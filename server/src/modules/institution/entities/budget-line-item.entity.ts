@@ -4,7 +4,10 @@ import {
   Column,
   CreateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { FundingAccount } from './funding-account.entity';
 
 export type BudgetCategory =
   | 'Equipment'
@@ -22,6 +25,10 @@ export class BudgetLineItem {
   @Index()
   @Column({ name: 'funding_account_id', type: 'uuid' })
   fundingAccountId: string;
+
+  @ManyToOne(() => FundingAccount, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'funding_account_id' })
+  fundingAccount?: FundingAccount;
 
   @Column({ type: 'varchar', length: 80 })
   category: BudgetCategory | string;
