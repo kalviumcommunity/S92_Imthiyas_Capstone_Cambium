@@ -83,4 +83,21 @@ describe('AllExceptionsFilter (Day 09 Resilience)', () => {
     expect(body.message).not.toContain('secret:pass');
     expect(body.stack).toBeUndefined();
   });
+
+  it('maps Express body-parser SyntaxError to 400 Bad Request and Multer/entity limits to 413 Payload Too Large', () => {
+    const parseHost = createMockHost();
+    const parseErr = Object.assign(new SyntaxError('Unexpected token } in JSON at position 4'), {
+      type: 'entity.parse.failed',
+      status: 400,
+    });
+    filter.catch(parseErr, parseHost.host);
+    expect(parseHost.statusMock).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
+    expect(parseHost.jsonMock.mock.calls[0][0].message).toContain('Malformed request body');
+
+    const sizeHost = createMockHost();
+    const sizeErr = Object.assign(new Error('File too large'), { code: 'LIMIT_FILE_SIZE' });
+    filter.catch(sizeErr, sizeHost.host);
+    expect(sizeHost.statusMock).toHaveBeenCalledWith(HttpStatus.PAYLOAD_TOO_LARGE);
+    expect(sizeHost.jsonMock.mock.calls[0][0].statusCode).toBe(413);
+  });
 });
