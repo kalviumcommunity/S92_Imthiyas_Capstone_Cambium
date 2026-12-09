@@ -55,15 +55,31 @@ export class AllExceptionsFilter implements ExceptionFilter {
         message = exception.message;
       }
     } else {
-      // Map well-known Postgres / TypeORM driver codes safely without leaking SQL or schema info
-      const pgCode =
-        (exception as any)?.code || (exception as any)?.driverError?.code;
+      // Map well-known Express parser, Multer, and Postgres / TypeORM driver codes safely without leaking SQL or schema info
+      const errAny = exception as any;
+      const pgCode = errAny?.code || errAny?.driverError?.code;
       if (pgCode === '23505') {
         statusCode = HttpStatus.CONFLICT;
         message = 'A record with these unique details already exists.';
       } else if (pgCode === '23503' || pgCode === '22P02' || pgCode === '23502') {
         statusCode = HttpStatus.BAD_REQUEST;
         message = 'Invalid reference or malformed identifier supplied.';
+      } else if (
+        errAny?.code === 'LIMIT_FILE_SIZE' ||
+        errAny?.type === 'entity.too.large' ||
+        errAny?.status === HttpStatus.PAYLOAD_TOO_LARGE ||
+        errAny?.statusCode === HttpStatus.PAYLOAD_TOO_LARGE
+      ) {
+        statusCode = HttpStatus.PAYLOAD_TOO_LARGE;
+        message = 'Request payload exceeds the maximum allowed size limit.';
+      } else if (
+        exception instanceof SyntaxError ||
+        errAny?.type === 'entity.parse.failed' ||
+        errAny?.status === HttpStatus.BAD_REQUEST ||
+        errAny?.statusCode === HttpStatus.BAD_REQUEST
+      ) {
+        statusCode = HttpStatus.BAD_REQUEST;
+        message = 'Malformed request body or syntax.';
       }
     }
 

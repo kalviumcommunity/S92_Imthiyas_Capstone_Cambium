@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Body, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { MultiTierCacheService } from './multi-tier-cache.service';
+import { PurgeCacheDto } from './dto/purge-cache.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -47,7 +48,7 @@ export class PerformanceController {
   @Post('cache/purge')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Purge cache keys by prefix or clear complete L1 cache' })
-  async purgeCache(@Body() body: { prefix?: string }) {
+  async purgeCache(@Body() body: PurgeCacheDto) {
     if (body.prefix) {
       const purged = await this.cacheService.invalidateByPrefix(body.prefix);
       return { success: true, purgedCount: purged, prefix: body.prefix };

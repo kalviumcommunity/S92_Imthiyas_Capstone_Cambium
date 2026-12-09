@@ -17,13 +17,14 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { SamlService } from './saml.service';
+import { MockSamlIdpDto } from './dto/saml.dto';
 
 const REFRESH_COOKIE_NAME = 'cambium_refresh_token';
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_SAML_ASSERTION_BYTES = 256 * 1024;
 
 @ApiTags('Institutional SAML 2.0 SSO')
-@Controller('api/auth/saml')
+@Controller(['api/auth/saml', 'api/v1/auth/saml'])
 export class SamlController {
   constructor(private readonly samlService: SamlService) {}
 
@@ -116,7 +117,7 @@ export class SamlController {
     },
   })
   async simulateUniversityLogin(
-    @Body() body: { eppn?: string; fullName?: string; affiliation?: string },
+    @Body() body: MockSamlIdpDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     if (process.env.NODE_ENV === 'production') {

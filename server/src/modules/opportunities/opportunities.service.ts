@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ForbiddenException,
   Optional,
   Logger,
 } from '@nestjs/common';
@@ -19,6 +20,8 @@ import {
   RecommendationQueryDto,
 } from './dto/opportunity.dto';
 import { MultiTierCacheService } from '../performance/multi-tier-cache.service';
+import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import { UserRole } from '../users/entities/user.entity';
 
 @Injectable()
 export class OpportunitiesService {
@@ -301,10 +304,20 @@ export class OpportunitiesService {
     }
   }
 
+  private assertOpportunityOwnerOrAdmin(opp: ResearchOpportunity, caller?: AuthenticatedUser): void {
+    if (!caller) return;
+    if (caller.role === UserRole.SUPER_ADMIN || caller.role === UserRole.RD_DIRECTOR) return;
+    if (!opp.createdById || opp.createdById !== caller.id) {
+      throw new ForbiddenException(
+        'Access denied: only the opportunity creator or platform administrator can modify this record.',
+      );
+    }
+  }
+
   /**
    * Updates an opportunity and synchronizes relational tags.
    */
-  async update(id: string, dto: UpdateOpportunityDto) {
+  async update(id: string, dto: UpdateOpportunityDto, caller?: AuthenticatedUser) {
     const opp = await this.oppRepo.findOne({
       where: { id },
       relations: { tags: true },
@@ -313,6 +326,8 @@ export class OpportunitiesService {
     if (!opp) {
       throw new NotFoundException('Research opportunity not found');
     }
+
+    this.assertOpportunityOwnerOrAdmin(opp, caller);
 
     if (dto.title !== undefined) opp.title = dto.title;
     if (dto.type !== undefined) opp.type = dto.type;
@@ -337,7 +352,7 @@ export class OpportunitiesService {
   /**
    * Adds or replaces tags on an existing opportunity.
    */
-  async updateTags(id: string, newTags: string[]) {
+  async updateTags(id: string, newTags: string[], caller?: AuthenticatedUser) {
     const opp = await this.oppRepo.findOne({
       where: { id },
       relations: { tags: true },
@@ -346,6 +361,8 @@ export class OpportunitiesService {
     if (!opp) {
       throw new NotFoundException('Research opportunity not found');
     }
+
+    this.assertOpportunityOwnerOrAdmin(opp, caller);
 
     const resolved = await this.resolveTags(newTags);
     const existingNames = new Set(opp.tags.map((t) => t.name.toLowerCase()));
@@ -367,11 +384,13 @@ export class OpportunitiesService {
   /**
    * Deletes an opportunity; dependent bookmarks and tags are handled via cascade and junction rules.
    */
-  async remove(id: string) {
+  async remove(id: string, caller?: AuthenticatedUser) {
     const opp = await this.oppRepo.findOne({ where: { id } });
     if (!opp) {
       throw new NotFoundException('Research opportunity not found');
     }
+
+    this.assertOpportunityOwnerOrAdmin(opp, caller);
 
     await this.oppRepo.remove(opp);
     await this.invalidateOpportunityCaches();

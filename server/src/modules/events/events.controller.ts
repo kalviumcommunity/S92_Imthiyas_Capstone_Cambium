@@ -13,6 +13,7 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { Observable } from 'rxjs';
 import { EventsService } from './events.service';
+import { TriggerAiStreamDto, TriggerTestNotificationDto } from './dto/events-test.dto';
 import { randomUUID } from 'crypto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -52,7 +53,7 @@ export class EventsController {
   })
   async triggerAiStream(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() body: { prompt?: string },
+    @Body() body: TriggerAiStreamDto,
   ) {
     if (process.env.NODE_ENV === 'production') {
       throw new ForbiddenException('Test stream endpoints are disabled in production.');
@@ -86,7 +87,7 @@ export class EventsController {
   @ApiOperation({ summary: 'Dispatch real-time notification test for current user (Non-production only)' })
   async triggerTestNotification(
     @CurrentUser() user: AuthenticatedUser,
-    @Body() body: { title?: string; message?: string },
+    @Body() body: TriggerTestNotificationDto,
   ) {
     if (process.env.NODE_ENV === 'production') {
       throw new ForbiddenException('Test notification endpoints are disabled in production.');

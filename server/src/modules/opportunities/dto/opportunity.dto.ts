@@ -140,3 +140,10 @@ export class RecommendationQueryDto {
   @IsOptional()
   limit?: number;
 }
+
+export class AssignTagsDto {
+  @ApiProperty({ type: [String], description: 'Normalized taxonomy tags to attach' })
+  @IsArray()
+  @IsString({ each: true })
+  tags: string[];
+}

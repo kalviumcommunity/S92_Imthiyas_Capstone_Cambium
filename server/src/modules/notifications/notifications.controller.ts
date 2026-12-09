@@ -11,6 +11,7 @@ import {
   HttpStatus,
   UseGuards,
   ForbiddenException,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
@@ -53,7 +54,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Get notifications for authenticated user (strict ownership enforced)' })
   @ApiParam({ name: 'userId', description: 'User UUID' })
   async getUserNotifications(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @CurrentUser() user: AuthenticatedUser,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
@@ -85,7 +86,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark single notification as read (ownership enforced)' })
   @ApiParam({ name: 'id', description: 'Notification UUID' })
   async markNotificationAsRead(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.notifService.markAsRead(id, user.id);
@@ -101,7 +102,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Mark all unread notifications for authenticated user as read' })
   @ApiParam({ name: 'userId', description: 'User UUID' })
   async markAllNotificationsAsRead(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     if (userId !== user.id) {
@@ -114,7 +115,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Delete or dismiss single notification by ID (ownership enforced)' })
   @ApiParam({ name: 'id', description: 'Notification UUID' })
   async deleteNotification(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.notifService.remove(id, user.id);
@@ -124,7 +125,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Clear all notifications for authenticated user' })
   @ApiParam({ name: 'userId', description: 'User UUID' })
   async clearUserNotifications(
-    @Param('userId') userId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     if (userId !== user.id) {

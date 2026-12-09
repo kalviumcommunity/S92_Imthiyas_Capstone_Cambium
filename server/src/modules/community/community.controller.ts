@@ -10,12 +10,14 @@ import {
   UsePipes,
   ValidationPipe,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { CommunityService } from './community.service';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
+import { ToggleReactionDto } from './dto/toggle-reaction.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -37,7 +39,7 @@ export class CommunityController {
 
   @Get('posts/:id')
   @ApiOperation({ summary: 'Retrieve detailed post with comments and reactions' })
-  async getPost(@Param('id') id: string) {
+  async getPost(@Param('id', ParseUUIDPipe) id: string) {
     return this.communityService.getPostById(id);
   }
 
@@ -56,7 +58,7 @@ export class CommunityController {
   @ApiOperation({ summary: 'Add a peer discussion comment to a post' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async addComment(
-    @Param('id') postId: string,
+    @Param('id', ParseUUIDPipe) postId: string,
     @Body() dto: CreateCommentDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -67,12 +69,13 @@ export class CommunityController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Toggle post endorsement, bookmark, or cite reaction' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async toggleReaction(
-    @Param('id') postId: string,
-    @Body('type') type: string,
+    @Param('id', ParseUUIDPipe) postId: string,
+    @Body() dto: ToggleReactionDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.communityService.toggleReaction(postId, user.id, type || 'like');
+    return this.communityService.toggleReaction(postId, user.id, dto.type || 'like');
   }
 
   @Put('posts/:id')
@@ -81,7 +84,7 @@ export class CommunityController {
   @ApiOperation({ summary: 'Update an existing academic post (Author only)' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async updatePost(
-    @Param('id') postId: string,
+    @Param('id', ParseUUIDPipe) postId: string,
     @Body() dto: UpdatePostDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -93,7 +96,7 @@ export class CommunityController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete an academic post (Author only)' })
   async deletePost(
-    @Param('id') postId: string,
+    @Param('id', ParseUUIDPipe) postId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.communityService.deletePost(postId, user.id);
@@ -104,8 +107,8 @@ export class CommunityController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a comment on an academic post' })
   async deleteComment(
-    @Param('id') postId: string,
-    @Param('commentId') commentId: string,
+    @Param('id', ParseUUIDPipe) postId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.communityService.deleteComment(postId, commentId, user.id);

@@ -8,10 +8,16 @@ import {
   UseGuards,
   UsePipes,
   ValidationPipe,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { FundingService } from './funding.service';
-import { CreateFundingAccountDto, CreateExpenseRequestDto } from './dto/institution.dto';
+import {
+  CreateFundingAccountDto,
+  CreateExpenseRequestDto,
+  TransitionAccountStateDto,
+  RejectExpenseDto,
+} from './dto/institution.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { FinancialState } from './entities/funding-account.entity';
@@ -38,12 +44,13 @@ export class FundingController {
 
   @Patch('accounts/:id/state')
   @ApiOperation({ summary: 'Transition grant financial state (REQUESTED/APPROVED/SANCTIONED/RECEIVED/CLOSED)' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   updateState(
-    @Param('id') id: string,
-    @Body('financialState') financialState: FinancialState,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: TransitionAccountStateDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.fundingService.updateFinancialState(id, user, financialState);
+    return this.fundingService.updateFinancialState(id, user, dto.financialState);
   }
 
   @Get('expenses')
@@ -61,17 +68,18 @@ export class FundingController {
 
   @Post('expenses/:id/approve')
   @ApiOperation({ summary: 'Approve committed expense request (Finance Officer / R&D Director)' })
-  approveExpense(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+  approveExpense(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.fundingService.settleExpense(id, user, true);
   }
 
   @Post('expenses/:id/reject')
   @ApiOperation({ summary: 'Reject committed expense request and release funds back to available pool' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   rejectExpense(
-    @Param('id') id: string,
-    @Body('reason') reason: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectExpenseDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.fundingService.settleExpense(id, user, false, reason);
+    return this.fundingService.settleExpense(id, user, false, dto.reason);
   }
 }
