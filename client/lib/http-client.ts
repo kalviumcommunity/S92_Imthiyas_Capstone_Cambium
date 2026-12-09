@@ -43,7 +43,10 @@ let inflightRefreshPromise: Promise<string | null> | null = null;
 
 export function resolveApiBase(): string {
   if (process.env.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL.replace(/\/$/, "");
+    const raw = process.env.NEXT_PUBLIC_API_URL.trim().replace(/\/$/, "");
+    if (/^https?:\/\//i.test(raw)) return raw;
+    const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(raw);
+    return `${isLocalHost ? "http" : "https"}://${raw}`;
   }
   if (typeof window !== "undefined") {
     const isLocal =

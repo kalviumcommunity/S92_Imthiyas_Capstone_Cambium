@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { resolveApiBase, resolveApiV1Base } from '@/lib/http-client';
 
 describe('Suite 14: Transformation Day 2 Frontend Interaction & API Routing Guards', () => {
   const rootDir = path.resolve(__dirname, '../..');
@@ -44,5 +45,26 @@ describe('Suite 14: Transformation Day 2 Frontend Interaction & API Routing Guar
       expect(src).toContain('apiFetch');
       expect(src).not.toMatch(/\bfetch\(/);
     }
+  });
+
+  it('Normalizes Render scheme-less host env and enforces deterministic deployment manifests', () => {
+    const prevUrl = process.env.NEXT_PUBLIC_API_URL;
+    try {
+      process.env.NEXT_PUBLIC_API_URL = 'cambium-api.onrender.com';
+      expect(resolveApiBase()).toBe('https://cambium-api.onrender.com');
+      expect(resolveApiV1Base()).toBe('https://cambium-api.onrender.com/api/v1');
+
+      process.env.NEXT_PUBLIC_API_URL = 'localhost:5000';
+      expect(resolveApiBase()).toBe('http://localhost:5000');
+      expect(resolveApiV1Base()).toBe('http://localhost:5000/api/v1');
+    } finally {
+      if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+      else process.env.NEXT_PUBLIC_API_URL = prevUrl;
+    }
+
+    const renderYaml = read('render.yaml');
+    expect(renderYaml).toContain('buildCommand: npm ci && npm run build');
+    const dockerCompose = read('docker-compose.yml');
+    expect(dockerCompose).toContain('http://localhost:5000/health');
   });
 });

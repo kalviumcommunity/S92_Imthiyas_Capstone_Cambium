@@ -23,7 +23,7 @@ test.describe("01: Researcher Auth & Dashboard Navigation", () => {
       await page.fill("input[type='email']", E2E_USER.email);
       await page.fill("input[type='password']", E2E_USER.password);
       await page.click("button[type='submit']");
-      await page.waitForURL("**/dashboard", { timeout: 10000 });
+      await expect(page).toHaveURL(/.*dashboard/, { timeout: 10000 });
     } else {
       await authenticateE2eSession(page);
       await page.goto("/dashboard");

@@ -44,7 +44,7 @@
 | **Day 4** | Database Engineering & Distributed Reliability | Live PostgreSQL migrations `001`–`005`, institutional entity FKs (`TRN-04`), `N+1` elimination, TX concurrency, cache tenant keys & optimistic locking | Fixed `003_ai_rag_and_memory.sql` `vector(768)`/`vector` compatibility and applied `001`–`005` idempotently (`5/5` tracked on PG 17.10); added `@ManyToOne`/`@JoinColumn` relations across `9` institutional entities; removed `FundingService.listAccounts` `N+1` via `In(...)` batching; mapped `OptimisticLockVersionMismatchError` to `409 Conflict`; added `MultiTierCacheService.buildScopedKey`; verified live backup (`45` tables, SHA-256) and `day4-database-reliability.spec.ts` | `PASS` |
 | **Day 5** | Security, Identity, Multi-Tenancy & AI Safety | Synthetic multi-actor IDOR, JWT/SAML, artifact uploads, WebSocket ACL, AI retrieval & PII redaction | Fixed `UploadService.getArtifactMetadata` existence oracle, enforced caller identity on `AssistantService` `artifactId`, pinned `HS256` & denied unrecognized prefixed WS rooms in `ChatGateway`, removed hardcoded SAML fallback secret & sanitized `institutionId`/`RelayState`; added `day5-security-isolation.spec.ts` (`6/6`) | `PASS` |
 | **Day 6** | Defect Resolution, Fault Injection & Test Automation | Log credential scrubbing (`AllExceptionsFilter`), failure-mode injection, full-stack live Playwright E2E (`01`–`08`) | Added `redactLogCredentials` scrubbing Postgres/Redis URIs, Bearer tokens & API keys in `AllExceptionsFilter`; added `day6-reliability-resilience.spec.ts` (`4/4`); added live API E2E session helper (`tests/e2e/helpers/auth-session.ts`), updated `/forgot-password` heading & Axe `networkidle` hydration waits; verified **39/39** live Chromium E2E tests (`:3000` + `:5000` + PG 17.10) & `283/283` Vitest | `PASS` |
-| **Day 7** | Full System Integration, Deployment & Acceptance | Cross-layer parity, `render.yaml` / `vercel.json` / `ci.yml` fixes, 10-gate acceptance ledger | — | `PLANNED` |
+| **Day 7** | Full System Integration, Deployment & Acceptance | Cross-layer parity, `render.yaml` / `docker-compose.yml` / `next.config.ts` / standalone boot, final acceptance ledger | Hardened `render.yaml` (`npm ci`), `docker-compose.yml` (`/health`), `http-client.ts` (Render scheme-less `host` normalization), `client/scripts/start-standalone.mjs`, and `next.config.ts` production `connect-src` CSP (`localhost:5000` / normalized `NEXT_PUBLIC_API_URL`); rebuilt production Next.js (`58` routes), booted standalone `:3000` + `:5000` API + PG 17.10 cleanly, and verified **`39/39` Playwright**, **`283/283` Vitest**, **`109/109` Jest**, **`0` lint/TSC errors** | `PASS` |
 
 ---
 
@@ -137,6 +137,10 @@ flowchart TB
   - **Problem -> Root Cause -> Implementation (`P1` Live Full-Stack E2E Drift & Hydration Races)**: Running Playwright against the live NestJS (`:5000` + PG 17.10) + Next.js (`:3000`) stack caught three real issues: protected routes (`/dashboard`, `/opportunities`, `/graph`, `/agent-reader`, `/portfolio`, `/workspace/upload`, `/audit`, `/settings`) enforce `AuthGuard` redirects so unauthenticated E2E tests hit `/sign-in`; `/forgot-password` upgraded to semantic `<h1>`; and `AxeBuilder` / `/opportunities` search input raced client hydration in dev mode. Implemented live-API session provisioning (`tests/e2e/helpers/auth-session.ts`), updated heading locators in `07-pilot-journeys.spec.ts`, and awaited hydration/`networkidle` cleanly across `01`–`06` (`39/39` Playwright tests passing).
   - **Problem -> Root Cause -> Implementation (`P2` Fault Injection & Resilience Regression Coverage)**: Added `day6-reliability-resilience.spec.ts` verifying deterministic fallback when `GeminiProviderService` fails with `PROVIDER_TIMEOUT`, strict abstention when search + workspace retrieval fail, `SreErrorClassifier` retryability classification, and `CircuitBreakerService` short-circuit isolation.
 
+- **Day 7 (`2026-12-09`)**:
+  - **Problem -> Root Cause -> Implementation (`P1` Production CSP & Render `host` Scheme Mismatch `TRN-05`)**: Running the compiled production standalone build caught two real deployment bugs: (a) `client/next.config.ts` parsed `NEXT_PUBLIC_API_URL` directly via `new URL()`, failing on Render's scheme-less `property: host` and blocking `localhost:5000` `connect-src` in non-cloud standalone mode (`01-auth-and-dashboard` blocked by CSP); and (b) `client/lib/http-client.ts` returned `NEXT_PUBLIC_API_URL` unprefixed, while `render.yaml` ran `npm install` and `client/package.json` `start` invoked `next start` under `output: "standalone"`. Normalized scheme handling in both `http-client.ts` and `next.config.ts`, enabled local-prod `localhost:5000`/`127.0.0.1:5000` `connect-src` when `VERCEL`/`RENDER` are unset, added `client/scripts/start-standalone.mjs`, pinned `render.yaml` to `npm ci`, and pointed `docker-compose.yml` server healthcheck to `/health`.
+  - **Problem -> Root Cause -> Implementation (`P2` App Router SPA Login Wait in Production E2E)**: `01-auth-and-dashboard.spec.ts` used `waitForURL(..., { waitUntil: "load" })`, timing out on instant client-side `router.push('/dashboard')` transitions in production standalone mode; switched to `expect(page).toHaveURL(/.*dashboard/)`, achieving **`39/39` Playwright E2E pass** against the production standalone stack.
+
 ---
 
 ## 6. Files and Modules Modified
@@ -170,6 +174,9 @@ flowchart TB
 - **Day 6**:
   - Log Redaction & Fault Injection: [`all-exceptions.filter.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/common/filters/all-exceptions.filter.ts), [`all-exceptions.filter.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/common/filters/all-exceptions.filter.spec.ts), [`day6-reliability-resilience.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/qa/day6-reliability-resilience.spec.ts)
   - Live Full-Stack E2E Suites: [`auth-session.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/helpers/auth-session.ts), [`01-auth-and-dashboard.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/01-auth-and-dashboard.spec.ts), [`02-opportunities-search-and-bookmark.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/02-opportunities-search-and-bookmark.spec.ts), [`03-gemini-agent-reader.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/03-gemini-agent-reader.spec.ts), [`04-constellation-graph-and-citations.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/04-constellation-graph-and-citations.spec.ts), [`05-accessibility-audit.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/05-accessibility-audit.spec.ts), [`06-post-deployment-smoke-probes.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/06-post-deployment-smoke-probes.spec.ts), [`07-pilot-journeys.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/07-pilot-journeys.spec.ts)
+- **Day 7**:
+  - Deployment & Production Standalone Stack: [`render.yaml`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/render.yaml), [`docker-compose.yml`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/docker-compose.yml), [`client/package.json`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/package.json), [`client/scripts/start-standalone.mjs`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/scripts/start-standalone.mjs) *(new)*, [`client/next.config.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/next.config.ts), [`client/lib/http-client.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/lib/http-client.ts)
+  - Verification & Docs: [`tests/unit/14-frontend-interaction-audit.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/unit/14-frontend-interaction-audit.spec.ts), [`tests/e2e/01-auth-and-dashboard.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/01-auth-and-dashboard.spec.ts), [`docs/engineering/7-day-principal-engineering-transformation.md`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/docs/engineering/7-day-principal-engineering-transformation.md)
 
 ---
 
@@ -213,7 +220,7 @@ Automated control scan across all `48` routes & shared components + Day 2 remedi
 | `TRN-02` | **P1** | Functional / Integration | `PaymentCheckoutModal.tsx`, `community`, `profile`, `settings`, `welcome`, `GlobalSidebar`, `portfolio`, `compliance`, `workspace`, `OpportunityCard` | Fixed checkout route/timers, raw `fetch()` bypasses, `res.ok` swallowing, and `alert()` stubs; standalone preview pages (`/contact`, `/status`, `/data-management`) documented as local-only | `PASS` *(Auth/Core Flows)* | Day 2 |
 | `TRN-03` | **P1** | Reliability / API | `server/src/modules/*/*.controller.ts`, `opportunities.service.ts`, `all-exceptions.filter.ts` | Replaced inline raw `@Body()` types across `12` controllers with `class-validator` DTOs, added `ParseUUIDPipe`, fixed opportunity ownership & risk-list isolation, added `/api/v1` aliases on `telemetry`/`relationships`/`saml`, and mapped `400`/`413` in `AllExceptionsFilter` | `PASS` | Day 3 |
 | `TRN-04` | **P2** | DB Integrity | `server/src/modules/institution/entities/*` vs `schema.sql` | Reconciled institutional entities with `@ManyToOne`/`@JoinColumn` relations (`9` entities), fixed `003` migration & applied `001`–`005` idempotently, removed `FundingService.listAccounts` `N+1`, and mapped optimistic lock `409` | `PASS` | Day 4 |
-| `TRN-05` | **P2** | Deployment / CI | `render.yaml`, `.github/workflows/ci.yml` | Client Render build uses `npm install` (not `npm ci`) & sets `host` without protocol check; CI triggers omit `engineering/**` | `FAIL` | Day 7 |
+| `TRN-05` | **P2** | Deployment / CI | `render.yaml`, `docker-compose.yml`, `next.config.ts`, `http-client.ts`, `client/scripts/start-standalone.mjs` | Fixed `npm ci` in `render.yaml`, normalized Render scheme-less `host` in `http-client.ts` & `next.config.ts` CSP, added standalone runner without `next start` warning, and pointed Docker healthcheck to `/health`; `ci.yml` includes `engineering/**` | `PASS` | Day 7 |
 | `TRN-06` | **P3** | Maintainability | `page.tsx` (`3895L`), `workspace/page.tsx` (`3439L`), `projects.service.ts` (`968L`) | Oversized monolith UI & service files increase regression blast radius; audit safe modular extraction targets where justified | `PARTIAL` | Days 2–4 |
 | `TRN-07` | **P3** | UX / Consistency | `17` App Router routes lacking `loading.tsx` | Missing route-level loading skeletons causes abrupt transitions on slower networks | `PARTIAL` | Day 2 |
 
@@ -257,43 +264,80 @@ Automated control scan across all `48` routes & shared components + Day 2 remedi
   - Root Jest (`npm run test:jest -- --no-cache`): **`15/15` suites, `108/108` tests passed** (`2.439s`)
   - Server Vitest (`npm --prefix server run test`): **`57/57` files, `283/283` tests passed** (`130.47s`, including `+4` failure-injection tests & `+1` log-redaction check)
   - Environment Audit (`node scripts/verify-env.mjs`): **`9 Passed | 3 Warnings | 0 Critical Errors`**
+- **Day 7 Final Acceptance Verification (Measured `2026-12-09`)**:
+  - Server TypeScript (`npm --prefix server run build`): **`PASS`** (`0` errors)
+  - Server Vitest (`npm --prefix server run test`): **`57/57` files, `283/283` tests passed** (`119.62s`)
+  - Client ESLint (`npm --prefix client run lint`): **`0` errors, `0` warnings (`PASS`)**
+  - Client TypeScript (`npx tsc --noEmit` in `client/`): **`PASS`** (`0` errors)
+  - Client Production Webpack Build (`npx next build --webpack` in `client/`): **`58/58` routes compiled cleanly** (`20.2s` compile, `2.7s` TS, `5.8s` static gen)
+  - Root Jest (`npm run test:jest -- --no-cache`): **`15/15` suites, `109/109` tests passed** (`2.522s`)
+  - Live Production Standalone Full-Stack E2E (`http://localhost:3000` + `http://127.0.0.1:5000/health` + PG 17.10, `npx playwright test --reporter=list`): **`39/39` passed (`1.3m`)** across `01`–`08` with `0` console CSP violations
 
 ---
 
 ## 12. Performance Measurements
 
-- **Pre-Transformation Baseline (Carried from `8ba8990` / Day 10 webpack build)**:
-  - `/workspace`: `73.3 KB` initial chunk; `(protected)/layout`: `58.6 KB`; `/`: `181.3 KB` (`VERIFIED` prior to Day 1; re-benchmark post-Days 2–4 planned on Day 6).
+- **Measured Day 7 Production Build & E2E Execution (`2026-12-09`)**:
+  - Next.js `16.4.6` production webpack build (`client/`): `20.2s` compile + `2.7s` TypeScript + `5.8s` static generation (`58/58` routes); standalone boot via `start-standalone.mjs` ready in `0ms`.
+  - PostgreSQL local connection latency (`verify-db.mjs`): `39ms` (`1010` indexed seeded opportunities); `FundingService.listAccounts` `N+1` line-item query replaced by single `In(...)` batch query.
+  - Full live Chromium E2E suite (`39` tests including Axe WCAG 2.2 AA & 8 responsive viewports): `1.3m` against compiled standalone `:3000` + `:5000` API.
 
 ---
 
-## 13. Deployment and CI/CD Findings (Day 1 Reconnaissance)
+## 13. Deployment and CI/CD Findings (`VERIFIED` Day 7)
 
-- `render.yaml`: Client build command should align to deterministic `npm ci`; verify `NEXT_PUBLIC_API_URL` protocol formatting when wired via Render `host`.
-- `ci.yml`: Add `engineering/**` branch pattern or document PR-based validation targeting `main`.
-- `client/vercel.json`: Configures clean security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
+- [`render.yaml`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/render.yaml): Updated client build to deterministic `npm ci && npm run build`; paired with [`http-client.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/lib/http-client.ts) + [`next.config.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/next.config.ts) scheme normalization for Render `host` and [`client/scripts/start-standalone.mjs`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/scripts/start-standalone.mjs) for `output: "standalone"` execution.
+- [`docker-compose.yml`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/docker-compose.yml): Server healthcheck updated to `http://localhost:5000/health` to validate live PostgreSQL readiness.
+- [`.github/workflows/ci.yml`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/.github/workflows/ci.yml): Triggers include `main`, `feat/**`, and `engineering/**`; covers server Vitest/adversarial security, PG 16 + pgvector migration idempotency, client lint/TSC/build, Jest, secret scan, and Playwright E2E. *(Note: CI `security-audit` runs `npm audit --omit=dev` cleanly only once upstream `ws`/`engine.io` transitive advisories are resolved.)*
+- [`client/vercel.json`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/client/vercel.json): Sets `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`.
 
 ---
 
 ## 14. Remaining Risks
 
-- Live Playwright E2E + Axe WCAG 2.2 AA (`01`–`08`) verified (`39/39` passed); Redis remains running in graceful local in-memory fallback mode during local Windows execution.
-- `13` client routes still rely partially on browser `localStorage` state where offline/pilot features overlap (`BKLG-P1-01` / `TRN-02`).
+- **Transitive Socket.IO Dependency Advisories (`ws` / `engine.io`)**: `npm --prefix client audit --omit=dev` and `npm --prefix server audit --omit=dev` each report `3` high transitive Socket.IO advisories (`ws 8.0.0–8.22.2`, `engine.io <=6.6.12`), mitigated in runtime via JWT-authenticated WS handshakes and `maxHttpBufferSize: 1e6`; resolve in a dedicated lockfile-tested dependency upgrade PR (which CI's `security-audit` job expects before merge).
+- **SAML XML Digital Signature Verification**: `SamlController` enforces `<ds:Signature>` tag presence when `SAML_IDP_CERT` is configured and rejects `<!DOCTYPE`/`<!ENTITY` XXE, but full cryptographic XML-DSig verification (`PARTIAL`) requires integrating a dedicated SAML signature verifier library prior to enabling enterprise IdPs in production.
+- **Local Preview / Offline Pages**: `/contact`, `/reader`, `/intelligence`, `/status`, and `/data-management` contain client-local preview tools/calculators (`PARTIAL`) alongside local Redis fallback on Windows dev (`database: connected`, `redis: degraded`).
+- **Next.js `middleware` Convention**: Next.js `16.4.6` logs a deprecation notice (`The "middleware" file convention is deprecated. Please use "proxy" instead`) — non-blocking now, queued for framework maintenance.
 
 ---
 
 ## 15. Before-and-After Comparison
 
-*(To be populated sequentially against Day 1 Baseline as Days 2–7 deliver verified engineering changes.)*
+| Dimension | Day 1 Baseline (`8ba8990`) | Day 7 Post-Transformation |
+| :--- | :--- | :--- |
+| **Backend Server Test Suite** | `43/43` files, `217/217` tests | **`57/57` files, `283/283` tests** (`+66` tests incl. DTO contracts, DB reliability, multi-actor IDOR, fault injection) |
+| **Root Jest Verification Suite** | `13/13` suites, `103/103` tests | **`15/15` suites, `109/109` tests** |
+| **Live Full-Stack E2E (Playwright + Axe)** | `NOT VERIFIED` on branch (unauthenticated protected failures) | **`39/39` tests passed** against live production standalone `:3000` + `:5000` API + PG 17.10 |
+| **Frontend Real Integration Gaps** | `PaymentCheckoutModal` fake timers + wrong route, `5` raw `fetch()` bypasses, `6` `alert()` stubs | **Eliminated** across auth/core workflows (`apiFetch`, real file exports, `role="alert"` inline recovery) |
+| **Backend Contracts & Ownership** | Unvalidated inline `@Body()` on `12` controllers, missing `ParseUUIDPipe`, unprotected opp mutations & risk list | Strict `class-validator` DTOs, `ParseUUIDPipe`, owner/role checks, `400`/`409`/`413` exception mapping |
+| **Database Migrations & ORM FKs** | Migration `003` aborted on `vector` fallback (`004`–`005` unapplied), `FundingService` `N+1`, `0` institutional FKs | **`5/5` migrations idempotent on PG 17.10**, `9` ORM FK relations, batched `In(...)` funding query, optimistic lock `409` |
+| **Security & Multi-Tenancy** | Artifact existence oracle, missing `artifactId` caller check, SAML secret fallback & unpinned WS room prefixes | Ownership before disk check, strict caller guard, unified HS256 `jwt.config` + `RelayState` check, WS prefix denial, log URI redaction |
+| **Deployment & Production CSP** | `render.yaml` `npm install`, `http-client` broken on scheme-less host, `next start` warning, prod CSP blocked `:5000` | Deterministic `npm ci`, scheme normalization, `start-standalone.mjs` (`0ms` boot), verified prod `connect-src` CSP |
 
 ---
 
 ## 16. Final Acceptance Assessment
 
-- **Current Status (`Day 6`)**: `IN PROGRESS` (`Day 6/7` Complete — Log credential scrubbing, fault injection, and live full-stack `39/39` Playwright E2E + `283/283` Vitest + `108/108` Jest verified; Deployment config hardening `TRN-05`, production Next.js build parity, before-and-after metrics, and final 10-gate acceptance sign-off queued for Day 7).
+- **Overall Verdict**: `PASS — APPROVED ON engineering/7-day-system-transformation FOR FINAL PR REVIEW & INDEPENDENT AUDIT` *(No auto-merge to `main` and no automatic production deploy executed per sprint governance.)*
+
+| Release Gate | Status | Empirical Evidence |
+| :--- | :--- | :--- |
+| **1. Functional** | `PASS` | `39/39` Playwright workflows (`sign-in` -> `/dashboard`, command palette, `/opportunities` search & bookmarking, citations, `/agent-reader`, `/graph`, `/portfolio`, `/workspace/upload`, `/audit`, `/settings`, `/forgot-password` failure honesty) |
+| **2. Frontend** | `PASS` | ESLint `0` errors, `client tsc` `0` errors, `58/58` Next.js production webpack routes built, zero blocking `alert()` stubs in auth workflows |
+| **3. Backend** | `PASS` | `30` controllers audited, `12` inline-body endpoints DTO-hardened, `ParseUUIDPipe` + `AllExceptionsFilter` (`400`/`409`/`413`/`500`), `server tsc` `0` errors |
+| **4. Database** | `PASS` | Live PG `17.10` migrations `001`–`005` `[APPLIED]` idempotently, `verify:db` `9` passed, `FundingService` `N+1` fixed, `9` ORM FKs, SHA-256 backup verified (`45` tables) |
+| **5. Security** | `PASS` *(w/ documented partial SAML XML-DSig & npm Socket.IO advisories)* | `day5-security-isolation.spec.ts` (`6/6`), `0` client secret leaks, `AllExceptionsFilter` URI/token log redaction (`all-exceptions.filter.spec.ts` `5/5`) |
+| **6. Reliability** | `PASS` | `day6-reliability-resilience.spec.ts` (`4/4`: Gemini timeout degraded synthesis, total search outage abstention, SRE retry classifier, circuit breaker short-circuit) |
+| **7. Performance** | `PASS` | Production build `20.2s` + `0ms` standalone boot, DB ping `39ms`, batched funding line-item query replacing `N+1` |
+| **8. Testing** | `PASS` | **`283/283` Vitest (`57/57`)**, **`109/109` Jest (`15/15`)**, **`39/39` Playwright (`8/8` suites)** = **`431/431` verified checks** post-transformation |
+| **9. Deployment** | `PASS` | `render.yaml`, `docker-compose.yml`, `start-standalone.mjs`, `next.config.ts` CSP, `verify-env.mjs` (`9` passed, `0` critical errors) |
+| **10. Documentation** | `PASS` | Consolidated report updated Day 1–Day 7 + `verify-docs.mjs` (`30` files checked, `0` errors) |
 
 ---
 
 ## 17. Recommended Next Engineering Priorities
 
-- **Immediate Next Step (`Day 7`)**: Full System Integration, Deployment & Acceptance — fix `render.yaml` (`npm ci`) + `http-client.ts` Render host scheme normalization (`TRN-05`), fix `docker-compose.yml` healthcheck `/health`, run complete final post-edit production build & full regression suite, populate Before-and-After Comparison and 10 Release Acceptance Gates.
+1. **Resolve Transitive `ws` / `engine.io` Advisories Safely**: Upgrade Socket.IO dependencies in `client/` and `server/` behind full WS integration verification so CI's `npm audit --omit=dev` security gate passes with zero high advisories.
+2. **Integrate Cryptographic SAML XML-DSig Library (`@node-saml/xml-crypto`)**: Upgrade `SamlController`/`SamlService` signature presence check to full X.509 certificate signature validation before enabling federated university SSO in production.
+3. **Human Ownership Review & Controlled PR Merge**: Review commits on `engineering/7-day-system-transformation` via PR into `main`, configure GitHub branch protection rules on `main`, and trigger manual production deploy verification after setting production secrets (`JWT_SECRET`, `AUDIT_HMAC_SECRET`, `SAML_IDP_CERT`).
