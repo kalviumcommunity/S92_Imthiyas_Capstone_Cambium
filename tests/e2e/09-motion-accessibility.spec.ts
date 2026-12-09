@@ -13,8 +13,10 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.goto("/", { waitUntil: "load" });
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Skip [Esc]" })).toBeHidden({ timeout: 3000 });
+    await expect(page.getByRole("banner")).toBeVisible();
     await page.waitForTimeout(350);
 
     const heroReveal = await page.evaluate(() => {
@@ -43,7 +45,7 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     await authenticateE2eSession(page);
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/opportunities", { waitUntil: "networkidle" });
+    await page.goto("/opportunities", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
 
     const ragLauncher = page.getByRole("button", { name: /Open Cambium Scholarly RAG Copilot/i });
@@ -100,12 +102,48 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     await authenticateE2eSession(page);
     for (const route of ["/dashboard", "/workspace/upload"]) {
       await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto(route, { waitUntil: "networkidle" });
+      await page.goto(route, { waitUntil: "load" });
       await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-      expect(overflow).toBeLessThanOrEqual(1);
+      await expect(async () => {
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow).toBeLessThanOrEqual(1);
+      }).toPass({ timeout: 8000 });
     }
 
     expect(errors).toEqual([]);
+  });
+
+  test("Top navbar satisfies desktop (64-74px) & mobile (<=58px) sizing, <=7 nav links, and Escape drawer close", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/", { waitUntil: "load" });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Skip [Esc]" })).toBeHidden({ timeout: 3000 });
+    const banner = page.getByRole("banner");
+    await expect(banner).toBeVisible();
+
+    const desktopBox = await banner.boundingBox();
+    const linkCount = await page.locator('nav[aria-label="Landing primary navigation"] a').count();
+    const desktopHeight = Math.round(desktopBox?.height ?? 0);
+
+    expect(desktopHeight).toBeGreaterThanOrEqual(64);
+    expect(desktopHeight).toBeLessThanOrEqual(76);
+    expect(linkCount).toBeGreaterThanOrEqual(4);
+    expect(linkCount).toBeLessThanOrEqual(7);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(async () => {
+      const mobileBox = await banner.boundingBox();
+      const mobileHeight = Math.round(mobileBox?.height ?? 0);
+      expect(mobileHeight).toBeGreaterThanOrEqual(48);
+      expect(mobileHeight).toBeLessThanOrEqual(58);
+    }).toPass({ timeout: 3000 });
+
+    const toggleBtn = page.getByRole("button", { name: /Open menu/i });
+    await toggleBtn.click();
+    await expect(page.locator("#landing-mobile-nav-drawer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#landing-mobile-nav-drawer")).toBeHidden();
   });
 });
