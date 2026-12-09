@@ -83,19 +83,19 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     await page.addInitScript(() => localStorage.setItem("cambium-theme", "dark"));
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await page.waitForTimeout(1200);
 
-    const darkLanding = await page.evaluate(() => ({
-      isDark: document.documentElement.classList.contains("dark"),
-      heroOpacities: Array.from(document.querySelectorAll("[data-hero-reveal]")).map((el) =>
-        Number.parseFloat(getComputedStyle(el).opacity || "1"),
-      ),
-      overflow: document.documentElement.scrollWidth - window.innerWidth,
-    }));
-
-    expect(darkLanding.isDark).toBe(true);
-    expect(Math.min(...darkLanding.heroOpacities)).toBeGreaterThanOrEqual(0.99);
-    expect(darkLanding.overflow).toBeLessThanOrEqual(1);
+    await expect(async () => {
+      const darkLanding = await page.evaluate(() => ({
+        isDark: document.documentElement.classList.contains("dark"),
+        heroOpacities: Array.from(document.querySelectorAll("[data-hero-reveal]")).map((el) =>
+          Number.parseFloat(getComputedStyle(el).opacity || "1"),
+        ),
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+      }));
+      expect(darkLanding.isDark).toBe(true);
+      expect(Math.min(...darkLanding.heroOpacities)).toBeGreaterThanOrEqual(0.99);
+      expect(darkLanding.overflow).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 5000 });
 
     await authenticateE2eSession(page);
     for (const route of ["/dashboard", "/workspace/upload"]) {

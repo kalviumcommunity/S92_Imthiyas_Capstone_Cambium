@@ -18,7 +18,11 @@ import {
 } from '@/components/landing/MotionPrimitives'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { MotionProvider } from '@/components/motion/MotionProvider'
+import { AnimatePresence, m } from 'framer-motion'
+import { CAMBIUM_SPRING } from '@/lib/motion/motion-tokens'
+import { panelVariants } from '@/lib/motion/variants'
 import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { runReducedMotionSafeGsap } from '@/lib/motion/gsap-utils'
 import { useTheme } from '@/lib/theme-provider'
 import { getNaturalScholarContributionLevel, getScholarContributionDetails, SCHOLAR_ACTIVITY_BADGES } from '@/lib/scholarHeatmap'
@@ -502,41 +506,55 @@ function EcosystemGraph({ dark, selectedCategory = 'all' }: { dark?: boolean; se
       </svg>
 
       {/* Floating HUD Inspector Badge when inspecting a node */}
-      {activeHoveredNodeData && (
-        <div className="absolute bottom-3 left-3 bg-[#0C1E15]/95 backdrop-blur-md text-[#F9F6F0] border border-[#1A4D38] px-3.5 py-2.5 rounded-lg shadow-xl text-xs flex items-center gap-3 pointer-events-none transition-all duration-200">
-          <span className="w-2 h-2 rounded-full" style={{ background: activeHoveredNodeData.color }} />
-          <div>
-            <div className="font-semibold text-white tracking-tight">{activeHoveredNodeData.label}</div>
-            <div className="text-[10px] text-[#AEC2B4]">{activeHoveredNodeData.sub} · {activeHoveredNodeData.type.toUpperCase()}</div>
-          </div>
-          <div className="text-[10px] text-[#DBEDE2] bg-[#1A4D38] px-2 py-0.5 rounded font-mono">
-            Connected: {edges.filter(([a, b]) => a === activeHoveredNodeData.id || b === activeHoveredNodeData.id).length} edges
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {activeHoveredNodeData && (
+          <m.div
+            key={activeHoveredNodeData.id}
+            variants={panelVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            className="absolute bottom-3 left-3 bg-[#0C1E15]/95 backdrop-blur-md text-[#F9F6F0] border border-[#1A4D38] px-3.5 py-2.5 rounded-lg shadow-xl text-xs flex items-center gap-3 pointer-events-none"
+          >
+            <span className="w-2 h-2 rounded-full" style={{ background: activeHoveredNodeData.color }} />
+            <div>
+              <div className="font-semibold text-white tracking-tight">{activeHoveredNodeData.label}</div>
+              <div className="text-[10px] text-[#AEC2B4]">{activeHoveredNodeData.sub} · {activeHoveredNodeData.type.toUpperCase()}</div>
+            </div>
+            <div className="text-[10px] text-[#DBEDE2] bg-[#1A4D38] px-2 py-0.5 rounded font-mono">
+              Connected: {edges.filter(([a, b]) => a === activeHoveredNodeData.id || b === activeHoveredNodeData.id).length} edges
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
 // ─── Editorial Hero Section (Spacious 7/5 Split + Smart Search Popover) ───
-function Hero() {
+function Hero({ introSettled = true }: { introSettled?: boolean }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const heroRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    if (!introSettled) return;
     return runReducedMotionSafeGsap(heroRef.current, () => {
       const targets = heroRef.current?.querySelectorAll('[data-hero-reveal]');
       if (!targets || targets.length === 0) return;
-      gsap.from(targets, {
-        y: 14,
-        opacity: 0.01,
-        duration: 0.52,
-        stagger: 0.07,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      });
+      gsap.fromTo(
+        targets,
+        { y: 20, opacity: 0.25 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.62,
+          stagger: 0.08,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        },
+      );
     });
-  }, []);
+  }, [introSettled]);
 
   return (
     <section
@@ -596,7 +614,9 @@ function Hero() {
             </p>
 
             {/* Live Smart Search with Tab Ghost Autocomplete, Keyboard Dropdown & Inline Popover */}
-            <HeroSmartSearch isAuthenticated={isAuthenticated} />
+            <div data-hero-reveal className="w-full">
+              <HeroSmartSearch isAuthenticated={isAuthenticated} />
+            </div>
 
             <div data-hero-reveal className="flex flex-wrap items-center gap-4 w-full sm:w-auto pt-1">
               {isAuthenticated ? (
@@ -784,13 +804,21 @@ function KnowledgeGraphSection() {
                   <button
                     key={id}
                     onClick={() => setGraphCategory(id)}
-                    className={`text-[11px] font-sans px-3.5 py-1.5 min-h-[28px] rounded-full border transition-all cursor-pointer inline-flex items-center justify-center ${
+                    className={`relative text-[11px] font-sans px-3.5 py-1.5 min-h-[28px] rounded-full border transition-colors cursor-pointer inline-flex items-center justify-center ${
                       graphCategory === id
-                        ? 'bg-[#254A34] text-[#FAF7F0] border-[#254A34] font-semibold shadow-xs'
+                        ? 'text-[#FAF7F0] border-[#254A34] font-semibold'
                         : 'bg-[#FAF7F0] text-[#62685E] border-[#E4DCCB] hover:border-[#3E6248] hover:text-[#202920]'
                     }`}
                   >
-                    {label}
+                    {graphCategory === id && (
+                      <m.span
+                        layoutId="cambium-graph-category-pill"
+                        aria-hidden="true"
+                        transition={CAMBIUM_SPRING.tabIndicator}
+                        className="absolute inset-0 rounded-full bg-[#254A34] shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{label}</span>
                   </button>
                 ))}
               </div>
@@ -842,6 +870,7 @@ function TrustSection() {
               {row.map(({ icon, label }) => (
                 <div
                   key={label}
+                  data-editorial-chip
                   className="flex items-center gap-2 px-4 py-2.5 border border-[#E4DCCB] dark:border-[#233327] rounded-full text-[13px] font-medium text-[#62685E] dark:text-[#A3B899] bg-white dark:bg-[#18231B] transition-colors cursor-default hover:border-[#3E6248] dark:hover:border-[#4ADE80] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
                 >
                   <span className="text-[#3E6248] dark:text-[#4ADE80] text-xs">{icon}</span>
@@ -887,6 +916,7 @@ function ProblemSection() {
               {fragmentedSources.map((s, idx) => (
                 <div
                   key={s}
+                  data-editorial-chip
                   className={`bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-xl px-4 py-3.5 text-center text-xs font-semibold text-[#62685E] dark:text-[#A3B899] shadow-xs hover:border-[#3E6248] dark:hover:border-[#4ADE80] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD]/50 dark:hover:bg-[#131C15]/50 hover:-translate-y-0.5 active:scale-95 transition-all cursor-default select-none ${
                     idx === 6 ? 'col-span-1' : ''
                   }`}
@@ -3873,10 +3903,33 @@ export default function App() {
     getServerReplayQuerySnapshot
   );
   const [replayDismissed, setReplayDismissed] = useState(false);
+  const [introSettled, setIntroSettled] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
   const replayIntro = hasReplayQuery && !replayDismissed;
 
   useEffect(() => {
     document.title = "CAMBIUM RESEARCH — The Enterprise Research Operating System";
+  }, []);
+
+  useEffect(() => {
+    return runReducedMotionSafeGsap(mainRef.current, () => {
+      const chips = mainRef.current?.querySelectorAll('[data-editorial-chip]');
+      if (!chips || chips.length === 0) return;
+      gsap.set(chips, { opacity: 0.15, y: 14 });
+      ScrollTrigger.batch(chips, {
+        start: 'top 90%',
+        once: true,
+        onEnter: (batch) =>
+          gsap.to(batch, {
+            opacity: 1,
+            y: 0,
+            duration: 0.48,
+            stagger: 0.045,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          }),
+      });
+    });
   }, []);
 
   return (
@@ -3886,11 +3939,14 @@ export default function App() {
       <CambiumIntroPreloader
         key={replayIntro ? "intro-replay" : "intro-initial"}
         forceShow={replayIntro}
-        onComplete={() => setReplayDismissed(true)}
+        onComplete={() => {
+          setReplayDismissed(true);
+          setIntroSettled(true);
+        }}
       />
       <Nav />
-      <main id="main-content" tabIndex={-1} className="outline-none">
-        <Hero />
+      <main ref={mainRef} id="main-content" tabIndex={-1} className="outline-none">
+        <Hero introSettled={introSettled} />
         <KnowledgeGraphSection />
         <TrustSection />
         <ProblemSection />
