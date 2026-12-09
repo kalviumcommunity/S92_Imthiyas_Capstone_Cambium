@@ -100,4 +100,22 @@ describe('AllExceptionsFilter (Day 09 Resilience)', () => {
     expect(sizeHost.statusMock).toHaveBeenCalledWith(HttpStatus.PAYLOAD_TOO_LARGE);
     expect(sizeHost.jsonMock.mock.calls[0][0].statusCode).toBe(413);
   });
+
+  it('scrubs database credentials, Bearer tokens, and API keys from server error logs', () => {
+    const loggerSpy = vi.spyOn((filter as any).logger, 'error');
+    const { host } = createMockHost();
+    const secretErr = new Error(
+      'ECONNREFUSED postgresql://dbadmin:SuperSecret99@db.internal:5432/cambium Bearer eyJhbGciOi.payload AIzaSyDemoSecretKey12345678',
+    );
+
+    filter.catch(secretErr, host);
+
+    expect(loggerSpy).toHaveBeenCalled();
+    const logged = String(loggerSpy.mock.calls[loggerSpy.mock.calls.length - 1][0]);
+    expect(logged).not.toContain('SuperSecret99');
+    expect(logged).not.toContain('eyJhbGciOi');
+    expect(logged).not.toContain('AIzaSyDemoSecretKey');
+    expect(logged).toContain('postgresql://[REDACTED]:[REDACTED]@');
+    loggerSpy.mockRestore();
+  });
 });

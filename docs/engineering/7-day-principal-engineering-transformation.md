@@ -43,7 +43,7 @@
 | **Day 3** | Backend Engineering & API Contract Reliability | Audited `30` controllers (`163` endpoints), global `ValidationPipe` (`forbidNonWhitelisted`), `AllExceptionsFilter`, UUID params & ownership | Added `class-validator` DTOs for `ingestion`, `performance`, `email`, `events`, `saml`, `connections`, `community`, `projects`, `opportunities`, `funding`, `proposals`, `risks`; added `ParseUUIDPipe` across UUID params; enforced creator/admin ownership in `OpportunitiesService`; scoped `ExecutionComplianceService.listRisks` to caller/role; mapped `400`/`413` in `AllExceptionsFilter`; added `/api/v1` aliases on `telemetry`, `relationships`, `saml`; added `day3-api-contracts.spec.ts` | `PASS` |
 | **Day 4** | Database Engineering & Distributed Reliability | Live PostgreSQL migrations `001`–`005`, institutional entity FKs (`TRN-04`), `N+1` elimination, TX concurrency, cache tenant keys & optimistic locking | Fixed `003_ai_rag_and_memory.sql` `vector(768)`/`vector` compatibility and applied `001`–`005` idempotently (`5/5` tracked on PG 17.10); added `@ManyToOne`/`@JoinColumn` relations across `9` institutional entities; removed `FundingService.listAccounts` `N+1` via `In(...)` batching; mapped `OptimisticLockVersionMismatchError` to `409 Conflict`; added `MultiTierCacheService.buildScopedKey`; verified live backup (`45` tables, SHA-256) and `day4-database-reliability.spec.ts` | `PASS` |
 | **Day 5** | Security, Identity, Multi-Tenancy & AI Safety | Synthetic multi-actor IDOR, JWT/SAML, artifact uploads, WebSocket ACL, AI retrieval & PII redaction | Fixed `UploadService.getArtifactMetadata` existence oracle, enforced caller identity on `AssistantService` `artifactId`, pinned `HS256` & denied unrecognized prefixed WS rooms in `ChatGateway`, removed hardcoded SAML fallback secret & sanitized `institutionId`/`RelayState`; added `day5-security-isolation.spec.ts` (`6/6`) | `PASS` |
-| **Day 6** | Defect Resolution, Fault Injection & Test Automation | Fix remaining `P0`–`P2` bugs, failure-mode specs, Playwright E2E journeys, log redaction | — | `PLANNED` |
+| **Day 6** | Defect Resolution, Fault Injection & Test Automation | Log credential scrubbing (`AllExceptionsFilter`), failure-mode injection, full-stack live Playwright E2E (`01`–`08`) | Added `redactLogCredentials` scrubbing Postgres/Redis URIs, Bearer tokens & API keys in `AllExceptionsFilter`; added `day6-reliability-resilience.spec.ts` (`4/4`); added live API E2E session helper (`tests/e2e/helpers/auth-session.ts`), updated `/forgot-password` heading & Axe `networkidle` hydration waits; verified **39/39** live Chromium E2E tests (`:3000` + `:5000` + PG 17.10) & `283/283` Vitest | `PASS` |
 | **Day 7** | Full System Integration, Deployment & Acceptance | Cross-layer parity, `render.yaml` / `vercel.json` / `ci.yml` fixes, 10-gate acceptance ledger | — | `PLANNED` |
 
 ---
@@ -132,6 +132,11 @@ flowchart TB
   - **Problem -> Root Cause -> Implementation (`P0/P1` SAML Hardcoded Secret Fallback & Injection Risk)**: `SamlService` carried a local `cambium-super-secure-production-secret-key-2026` fallback instead of `getJwtSecret()`/`getJwtRefreshSecret()`, omitted `id`/`type: 'access'` claims expected by `JwtAuthGuard`, and interpolated `institutionId`/`relayState` without strict bounds. Migrated `SamlService` to shared `jwt.config` secrets with explicit `HS256`, constrained `institutionId` to `^[a-z0-9-]{2,64}$`, and restricted `RelayState` to relative paths.
   - **Problem -> Root Cause -> Implementation (`P1` WebSocket Prefixed Room & Algorithm Pinning)**: `ChatGateway.authenticateSocket` did not pin `algorithms: ['HS256']`, and `authorizeRoomAccess` allowed unrecognized prefixed rooms (e.g., `proposal:<uuid>`, `workspace:non-uuid`) to fall through to `return true`. Pinned `HS256` and denied any prefixed room (`room.includes(':')`) outside verified `user:<self>` or authorized UUID project ACLs.
 
+- **Day 6 (`2026-12-09`)**:
+  - **Problem -> Root Cause -> Implementation (`P1/P2` Credential Leakage in Structured `500` Logs)**: `AllExceptionsFilter` suppressed credentials from HTTP response bodies but wrote raw `exception.message` (e.g. `postgresql://user:pass@host`) into `this.logger.error`. Added `redactLogCredentials()` to mask DB/Redis URIs, Bearer tokens, Gemini keys (`AIza...`), and `password=/secret=/token=` pairs before emitting structured logs.
+  - **Problem -> Root Cause -> Implementation (`P1` Live Full-Stack E2E Drift & Hydration Races)**: Running Playwright against the live NestJS (`:5000` + PG 17.10) + Next.js (`:3000`) stack caught three real issues: protected routes (`/dashboard`, `/opportunities`, `/graph`, `/agent-reader`, `/portfolio`, `/workspace/upload`, `/audit`, `/settings`) enforce `AuthGuard` redirects so unauthenticated E2E tests hit `/sign-in`; `/forgot-password` upgraded to semantic `<h1>`; and `AxeBuilder` / `/opportunities` search input raced client hydration in dev mode. Implemented live-API session provisioning (`tests/e2e/helpers/auth-session.ts`), updated heading locators in `07-pilot-journeys.spec.ts`, and awaited hydration/`networkidle` cleanly across `01`–`06` (`39/39` Playwright tests passing).
+  - **Problem -> Root Cause -> Implementation (`P2` Fault Injection & Resilience Regression Coverage)**: Added `day6-reliability-resilience.spec.ts` verifying deterministic fallback when `GeminiProviderService` fails with `PROVIDER_TIMEOUT`, strict abstention when search + workspace retrieval fail, `SreErrorClassifier` retryability classification, and `CircuitBreakerService` short-circuit isolation.
+
 ---
 
 ## 6. Files and Modules Modified
@@ -162,6 +167,9 @@ flowchart TB
 - **Day 5**:
   - Security Fixes: [`upload.service.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/upload/upload.service.ts), [`assistant.service.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/assistant/assistant.service.ts), [`chat.gateway.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/chat/chat.gateway.ts), [`saml.service.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/modules/auth/saml/saml.service.ts)
   - New Multi-Actor Security Suite: [`day5-security-isolation.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/qa/day5-security-isolation.spec.ts)
+- **Day 6**:
+  - Log Redaction & Fault Injection: [`all-exceptions.filter.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/common/filters/all-exceptions.filter.ts), [`all-exceptions.filter.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/common/filters/all-exceptions.filter.spec.ts), [`day6-reliability-resilience.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/server/src/qa/day6-reliability-resilience.spec.ts)
+  - Live Full-Stack E2E Suites: [`auth-session.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/helpers/auth-session.ts), [`01-auth-and-dashboard.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/01-auth-and-dashboard.spec.ts), [`02-opportunities-search-and-bookmark.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/02-opportunities-search-and-bookmark.spec.ts), [`03-gemini-agent-reader.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/03-gemini-agent-reader.spec.ts), [`04-constellation-graph-and-citations.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/04-constellation-graph-and-citations.spec.ts), [`05-accessibility-audit.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/05-accessibility-audit.spec.ts), [`06-post-deployment-smoke-probes.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/06-post-deployment-smoke-probes.spec.ts), [`07-pilot-journeys.spec.ts`](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/tests/e2e/07-pilot-journeys.spec.ts)
 
 ---
 
@@ -242,6 +250,13 @@ Automated control scan across all `48` routes & shared components + Day 2 remedi
   - Server TypeScript (`tsc` via `npm --prefix server run build`): **`PASS`** (`0` errors)
   - Server Vitest (`npm --prefix server run test`): **`56/56` files, `278/278` tests passed** (`119.21s`, including `+6` multi-actor security tests in `day5-security-isolation.spec.ts`)
   - Production Dependency Audit (`npm audit --omit=dev`): Root **`0` vulnerabilities**; `client`/`server` **`3` high transitive Socket.IO (`ws`/`engine.io`) advisories documented**
+- **Day 6 Verification (Measured `2026-12-09`)**:
+  - Live Full-Stack Health (`GET http://127.0.0.1:5000/health` + `http://localhost:3000`): **`status: ok`, `database: connected`, `redis: degraded` (graceful in-memory fallback)**
+  - Playwright Full E2E + Axe WCAG 2.2 AA (`npx playwright test --reporter=list`): **`39/39` passed (`1.6m`)** across `01`–`08` (Chromium desktop + mobile `320×568`..`1920×1080`)
+  - Client ESLint (`npm --prefix client run lint`): **`0` errors, `0` warnings (`PASS`)**
+  - Root Jest (`npm run test:jest -- --no-cache`): **`15/15` suites, `108/108` tests passed** (`2.439s`)
+  - Server Vitest (`npm --prefix server run test`): **`57/57` files, `283/283` tests passed** (`130.47s`, including `+4` failure-injection tests & `+1` log-redaction check)
+  - Environment Audit (`node scripts/verify-env.mjs`): **`9 Passed | 3 Warnings | 0 Critical Errors`**
 
 ---
 
@@ -262,7 +277,7 @@ Automated control scan across all `48` routes & shared components + Day 2 remedi
 
 ## 14. Remaining Risks
 
-- Live PostgreSQL + Redis + multi-account E2E execution against seeded relational data has not yet run on `engineering/7-day-system-transformation` (`NOT VERIFIED` until Days 4–6).
+- Live Playwright E2E + Axe WCAG 2.2 AA (`01`–`08`) verified (`39/39` passed); Redis remains running in graceful local in-memory fallback mode during local Windows execution.
 - `13` client routes still rely partially on browser `localStorage` state where offline/pilot features overlap (`BKLG-P1-01` / `TRN-02`).
 
 ---
@@ -275,10 +290,10 @@ Automated control scan across all `48` routes & shared components + Day 2 remedi
 
 ## 16. Final Acceptance Assessment
 
-- **Current Status (`Day 5`)**: `IN PROGRESS` (`Day 5/7` Complete — Frontend, Backend APIs, Database integrity/migrations/backups, and Multi-Actor Security/SAML/WS/AI isolation verified; Fault-injection error scenarios, log PII redaction, and full-stack live Playwright E2E queued for Day 6).
+- **Current Status (`Day 6`)**: `IN PROGRESS` (`Day 6/7` Complete — Log credential scrubbing, fault injection, and live full-stack `39/39` Playwright E2E + `283/283` Vitest + `108/108` Jest verified; Deployment config hardening `TRN-05`, production Next.js build parity, before-and-after metrics, and final 10-gate acceptance sign-off queued for Day 7).
 
 ---
 
 ## 17. Recommended Next Engineering Priorities
 
-- **Immediate Next Step (`Day 6`)**: Defect Resolution, Fault Injection & Automated E2E Testing — redact URI credentials/secrets in `AllExceptionsFilter` structured logs, run failure-mode & log-redaction tests, start live Next.js + NestJS + PostgreSQL stack and execute Playwright end-to-end workflows + accessibility/viewport checks.
+- **Immediate Next Step (`Day 7`)**: Full System Integration, Deployment & Acceptance — fix `render.yaml` (`npm ci`) + `http-client.ts` Render host scheme normalization (`TRN-05`), fix `docker-compose.yml` healthcheck `/health`, run complete final post-edit production build & full regression suite, populate Before-and-After Comparison and 10 Release Acceptance Gates.

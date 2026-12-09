@@ -5,13 +5,13 @@ test.describe("07: Mentor Pilot Journey & Failure-Honesty Acceptance", () => {
     page,
   }) => {
     await page.goto("/forgot-password");
-    await expect(page.locator("h2", { hasText: /Reset your password/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Reset your password/i })).toBeVisible();
 
     await page.fill("input[type='email']", "mentor1@university.edu");
     await page.click("button[type='submit']");
 
     await expect(
-      page.locator("h2", { hasText: /Coordinator-assisted password reset/i }),
+      page.getByRole("heading", { name: /Coordinator-assisted password reset/i }),
     ).toBeVisible();
     await expect(page.locator("text=not enabled during the controlled mentor pilot")).toBeVisible();
   });

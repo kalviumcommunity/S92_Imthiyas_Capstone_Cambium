@@ -96,8 +96,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     if (statusCode >= 500) {
-      const safeDetail =
-        exception instanceof Error ? exception.message.slice(0, 240) : String(exception).slice(0, 240);
+      const rawDetail =
+        exception instanceof Error ? exception.message : String(exception);
+      const safeDetail = this.redactLogCredentials(rawDetail).slice(0, 240);
       this.logger.error(
         JSON.stringify({
           level: 'error',
@@ -127,5 +128,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (typeof res?.status === 'function') {
       res.status(statusCode).json(payload);
     }
+  }
+
+  private redactLogCredentials(text: string): string {
+    return text
+      .replace(
+        /\b(postgres(?:ql)?|mysql|redis|rediss|amqps?|mongodb(?:\+srv)?):\/\/([^:@\s]+):([^@\s]+)@/gi,
+        '$1://[REDACTED]:[REDACTED]@',
+      )
+      .replace(/\bBearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED_TOKEN]')
+      .replace(/\bAIza[0-9A-Za-z_-]{16,}/g, '[REDACTED_API_KEY]')
+      .replace(/\b(password|passwd|secret|token|api[_-]?key)=([^\s&"';]+)/gi, '$1=[REDACTED]');
   }
 }

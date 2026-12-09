@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { authenticateE2eSession, E2E_USER, getOrProvisionE2eSession } from "./helpers/auth-session";
 
 test.describe("01: Researcher Auth & Dashboard Navigation", () => {
   test("should display Living Materials landing page with brand assets", async ({ page }) => {
@@ -15,33 +16,24 @@ test.describe("01: Researcher Auth & Dashboard Navigation", () => {
   });
 
   test("should authenticate scholar and navigate to /dashboard", async ({ page }) => {
-    await page.goto("/sign-in");
-
-    // Check auth page title & Living Materials form elements
-    await expect(page.locator("text=Sign In").first()).toBeVisible();
-
-    // Click demo ORCID login
-    const orcidBtn = page.locator("button:has-text('Continue with ORCID'), button:has-text('ORCID')").first();
-    if (await orcidBtn.isVisible()) {
-      await orcidBtn.click();
-    } else {
-      // Fallback: fill email form
-      await page.fill("input[type='email']", "scholar@cambium.edu");
-      await page.fill("input[type='password']", "password123");
+    const session = await getOrProvisionE2eSession();
+    if (session.mode === "live_api") {
+      await page.goto("/sign-in");
+      await expect(page.getByRole("heading", { name: /Sign in/i }).first()).toBeVisible();
+      await page.fill("input[type='email']", E2E_USER.email);
+      await page.fill("input[type='password']", E2E_USER.password);
       await page.click("button[type='submit']");
-    }
-
-    // Expect navigation to /dashboard
-    try {
-      await page.waitForURL("**/dashboard", { timeout: 6000 });
-    } catch {
+      await page.waitForURL("**/dashboard", { timeout: 10000 });
+    } else {
+      await authenticateE2eSession(page);
       await page.goto("/dashboard");
     }
+
     await expect(page).toHaveURL(/.*dashboard/);
 
     // Verify top sidebar navigation item is explicitly labeled "Dashboard"
     const dashboardNav = page.locator("aside nav a[href='/dashboard']").first();
-    await expect(dashboardNav).toBeVisible();
+    await expect(dashboardNav).toBeVisible({ timeout: 10000 });
     await expect(dashboardNav).toHaveAttribute("title", /Dashboard/i);
 
     // Verify greeting is rendered
@@ -49,11 +41,12 @@ test.describe("01: Researcher Auth & Dashboard Navigation", () => {
   });
 
   test("should open global command palette via search trigger", async ({ page }) => {
+    await authenticateE2eSession(page);
     await page.goto("/dashboard");
 
     // Click global command palette search trigger
     const searchTrigger = page.locator("button:has-text('Search Cambium'), aside button:has(svg.lucide-search)").first();
-    await expect(searchTrigger).toBeVisible();
+    await expect(searchTrigger).toBeVisible({ timeout: 10000 });
     await searchTrigger.click();
 
     // Verify Command Palette modal appears

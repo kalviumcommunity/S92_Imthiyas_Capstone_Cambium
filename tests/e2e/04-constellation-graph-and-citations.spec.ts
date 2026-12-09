@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { authenticateE2eSession } from "./helpers/auth-session";
 
 test.describe("04: Constellation Graph Physics & Academic Citation Export", () => {
   test("should render the 2D Constellation Knowledge Graph with controls", async ({ page }) => {
+    await authenticateE2eSession(page);
     await page.goto("/graph");
     await page.waitForLoadState("domcontentloaded");
 
@@ -23,6 +25,7 @@ test.describe("04: Constellation Graph Physics & Academic Citation Export", () =
   });
 
   test("should open Academic Citation Export Modal and support BibTeX/APA/IEEE", async ({ page }) => {
+    await authenticateE2eSession(page);
     await page.goto("/opportunities");
     await page.waitForLoadState("domcontentloaded");
 
