@@ -17,5 +17,5 @@ This runbook documents the multi-environment deployment architecture, container 
 - [Release Process & Versioning Protocol](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/docs/operations/release-process.md)
 - [Disaster Recovery Playbook](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/docs/DISASTER_RECOVERY_PLAYBOOK.md)
 - [Docker Deployment Guide](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/docs/DOCKER_DEPLOYMENT_GUIDE.md)
-- [Deployment Verdict & Execution Plan](file:///C:/Users/shaik/.gemini/antigravity/brain/a353e018-efe7-417e-8e2c-cd279f726423/deployment_verdict_and_execution_plan.md)
+- [Transformation Deployment & CI/CD Evidence](file:///d:/01_PROJECTS/ACTIVE/S92_Imthiyas_Capstone_Cambium/docs/engineering/7-day-principal-engineering-transformation.md#L287-L293)
 

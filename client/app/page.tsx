@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import CambiumLogo from '@/components/CambiumLogo'
-import { ArrowUpRight, User, AlertCircle, Sparkles, Check, Flame, Bookmark, FileText, Compass, Search, ExternalLink, ShieldCheck, Bell, Calendar as CalendarIcon, Plus, LayoutGrid, Shield, Database, Building2, Key, BookOpen, MessageSquare, HelpCircle, Settings, Share2, Heart, Loader2, Network } from 'lucide-react'
+import { ArrowUpRight, User, AlertCircle, Sparkles, Check, Flame, Bookmark, FileText, Compass, Search, ExternalLink, ShieldCheck, Bell, Calendar as CalendarIcon, Plus, LayoutGrid, Shield, Database, Building2, Key, BookOpen, MessageSquare, HelpCircle, Settings, Share2, Heart, Loader2, Network, Menu, X } from 'lucide-react'
 import { resolveApiV1Base } from '@/lib/http-client'
 import { CambiumIntroPreloader } from '@/components/landing/CambiumIntroPreloader'
 import { HeroSmartSearch } from '@/components/landing/HeroSmartSearch'
@@ -106,57 +106,112 @@ function getServerReplayQuerySnapshot() {
 }
 
 // ─── Navigation (Mathematically Aligned Optical Grid & WCAG 2.2 Touch Targets) ───
+const LANDING_NAV_LINKS = [
+  { id: 'discover', label: 'Discover', href: '#discover', external: false },
+  { id: 'community', label: 'Community', href: '#community', external: false },
+  { id: 'opportunities', label: 'Opportunities', href: '#opportunities', external: false },
+  { id: 'research', label: 'Research', href: '#research', external: false },
+  { id: 'pricing', label: 'Pricing', href: '/pricing', external: true },
+] as const;
+
 function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeNavId, setActiveNavId] = useState<string>('discover');
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   useEffect(() => {
-    const handler = () => setScrolled(window.scrollY > 20);
+    const handler = () => setScrolled(window.scrollY > 24);
+    handler();
     window.addEventListener('scroll', handler, { passive: true });
     return () => window.removeEventListener('scroll', handler);
   }, []);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
+
   return (
-    <header className="w-full border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 backdrop-blur-md sticky top-0 z-50 transition-all duration-300">
-      <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+    <header
+      className={`w-full border-b sticky top-0 z-50 transition-all duration-200 ${
+        scrolled
+          ? 'border-[#D9CEBA] dark:border-[#2C3F30] bg-[#FAF7F0]/95 dark:bg-[#0E140F]/95 shadow-xs backdrop-blur-md'
+          : 'border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 backdrop-blur-md'
+      }`}
+    >
+      <div
+        className={`max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between transition-[height] duration-200 ${
+          scrolled ? 'h-14 md:h-16' : 'h-14 md:h-[72px]'
+        }`}
+      >
         {/* Brand Architecture */}
         <CambiumLogo size="md" href="/" />
 
-        {/* Core Navigation - Balanced Optical Centering with WCAG 2.2 Touch Targets */}
-        <nav className="hidden md:flex items-center gap-8">
-          {[
-            { label: 'Discover', href: '#discover' },
-            { label: 'Community', href: '#community' },
-            { label: 'Opportunity', href: '#opportunities' },
-            { label: 'Research', href: '#research' },
-          ].map(({ label, href }) => (
-            <a
-              key={label}
-              href={href}
-              className="font-sans text-[14px] font-[450] text-[#4A5246] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] tracking-[-0.01em] transition-colors duration-200 relative py-2 px-1 inline-flex items-center min-h-[36px] min-w-[24px] after:absolute after:bottom-[-20px] after:left-0 after:w-full after:h-[2px] after:bg-[#3E6248] dark:after:bg-[#4ADE80] after:scale-x-0 hover:after:scale-x-100 after:transition-transform after:duration-300 no-underline"
-            >
-              {label}
-            </a>
-          ))}
+        {/* Core Navigation - Balanced 5-item Centering (64px-72px Desktop Spec) */}
+        <nav aria-label="Landing primary navigation" className="hidden md:flex items-center gap-7">
+          {LANDING_NAV_LINKS.map(({ id, label, href, external }) => {
+            const isActive = activeNavId === id;
+            const linkCls = `font-sans text-[14px] font-[450] tracking-[-0.01em] transition-colors duration-150 relative py-2 px-1 inline-flex items-center min-h-[36px] no-underline ${
+              isActive
+                ? 'text-[#202920] dark:text-[#EDEAE2] font-semibold'
+                : 'text-[#4A5246] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2]'
+            }`;
+            const indicator = isActive ? (
+              <m.span
+                layoutId="cambium-landing-nav-indicator"
+                aria-hidden="true"
+                transition={CAMBIUM_SPRING.tabIndicator}
+                className="absolute -bottom-[1px] left-0 right-0 h-[2px] rounded-full bg-[#3E6248] dark:bg-[#4ADE80]"
+              />
+            ) : null;
+
+            return external ? (
+              <Link
+                key={id}
+                href={href}
+                prefetch={true}
+                onMouseEnter={() => setActiveNavId(id)}
+                className={linkCls}
+              >
+                <span>{label}</span>
+                {indicator}
+              </Link>
+            ) : (
+              <a
+                key={id}
+                href={href}
+                onMouseEnter={() => setActiveNavId(id)}
+                onClick={() => setActiveNavId(id)}
+                className={linkCls}
+              >
+                <span>{label}</span>
+                {indicator}
+              </a>
+            );
+          })}
         </nav>
 
         {/* Action Threshold with Cambium Aligned Theme Toggle */}
-        <div className="hidden md:flex items-center gap-4">
+        <div className="hidden md:flex items-center gap-3.5">
           <ThemeToggle />
           {isAuthenticated ? (
             <div className="flex items-center gap-3">
-              <span className="font-sans text-[13px] font-medium text-[#4A5246] dark:text-[#A3B899] truncate max-w-[150px]">
+              <span className="font-sans text-[13px] font-medium text-[#4A5246] dark:text-[#A3B899] truncate max-w-[140px]">
                 {user?.fullName?.split(" ")[0] || "Scholar"}
               </span>
               <Link
                 href="/dashboard"
                 prefetch={true}
-                className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-5 py-2.5 rounded-full font-sans text-xs font-semibold tracking-wide uppercase shadow-sm shadow-[#3E6248]/20 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center gap-1.5 justify-center min-h-[36px] text-center no-underline border border-[#66866A]/30 dark:border-[#4ADE80]/30"
+                className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-5 py-2 rounded-full font-sans text-xs font-semibold tracking-wide uppercase shadow-sm shadow-[#3E6248]/20 transition-all duration-150 hover:-translate-y-0.5 active:scale-95 inline-flex items-center gap-1.5 justify-center min-h-[36px] text-center no-underline border border-[#66866A]/30 dark:border-[#4ADE80]/30"
               >
                 <span>Enter Dashboard</span>
-                <span className="text-[13px]">→</span>
+                <ArrowUpRight size={13} />
               </Link>
             </div>
           ) : (
@@ -164,14 +219,14 @@ function Nav() {
               <Link
                 href="/sign-in"
                 prefetch={true}
-                className="font-sans text-[14px] font-medium text-[#4A5246] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors no-underline py-2 px-2 inline-flex items-center min-h-[36px] min-w-[24px]"
+                className="font-sans text-[14px] font-medium text-[#4A5246] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors no-underline py-2 px-2.5 inline-flex items-center min-h-[36px]"
               >
                 Sign in
               </Link>
               <Link
                 href="/sign-up"
                 prefetch={true}
-                className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-5 py-2.5 rounded-full font-sans text-xs font-semibold tracking-wide uppercase shadow-sm shadow-[#3E6248]/20 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 inline-flex items-center justify-center min-h-[36px] text-center no-underline border border-[#66866A]/30 dark:border-[#4ADE80]/30"
+                className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-5 py-2 rounded-full font-sans text-xs font-semibold tracking-wide uppercase shadow-sm shadow-[#3E6248]/20 transition-all duration-150 hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center min-h-[36px] text-center no-underline border border-[#66866A]/30 dark:border-[#4ADE80]/30"
               >
                 Create Identity
               </Link>
@@ -179,68 +234,89 @@ function Nav() {
           )}
         </div>
 
-        {/* Mobile menu button with 44x44px touch target */}
-        <div className="md:hidden flex items-center gap-2">
+        {/* Mobile menu button with 44x44px touch target inside crisp 56px mobile header */}
+        <div className="md:hidden flex items-center gap-1.5">
           <ThemeToggle variant="minimal" />
           <button
+            type="button"
             onClick={() => setMenuOpen(!menuOpen)}
-            className="p-2 text-[#202920] dark:text-[#EDEAE2] bg-transparent border-0 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
-            aria-label="Toggle menu"
+            aria-expanded={menuOpen}
+            aria-controls="landing-mobile-nav-drawer"
+            className="p-2 text-[#202920] dark:text-[#EDEAE2] bg-transparent border-0 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-[#F2EBDD] dark:hover:bg-[#18231B] transition-colors active:scale-95"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <line x1="3" y1="7" x2="21" y2="7" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="17" x2="21" y2="17" />
-            </svg>
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {menuOpen && (
-        <div className="md:hidden border-t border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] px-6 py-6 space-y-4">
-          {['Discover', 'Community', 'Opportunity', 'Research'].map((item) => (
-            <a
-              key={item}
-              href={`#${item.toLowerCase()}`}
-              onClick={() => setMenuOpen(false)}
-              className="block text-[15px] font-medium text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline"
-            >
-              {item}
-            </a>
-          ))}
-          <div className="pt-4 border-t border-[#E4DCCB] dark:border-[#233327] flex flex-col gap-3">
-            <div className="flex items-center justify-between py-1">
-              <span className="text-xs font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">Appearance Mode</span>
-              <ThemeToggle />
-            </div>
-            {isAuthenticated ? (
-              <Link
-                href="/dashboard"
-                onClick={() => setMenuOpen(false)}
-                className="bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] py-3 rounded-full text-center text-xs font-semibold uppercase tracking-wider no-underline block"
-              >
-                Enter Dashboard →
-              </Link>
-            ) : (
-              <>
+      {/* Animated Mobile Drawer */}
+      <AnimatePresence>
+        {menuOpen && (
+          <m.div
+            id="landing-mobile-nav-drawer"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="md:hidden border-t border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] px-6 py-5 space-y-3"
+          >
+            {LANDING_NAV_LINKS.map(({ id, label, href, external }) =>
+              external ? (
                 <Link
-                  href="/sign-in"
+                  key={id}
+                  href={href}
                   onClick={() => setMenuOpen(false)}
-                  className="text-sm font-medium text-[#202920] dark:text-[#EDEAE2] no-underline block py-1"
+                  className="block text-[15px] font-medium text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] py-1.5 no-underline"
                 >
-                  Sign in
+                  {label}
                 </Link>
-                <Link
-                  href="/sign-up"
+              ) : (
+                <a
+                  key={id}
+                  href={href}
                   onClick={() => setMenuOpen(false)}
-                  className="bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] py-3 rounded-full text-center text-xs font-semibold uppercase tracking-wider no-underline block"
+                  className="block text-[15px] font-medium text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] py-1.5 no-underline"
                 >
-                  Create Identity
-                </Link>
-              </>
+                  {label}
+                </a>
+              )
             )}
-          </div>
-        </div>
-      )}
+            <div className="pt-4 border-t border-[#E4DCCB] dark:border-[#233327] flex flex-col gap-3">
+              <div className="flex items-center justify-between py-1">
+                <span className="text-xs font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">Appearance Mode</span>
+                <ThemeToggle />
+              </div>
+              {isAuthenticated ? (
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className="bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] py-3 rounded-full text-center text-xs font-semibold uppercase tracking-wider no-underline block active:scale-95 transition-transform"
+                >
+                  Enter Dashboard →
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/sign-in"
+                    onClick={() => setMenuOpen(false)}
+                    className="text-sm font-medium text-[#202920] dark:text-[#EDEAE2] no-underline block py-1"
+                  >
+                    Sign in
+                  </Link>
+                  <Link
+                    href="/sign-up"
+                    onClick={() => setMenuOpen(false)}
+                    className="bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] py-3 rounded-full text-center text-xs font-semibold uppercase tracking-wider no-underline block active:scale-95 transition-transform"
+                  >
+                    Create Identity
+                  </Link>
+                </>
+              )}
+            </div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </header>
   )
 }
