@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
+import { CAMBIUM_DURATION, CAMBIUM_EASING, CAMBIUM_VIEWPORT } from "@/lib/motion/motion-tokens";
 import { GraduationCap, Microscope, Building, Users, BookOpen, Compass, Award } from "lucide-react";
 
 export default function TargetAudienceSection() {
@@ -17,12 +18,12 @@ export default function TargetAudienceSection() {
 
   return (
     <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-y border-border/80">
-      <motion.div
+      <m.div
         className="text-center max-w-3xl mx-auto space-y-6"
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0.01, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-100px" }}
-        transition={{ duration: 0.6 }}
+        viewport={CAMBIUM_VIEWPORT}
+        transition={{ duration: CAMBIUM_DURATION.editorial, ease: [...CAMBIUM_EASING.livingEaseOut] }}
       >
         <p className="text-xs font-semibold tracking-widest text-ink-muted uppercase">
           BUILT FOR
@@ -47,7 +48,7 @@ export default function TargetAudienceSection() {
             );
           })}
         </div>
-      </motion.div>
+      </m.div>
     </section>
   );
 }

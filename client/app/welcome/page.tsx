@@ -5,7 +5,8 @@ import { useAuthStore } from "@/lib/store/useAuthStore";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import {
   Check,
   ChevronLeft,
@@ -1635,6 +1636,7 @@ export default function WelcomeOnboardingPage() {
   };
 
   return (
+    <MotionProvider>
     <div className="min-h-screen bg-surface-base font-sans select-none text-ink-primary">
       {screen !== "welcome" && screen !== "complete" && (
         <StepIndicator
@@ -1648,7 +1650,7 @@ export default function WelcomeOnboardingPage() {
       )}
 
       <AnimatePresence mode="wait">
-        <motion.div
+        <m.div
           key={screen}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1721,7 +1723,7 @@ export default function WelcomeOnboardingPage() {
               onFinish={handleFinishOnboarding}
             />
           )}
-        </motion.div>
+        </m.div>
       </AnimatePresence>
 
       <WorkspaceProvisioningModal
@@ -1738,5 +1740,6 @@ export default function WelcomeOnboardingPage() {
         />
       )}
     </div>
+    </MotionProvider>
   );
 }

@@ -3,6 +3,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { m } from "framer-motion";
+import { CAMBIUM_SPRING } from "@/lib/motion/motion-tokens";
 import {
   Home,
   Compass,
@@ -256,15 +258,23 @@ export default function GlobalSidebar() {
                 } catch {}
               }}
               title={item.label}
-              className={`flex items-center rounded-xl text-[13.5px] transition-all duration-200 group no-underline relative ${
+              className={`flex items-center rounded-xl text-[13.5px] transition-colors duration-200 group no-underline relative overflow-hidden ${
                 isOpen ? "px-3 py-2.5 justify-between" : "w-11 h-11 mx-auto justify-center"
               } ${
                 active
-                  ? "bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#202920] dark:text-[#EDEAE2] font-semibold shadow-xs"
+                  ? "text-[#202920] dark:text-[#EDEAE2] font-semibold shadow-xs"
                   : "text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#18231B] font-medium"
               }`}
             >
-              <div className="flex items-center gap-3 min-w-0">
+              {active && (
+                <m.span
+                  layoutId="cambium-sidebar-active-pill"
+                  transition={CAMBIUM_SPRING.tabIndicator}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-xl bg-[#DCE6D7] dark:bg-[#1F2E23] z-0"
+                />
+              )}
+              <div className="relative z-10 flex items-center gap-3 min-w-0">
                 <Icon
                   size={19}
                   className={`shrink-0 transition-colors ${
@@ -281,7 +291,7 @@ export default function GlobalSidebar() {
               </div>
 
               {isOpen && (
-                <div className="flex items-center gap-1.5 shrink-0 ml-1">
+                <div className="relative z-10 flex items-center gap-1.5 shrink-0 ml-1">
                   {/* Dynamic notification badge for /notifications; real-time socket badge for /messages; static for others */}
                   {item.href === "/notifications" ? (
                     notifCount > 0 && (

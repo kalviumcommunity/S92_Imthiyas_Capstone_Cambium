@@ -33,6 +33,11 @@ export function EmptyState({
         .animate-icon-float {
           animation: float 3s ease-in-out infinite;
         }
+        @media (prefers-reduced-motion: reduce) {
+          .animate-icon-float {
+            animation: none !important;
+          }
+        }
       `}</style>
       <div className="animate-icon-float">
         <div className="flex items-center justify-center rounded-full w-20 h-20 bg-moss-100">

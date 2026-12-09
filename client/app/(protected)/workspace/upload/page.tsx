@@ -30,6 +30,13 @@ import { uploadArtifactsBatch, getLocalArtifacts, UploadedArtifact } from "@/lib
 import { useBrowserStorageValue, writeBrowserStorageValue } from "@/lib/hooks/use-browser-storage";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useCurrentTime } from "@/lib/hooks/use-current-time";
+import { AnimatePresence, m } from "framer-motion";
+import { CAMBIUM_DURATION } from "@/lib/motion/motion-tokens";
+import {
+  listItemVariants,
+  panelVariants,
+  statusShakeVariants,
+} from "@/lib/motion/variants";
 
 const SEED_ARTIFACTS: UploadedArtifact[] = [
   {
@@ -316,7 +323,12 @@ export default function UploadPage() {
 
         {/* File Queue Section */}
         {files.length > 0 && (
-          <div className="space-y-4 animate-in fade-in duration-200">
+          <m.div
+            variants={panelVariants}
+            initial="hidden"
+            animate="visible"
+            className="space-y-4"
+          >
             <div className="flex items-center justify-between">
               <h3 className="font-mono text-xs uppercase tracking-wider text-[#202920] dark:text-[#EDEAE2] font-semibold">
                 Queued Artifacts ({files.length})
@@ -330,37 +342,49 @@ export default function UploadPage() {
             </div>
 
             <ul className="space-y-2.5 m-0 p-0 list-none">
-              {files.map((file, index) => (
-                <li
-                  key={index}
-                  className="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] shadow-2xs"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#FAF7F0] dark:bg-[#1E2B21] border border-[#E4DCCB] dark:border-[#28382C] flex items-center justify-center shrink-0">
-                      {getFileIcon(file.name)}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[#202920] dark:text-[#EDEAE2] truncate m-0">
-                        {file.name}
-                      </p>
-                      <span className="font-mono text-[11px] text-[#85877B] dark:text-[#A3B899]">
-                        {formatFileSize(file.size)}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      removeFile(index);
+              <AnimatePresence initial={false}>
+                {files.map((file, index) => (
+                  <m.li
+                    key={`${file.name}-${file.size}-${index}`}
+                    layout
+                    variants={listItemVariants}
+                    initial="hidden"
+                    animate="visible"
+                    exit={{
+                      opacity: 0,
+                      y: -6,
+                      transition: { duration: CAMBIUM_DURATION.instant },
                     }}
-                    className="p-1.5 rounded-lg text-[#85877B] hover:text-[#B33D35] hover:bg-[#FBF2F0] dark:hover:bg-[#331818] transition-colors border-none bg-transparent cursor-pointer"
-                    title="Remove artifact"
+                    className="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] shadow-2xs"
                   >
-                    <X className="w-4 h-4" />
-                  </button>
-                </li>
-              ))}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-[#FAF7F0] dark:bg-[#1E2B21] border border-[#E4DCCB] dark:border-[#28382C] flex items-center justify-center shrink-0">
+                        {getFileIcon(file.name)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[#202920] dark:text-[#EDEAE2] truncate m-0">
+                          {file.name}
+                        </p>
+                        <span className="font-mono text-[11px] text-[#85877B] dark:text-[#A3B899]">
+                          {formatFileSize(file.size)}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removeFile(index);
+                      }}
+                      className="p-1.5 rounded-lg text-[#85877B] hover:text-[#B33D35] hover:bg-[#FBF2F0] dark:hover:bg-[#331818] transition-all duration-150 active:scale-95 border-none bg-transparent cursor-pointer"
+                      title="Remove artifact"
+                      aria-label={`Remove ${file.name}`}
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </m.li>
+                ))}
+              </AnimatePresence>
             </ul>
 
             {/* Upload Progress Indicator */}
@@ -397,26 +421,38 @@ export default function UploadPage() {
                 {uploading ? "Ingesting..." : "Ingest into Workspace"}
               </Button>
             </div>
-          </div>
+          </m.div>
         )}
 
         {/* Explicit Upload Failure / Rejection Alert */}
-        {uploadError && (
-          <div
-            role="alert"
-            className="p-5 rounded-2xl bg-[#FBF2F0] dark:bg-[#2B1B1A] border border-[#B33D35]/40 text-[#8C3225] dark:text-[#FCA5A5] flex items-start gap-3 shadow-2xs"
-          >
-            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-[#B33D35] dark:text-[#F87171]" />
-            <div className="text-xs sm:text-sm font-sans space-y-1">
-              <p className="font-semibold m-0">Artifact Ingestion Failed</p>
-              <p className="m-0 opacity-90">{uploadError}</p>
-            </div>
-          </div>
-        )}
+        <AnimatePresence>
+          {uploadError && (
+            <m.div
+              key="upload-error-alert"
+              role="alert"
+              variants={statusShakeVariants}
+              initial="idle"
+              animate="error"
+              exit={{ opacity: 0, transition: { duration: CAMBIUM_DURATION.instant } }}
+              className="p-5 rounded-2xl bg-[#FBF2F0] dark:bg-[#2B1B1A] border border-[#B33D35]/40 text-[#8C3225] dark:text-[#FCA5A5] flex items-start gap-3 shadow-2xs"
+            >
+              <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-[#B33D35] dark:text-[#F87171]" />
+              <div className="text-xs sm:text-sm font-sans space-y-1">
+                <p className="font-semibold m-0">Artifact Ingestion Failed</p>
+                <p className="m-0 opacity-90">{uploadError}</p>
+              </div>
+            </m.div>
+          )}
+        </AnimatePresence>
 
         {/* Ingestion Complete Success State */}
         {ingestedArtifacts && (
-          <div className="p-8 rounded-3xl bg-[#DCE6D7]/40 dark:bg-[#17251B] border border-[#66866A]/40 shadow-xs space-y-5 animate-in fade-in duration-200">
+          <m.div
+            variants={panelVariants}
+            initial="hidden"
+            animate="visible"
+            className="p-8 rounded-3xl bg-[#DCE6D7]/40 dark:bg-[#17251B] border border-[#66866A]/40 shadow-xs space-y-5"
+          >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-[#3E6248] text-[#FAF7F0] flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-6 h-6" />
@@ -478,7 +514,7 @@ export default function UploadPage() {
                 Upload more files
               </button>
             </div>
-          </div>
+          </m.div>
         )}
 
         {/* ─── UPLOAD HISTORY & INGESTION LEDGER (Requested in Photo 3) ─── */}

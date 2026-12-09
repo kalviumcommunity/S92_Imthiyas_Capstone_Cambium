@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
+import { CAMBIUM_DURATION, CAMBIUM_EASING, CAMBIUM_STAGGER, CAMBIUM_VIEWPORT } from "@/lib/motion/motion-tokens";
 
 export default function LifecycleStepper() {
   const steps = [
@@ -16,12 +17,12 @@ export default function LifecycleStepper() {
 
   return (
     <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto border-t border-border/80">
-      <motion.div
+      <m.div
         className="text-center max-w-3xl mx-auto space-y-4 mb-16"
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0.01, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-100px" }}
-        transition={{ duration: 0.6 }}
+        viewport={CAMBIUM_VIEWPORT}
+        transition={{ duration: CAMBIUM_DURATION.editorial, ease: [...CAMBIUM_EASING.livingEaseOut] }}
       >
         <p className="text-xs font-semibold tracking-widest text-primary uppercase">
           LIFECYCLE CONTINUUM
@@ -32,7 +33,7 @@ export default function LifecycleStepper() {
         <p className="text-base text-ink-muted">
           From early hypothesis to global dissemination, Cambium supports every milestone.
         </p>
-      </motion.div>
+      </m.div>
 
       {/* Horizontal Stepper */}
       <div className="relative">
@@ -41,13 +42,13 @@ export default function LifecycleStepper() {
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-6 relative z-10">
           {steps.map((step, idx) => (
-            <motion.div
+            <m.div
               key={step.number}
               className="flex flex-col items-center text-center space-y-3 group"
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0.01, y: 14 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ duration: 0.5, delay: idx * 0.08 }}
+              viewport={CAMBIUM_VIEWPORT}
+              transition={{ duration: CAMBIUM_DURATION.normal, delay: idx * CAMBIUM_STAGGER.standard, ease: [...CAMBIUM_EASING.livingEaseOut] }}
             >
               <div className="w-14 h-14 rounded-full border border-border bg-card text-foreground group-hover:border-primary group-hover:bg-accent/50 group-hover:text-primary transition-all duration-200 flex items-center justify-center font-serif text-base font-bold shadow-elevation1">
                 {step.number}
@@ -61,7 +62,7 @@ export default function LifecycleStepper() {
                   {step.desc}
                 </p>
               </div>
-            </motion.div>
+            </m.div>
           ))}
         </div>
       </div>

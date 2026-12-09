@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
+import { CAMBIUM_DURATION, CAMBIUM_EASING, CAMBIUM_VIEWPORT } from "@/lib/motion/motion-tokens";
 import { Sparkles, Network, Database, BookOpen, Award, Users, Compass, FileCode } from "lucide-react";
 
 export default function EcosystemGraph() {
@@ -16,12 +17,12 @@ export default function EcosystemGraph() {
 
   return (
     <section className="py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center border-t border-border/80">
-      <motion.div
+      <m.div
         className="max-w-3xl mx-auto space-y-4 mb-16"
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0.01, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: "-100px" }}
-        transition={{ duration: 0.6 }}
+        viewport={CAMBIUM_VIEWPORT}
+        transition={{ duration: CAMBIUM_DURATION.editorial, ease: [...CAMBIUM_EASING.livingEaseOut] }}
       >
         <p className="text-xs font-semibold tracking-widest text-primary uppercase">
           KNOWLEDGE TOPOLOGY
@@ -32,15 +33,15 @@ export default function EcosystemGraph() {
         <p className="text-base text-ink-muted">
           A continuous relational graph linking literature, authors, grants, institutions, and experimental datasets.
         </p>
-      </motion.div>
+      </m.div>
 
       {/* Interactive Node Graph Presentation */}
-      <motion.div
+      <m.div
         className="relative max-w-4xl mx-auto rounded-3xl border border-border bg-card p-8 sm:p-12 shadow-elevation2 overflow-hidden"
-        initial={{ opacity: 0, scale: 0.98 }}
+        initial={{ opacity: 0.01, scale: 0.985 }}
         whileInView={{ opacity: 1, scale: 1 }}
-        viewport={{ once: true, margin: "-100px" }}
-        transition={{ duration: 0.7 }}
+        viewport={CAMBIUM_VIEWPORT}
+        transition={{ duration: CAMBIUM_DURATION.editorial, ease: [...CAMBIUM_EASING.botanicalSettle] }}
       >
         {/* Central Core Hub */}
         <div className="flex flex-col items-center justify-center mb-12">
@@ -49,7 +50,7 @@ export default function EcosystemGraph() {
               <span className="font-serif font-bold text-sm tracking-wider">CAMBIUM</span>
               <span className="text-[9px] uppercase tracking-widest text-accent font-sans">Core Graph</span>
             </div>
-            <div className="absolute -inset-2 rounded-full border border-primary/30 animate-ping pointer-events-none" />
+            <div className="absolute -inset-2 rounded-full border border-primary/25 pointer-events-none" />
           </div>
         </div>
 
@@ -82,7 +83,7 @@ export default function EcosystemGraph() {
             );
           })}
         </div>
-      </motion.div>
+      </m.div>
     </section>
   );
 }

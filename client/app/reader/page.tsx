@@ -2,7 +2,8 @@
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import {
   ArrowLeft,
   Bookmark,
@@ -291,6 +292,7 @@ export default function ReaderPage() {
   const effectiveSaved = activeFrame === "saved" ? true : isSaved;
 
   return (
+    <MotionProvider>
     <div className="min-h-screen bg-surface-base text-ink-primary font-sans flex flex-col select-text relative">
       {/* ── Frame Switcher Demo Toolbar ── */}
       <div className="bg-[#17201D] text-white border-b border-[#2a3530] px-4 py-2 flex items-center justify-between gap-3 flex-wrap text-xs select-none z-40">
@@ -684,7 +686,7 @@ export default function ReaderPage() {
             {/* ── Interactive Floating Text Selection Popover ── */}
             <AnimatePresence>
               {selectionActive && (
-                <motion.div
+                <m.div
                   initial={{ opacity: 0, y: 6, scale: 0.95 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 6, scale: 0.95 }}
@@ -734,14 +736,14 @@ export default function ReaderPage() {
                   >
                     <X size={12} />
                   </button>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
 
             {/* ── Collapsible Right Research Panel (380px) ── */}
             <AnimatePresence>
               {panelOpen && !isError && (
-                <motion.aside
+                <m.aside
                   initial={{ width: 0, opacity: 0 }}
                   animate={{ width: 380, opacity: 1 }}
                   exit={{ width: 0, opacity: 0 }}
@@ -883,7 +885,7 @@ export default function ReaderPage() {
 
                       {/* AI Response Card */}
                       {showAiResponse && !isAiLoading && (
-                        <motion.div
+                        <m.div
                           initial={{ opacity: 0, y: 4 }}
                           animate={{ opacity: 1, y: 0 }}
                           className="border-t border-edge-default pt-4 space-y-3"
@@ -940,7 +942,7 @@ export default function ReaderPage() {
                               </button>
                             ))}
                           </div>
-                        </motion.div>
+                        </m.div>
                       )}
                     </div>
                   )}
@@ -1029,7 +1031,7 @@ export default function ReaderPage() {
                       </div>
                     </div>
                   )}
-                </motion.aside>
+                </m.aside>
               )}
             </AnimatePresence>
           </div>
@@ -1039,7 +1041,7 @@ export default function ReaderPage() {
       {/* ── Share Modal Dialog ── */}
       {showShareModal && (
         <div className="fixed inset-0 z-50 bg-ink-primary/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <motion.div
+          <m.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             className="bg-surface-raised border border-edge-default rounded-xl p-6 max-w-sm w-full shadow-2xl space-y-4"
@@ -1075,14 +1077,14 @@ export default function ReaderPage() {
                 Copy
               </button>
             </div>
-          </motion.div>
+          </m.div>
         </div>
       )}
 
       {/* ── Toast Feedback Notification ── */}
       <AnimatePresence>
         {toastMessage && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, y: 12, x: "-50%" }}
             animate={{ opacity: 1, y: 0, x: "-50%" }}
             exit={{ opacity: 0, y: 12, x: "-50%" }}
@@ -1090,10 +1092,11 @@ export default function ReaderPage() {
           >
             <Check size={14} className="text-moss-300" />
             <span>{toastMessage}</span>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>
+    </MotionProvider>
   );
 }
 
