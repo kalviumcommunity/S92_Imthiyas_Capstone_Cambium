@@ -97,11 +97,15 @@ export class ExecutionComplianceService {
     return { success: true, data: saved };
   }
 
-  async listRisks(projectId: string) {
-    const data = await this.riskRepo.find({
-      where: { projectId },
-      order: { createdAt: 'DESC' },
-    });
+  async listRisks(projectId?: string, user?: AuthenticatedUser) {
+    const qb = this.riskRepo.createQueryBuilder('r').orderBy('r.createdAt', 'DESC');
+    if (projectId) {
+      qb.andWhere('r.project_id = :projectId', { projectId });
+    }
+    if (user && !isInstitutionWideRole(user.role)) {
+      qb.andWhere('r.owner_id = :uid', { uid: user.id });
+    }
+    const data = await qb.getMany();
     return { success: true, count: data.length, data };
   }
 

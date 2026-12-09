@@ -31,13 +31,21 @@ CREATE TABLE IF NOT EXISTS document_chunks (
     chunk_index INT NOT NULL,
     content TEXT NOT NULL,
     content_hash VARCHAR(64) NOT NULL,
-    embedding vector(768),
     embedding_model VARCHAR(80) NOT NULL DEFAULT 'gemini-embedding-001',
     embedding_version VARCHAR(40) NOT NULL DEFAULT 'v1-768d',
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_doc_chunk_idx UNIQUE (document_id, chunk_index)
 );
+
+-- Support both native pgvector (`vector(768)`) and environments using the `vector` domain fallback (`TEXT`).
+DO $$
+BEGIN
+    ALTER TABLE document_chunks ADD COLUMN IF NOT EXISTS embedding vector(768);
+EXCEPTION
+    WHEN OTHERS THEN
+        ALTER TABLE document_chunks ADD COLUMN IF NOT EXISTS embedding vector;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_doc_chunks_acl
   ON document_chunks(visibility, owner_id, workspace_id, organization_id);

@@ -36,10 +36,16 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     const isProd = process.env.NODE_ENV === "production";
-    const apiOrigin = process.env.NEXT_PUBLIC_API_URL
+    const rawApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
+    const normalizedApiUrl = rawApiUrl
+      ? /^https?:\/\//i.test(rawApiUrl)
+        ? rawApiUrl
+        : `${/^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(rawApiUrl) ? "http" : "https"}://${rawApiUrl}`
+      : "";
+    const apiOrigin = normalizedApiUrl
       ? (() => {
           try {
-            return new URL(process.env.NEXT_PUBLIC_API_URL).origin;
+            return new URL(normalizedApiUrl).origin;
           } catch {
             return "";
           }
@@ -47,6 +53,10 @@ const nextConfig: NextConfig = {
       : "";
 
     const wsOrigin = apiOrigin ? apiOrigin.replace(/^http/, "ws") : "";
+    const isCloudHosting = Boolean(process.env.VERCEL || process.env.RENDER);
+    const localProdConnectOrigins = !isCloudHosting
+      ? ["http://localhost:5000", "ws://localhost:5000", "http://127.0.0.1:5000", "ws://127.0.0.1:5000"]
+      : [];
 
     // Robust CSP: Restrictive allowlist in production; permits Next.js HMR & local endpoints in dev
     const connectSrc = isProd
@@ -54,6 +64,7 @@ const nextConfig: NextConfig = {
           "connect-src 'self'",
           apiOrigin,
           wsOrigin,
+          ...localProdConnectOrigins,
           "https://*.onrender.com",
           "wss://*.onrender.com",
           "https://*.supabase.co",

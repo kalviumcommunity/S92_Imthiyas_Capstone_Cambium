@@ -12,6 +12,7 @@ import {
   UseGuards,
   UseInterceptors,
   Inject,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { OpportunitiesService } from './opportunities.service';
@@ -21,6 +22,7 @@ import {
   UpdateOpportunityDto,
   FilterOpportunityDto,
   RecommendationQueryDto,
+  AssignTagsDto,
 } from './dto/opportunity.dto';
 import { OpportunityType } from './entities/research-opportunity.entity';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
@@ -118,7 +120,7 @@ export class OpportunitiesController {
   @ApiParam({ name: 'id', description: 'Opportunity UUID' })
   @ApiResponse({ status: 200, description: 'Opportunity details with ETag validation' })
   @ApiResponse({ status: 404, description: 'Opportunity not found' })
-  async getOpportunityById(@Param('id') id: string) {
+  async getOpportunityById(@Param('id', ParseUUIDPipe) id: string) {
     return this.oppService.findOne(id);
   }
 
@@ -168,10 +170,11 @@ export class OpportunitiesController {
   @ApiParam({ name: 'id', description: 'Opportunity UUID' })
   @ApiResponse({ status: 200, description: 'Opportunity updated successfully' })
   async updateOpportunity(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateOpportunityDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    const updated = await this.oppService.update(id, dto);
+    const updated = await this.oppService.update(id, dto, user);
     this.cloudflarePurge.purgeTags(['cambium-catalog', 'grants-list', 'grant-detail']).catch(() => {});
     return updated;
   }
@@ -182,11 +185,11 @@ export class OpportunitiesController {
   @ApiOperation({ summary: 'Add or update tags on a research opportunity' })
   @ApiParam({ name: 'id', description: 'Opportunity UUID' })
   async updateOpportunityTags(
-    @Param('id') id: string,
-    @Body('tags') tags: string[] | string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AssignTagsDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    const tagsArray = Array.isArray(tags) ? tags : [tags];
-    const result = await this.oppService.updateTags(id, tagsArray);
+    const result = await this.oppService.updateTags(id, dto.tags, user);
     this.cloudflarePurge.purgeTags(['cambium-catalog', 'grants-list']).catch(() => {});
     return result;
   }
@@ -197,8 +200,11 @@ export class OpportunitiesController {
   @ApiOperation({ summary: 'Delete a research opportunity and purge edge cache' })
   @ApiParam({ name: 'id', description: 'Opportunity UUID' })
   @ApiResponse({ status: 200, description: 'Opportunity deleted successfully' })
-  async deleteOpportunity(@Param('id') id: string) {
-    const result = await this.oppService.remove(id);
+  async deleteOpportunity(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const result = await this.oppService.remove(id, user);
     this.cloudflarePurge.purgeTags(['cambium-catalog', 'grants-list', 'grants-stats']).catch(() => {});
     return result;
   }

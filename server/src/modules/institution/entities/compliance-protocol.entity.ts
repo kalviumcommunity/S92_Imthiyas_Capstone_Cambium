@@ -5,7 +5,11 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { Organization } from './organization.entity';
+import { Department } from './department.entity';
 
 export type CommitteeType = 'IRB' | 'IAEC' | 'BIOSAFETY' | 'DMP' | 'COI';
 export type RiskCategory = 'Exempt' | 'Expedited' | 'Full Board Review';
@@ -27,9 +31,17 @@ export class ComplianceProtocol {
   @Column({ name: 'organization_id', type: 'uuid', nullable: true })
   organizationId?: string | null;
 
+  @ManyToOne(() => Organization, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'organization_id' })
+  organization?: Organization | null;
+
   @Index()
   @Column({ name: 'department_id', type: 'uuid', nullable: true })
   departmentId?: string | null;
+
+  @ManyToOne(() => Department, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'department_id' })
+  department?: Department | null;
 
   @Index()
   @Column({ name: 'project_id', type: 'uuid', nullable: true })

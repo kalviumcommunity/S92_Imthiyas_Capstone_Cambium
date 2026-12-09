@@ -11,6 +11,7 @@ import {
   UsePipes,
   ValidationPipe,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
@@ -18,7 +19,7 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { CRediTRole } from './entities/project-member.entity';
+import { UpdateMemberRoleDto, LinkDoiDto } from './dto/projects-actions.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -37,7 +38,10 @@ export class ProjectsController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Retrieve project repository details with CRediT roster and activity' })
-  async getProjectDetails(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+  async getProjectDetails(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
     return this.projectsService.getProjectDetails(id, user.id);
   }
 
@@ -52,7 +56,7 @@ export class ProjectsController {
   @ApiOperation({ summary: 'Invite collaborator with CRediT authorship role' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async inviteMember(
-    @Param('id') projectId: string,
+    @Param('id', ParseUUIDPipe) projectId: string,
     @Body() dto: InviteMemberDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -61,31 +65,38 @@ export class ProjectsController {
 
   @Post(':id/invitations/accept')
   @ApiOperation({ summary: 'Accept pending workspace collaboration invitation' })
-  async acceptInvitation(@Param('id') projectId: string, @CurrentUser() user: AuthenticatedUser) {
+  async acceptInvitation(
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
     return this.projectsService.respondToInvitation(projectId, user.id, true);
   }
 
   @Post(':id/invitations/decline')
   @ApiOperation({ summary: 'Decline pending workspace collaboration invitation' })
-  async declineInvitation(@Param('id') projectId: string, @CurrentUser() user: AuthenticatedUser) {
+  async declineInvitation(
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
     return this.projectsService.respondToInvitation(projectId, user.id, false);
   }
 
   @Patch(':id/members/:memberId/role')
   @ApiOperation({ summary: 'Update collaborator CRediT role (Workspace Owner or Lead PI only)' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async updateMemberRole(
-    @Param('id') projectId: string,
-    @Param('memberId') memberUserId: string,
-    @Body('creditRole') creditRole: CRediTRole,
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @Param('memberId', ParseUUIDPipe) memberUserId: string,
+    @Body() dto: UpdateMemberRoleDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.projectsService.updateMemberRole(projectId, user.id, memberUserId, creditRole);
+    return this.projectsService.updateMemberRole(projectId, user.id, memberUserId, dto.creditRole);
   }
 
   @Get(':id/activity')
   @ApiOperation({ summary: 'Retrieve paginated activity timeline for workspace' })
   async getProjectActivity(
-    @Param('id') projectId: string,
+    @Param('id', ParseUUIDPipe) projectId: string,
     @Query('limit') limit: string | undefined,
     @Query('offset') offset: string | undefined,
     @CurrentUser() user: AuthenticatedUser,
@@ -98,19 +109,20 @@ export class ProjectsController {
 
   @Post(':id/link-doi')
   @ApiOperation({ summary: 'Link OpenAlex / PubMed DOI to project literature vault' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async linkDoi(
-    @Param('id') projectId: string,
-    @Body('doi') doi: string,
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @Body() dto: LinkDoiDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.projectsService.linkDoi(projectId, user.id, doi);
+    return this.projectsService.linkDoi(projectId, user.id, dto.doi);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update research workspace metadata with optimistic concurrency control' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async updateProject(
-    @Param('id') projectId: string,
+    @Param('id', ParseUUIDPipe) projectId: string,
     @Body() dto: UpdateProjectDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -120,7 +132,7 @@ export class ProjectsController {
   @Get(':id/comments')
   @ApiOperation({ summary: 'List threaded comments and methodology critiques for workspace' })
   async getProjectComments(
-    @Param('id') projectId: string,
+    @Param('id', ParseUUIDPipe) projectId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.projectsService.getProjectComments(projectId, user.id);
@@ -130,7 +142,7 @@ export class ProjectsController {
   @ApiOperation({ summary: 'Add section comment or peer review critique to workspace' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async addComment(
-    @Param('id') projectId: string,
+    @Param('id', ParseUUIDPipe) projectId: string,
     @Body() dto: CreateCommentDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -140,8 +152,8 @@ export class ProjectsController {
   @Put(':id/comments/:commentId/resolve')
   @ApiOperation({ summary: 'Resolve threaded peer review comment' })
   async resolveComment(
-    @Param('id') projectId: string,
-    @Param('commentId') commentId: string,
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.projectsService.resolveComment(projectId, commentId, user.id);
@@ -149,15 +161,18 @@ export class ProjectsController {
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete or archive research workspace (Owner only)' })
-  async deleteProject(@Param('id') projectId: string, @CurrentUser() user: AuthenticatedUser) {
+  async deleteProject(
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
     return this.projectsService.deleteProject(projectId, user.id);
   }
 
   @Delete(':id/members/:memberId')
   @ApiOperation({ summary: 'Remove collaborator from workspace roster' })
   async removeMember(
-    @Param('id') projectId: string,
-    @Param('memberId') memberId: string,
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @Param('memberId', ParseUUIDPipe) memberId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.projectsService.removeMember(projectId, user.id, memberId);

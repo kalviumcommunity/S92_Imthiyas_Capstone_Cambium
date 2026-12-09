@@ -180,6 +180,20 @@ export class MultiTierCacheService {
     };
   }
 
+  /**
+   * Builds a strict tenant- and user-isolated cache key so multi-tenant records
+   * never collide or leak across organizations, workspaces, or users.
+   */
+  buildScopedKey(
+    domain: string,
+    scope: { organizationId?: string | null; workspaceId?: string | null; userId?: string | null },
+    key: string,
+  ): string {
+    const normalize = (value?: string | null) =>
+      value && value.trim().length > 0 ? value.trim().replace(/[^a-zA-Z0-9._-]/g, '_') : 'none';
+    return `${normalize(domain)}:org=${normalize(scope.organizationId)}:ws=${normalize(scope.workspaceId)}:usr=${normalize(scope.userId)}:${normalize(key)}`;
+  }
+
   clear() {
     this.l1Cache.clear();
     this.hitsCount = 0;

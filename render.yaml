@@ -55,7 +55,7 @@ services:
     runtime: node
     plan: starter
     rootDir: client
-    buildCommand: npm install && npm run build
+    buildCommand: npm ci && npm run build
     startCommand: npm run start
     autoDeploy: true
     envVars:

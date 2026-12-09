@@ -12,6 +12,7 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ContributionsService } from './contributions.service';
@@ -75,7 +76,7 @@ export class ContributionsController {
   @ApiOperation({ summary: 'Delete a research contribution event' })
   @ApiResponse({ status: 200, description: 'Contribution removed successfully' })
   async deleteContribution(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.contributionsService.deleteContribution(user.id, id);

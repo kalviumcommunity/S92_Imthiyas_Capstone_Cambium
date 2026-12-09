@@ -15,7 +15,7 @@ import { UserRole } from '../../modules/users/entities/user.entity';
   UserRole.UNIVERSITY_LEADERSHIP,
   UserRole.COMPLIANCE_OFFICER,
 )
-@Controller('api/telemetry')
+@Controller(['api/telemetry', 'api/v1/telemetry'])
 export class TelemetryController {
   constructor(private readonly telemetryService: TelemetryService) {}
 
@@ -30,7 +30,8 @@ export class TelemetryController {
   @ApiOperation({ summary: 'Retrieve recent distributed tracing spans and hierarchy' })
   @ApiResponse({ status: 200, description: 'Recent in-memory trace spans' })
   getTraces(@Query('limit') limit?: string) {
-    const parsedLimit = limit ? parseInt(limit, 10) : 50;
+    const rawLimit = limit ? parseInt(limit, 10) : 50;
+    const parsedLimit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 200) : 50;
     return this.telemetryService.getRecentSpans(parsedLimit);
   }
 

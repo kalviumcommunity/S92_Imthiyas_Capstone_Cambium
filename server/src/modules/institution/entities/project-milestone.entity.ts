@@ -5,7 +5,10 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { Department } from './department.entity';
 
 export type MilestoneStatus = 'PLANNED' | 'IN_PROGRESS' | 'AT_RISK' | 'COMPLETED';
 
@@ -21,6 +24,10 @@ export class ProjectMilestone {
   @Index()
   @Column({ name: 'department_id', type: 'uuid', nullable: true })
   departmentId?: string | null;
+
+  @ManyToOne(() => Department, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'department_id' })
+  department?: Department | null;
 
   @Column({ name: 'owner_id', type: 'uuid' })
   ownerId: string;

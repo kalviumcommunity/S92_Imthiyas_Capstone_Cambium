@@ -4,7 +4,10 @@ import {
   Column,
   CreateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { Proposal } from './proposal.entity';
 
 export type ReviewStage = 'SUPERVISOR' | 'INTERNAL' | 'EXTERNAL';
 export type ReviewDecision = 'APPROVED' | 'REVISION_REQUESTED' | 'REJECTED';
@@ -17,6 +20,10 @@ export class ProposalReview {
   @Index()
   @Column({ name: 'proposal_id', type: 'uuid' })
   proposalId: string;
+
+  @ManyToOne(() => Proposal, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'proposal_id' })
+  proposal?: Proposal;
 
   @Index()
   @Column({ name: 'reviewer_id', type: 'uuid' })

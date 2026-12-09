@@ -1,10 +1,11 @@
 import { test, expect } from "@playwright/test";
+import { authenticateE2eSession } from "./helpers/auth-session";
 
 test.describe("02: Semantic Hybrid Search & Opportunity Bookmarking", () => {
   test.beforeEach(async ({ page }) => {
-    // Navigate to opportunities catalog
-    await page.goto("/opportunities");
-    await page.waitForLoadState("domcontentloaded");
+    await authenticateE2eSession(page);
+    await page.goto("/opportunities", { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { name: /Opportunities/i }).first()).toBeVisible({ timeout: 10000 });
   });
 
   test("should render catalog title and live opportunities count", async ({ page }) => {

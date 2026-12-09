@@ -9,6 +9,7 @@ import {
   UseGuards,
   UsePipes,
   ValidationPipe,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ExecutionComplianceService } from './execution-compliance.service';
@@ -16,6 +17,7 @@ import {
   CreateMilestoneDto,
   CreateComplianceProtocolDto,
   ReviewComplianceProtocolDto,
+  CreateProjectRiskDto,
 } from './dto/institution.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -42,23 +44,24 @@ export class ExecutionComplianceController {
 
   @Put('milestones/:id/complete')
   @ApiOperation({ summary: 'Sign off milestone completion' })
-  completeMilestone(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+  completeMilestone(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
     return this.service.completeMilestone(id, user);
   }
 
   @Get('risks')
   @ApiOperation({ summary: 'List project risk register entries' })
-  listRisks(@Query('projectId') projectId: string) {
-    return this.service.listRisks(projectId);
+  listRisks(@Query('projectId') projectId: string | undefined, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.listRisks(projectId, user);
   }
 
   @Post('risks')
   @ApiOperation({ summary: 'Record a project risk and mitigation plan' })
-  createRisk(
-    @Body() body: { projectId: string; title: string; severity?: any; mitigationPlan?: string },
-    @CurrentUser() user: AuthenticatedUser,
-  ) {
-    return this.service.createRisk(user, body);
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  createRisk(@Body() dto: CreateProjectRiskDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.service.createRisk(user, dto);
   }
 
   @Get('compliance/protocols')
@@ -81,7 +84,7 @@ export class ExecutionComplianceController {
   @ApiOperation({ summary: 'Record authorized Compliance Officer review decision' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   reviewComplianceProtocol(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReviewComplianceProtocolDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {

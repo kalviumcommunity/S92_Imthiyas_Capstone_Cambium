@@ -6,7 +6,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, DataSource } from 'typeorm';
+import { Repository, DataSource, In } from 'typeorm';
 import { FundingAccount, FinancialState } from './entities/funding-account.entity';
 import { BudgetLineItem } from './entities/budget-line-item.entity';
 import { ExpenseRequest } from './entities/expense-request.entity';
@@ -56,19 +56,34 @@ export class FundingService {
     }
 
     const accounts = await qb.getMany();
-    const enriched = await Promise.all(
-      accounts.map(async (acc) => {
-        const lineItems = await this.lineItemRepo.find({ where: { fundingAccountId: acc.id } });
-        const sanctioned = Number(acc.sanctionedAmount || 0);
-        const committed = Number(acc.committedAmount || 0);
-        const spent = Number(acc.spentAmount || 0);
-        return {
-          ...acc,
-          availableBalance: Math.max(0, sanctioned - committed - spent),
-          lineItems,
-        };
-      }),
-    );
+    const accountIds = accounts.map((acc) => acc.id);
+    const lineItemsByAccount = new Map<string, BudgetLineItem[]>();
+
+    if (accountIds.length > 0) {
+      const allLineItems = await this.lineItemRepo.find({
+        where: { fundingAccountId: In(accountIds) },
+      });
+      for (const item of allLineItems) {
+        const list = lineItemsByAccount.get(item.fundingAccountId);
+        if (list) {
+          list.push(item);
+        } else {
+          lineItemsByAccount.set(item.fundingAccountId, [item]);
+        }
+      }
+    }
+
+    const enriched = accounts.map((acc) => {
+      const lineItems = lineItemsByAccount.get(acc.id) ?? [];
+      const sanctioned = Number(acc.sanctionedAmount || 0);
+      const committed = Number(acc.committedAmount || 0);
+      const spent = Number(acc.spentAmount || 0);
+      return {
+        ...acc,
+        availableBalance: Math.max(0, sanctioned - committed - spent),
+        lineItems,
+      };
+    });
 
     return { success: true, count: enriched.length, data: enriched };
   }

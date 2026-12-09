@@ -4,7 +4,10 @@ import {
   Column,
   CreateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { Proposal } from './proposal.entity';
 
 @Entity('proposal_revisions')
 export class ProposalRevision {
@@ -14,6 +17,10 @@ export class ProposalRevision {
   @Index()
   @Column({ name: 'proposal_id', type: 'uuid' })
   proposalId: string;
+
+  @ManyToOne(() => Proposal, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'proposal_id' })
+  proposal?: Proposal;
 
   @Column({ type: 'int' })
   version: number;

@@ -1,6 +1,7 @@
 import { Controller, Post, Get, Body, HttpCode, HttpStatus, Query, Inject, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiQuery, ApiBearerAuth } from '@nestjs/swagger';
 import { IngestionService } from './ingestion.service';
+import { TriggerIngestionDto } from './dto/trigger-ingestion.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -21,14 +22,7 @@ export class IngestionController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Trigger automated academic crawler for Grants.gov, OpenAlex, arXiv, Crossref, & DOAJ' })
   @ApiResponse({ status: 200, description: 'Crawler execution finished or enqueued' })
-  async triggerCrawl(
-    @Body()
-    body: {
-      source?: 'grants_gov' | 'openalex' | 'arxiv' | 'crossref' | 'doaj' | 'all';
-      limit?: number;
-      async?: boolean;
-    },
-  ) {
+  async triggerCrawl(@Body() body: TriggerIngestionDto) {
     const source = body?.source || 'all';
     const limit = body?.limit ? Math.min(body.limit, 50) : 10;
     const isAsync = body?.async ?? false;

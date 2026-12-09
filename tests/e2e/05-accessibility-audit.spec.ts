@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { authenticateE2eSession } from "./helpers/auth-session";
 
 test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)", () => {
   test("Landing Page ('/') should satisfy WCAG 2.2 AA standards with zero critical violations", async ({ page }) => {
@@ -27,8 +28,9 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
   });
 
   test("Scholar Dashboard ('/dashboard') should satisfy WCAG 2.2 AA standards", async ({ page }) => {
-    await page.goto("/dashboard");
-    await page.waitForLoadState("domcontentloaded");
+    await authenticateE2eSession(page);
+    await page.goto("/dashboard", { waitUntil: "networkidle" });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
 
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -39,8 +41,9 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
   });
 
   test("Opportunities Catalog ('/opportunities') should satisfy WCAG 2.2 AA standards", async ({ page }) => {
-    await page.goto("/opportunities");
-    await page.waitForLoadState("domcontentloaded");
+    await authenticateE2eSession(page);
+    await page.goto("/opportunities", { waitUntil: "networkidle" });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
 
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -51,8 +54,9 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
   });
 
   test("Constellation Graph Workspace ('/graph') should satisfy WCAG 2.2 AA standards", async ({ page }) => {
-    await page.goto("/graph");
-    await page.waitForLoadState("domcontentloaded");
+    await authenticateE2eSession(page);
+    await page.goto("/graph", { waitUntil: "networkidle" });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
 
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -63,8 +67,9 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
   });
 
   test("Agentic Reader Desk ('/agent-reader') should satisfy WCAG 2.2 AA standards", async ({ page }) => {
-    await page.goto("/agent-reader");
-    await page.waitForLoadState("domcontentloaded");
+    await authenticateE2eSession(page);
+    await page.goto("/agent-reader", { waitUntil: "networkidle" });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
 
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -84,14 +89,12 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
     const skipHref = await page.evaluate(() => document.activeElement?.getAttribute("href"));
     expect(skipHref).toBe("#main-content");
 
-    const mainCountLanding = await page.locator("main").count();
-    expect(mainCountLanding).toBe(1);
+    await expect(page.locator("main")).toHaveCount(1, { timeout: 10000 });
     const scrollBehavior = await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior);
     expect(scrollBehavior).toBe("auto");
 
     await page.goto("/sign-in");
     await page.waitForLoadState("domcontentloaded");
-    const h1CountSignIn = await page.locator("main h1").count();
-    expect(h1CountSignIn).toBe(1);
+    await expect(page.locator("main h1")).toHaveCount(1, { timeout: 10000 });
   });
 });

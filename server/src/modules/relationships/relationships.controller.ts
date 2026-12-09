@@ -10,7 +10,7 @@ import { UserRole } from '../users/entities/user.entity';
 @ApiTags('Relationships')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Controller('api/relationships')
+@Controller(['api/relationships', 'api/v1/relationships'])
 export class RelationshipsController {
   constructor(private readonly relService: RelationshipsService) {}
 

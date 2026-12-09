@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { authenticateE2eSession } from "./helpers/auth-session";
 
 test.describe("03: Gemini Agentic RAG Assistant & Auditor Personas", () => {
   test.beforeEach(async ({ page }) => {
@@ -6,7 +7,8 @@ test.describe("03: Gemini Agentic RAG Assistant & Auditor Personas", () => {
     page.on("console", (msg) => {
       if (msg.type() === "error") console.log(">>> BROWSER CONSOLE ERROR:", msg.text());
     });
-    await page.goto("/agent-reader", { waitUntil: "networkidle" });
+    await authenticateE2eSession(page);
+    await page.goto("/agent-reader", { waitUntil: "domcontentloaded" });
   });
 
   test("should render the Agentic Reader desk and agent auditor personas", async ({ page }) => {

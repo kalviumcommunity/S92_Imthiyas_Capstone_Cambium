@@ -3,6 +3,11 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { EmailService } from './email.service';
 import { OpportunitiesService } from '../opportunities/opportunities.service';
 import { DeadlineDigestWorker } from './workers/deadline-digest.worker';
+import {
+  RunDigestDto,
+  TriggerDigestTestDto,
+  TriggerGrantAlertTestDto,
+} from './dto/email-test.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -27,12 +32,7 @@ export class EmailController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Execute Monday 08:00 UTC Deadline Digest across all scholars with expiring bookmarks' })
   @ApiResponse({ status: 200, description: 'Digest run summary with scholar dispatch records' })
-  async runDeadlineDigest(
-    @Body()
-    body?: {
-      lookaheadDays?: number;
-    },
-  ) {
+  async runDeadlineDigest(@Body() body?: RunDigestDto) {
     const lookaheadDays = body?.lookaheadDays || 14;
     return this.deadlineDigestWorker.runWeeklyDeadlineDigest(lookaheadDays);
   }
@@ -50,7 +50,7 @@ export class EmailController {
   @Post('digest-test')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Dispatch simulated weekly deadline digest to test recipient' })
-  async triggerDigestTest(@Body() body: { email?: string; name?: string }) {
+  async triggerDigestTest(@Body() body: TriggerDigestTestDto) {
     const to = body.email || 'scholar@university.edu';
     const name = body.name || 'Imthiyas';
 
@@ -63,7 +63,7 @@ export class EmailController {
   @Post('grant-alert-test')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Dispatch simulated semantic grant match alert' })
-  async triggerGrantAlertTest(@Body() body: { email?: string; name?: string; opportunityId?: string }) {
+  async triggerGrantAlertTest(@Body() body: TriggerGrantAlertTestDto) {
     const to = body.email || 'scholar@university.edu';
     const name = body.name || 'Imthiyas';
 

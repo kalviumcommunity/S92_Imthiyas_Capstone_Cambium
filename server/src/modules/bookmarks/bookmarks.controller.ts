@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
   UseGuards,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { BookmarksService } from './bookmarks.service';
@@ -53,7 +54,7 @@ export class BookmarksController {
   @ApiParam({ name: 'id', description: 'Bookmark UUID' })
   @ApiResponse({ status: 200, description: 'Bookmark removed successfully' })
   async deleteBookmark(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.bookmarksService.remove(id, user.id);
@@ -62,7 +63,7 @@ export class BookmarksController {
   @Delete('opportunity/:opportunityId')
   @ApiOperation({ summary: 'Delete bookmark by opportunity ID for current authenticated user' })
   async deleteBookmarkByOpportunity(
-    @Param('opportunityId') opportunityId: string,
+    @Param('opportunityId', ParseUUIDPipe) opportunityId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.bookmarksService.removeByOpportunity(user.id, opportunityId);

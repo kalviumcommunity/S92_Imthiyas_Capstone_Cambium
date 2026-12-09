@@ -8,9 +8,13 @@ import {
   Param,
   Query,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ConnectionsService } from './connections.service';
+import { RequestConnectionDto, RespondConnectionDto } from './dto/connections.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -38,28 +42,33 @@ export class ConnectionsController {
 
   @Post('request')
   @ApiOperation({ summary: 'Send 2-way academic connection request' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async requestConnection(
-    @Body('addresseeId') addresseeId: string,
-    @Body('academicContext') academicContext: string,
+    @Body() dto: RequestConnectionDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.connectionsService.requestConnection(user.id, addresseeId, academicContext);
+    return this.connectionsService.requestConnection(
+      user.id,
+      dto.addresseeId,
+      dto.academicContext || '',
+    );
   }
 
   @Patch(':id/respond')
   @ApiOperation({ summary: 'Accept or decline connection request' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async respond(
-    @Param('id') connectionId: string,
-    @Body('accept') accept: boolean,
+    @Param('id', ParseUUIDPipe) connectionId: string,
+    @Body() dto: RespondConnectionDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.connectionsService.respondToConnection(connectionId, user.id, accept);
+    return this.connectionsService.respondToConnection(connectionId, user.id, dto.accept);
   }
 
   @Post('follow/:targetId')
   @ApiOperation({ summary: 'Toggle 1-way follow on a researcher' })
   async toggleFollow(
-    @Param('targetId') targetId: string,
+    @Param('targetId', ParseUUIDPipe) targetId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.connectionsService.toggleFollow(user.id, targetId);
@@ -68,7 +77,7 @@ export class ConnectionsController {
   @Delete(':id')
   @ApiOperation({ summary: 'Remove an existing connection or cancel pending request' })
   async removeConnection(
-    @Param('id') connectionId: string,
+    @Param('id', ParseUUIDPipe) connectionId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.connectionsService.removeConnection(connectionId, user.id);

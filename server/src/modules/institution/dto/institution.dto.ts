@@ -306,3 +306,39 @@ export class ReviewComplianceProtocolDto {
   @IsString()
   reviewNotes?: string;
 }
+
+export class CreateProjectRiskDto {
+  @IsUUID()
+  projectId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  title: string;
+
+  @IsOptional()
+  @IsIn(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'])
+  severity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+  @IsOptional()
+  @IsString()
+  mitigationPlan?: string;
+}
+
+export class TransitionAccountStateDto {
+  @IsIn(['REQUESTED', 'APPROVED', 'SANCTIONED', 'RECEIVED', 'CLOSED'])
+  financialState: 'REQUESTED' | 'APPROVED' | 'SANCTIONED' | 'RECEIVED' | 'CLOSED';
+}
+
+export class RejectExpenseDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  reason?: string;
+}
+
+export class SubmitProposalReviewStageDto {
+  @IsOptional()
+  @IsIn(['SUPERVISOR_REVIEW', 'INTERNAL_REVIEW', 'EXTERNAL_REVIEW'])
+  stage?: 'SUPERVISOR_REVIEW' | 'INTERNAL_REVIEW' | 'EXTERNAL_REVIEW';
+}

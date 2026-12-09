@@ -8,10 +8,16 @@ import {
   UseGuards,
   UsePipes,
   ValidationPipe,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ProposalsService } from './proposals.service';
-import { CreateProposalDto, UpdateProposalDto, CreateProposalReviewDto } from './dto/institution.dto';
+import {
+  CreateProposalDto,
+  UpdateProposalDto,
+  CreateProposalReviewDto,
+  SubmitProposalReviewStageDto,
+} from './dto/institution.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -30,7 +36,7 @@ export class ProposalsController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Retrieve proposal with revision history and peer reviews' })
-  getProposal(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser) {
+  getProposal(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.proposalsService.getProposalDetails(id, user);
   }
 
@@ -45,7 +51,7 @@ export class ProposalsController {
   @ApiOperation({ summary: 'Update proposal sections with optimistic locking and version snapshot' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   updateProposal(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateProposalDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
@@ -54,19 +60,20 @@ export class ProposalsController {
 
   @Post(':id/submit-review')
   @ApiOperation({ summary: 'Advance proposal into supervisor/internal/external review' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   submitForReview(
-    @Param('id') id: string,
-    @Body('stage') stage: any,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SubmitProposalReviewStageDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.proposalsService.submitForReview(id, user, stage || 'SUPERVISOR_REVIEW');
+    return this.proposalsService.submitForReview(id, user, dto.stage || 'SUPERVISOR_REVIEW');
   }
 
   @Post(':id/reviews')
   @ApiOperation({ summary: 'Record supervisor/internal/external review decision' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   recordReview(
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateProposalReviewDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {

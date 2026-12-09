@@ -1,6 +1,7 @@
 import { Injectable, Logger, BadRequestException, UnauthorizedException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
+import { getJwtSecret, getJwtRefreshSecret } from '../jwt.config';
 
 export interface SamlScholarAttributes {
   eppn: string; // eduPersonPrincipalName (e.g. elena@stanford.edu)
@@ -30,7 +31,6 @@ export class SamlService {
   private readonly logger = new Logger(SamlService.name);
   private readonly entityId = process.env.SAML_SP_ENTITY_ID || 'https://cambium.edu/saml/metadata';
   private readonly acsUrl = process.env.SAML_ACS_URL || 'http://localhost:5000/api/auth/saml/acs';
-  private readonly jwtSecret = process.env.JWT_SECRET || 'cambium-super-secure-production-secret-key-2026';
 
   /**
    * Generates standard OASIS SAML 2.0 Service Provider (SP) Metadata XML
@@ -83,6 +83,14 @@ export class SamlService {
    * Generates a signed or structured AuthnRequest for SP-initiated SSO
    */
   generateAuthnRequest(institutionId: string, relayState?: string): { id: string; redirectUrl: string; xml: string } {
+    const cleanInstitution = (institutionId || '').trim().toLowerCase();
+    if (!/^[a-z0-9-]{2,64}$/.test(cleanInstitution)) {
+      throw new BadRequestException('Invalid institution identifier for SAML AuthnRequest');
+    }
+    const safeRelayState =
+      relayState && relayState.startsWith('/') && !relayState.startsWith('//')
+        ? relayState
+        : '/dashboard';
     const id = `_cambium_${crypto.randomBytes(16).toString('hex')}`;
     const issueInstant = new Date().toISOString();
 
@@ -91,7 +99,7 @@ export class SamlService {
                     ID="${id}"
                     Version="2.0"
                     IssueInstant="${issueInstant}"
-                    Destination="https://idp.${institutionId}.edu/idp/profile/SAML2/Redirect/SSO"
+                    Destination="https://idp.${cleanInstitution}.edu/idp/profile/SAML2/Redirect/SSO"
                     AssertionConsumerServiceURL="${this.acsUrl}"
                     ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST">
       <saml:Issuer>${this.entityId}</saml:Issuer>
@@ -99,9 +107,9 @@ export class SamlService {
     </samlp:AuthnRequest>`;
 
     const deflated = Buffer.from(xml).toString('base64');
-    const redirectUrl = `https://idp.${institutionId}.edu/idp/profile/SAML2/Redirect/SSO?SAMLRequest=${encodeURIComponent(
+    const redirectUrl = `https://idp.${cleanInstitution}.edu/idp/profile/SAML2/Redirect/SSO?SAMLRequest=${encodeURIComponent(
       deflated,
-    )}&RelayState=${encodeURIComponent(relayState || '/dashboard')}`;
+    )}&RelayState=${encodeURIComponent(safeRelayState)}`;
 
     return { id, redirectUrl, xml };
   }
@@ -190,25 +198,28 @@ export class SamlService {
 
     const accessToken = jwt.sign(
       {
+        id: scholarId,
         sub: scholarId,
         email: attrs.email,
         fullName: attrs.fullName,
         role: attrs.affiliation === 'faculty' ? 'REVIEWER' : 'SCHOLAR',
         institution: attrs.institution,
         authMethod: 'SAML_2.0_SHIBBOLETH',
+        type: 'access',
       },
-      this.jwtSecret,
-      { expiresIn: '15m' },
+      getJwtSecret(),
+      { algorithm: 'HS256', expiresIn: '15m' },
     );
 
     const refreshToken = jwt.sign(
       {
+        id: scholarId,
         sub: scholarId,
         tokenVersion: 1,
-        type: 'REFRESH',
+        type: 'refresh',
       },
-      this.jwtSecret,
-      { expiresIn: '7d' },
+      getJwtRefreshSecret(),
+      { algorithm: 'HS256', expiresIn: '7d' },
     );
 
     this.logger.log(`Federated Scholar Authenticated via InCommon/SAML 2.0 [${attrs.email} - ${attrs.institution}]`);
