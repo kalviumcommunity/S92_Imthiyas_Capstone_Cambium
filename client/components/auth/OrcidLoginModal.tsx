@@ -71,6 +71,15 @@ export function OrcidLoginModal({
   const [resolvedScholar, setResolvedScholar] = useState<OrcidScholarData | null>(null);
   const mounted = useHydrated();
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !mounted) return null;
 
   const handleLookup = async (orcidVal: string) => {
@@ -166,7 +175,10 @@ export function OrcidLoginModal({
   return createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 w-screen h-screen z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#141A14]/75 dark:bg-[#070B08]/85 backdrop-blur-md animate-in fade-in duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="orcid-modal-title"
+      className="fixed inset-0 w-screen h-screen z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#141A14]/75 dark:bg-[#070B08]/85 backdrop-blur-md"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -187,7 +199,10 @@ export function OrcidLoginModal({
                   ISO 7064 MOD 11-2
                 </span>
               </div>
-              <h3 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0 mt-0.5">
+              <h3
+                id="orcid-modal-title"
+                className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0 mt-0.5"
+              >
                 Sign in with ORCID iD
               </h3>
             </div>
@@ -204,7 +219,7 @@ export function OrcidLoginModal({
         {/* Content Body */}
         <div className="p-6 space-y-5">
           <p className="text-[13.5px] text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0">
-            Connect using your registered 16-digit ORCID identifier. We query the public registry to verify your publication record and scholar credentials with zero subscription fees.
+            Connect using your 16-digit ORCID identifier to populate your scholarly profile from the ORCID public registry. Linking an ORCID iD identifies your public research record and does not by itself grant university SSO membership.
           </p>
 
           {/* Input & Lookup */}

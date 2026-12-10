@@ -287,6 +287,23 @@ export async function orcidAuthenticate(payload: {
   return json;
 }
 
+export async function changePassword(payload: {
+  currentPassword: string;
+  newPassword: string;
+}) {
+  const res = await apiFetch(`${API_BASE}/auth/change-password`, {
+    method: "POST",
+    timeoutMs: 30000,
+    maxRetries: 0,
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Password update failed (HTTP ${res.status}).`));
+  }
+  return json;
+}
+
 export async function samlMockAuthenticate(payload: {
   eppn: string;
   fullName?: string;

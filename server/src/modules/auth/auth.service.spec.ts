@@ -204,4 +204,69 @@ describe('AuthService', () => {
     const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
     expect(errors).toHaveLength(0);
   });
+
+  it('should update passwordHash cleanly when currentPassword matches and newPassword differs', async () => {
+    const bcrypt = await import('bcryptjs');
+    const oldHash = await bcrypt.hash('OldPassword123!', 4);
+    mockUserRepo.findOne = vi.fn().mockResolvedValue({
+      id: 'mock-user-uuid-1234',
+      passwordHash: oldHash,
+    });
+    mockUserRepo.save = vi.fn().mockImplementation(async (val) => val);
+
+    const res = await authService.changePassword('mock-user-uuid-1234', {
+      currentPassword: 'OldPassword123!',
+      newPassword: 'UpdatedPassword456!',
+    });
+
+    expect(res.success).toBe(true);
+    expect(mockUserRepo.save).toHaveBeenCalledTimes(1);
+    const savedUser = mockUserRepo.save.mock.calls[0][0];
+    expect(savedUser.passwordHash).not.toBe(oldHash);
+    expect(await bcrypt.compare('UpdatedPassword456!', savedUser.passwordHash)).toBe(true);
+  });
+
+  it('should reject changePassword with UnauthorizedException when currentPassword is incorrect', async () => {
+    const bcrypt = await import('bcryptjs');
+    const oldHash = await bcrypt.hash('OldPassword123!', 4);
+    mockUserRepo.findOne = vi.fn().mockResolvedValue({
+      id: 'mock-user-uuid-1234',
+      passwordHash: oldHash,
+    });
+
+    await expect(
+      authService.changePassword('mock-user-uuid-1234', {
+        currentPassword: 'WrongPassword!',
+        newPassword: 'UpdatedPassword456!',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('should reject changePassword with BadRequestException when newPassword equals currentPassword or account has no local password', async () => {
+    const bcrypt = await import('bcryptjs');
+    const oldHash = await bcrypt.hash('SamePassword123!', 4);
+    mockUserRepo.findOne = vi.fn().mockResolvedValue({
+      id: 'mock-user-uuid-1234',
+      passwordHash: oldHash,
+    });
+
+    await expect(
+      authService.changePassword('mock-user-uuid-1234', {
+        currentPassword: 'SamePassword123!',
+        newPassword: 'SamePassword123!',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    mockUserRepo.findOne = vi.fn().mockResolvedValue({
+      id: 'oauth-user',
+      passwordHash: null,
+    });
+
+    await expect(
+      authService.changePassword('oauth-user', {
+        currentPassword: 'AnyPassword123!',
+        newPassword: 'NewPassword456!',
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

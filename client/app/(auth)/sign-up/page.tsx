@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGoogleLogin } from "@react-oauth/google";
-import { GraduationCap } from "lucide-react";
+import { Check, Circle, Eye, EyeOff, GraduationCap, Lock } from "lucide-react";
+import { m } from "framer-motion";
 import { GoogleIcon, OrcidIcon, ShieldIcon } from "@/components/auth/AuthIcons";
 import { OrcidLoginModal } from "@/components/auth/OrcidLoginModal";
 import { InstitutionalSsoModal } from "@/components/auth/InstitutionalSsoModal";
@@ -16,72 +17,38 @@ import {
   sanitizeUsernameFromEmail,
   warmUpBackend,
 } from "@/lib/api";
-import { isAbortOrTimeoutError } from "@/lib/http-client";
-
-function EyeIcon({ open }: { open: boolean }) {
-  return open ? (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
-  ) : (
-    <svg
-      width="16"
-      height="16"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-      <line x1="1" y1="1" x2="23" y2="23" />
-    </svg>
-  );
-}
+import {
+  buildAuthSwitchHref,
+  evaluatePasswordCriteria,
+  formatAuthError,
+  isGoogleAuthConfigured,
+  validateEmailInput,
+} from "@/lib/auth-helpers";
+import { fadeUpVariants } from "@/lib/motion/variants";
 
 export default function SignUpPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const destination = sanitizeInternalRedirect(
-    searchParams?.get("redirect") || searchParams?.get("returnTo"),
-    "/welcome",
-  );
+  const rawRedirect = searchParams?.get("redirect") || searchParams?.get("returnTo");
+  const destination = sanitizeInternalRedirect(rawRedirect, "/welcome");
+  const hasCustomDestination = Boolean(rawRedirect && destination !== "/welcome");
+  const googleConfigured = isGoogleAuthConfigured();
+
   const setAuth = useAuthStore((state) => state.setAuth);
   const [showPassword, setShowPassword] = useState(false);
   const [showOrcidModal, setShowOrcidModal] = useState(false);
   const [showSsoModal, setShowSsoModal] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const passwordCriteria = evaluatePasswordCriteria(password);
 
   useEffect(() => {
     warmUpBackend();
   }, []);
-
-  const formatAuthError = (err: any, fallback: string) => {
-    if (isAbortOrTimeoutError(err)) {
-      return "Registration server took too long to respond (waking from sleep). Please try again.";
-    }
-    const msg = err?.response?.data?.message || err?.message;
-    if (!msg || msg === "Failed to fetch" || String(msg).includes("Failed to fetch")) {
-      return "Unable to reach the Cambium registration service. Check your connection and retry.";
-    }
-    return Array.isArray(msg) ? msg.join(" · ") : String(msg);
-  };
 
   const loginWithGoogle = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
@@ -89,7 +56,6 @@ export default function SignUpPage() {
         setError(null);
         setLoading(true);
 
-        // Fetch verified userinfo from Google OAuth2 endpoint
         let gUser: any = null;
         try {
           const gRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
@@ -99,7 +65,7 @@ export default function SignUpPage() {
             gUser = await gRes.json();
           }
         } catch {
-          // Backend will verify access_token directly against Google userinfo
+          // Backend verifies access_token directly against Google userinfo
         }
 
         const realEmail = gUser?.email;
@@ -107,16 +73,14 @@ export default function SignUpPage() {
           gUser?.name ||
           gUser?.given_name ||
           (gUser?.email ? gUser.email.split("@")[0] : undefined);
-        const realPhoto = gUser?.picture;
-        const googleId = gUser?.sub;
 
         const data = await googleAuthenticate({
           access_token: tokenResponse.access_token,
           email: realEmail,
           fullName: realName,
           name: realName,
-          picture: realPhoto,
-          googleId,
+          picture: gUser?.picture,
+          googleId: gUser?.sub,
         });
         if (data?.success && data?.token && data?.user) {
           setAuth(data.user, data.token);
@@ -124,10 +88,11 @@ export default function SignUpPage() {
           return;
         }
         setError("Google registration succeeded, but the server did not issue a valid session token.");
-      } catch (err: any) {
+      } catch (err: unknown) {
         setError(
           formatAuthError(
             err,
+            "sign-up",
             "Unable to verify your Google account with the registration service. Please try again.",
           ),
         );
@@ -146,6 +111,11 @@ export default function SignUpPage() {
   });
 
   const handleGoogleClick = () => {
+    if (!googleConfigured) {
+      setError("Google OAuth is not configured for this environment. Create an account with email or ORCID iD.");
+      return;
+    }
+    if (loading) return;
     setError(null);
     setLoading(true);
     try {
@@ -156,20 +126,27 @@ export default function SignUpPage() {
     }
   };
 
-  const handleOrcidClick = () => {
-    setShowOrcidModal(true);
-  };
-
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !password) {
-      setError("Please fill in all fields.");
+    if (loading) return;
+
+    const nextFieldErrors: { email?: string; password?: string } = {};
+    const emailErr = validateEmailInput(email);
+    if (emailErr) nextFieldErrors.email = emailErr;
+
+    if (!password) {
+      nextFieldErrors.password = "Create a password (minimum 8 characters).";
+    } else if (password.length < 8) {
+      nextFieldErrors.password = "Password must be at least 8 characters.";
+    }
+
+    if (nextFieldErrors.email || nextFieldErrors.password) {
+      setFieldErrors(nextFieldErrors);
+      setError(nextFieldErrors.password || nextFieldErrors.email || "Please check the highlighted fields.");
       return;
     }
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters.");
-      return;
-    }
+
+    setFieldErrors({});
     setError(null);
     setLoading(true);
     try {
@@ -182,79 +159,98 @@ export default function SignUpPage() {
       });
       if (data.token && data.user) {
         setAuth(data.user, data.token);
-        router.push("/welcome");
+        router.push(hasCustomDestination ? destination : "/welcome");
       }
-    } catch (err: any) {
-      setError(formatAuthError(err, "Registration failed. Please try again."));
+    } catch (err: unknown) {
+      setError(formatAuthError(err, "sign-up", "Registration failed. Please try again."));
     } finally {
       setLoading(false);
     }
   };
 
+  const signInHref = buildAuthSwitchHref("/sign-in", searchParams);
+
   return (
-    <div className="flex flex-col gap-4 font-sans">
-      {/* Institutional Auth Required Notice */}
+    <m.div
+      variants={fadeUpVariants}
+      initial="hidden"
+      animate="visible"
+      className="flex flex-col gap-4 font-sans"
+    >
+      {/* Contextual Institutional Access Notice */}
       {searchParams?.get("notice") === "auth_required" && (
-        <div className="p-3.5 rounded-xl border border-[#D97706]/40 bg-[#FEF3C7]/60 dark:bg-[#78350F]/20 text-[#8A5A12] dark:text-[#FDE68A] text-xs flex items-center gap-2.5 shadow-2xs">
-          <div className="w-5 h-5 rounded-full bg-[#D97706]/20 flex items-center justify-center flex-shrink-0 text-[11px]">
-            🔒
+        <div
+          role="status"
+          className="p-3.5 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD]/80 dark:bg-[#131C15] text-[#202920] dark:text-[#EDEAE2] text-xs flex items-start gap-2.5 shadow-2xs"
+        >
+          <div className="w-6 h-6 rounded-full bg-[#3E6248]/12 dark:bg-[#4ADE80]/15 text-[#3E6248] dark:text-[#4ADE80] flex items-center justify-center shrink-0 mt-0.5">
+            <Lock size={13} aria-hidden="true" />
           </div>
-          <span>
-            <strong>Institutional Authentication Required:</strong> Create your scholar identity to access Cambium research workspaces.
-          </span>
+          <div className="flex flex-col gap-1">
+            <strong className="font-semibold text-[#202920] dark:text-[#EDEAE2]">
+              Access to institutional workspaces
+            </strong>
+            <span className="text-[#62685E] dark:text-[#A3B899] leading-relaxed">
+              Sign in or create an account to continue. Some research workspaces require an active institutional membership.
+            </span>
+          </div>
         </div>
       )}
 
       {/* Heading */}
       <div className="flex flex-col gap-1.5">
-        <h1 className="font-serif text-[32px] font-normal leading-[1.14] tracking-[-0.02em] text-[#202920] dark:text-[#EDEAE2] m-0">
+        <h1 className="font-serif text-[30px] sm:text-[32px] font-normal leading-[1.14] tracking-[-0.02em] text-[#202920] dark:text-[#EDEAE2] m-0">
           Create your Cambium account
         </h1>
         <p className="text-[14px] text-[#62685E] dark:text-[#A3B899] font-sans m-0">
-          Your verified research identity starts here.
+          Set up your personal researcher profile and saved workspace access.
         </p>
       </div>
 
       {/* OAuth Buttons */}
       <div className="flex flex-col gap-2">
-        {/* Google */}
-        <button
-          type="button"
-          onClick={handleGoogleClick}
-          disabled={loading}
-          className="auth-oauth-btn"
-          aria-label="Sign up with Google"
-        >
-          <GoogleIcon />
-          <span>{loading ? "Connecting with Google…" : "Sign up with Google"}</span>
-        </button>
+        {googleConfigured && (
+          <button
+            type="button"
+            onClick={handleGoogleClick}
+            disabled={loading}
+            className="auth-oauth-btn"
+            aria-label="Sign up with Google"
+          >
+            <GoogleIcon />
+            <span>{loading ? "Connecting with Google…" : "Sign up with Google"}</span>
+          </button>
+        )}
 
-        {/* ORCID */}
         <button
           type="button"
-          onClick={handleOrcidClick}
+          onClick={() => setShowOrcidModal(true)}
+          disabled={loading}
           className="auth-oauth-btn hover:border-[#A6CE39] dark:hover:border-[#A6CE39]"
-          aria-label="Continue with ORCID"
+          aria-label="Register with ORCID iD"
         >
           <OrcidIcon />
           <span>Register with ORCID iD</span>
         </button>
 
-        {/* Institutional SSO */}
         <button
           type="button"
           onClick={() => setShowSsoModal(true)}
+          disabled={loading}
           className="auth-oauth-btn border-[#3E6248]/30 dark:border-[#4ADE80]/30 hover:border-[#3E6248] dark:hover:border-[#4ADE80] hover:bg-[#DCE6D7]/30 dark:hover:bg-[#1F2E23]/40 transition-all text-[#202920] dark:text-[#EDEAE2]"
-          aria-label="Sign up with University SSO"
+          aria-label="University Portal (EduGAIN / SAML)"
         >
           <GraduationCap className="w-4 h-4 text-[#3E6248] dark:text-[#4ADE80]" />
           <span className="font-medium">University Portal (EduGAIN / SAML)</span>
         </button>
       </div>
 
-      {/* Error message */}
+      {/* Error alert */}
       {error && (
-        <div className="text-[13px] font-sans text-[#B33D35] dark:text-[#F87171] text-center m-0 p-3 bg-[#FBF1F0] dark:bg-[#2B1B1A] rounded-lg border border-[#B33D35]/30">
+        <div
+          role="alert"
+          className="text-[13px] font-sans text-[#B33D35] dark:text-[#F87171] text-center m-0 p-3 bg-[#FBF1F0] dark:bg-[#2B1B1A] rounded-lg border border-[#B33D35]/30"
+        >
           {error}
         </div>
       )}
@@ -274,7 +270,6 @@ export default function SignUpPage() {
         noValidate
         className="flex flex-col gap-3"
       >
-        {/* Email field */}
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="sign-up-email"
@@ -288,13 +283,27 @@ export default function SignUpPage() {
             autoComplete="email"
             placeholder="you@university.edu"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="auth-input"
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (fieldErrors.email) {
+                setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }
+            }}
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? "sign-up-email-error" : undefined}
+            className={`auth-input ${fieldErrors.email ? "!border-[#B33D35] dark:!border-[#F87171]" : ""}`}
             aria-label="Email address"
           />
+          {fieldErrors.email && (
+            <p
+              id="sign-up-email-error"
+              className="text-[12px] text-[#B33D35] dark:text-[#F87171] m-0"
+            >
+              {fieldErrors.email}
+            </p>
+          )}
         </div>
 
-        {/* Password field */}
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="sign-up-password"
@@ -309,25 +318,56 @@ export default function SignUpPage() {
               autoComplete="new-password"
               placeholder="Create a strong password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="auth-input pr-10"
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) {
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                }
+              }}
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={
+                fieldErrors.password ? "sign-up-password-error sign-up-password-help" : "sign-up-password-help"
+              }
+              className={`auth-input pr-10 ${fieldErrors.password ? "!border-[#B33D35] dark:!border-[#F87171]" : ""}`}
               aria-label="Password"
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-3 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-0 flex items-center transition-colors"
+              aria-pressed={showPassword}
+              className="absolute right-3 top-1/2 -translate-y-1/2 bg-transparent border-0 cursor-pointer text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 flex items-center transition-colors"
             >
-              <EyeIcon open={showPassword} />
+              {showPassword ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
             </button>
           </div>
-          <p className="text-[11.5px] font-sans text-[#62685E] dark:text-[#A3B899] mt-1 mb-0">
-            Must be at least 8 characters. Institutional email recommended.
-          </p>
+          {fieldErrors.password && (
+            <p
+              id="sign-up-password-error"
+              className="text-[12px] text-[#B33D35] dark:text-[#F87171] m-0"
+            >
+              {fieldErrors.password}
+            </p>
+          )}
+          <div
+            id="sign-up-password-help"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] font-sans text-[#62685E] dark:text-[#A3B899] mt-0.5"
+          >
+            <span className={`inline-flex items-center gap-1 ${passwordCriteria.minLength ? "text-[#3E6248] dark:text-[#4ADE80] font-medium" : ""}`}>
+              {passwordCriteria.minLength ? <Check size={12} aria-hidden="true" /> : <Circle size={10} aria-hidden="true" />}
+              At least 8 characters
+            </span>
+            <span className={`inline-flex items-center gap-1 ${passwordCriteria.hasLetter ? "text-[#3E6248] dark:text-[#4ADE80] font-medium" : ""}`}>
+              {passwordCriteria.hasLetter ? <Check size={12} aria-hidden="true" /> : <Circle size={10} aria-hidden="true" />}
+              Includes letters
+            </span>
+            <span className={`inline-flex items-center gap-1 ${passwordCriteria.hasNumberOrSymbol ? "text-[#3E6248] dark:text-[#4ADE80] font-medium" : ""}`}>
+              {passwordCriteria.hasNumberOrSymbol ? <Check size={12} aria-hidden="true" /> : <Circle size={10} aria-hidden="true" />}
+              Number or symbol
+            </span>
+          </div>
         </div>
 
-        {/* Submit */}
         <button
           type="submit"
           className="auth-submit-btn"
@@ -344,7 +384,7 @@ export default function SignUpPage() {
         <p className="text-[13px] text-center text-[#62685E] dark:text-[#A3B899] m-0 font-sans">
           Already have an account?{" "}
           <Link
-            href="/sign-in"
+            href={signInHref}
             className="font-medium text-[#3E6248] dark:text-[#4ADE80] hover:text-[#293E30] dark:hover:text-[#22C55E] underline underline-offset-2 transition-colors"
           >
             Sign in
@@ -352,7 +392,7 @@ export default function SignUpPage() {
         </p>
         <p className="text-[12px] text-center flex items-center justify-center gap-1.5 text-[#85877B] dark:text-[#7E8B7B] m-0 font-sans">
           <ShieldIcon />
-          <span>Institutional data privacy & verified ORCID encryption</span>
+          <span>Encrypted transport &amp; scoped workspace permissions</span>
         </p>
         <p className="text-[11.5px] text-center leading-relaxed text-[#85877B] dark:text-[#7E8B7B] m-0 font-sans">
           By creating an account, you agree to Cambium&apos;s{" "}
@@ -367,18 +407,17 @@ export default function SignUpPage() {
         </p>
       </div>
 
-      {/* ORCID Researcher Registration Modal */}
       <OrcidLoginModal
         isOpen={showOrcidModal}
         onClose={() => setShowOrcidModal(false)}
-        destination="/welcome"
+        destination={destination}
       />
 
-      {/* Institutional SSO Modal */}
       <InstitutionalSsoModal
         isOpen={showSsoModal}
         onClose={() => setShowSsoModal(false)}
+        destination={destination}
       />
-    </div>
+    </m.div>
   );
 }
