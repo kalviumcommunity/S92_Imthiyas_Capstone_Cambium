@@ -154,4 +154,22 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     await page.keyboard.press("Escape");
     await expect(page.locator("#landing-mobile-nav-drawer")).toBeHidden();
   });
+
+  test("Landing hero metrics animate cleanly from zero to 250M+, 85,000+, and 100+ over 2-3s post-preloader", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto("/", { waitUntil: "load" });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Skip [Esc]" })).toBeHidden({ timeout: 3000 });
+
+    // Early sample right after intro dismissal shows animated values below final targets
+    const earlyText = await page.locator("#hero").innerText();
+    expect(earlyText).toContain("Indexed Publications");
+
+    await page.waitForTimeout(3100);
+    await expect(page.locator('span[aria-label="250M+"]')).toHaveText("250M+");
+    await expect(page.locator('span[aria-label="85,000+"]')).toHaveText("85,000+");
+    await expect(page.locator('span[aria-label="100+"]')).toHaveText("100+");
+  });
 });

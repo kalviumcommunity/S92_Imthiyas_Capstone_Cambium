@@ -288,13 +288,15 @@ interface CountUpMetricProps {
   durationMs?: number;
   delayMs?: number;
   startWhen?: boolean;
+  startFromZero?: boolean;
+  triggerImmediately?: boolean;
   className?: string;
 }
 
 /**
  * Counts smoothly from 0 up to `target` with quartic deceleration on viewport entry
- * once `startWhen` is active (2-3s default Webflow/Framer-style cadence), preserving
- * immediate final values for SSR and `prefers-reduced-motion: reduce`.
+ * or immediately when `startWhen && triggerImmediately` is active (2-3s cadence),
+ * while resolving immediately to `target` under `prefers-reduced-motion: reduce`.
  */
 export function CountUpMetric({
   target,
@@ -302,10 +304,12 @@ export function CountUpMetric({
   durationMs = 2400,
   delayMs = 0,
   startWhen = true,
+  startFromZero = false,
+  triggerImmediately = false,
   className = "",
 }: CountUpMetricProps) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const [value, setValue] = useState(target);
+  const [value, setValue] = useState(startFromZero ? 0 : target);
   const hasAnimatedRef = useRef(false);
 
   useEffect(() => {
@@ -347,7 +351,7 @@ export function CountUpMetric({
     };
 
     const rect = node.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.96 && rect.bottom > 0) {
+    if (triggerImmediately || (rect.top < window.innerHeight * 0.98 && rect.bottom > 0)) {
       triggerAnimation();
       return () => {
         if (delayTimer) window.clearTimeout(delayTimer);
@@ -370,7 +374,7 @@ export function CountUpMetric({
       if (delayTimer) window.clearTimeout(delayTimer);
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [target, durationMs, delayMs, startWhen]);
+  }, [target, durationMs, delayMs, startWhen, triggerImmediately]);
 
   return (
     <span

@@ -733,10 +733,18 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
         </div>
 
         {/* Scholarly Verification Ledger Strip (2-3s rolling cadence synced post-preloader) */}
-        <ScrollReveal variant="fade-up" delayMs={80} className="mt-10 lg:mt-12 pt-6 border-t border-[#E4DCCB] dark:border-[#233327] grid grid-cols-2 md:grid-cols-4 gap-6 w-full">
+        <div className="mt-10 lg:mt-12 pt-6 border-t border-[#E4DCCB] dark:border-[#233327] grid grid-cols-2 md:grid-cols-4 gap-6 w-full">
           <div data-hero-reveal>
             <div className="font-serif text-2xl md:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2]">
-              <CountUpMetric target={250} suffix="M+" durationMs={2350} delayMs={40} startWhen={introSettled} />
+              <CountUpMetric
+                target={250}
+                suffix="M+"
+                durationMs={2500}
+                delayMs={40}
+                startWhen={introSettled}
+                startFromZero
+                triggerImmediately
+              />
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Indexed Publications</div>
             <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
@@ -746,7 +754,15 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
           </div>
           <div data-hero-reveal>
             <div className="font-serif text-2xl md:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2]">
-              <CountUpMetric target={85000} suffix="+" durationMs={2650} delayMs={160} startWhen={introSettled} />
+              <CountUpMetric
+                target={85000}
+                suffix="+"
+                durationMs={2800}
+                delayMs={150}
+                startWhen={introSettled}
+                startFromZero
+                triggerImmediately
+              />
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Active Opportunities</div>
             <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
@@ -756,7 +772,15 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
           </div>
           <div data-hero-reveal>
             <div className="font-serif text-2xl md:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2]">
-              <CountUpMetric target={100} suffix="+" durationMs={2200} delayMs={280} startWhen={introSettled} />
+              <CountUpMetric
+                target={100}
+                suffix="+"
+                durationMs={2350}
+                delayMs={260}
+                startWhen={introSettled}
+                startFromZero
+                triggerImmediately
+              />
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Research Disciplines</div>
             <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
@@ -779,7 +803,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" title="Direct Citation Links" />
             </div>
           </div>
-        </ScrollReveal>
+        </div>
 
         {/* Scroll invitation to living knowledge network with live pipeline status */}
         <div className="mt-6 pt-4 flex items-center justify-between border-t border-[#E4DCCB]/60 dark:border-[#233327]/60 flex-wrap gap-3">
