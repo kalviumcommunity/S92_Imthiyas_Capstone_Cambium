@@ -24,6 +24,10 @@
 | **[`architecture.md`](architecture.md)** | System Architecture | C4 Container diagrams, Next.js 16 App Router frontend, NestJS 12 backend, PostgreSQL 16 + pgvector (`768`-dim), queue architecture. |
 | **[`architecture/adr/README.md`](architecture/adr/README.md)** | Architecture Decisions (ADRs) | Canonical Single Source of Truth ADR index (`ADR 0001` to `ADR 0007`). |
 | **[`templates/DESIGN_SYSTEM.md`](templates/DESIGN_SYSTEM.md)** | Living Materials Design System | W3C DTCG Living Materials tokens, Parchment canvas, Canopy green, APCA contrast ratings, and component inventory. |
+| **[`design/cambium-intro-experience-audit.md`](design/cambium-intro-experience-audit.md)** | Intro Experience Audit | Phase Zero reconnaissance removing fake kernel telemetry, duplicate `h1`, and canvas loop overhead. |
+| **[`design/cambium-intro-experience-specification.md`](design/cambium-intro-experience-specification.md)** | Intro Experience Spec | `Living Research Instrument` palette, wordmark hierarchy, and truthful status design. |
+| **[`design/cambium-motion-design-system.md`](design/cambium-motion-design-system.md)** | Intro Motion System | Five-stage `1.85s` GPU choreography timings, reduced-motion handling, and zero-loop rules. |
+| **[`engineering/intro-to-landing-transition.md`](engineering/intro-to-landing-transition.md)** | Intro-to-Landing Handoff | Single-route `AnimatePresence` exit, `sessionStorage` skip policy, and Hero metric trigger sync. |
 | **[`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md)** | Engineering Milestones | Phase 1 to Phase 6 engineering milestones, verification gates, and feature traceability. |
 
 ---

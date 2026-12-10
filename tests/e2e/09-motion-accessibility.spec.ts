@@ -8,7 +8,17 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
     page.on("console", (msg) => {
-      if (msg.type() === "error") errors.push(msg.text());
+      if (msg.type() === "error") {
+        const locUrl = msg.location()?.url || "";
+        const isExternalRateLimit =
+          locUrl.length > 0 &&
+          !locUrl.startsWith("http://localhost") &&
+          !locUrl.startsWith("http://127.0.0.1") &&
+          msg.text().includes("429");
+        if (!isExternalRateLimit) {
+          errors.push(`${msg.text()} (${locUrl})`);
+        }
+      }
     });
 
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -81,7 +91,17 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
     page.on("console", (msg) => {
-      if (msg.type() === "error") errors.push(msg.text());
+      if (msg.type() === "error") {
+        const locUrl = msg.location()?.url || "";
+        const isExternalRateLimit =
+          locUrl.length > 0 &&
+          !locUrl.startsWith("http://localhost") &&
+          !locUrl.startsWith("http://127.0.0.1") &&
+          msg.text().includes("429");
+        if (!isExternalRateLimit) {
+          errors.push(`${msg.text()} (${locUrl})`);
+        }
+      }
     });
 
     await page.emulateMedia({ reducedMotion: "no-preference", colorScheme: "dark" });
