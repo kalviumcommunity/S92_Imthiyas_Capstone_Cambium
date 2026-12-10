@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth-redirect";
 import { Lock } from "lucide-react";
 import CambiumLogo from "@/components/CambiumLogo";
+import { canAccessRoute, extractRoleFromJwt } from "@/lib/rbac";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -19,6 +20,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const token = useAuthStore((state) => state.token);
+  const userRole = useAuthStore((state) => state.user?.role);
   const [isAuthorized, setIsAuthorized] = useState(false);
 
   useEffect(() => {
@@ -57,11 +59,27 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         if (refreshed && !isAccessJwtExpired(refreshed)) {
           syncSessionCookie(refreshed);
+          const refreshedRole = userRole || extractRoleFromJwt(refreshed);
+          if (!canAccessRoute(refreshedRole, pathname || "/")) {
+            setIsAuthorized(false);
+            router.replace("/403");
+            return;
+          }
           setIsAuthorized(true);
           return;
         }
         clearClientSessionStorage();
         redirectToSignIn();
+        return;
+      }
+
+      // Role & route permission verification before rendering protected shell
+      const effectiveRole = userRole || extractRoleFromJwt(activeToken);
+      if (!canAccessRoute(effectiveRole, pathname || "/")) {
+        if (!cancelled) {
+          setIsAuthorized(false);
+          router.replace("/403");
+        }
         return;
       }
 
@@ -77,7 +95,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, token, pathname, searchParams, router]);
+  }, [isAuthenticated, token, userRole, pathname, searchParams, router]);
 
   if (!isAuthorized) {
     return (

@@ -44,6 +44,7 @@ import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useBrowserStorageValue, writeBrowserStorageValue } from "@/lib/hooks/use-browser-storage";
 import { useSocket } from "@/lib/hooks/useSocket";
 import { NetworkStatusPill } from "@/components/ui/NetworkStatusPill";
+import { filterNavItemsByRole } from "@/lib/rbac";
 
 export interface NavItem {
   label: string;
@@ -238,7 +239,7 @@ export default function GlobalSidebar() {
         aria-label="Primary sidebar navigation"
         className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-2 space-y-1 no-scrollbar"
       >
-        {NAV_ITEMS.map((item) => {
+        {filterNavItemsByRole(NAV_ITEMS, user?.role).map((item) => {
           const active = isActive(item.href);
           const Icon = item.icon;
 

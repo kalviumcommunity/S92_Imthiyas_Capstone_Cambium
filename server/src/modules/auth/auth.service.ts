@@ -11,7 +11,7 @@ import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
 import { randomUUID, randomBytes } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
-import { User, UserRole } from '../users/entities/user.entity';
+import { User, UserAccountStatus, UserRole } from '../users/entities/user.entity';
 import { ResearchInterest } from '../users/entities/research-interest.entity';
 import { RegisterDto, LoginDto, OrcidLoginDto, ChangePasswordDto } from './dto/auth.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
@@ -199,6 +199,12 @@ export class AuthService {
       return handleFailedAttempt();
     }
 
+    if (user.status && user.status !== UserAccountStatus.ACTIVE) {
+      throw new UnauthorizedException(
+        `Account access is ${user.status.toLowerCase()}. Please contact support.`,
+      );
+    }
+
     // Reset failed login attempts on valid authentication
     try {
       if (typeof (this.redisService as any)?.resetFailedLogins === 'function') {
@@ -215,6 +221,7 @@ export class AuthService {
       user.role,
       user.organizationId,
       user.departmentId,
+      user.tokenVersion ?? 1,
     );
 
     return {
@@ -661,6 +668,7 @@ export class AuthService {
 
     const salt = await bcrypt.genSalt(12);
     user.passwordHash = await bcrypt.hash(dto.newPassword, salt);
+    user.tokenVersion = (user.tokenVersion || 1) + 1;
     await this.userRepo.save(user);
 
     return {
@@ -686,6 +694,7 @@ export class AuthService {
     role?: string,
     organizationId?: string | null,
     departmentId?: string | null,
+    tokenVersion = 1,
   ): TokenPair {
     const accessJti = randomUUID();
     const refreshJti = randomUUID();
@@ -698,6 +707,7 @@ export class AuthService {
         role,
         organizationId: organizationId || null,
         departmentId: departmentId || null,
+        tokenVersion,
         jti: accessJti,
         type: 'access',
       },
@@ -713,6 +723,7 @@ export class AuthService {
         role,
         organizationId: organizationId || null,
         departmentId: departmentId || null,
+        tokenVersion,
         jti: refreshJti,
         type: 'refresh',
       },
