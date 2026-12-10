@@ -20,6 +20,21 @@
 | :--- | :--- | :--- |
 | **[`templates/PRD.md`](templates/PRD.md)** | Product Requirements | 32 Functional Requirements (`FR-01` to `FR-32`), 8 Non-Functional Requirements, User Personas (PI, Postdoc, Student, Compliance). |
 | **[`product/overview.md`](product/overview.md)** | Product Strategy & Scope | Product pillars, requirements traceability, and user persona mappings. |
+| **[`product/00-product-and-system-reconnaissance.md`](product/00-product-and-system-reconnaissance.md)** | Product & System Reconnaissance | Full classification of 49 routes, 30 controllers, entities, and authorization gaps. |
+| **[`product/01-personas-and-user-needs.md`](product/01-personas-and-user-needs.md)** | Personas & Role Boundaries | 7 product personas mapped to 10 `UserRole` tiers and 6 `CRediTRole` scopes. |
+| **[`product/02-end-to-end-user-journeys.md`](product/02-end-to-end-user-journeys.md)** | End-to-End Journeys (A–L) | Preconditions, validation, authZ, persistence, and failure recovery across all flows. |
+| **[`product/03-information-architecture.md`](product/03-information-architecture.md)** | Information Architecture | Role-aware navigation groupings, route consolidation, and direct-URL protection. |
+| **[`product/04-design-system-and-interaction-standards.md`](product/04-design-system-and-interaction-standards.md)** | Interaction Standards | Living Materials forms, loading/empty/error states, and WCAG 2.2 AA rules. |
+| **[`product/05-workflow-catalogue.md`](product/05-workflow-catalogue.md)** | Workflow State Machines | Finite-state lifecycle guards for accounts, workspaces, institutions, and opportunities. |
+| **[`security/authorization-architecture.md`](security/authorization-architecture.md)** | Authorization Architecture | Canonical `Permission` catalog, `PolicyGuard`, and session `tokenVersion` checks. |
+| **[`security/role-permission-matrix.md`](security/role-permission-matrix.md)** | Role-Permission Matrix | Authoritative action-by-role permissions (`A`, `O`, `W`, `D`, `I`, `—`). |
+| **[`security/tenant-isolation-model.md`](security/tenant-isolation-model.md)** | Tenant Isolation Model | Org, department, `institution_memberships`, workspace, and RLS scoping rules. |
+| **[`security/enterprise-security-review.md`](security/enterprise-security-review.md)** | Enterprise Security Review | OWASP ASVS/API security findings and remediation traceability. |
+| **[`security/access-control-test-plan.md`](security/access-control-test-plan.md)** | Access Control Test Plan | Adversarial multi-actor IDOR, escalation, and stale-token cases (`ACL-01`..`08`). |
+| **[`quality/enterprise-acceptance-test-plan.md`](quality/enterprise-acceptance-test-plan.md)** | Enterprise Acceptance Plan | Verification mapping across Jest, Vitest, Playwright, and security checks. |
+| **[`engineering/observability-and-audit-events.md`](engineering/observability-and-audit-events.md)** | Observability & Audit Events | SHA-256 audit logging boundaries and PII-safe operational telemetry. |
+| **[`engineering/performance-and-reliability.md`](engineering/performance-and-reliability.md)** | Performance & Reliability | Transactional atomicity, graceful Redis/AI degradation, and indexing. |
+| **[`engineering/cambium-enterprise-product-transformation-report.md`](engineering/cambium-enterprise-product-transformation-report.md)** | Transformation Sign-Off Report | Evidence-graded final report (`PASS`/`PARTIAL`) across all transformation gates. |
 | **[`overview/system-overview-and-context.md`](overview/system-overview-and-context.md)** | System Context & Verification Matrix | Capabilities matrix (`VERIFIED` / `PARTIALLY VERIFIED` / `PLANNED`), C4 & sequence diagrams. |
 | **[`architecture.md`](architecture.md)** | System Architecture | C4 Container diagrams, Next.js 16 App Router frontend, NestJS 12 backend, PostgreSQL 16 + pgvector (`768`-dim), queue architecture. |
 | **[`architecture/adr/README.md`](architecture/adr/README.md)** | Architecture Decisions (ADRs) | Canonical Single Source of Truth ADR index (`ADR 0001` to `ADR 0007`). |

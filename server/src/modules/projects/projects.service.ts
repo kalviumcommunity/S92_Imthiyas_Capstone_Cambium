@@ -258,8 +258,14 @@ export class ProjectsService {
     if (!project) return false;
     if (project.ownerId === userId) return true;
     if (project.visibility === 'PUBLIC') return true;
+    const now = Date.now();
     return Boolean(
-      project.members?.some((m) => m.userId === userId && m.status === 'ACCEPTED'),
+      project.members?.some(
+        (m) =>
+          m.userId === userId &&
+          m.status === 'ACCEPTED' &&
+          (!m.expiresAt || new Date(m.expiresAt).getTime() >= now),
+      ),
     );
   }
 
@@ -277,8 +283,12 @@ export class ProjectsService {
     }
 
     const isOwner = project.ownerId === userId;
+    const now = Date.now();
     const isMember = project.members?.some(
-      (m) => m.userId === userId && m.status === 'ACCEPTED',
+      (m) =>
+        m.userId === userId &&
+        m.status === 'ACCEPTED' &&
+        (!m.expiresAt || new Date(m.expiresAt).getTime() >= now),
     );
 
     if (!isOwner && !isMember) {

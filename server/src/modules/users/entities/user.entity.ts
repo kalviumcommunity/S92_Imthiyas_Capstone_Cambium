@@ -27,6 +27,12 @@ export enum UserRole {
   EXTERNAL_REVIEWER = 'ExternalReviewer',
 }
 
+export enum UserAccountStatus {
+  ACTIVE = 'ACTIVE',
+  SUSPENDED = 'SUSPENDED',
+  DEACTIVATED = 'DEACTIVATED',
+}
+
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -52,6 +58,16 @@ export class User {
     default: UserRole.RESEARCHER,
   })
   role: UserRole;
+
+  @Column({
+    type: 'varchar',
+    length: 32,
+    default: UserAccountStatus.ACTIVE,
+  })
+  status: UserAccountStatus;
+
+  @Column({ name: 'token_version', type: 'integer', default: 1 })
+  tokenVersion: number;
 
   @Column({ type: 'varchar', length: 255, nullable: true })
   institution?: string;

@@ -1,18 +1,46 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity';
 import { ResearchInterest } from '../users/entities/research-interest.entity';
+import { InstitutionMembership } from '../institution/entities/institution-membership.entity';
+import { GroupProject } from '../projects/entities/group-project.entity';
+import { ProjectMember } from '../projects/entities/project-member.entity';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { AuthorizationPolicyService } from './authorization-policy.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
+import { PolicyGuard } from './guards/policy.guard';
 
 import { SamlModule } from './saml/saml.module';
 
+@Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([User, ResearchInterest]), SamlModule],
+  imports: [
+    TypeOrmModule.forFeature([
+      User,
+      ResearchInterest,
+      InstitutionMembership,
+      GroupProject,
+      ProjectMember,
+    ]),
+    SamlModule,
+  ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, RolesGuard],
-  exports: [AuthService, JwtAuthGuard, RolesGuard, SamlModule],
+  providers: [
+    AuthService,
+    AuthorizationPolicyService,
+    JwtAuthGuard,
+    RolesGuard,
+    PolicyGuard,
+  ],
+  exports: [
+    AuthService,
+    AuthorizationPolicyService,
+    JwtAuthGuard,
+    RolesGuard,
+    PolicyGuard,
+    SamlModule,
+  ],
 })
 export class AuthModule {}

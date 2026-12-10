@@ -44,6 +44,7 @@ import { ExpenseRequest } from '../modules/institution/entities/expense-request.
 import { ProjectMilestone } from '../modules/institution/entities/project-milestone.entity';
 import { ProjectRisk } from '../modules/institution/entities/project-risk.entity';
 import { ComplianceProtocol } from '../modules/institution/entities/compliance-protocol.entity';
+import { InstitutionMembership } from '../modules/institution/entities/institution-membership.entity';
 import { Subscription } from '../modules/billing/entities/subscription.entity';
 import { Invoice } from '../modules/billing/entities/invoice.entity';
 import { UserPrivacyPreference } from '../modules/privacy/entities/user-privacy-preference.entity';
@@ -132,6 +133,7 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
     ProjectMilestone,
     ProjectRisk,
     ComplianceProtocol,
+    InstitutionMembership,
     Subscription,
     Invoice,
     UserPrivacyPreference,

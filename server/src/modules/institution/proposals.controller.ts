@@ -19,28 +19,34 @@ import {
   SubmitProposalReviewStageDto,
 } from './dto/institution.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import { PolicyGuard } from '../auth/guards/policy.guard';
+import { RequirePermission } from '../auth/decorators/permissions.decorator';
+import { Permission } from '../auth/authorization-policy.service';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @ApiTags('Research Proposals & Review Workflow')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PolicyGuard)
 @Controller('api/v1/proposals')
 export class ProposalsController {
   constructor(private readonly proposalsService: ProposalsService) {}
 
   @Get()
+  @RequirePermission(Permission.WORKSPACE_READ)
   @ApiOperation({ summary: 'List authorized research proposals' })
   listProposals(@CurrentUser() user: AuthenticatedUser) {
     return this.proposalsService.listProposals(user);
   }
 
   @Get(':id')
+  @RequirePermission(Permission.WORKSPACE_READ)
   @ApiOperation({ summary: 'Retrieve proposal with revision history and peer reviews' })
   getProposal(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.proposalsService.getProposalDetails(id, user);
   }
 
   @Post()
+  @RequirePermission(Permission.INSTITUTION_SUBMIT_PROPOSAL)
   @ApiOperation({ summary: 'Create a new persistent research proposal' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   createProposal(@Body() dto: CreateProposalDto, @CurrentUser() user: AuthenticatedUser) {
@@ -48,6 +54,7 @@ export class ProposalsController {
   }
 
   @Put(':id')
+  @RequirePermission(Permission.INSTITUTION_SUBMIT_PROPOSAL)
   @ApiOperation({ summary: 'Update proposal sections with optimistic locking and version snapshot' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   updateProposal(
@@ -59,6 +66,7 @@ export class ProposalsController {
   }
 
   @Post(':id/submit-review')
+  @RequirePermission(Permission.INSTITUTION_SUBMIT_PROPOSAL)
   @ApiOperation({ summary: 'Advance proposal into supervisor/internal/external review' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   submitForReview(
@@ -70,6 +78,7 @@ export class ProposalsController {
   }
 
   @Post(':id/reviews')
+  @RequirePermission(Permission.INSTITUTION_REVIEW_PROPOSAL)
   @ApiOperation({ summary: 'Record supervisor/internal/external review decision' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   recordReview(

@@ -8,6 +8,7 @@ import {
 import * as jwt from 'jsonwebtoken';
 import { RedisService } from '../../../common/redis/redis.service';
 import { extractAccessTokenFromHeaders, getJwtSecret } from '../jwt.config';
+import { AuthorizationPolicyService } from '../authorization-policy.service';
 
 export interface AuthenticatedUser {
   id: string;
@@ -16,13 +17,17 @@ export interface AuthenticatedUser {
   role?: string;
   organizationId?: string | null;
   departmentId?: string | null;
+  tokenVersion?: number;
   subscriptionTier?: string;
   jti?: string;
 }
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(@Optional() private readonly redisService?: RedisService) {}
+  constructor(
+    @Optional() private readonly redisService?: RedisService,
+    @Optional() private readonly policyService?: AuthorizationPolicyService,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
@@ -48,6 +53,11 @@ export class JwtAuthGuard implements CanActivate {
         if (isRevoked) {
           throw new UnauthorizedException('Authentication token has been revoked');
         }
+      }
+
+      // Live account status & tokenVersion revocation check when PolicyService DI is active
+      if (this.policyService && decoded.id) {
+        await this.policyService.verifyActiveSessionState(decoded.id, decoded.tokenVersion);
       }
 
       request.user = decoded;

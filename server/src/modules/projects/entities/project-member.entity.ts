@@ -20,6 +20,15 @@ export enum CRediTRole {
   CONTRIBUTOR = 'Methodology Contributor',
 }
 
+export enum ProjectMemberStatus {
+  INVITED = 'INVITED',
+  ACCEPTED = 'ACCEPTED',
+  DECLINED = 'DECLINED',
+  SUSPENDED = 'SUSPENDED',
+  REVOKED = 'REVOKED',
+  EXPIRED = 'EXPIRED',
+}
+
 @Entity('project_members')
 @Unique(['projectId', 'userId'])
 export class ProjectMember {
@@ -49,8 +58,14 @@ export class ProjectMember {
   })
   creditRole: CRediTRole;
 
-  @Column({ type: 'varchar', length: 50, default: 'ACCEPTED' })
-  status: string; // INVITED | ACCEPTED | DECLINED
+  @Column({ type: 'varchar', length: 50, default: ProjectMemberStatus.ACCEPTED })
+  status: string; // INVITED | ACCEPTED | DECLINED | SUSPENDED | REVOKED | EXPIRED
+
+  @Column({ name: 'expires_at', type: 'timestamptz', nullable: true })
+  expiresAt?: Date | null;
+
+  @Column({ name: 'revoked_at', type: 'timestamptz', nullable: true })
+  revokedAt?: Date | null;
 
   @CreateDateColumn({ name: 'joined_at', type: 'timestamptz' })
   joinedAt: Date;
