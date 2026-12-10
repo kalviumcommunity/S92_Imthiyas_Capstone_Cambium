@@ -732,11 +732,11 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
           </div>
         </div>
 
-        {/* Scholarly Verification Ledger Strip (Stripe Press / Nature grade evidence metrics) */}
+        {/* Scholarly Verification Ledger Strip (2-3s rolling cadence synced post-preloader) */}
         <ScrollReveal variant="fade-up" delayMs={80} className="mt-10 lg:mt-12 pt-6 border-t border-[#E4DCCB] dark:border-[#233327] grid grid-cols-2 md:grid-cols-4 gap-6 w-full">
-          <div>
+          <div data-hero-reveal>
             <div className="font-serif text-2xl md:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2]">
-              <CountUpMetric target={250} suffix="M+" />
+              <CountUpMetric target={250} suffix="M+" durationMs={2350} delayMs={40} startWhen={introSettled} />
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Indexed Publications</div>
             <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
@@ -744,9 +744,9 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" title="Verified Pipeline" />
             </div>
           </div>
-          <div>
+          <div data-hero-reveal>
             <div className="font-serif text-2xl md:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2]">
-              <CountUpMetric target={85000} suffix="+" />
+              <CountUpMetric target={85000} suffix="+" durationMs={2650} delayMs={160} startWhen={introSettled} />
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Active Opportunities</div>
             <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
@@ -754,9 +754,9 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" title="Daily Sync" />
             </div>
           </div>
-          <div>
+          <div data-hero-reveal>
             <div className="font-serif text-2xl md:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2]">
-              <CountUpMetric target={100} suffix="+" />
+              <CountUpMetric target={100} suffix="+" durationMs={2200} delayMs={280} startWhen={introSettled} />
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Research Disciplines</div>
             <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
@@ -764,9 +764,16 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" title="Verified ORCID OAuth 2.0" />
             </div>
           </div>
-          <div>
-            <div className="font-serif text-2xl md:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2]">Direct</div>
-            <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">DOI & Source Traceability</div>
+          <div data-hero-reveal>
+            <m.div
+              initial={{ opacity: 0.25, y: 8 }}
+              animate={introSettled ? { opacity: 1, y: 0 } : { opacity: 0.25, y: 8 }}
+              transition={{ duration: 0.65, delay: 0.36, ease: [0.16, 1, 0.3, 1] }}
+              className="font-serif text-2xl md:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2]"
+            >
+              Direct
+            </m.div>
+            <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">DOI &amp; Source Traceability</div>
             <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
               <span>Inspectable Primary Sources</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" title="Direct Citation Links" />

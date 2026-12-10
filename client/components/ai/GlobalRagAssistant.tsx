@@ -24,6 +24,7 @@ import {
 import { AnimatePresence, m as Motion } from "framer-motion";
 import { CAMBIUM_DURATION, CAMBIUM_EASING } from "@/lib/motion/motion-tokens";
 import { listItemVariants, modalVariants } from "@/lib/motion/variants";
+import { isReducedMotionPreferred } from "@/lib/motion/reduced-motion";
 
 interface ChatMessage {
   id: string;
@@ -69,10 +70,17 @@ export function GlobalRagAssistant() {
 
   useEffect(() => {
     if (isOpen && !isMinimized) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      messagesEndRef.current?.scrollIntoView({
+        behavior: isReducedMotionPreferred() ? "auto" : "smooth",
+      });
     }
   }, [isOpen, isMinimized, messages]);
+
+  useEffect(() => {
+    if (!isOpen || isMinimized) return;
+    const focusTimer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 80);
+    return () => window.clearTimeout(focusTimer);
+  }, [isOpen, isMinimized]);
 
   // Listen for custom trigger event
   useEffect(() => {

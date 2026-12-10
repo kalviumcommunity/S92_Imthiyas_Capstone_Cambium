@@ -51,7 +51,7 @@ export function CookieConsent() {
     <aside
       role="region"
       aria-label="Privacy and Cookie Preferences"
-      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 animate-in fade-in slide-in-from-bottom-4 duration-300 print:hidden"
+      className="fixed bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:max-w-sm z-40 animate-in fade-in slide-in-from-bottom-4 duration-300 print:hidden"
     >
       <div className="bg-[#FAF7F0] dark:bg-[#18241B] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl p-5 shadow-xl text-[#202920] dark:text-[#EDEAE2]">
         <div className="flex items-start gap-3">
