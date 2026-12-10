@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import { apiFetch, extractApiErrorMessage, resolveApiV1Base } from "@/lib/http-client";
+import { changePassword } from "@/lib/api";
+import { evaluatePasswordCriteria, formatAuthError } from "@/lib/auth-helpers";
 import {
   User,
   Dna,
@@ -894,6 +896,63 @@ function AISection({ showToast }: { showToast: (m: string) => void }) {
 // ─── Section: Security ────────────────────────────────────────────────────────
 function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
   const [twoFa, setTwoFa] = useState(false);
+  const [passwordFormOpen, setPasswordFormOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  const [passwordSubmitting, setPasswordSubmitting] = useState(false);
+
+  const passwordCriteria = evaluatePasswordCriteria(newPassword);
+
+  const handlePasswordChangeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordSubmitting) return;
+
+    setPasswordError(null);
+    setPasswordSuccess(null);
+
+    if (!currentPassword) {
+      setPasswordError("Enter your current password.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      setPasswordError("New password must be at least 8 characters long.");
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError("New password must be different from your current password.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New password and confirmation do not match.");
+      return;
+    }
+
+    setPasswordSubmitting(true);
+    try {
+      const res = await changePassword({ currentPassword, newPassword });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordSuccess(res?.message || "Password updated successfully.");
+      showToast("Password updated successfully.");
+    } catch (err: unknown) {
+      setPasswordError(
+        formatAuthError(
+          err,
+          "password-change",
+          "Unable to update password. Verify your current password and try again.",
+        ),
+      );
+    } finally {
+      setPasswordSubmitting(false);
+    }
+  };
+
   const [sessionList, setSessionList] = useState([
     {
       device: "MacBook Pro — Chrome 130",
@@ -930,21 +989,145 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
         title="Security & Access"
         subtitle="Manage authentication, multi-factor verification, and active sessions."
       />
-      <div className="mb-6 p-4 rounded-xl border border-[#E4DCCB] bg-white shadow-sm">
-        <div className="mb-1 text-sm font-semibold text-[#202920]">
-          Password
+      <div className="mb-6 p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="mb-1 text-sm font-semibold text-[#202920] dark:text-[#EDEAE2]">
+              Password
+            </div>
+            <div className="text-xs text-[#62685E] dark:text-[#A3B899]">
+              Update your local Cambium password. Google/ORCID-only accounts without a local password do not require rotation here.
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] hover:bg-[#FAF7F0] dark:hover:bg-[#18231B] rounded-full text-xs font-mono uppercase tracking-wider h-8"
+            onClick={() => {
+              setPasswordFormOpen((prev) => !prev);
+              setPasswordError(null);
+              setPasswordSuccess(null);
+            }}
+          >
+            {passwordFormOpen ? "Cancel" : "Change password →"}
+          </Button>
         </div>
-        <div className="mb-3 text-xs text-[#85877B]">
-          Last modified 142 days ago.
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="border-[#E4DCCB] text-[#202920] hover:bg-[#FAF7F0] rounded-full text-xs font-mono uppercase tracking-wider h-8"
-          onClick={() => showToast("Password reset email dispatched.")}
-        >
-          Send password reset email →
-        </Button>
+
+        {passwordSuccess && (
+          <div
+            role="status"
+            className="mt-3 p-3 rounded-lg bg-[#DCE6D7]/50 dark:bg-[#1F2E23] border border-[#3E6248]/30 dark:border-[#4ADE80]/30 text-xs text-[#202920] dark:text-[#EDEAE2]"
+          >
+            {passwordSuccess}
+          </div>
+        )}
+
+        {passwordFormOpen && (
+          <form onSubmit={handlePasswordChangeSubmit} noValidate className="mt-4 pt-4 border-t border-[#E4DCCB] dark:border-[#233327] space-y-3 max-w-md">
+            <div className="space-y-1">
+              <label
+                htmlFor="settings-current-password"
+                className="block text-xs font-medium text-[#202920] dark:text-[#EDEAE2]"
+              >
+                Current password
+              </label>
+              <div className="relative">
+                <input
+                  id="settings-current-password"
+                  type={showCurrentPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="auth-input pr-10"
+                  placeholder="Enter current password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword((v) => !v)}
+                  aria-label={showCurrentPassword ? "Hide current password" : "Show current password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#62685E] dark:text-[#A3B899] bg-transparent border-0 cursor-pointer p-1 flex items-center"
+                >
+                  {showCurrentPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="settings-new-password"
+                className="block text-xs font-medium text-[#202920] dark:text-[#EDEAE2]"
+              >
+                New password
+              </label>
+              <div className="relative">
+                <input
+                  id="settings-new-password"
+                  type={showNewPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="auth-input pr-10"
+                  placeholder="At least 8 characters"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((v) => !v)}
+                  aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#62685E] dark:text-[#A3B899] bg-transparent border-0 cursor-pointer p-1 flex items-center"
+                >
+                  {showNewPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+              <div className="text-[11px] text-[#62685E] dark:text-[#A3B899] flex flex-wrap gap-3 pt-0.5">
+                <span className={passwordCriteria.minLength ? "text-[#3E6248] dark:text-[#4ADE80] font-medium" : ""}>
+                  {passwordCriteria.minLength ? "✓ 8+ chars" : "• 8+ chars"}
+                </span>
+                <span className={passwordCriteria.hasLetter ? "text-[#3E6248] dark:text-[#4ADE80] font-medium" : ""}>
+                  {passwordCriteria.hasLetter ? "✓ Letters" : "• Letters"}
+                </span>
+                <span className={passwordCriteria.hasNumberOrSymbol ? "text-[#3E6248] dark:text-[#4ADE80] font-medium" : ""}>
+                  {passwordCriteria.hasNumberOrSymbol ? "✓ Number or symbol" : "• Number or symbol"}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="settings-confirm-password"
+                className="block text-xs font-medium text-[#202920] dark:text-[#EDEAE2]"
+              >
+                Confirm new password
+              </label>
+              <input
+                id="settings-confirm-password"
+                type={showNewPassword ? "text" : "password"}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="auth-input"
+                placeholder="Re-enter new password"
+              />
+            </div>
+
+            {passwordError && (
+              <div
+                role="alert"
+                className="p-2.5 rounded-lg bg-[#FBF1F0] dark:bg-[#2B1B1A] border border-[#B33D35]/30 text-xs text-[#B33D35] dark:text-[#F87171]"
+              >
+                {passwordError}
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              disabled={passwordSubmitting}
+              className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] text-xs font-mono uppercase tracking-wider rounded-full px-5 h-9 border-none shadow-sm"
+            >
+              {passwordSubmitting ? "Updating..." : "Update password"}
+            </Button>
+          </form>
+        )}
       </div>
       <Divider />
       <ToggleRow

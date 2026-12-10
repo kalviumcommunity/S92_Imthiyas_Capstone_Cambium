@@ -104,3 +104,17 @@ export class OrcidLoginDto {
   @MaxLength(100, { each: true })
   researchInterests?: string[];
 }
+
+export class ChangePasswordDto {
+  @ApiProperty({ example: 'CurrentPass123!' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(128)
+  currentPassword: string;
+
+  @ApiProperty({ example: 'UpdatedStrongPass456!', minLength: 8, maxLength: 128 })
+  @IsString()
+  @MinLength(8, { message: 'New password must be at least 8 characters long' })
+  @MaxLength(128)
+  newPassword: string;
+}

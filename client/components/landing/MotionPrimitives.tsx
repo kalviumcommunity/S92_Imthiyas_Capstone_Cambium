@@ -286,61 +286,102 @@ interface CountUpMetricProps {
   target: number;
   suffix?: string;
   durationMs?: number;
+  delayMs?: number;
+  startWhen?: boolean;
+  startFromZero?: boolean;
+  triggerImmediately?: boolean;
   className?: string;
 }
 
 /**
- * Counts cleanly from zero up to `target` with easeOutCubic deceleration on viewport entry.
+ * Counts smoothly from 0 up to `target` with quartic deceleration on viewport entry
+ * or immediately when `startWhen && triggerImmediately` is active (2-3s cadence),
+ * while resolving immediately to `target` under `prefers-reduced-motion: reduce`.
  */
 export function CountUpMetric({
   target,
   suffix = "",
-  durationMs = 900,
+  durationMs = 2400,
+  delayMs = 0,
+  startWhen = true,
+  startFromZero = false,
+  triggerImmediately = false,
   className = "",
 }: CountUpMetricProps) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const [value, setValue] = useState(target);
+  const [value, setValue] = useState(startFromZero ? 0 : target);
   const hasAnimatedRef = useRef(false);
 
   useEffect(() => {
     const node = ref.current;
-    if (!node || hasAnimatedRef.current) return;
+    if (!node || !startWhen || hasAnimatedRef.current) return;
 
     if (
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
+      hasAnimatedRef.current = true;
+      setValue(target);
       return;
+    }
+
+    let rafId = 0;
+    let delayTimer = 0;
+
+    const triggerAnimation = () => {
+      if (hasAnimatedRef.current) return;
+      hasAnimatedRef.current = true;
+      setValue(0);
+
+      delayTimer = window.setTimeout(() => {
+        const start = performance.now();
+        const step = (now: number) => {
+          const progress = Math.min(1, (now - start) / durationMs);
+          // Smooth quartic deceleration (fast initial climb, unhurried landing)
+          const eased = 1 - Math.pow(1 - progress, 4);
+          setValue(Math.round(target * eased));
+          if (progress < 1) {
+            rafId = window.requestAnimationFrame(step);
+          } else {
+            setValue(target);
+          }
+        };
+        rafId = window.requestAnimationFrame(step);
+      }, delayMs);
+    };
+
+    const rect = node.getBoundingClientRect();
+    if (triggerImmediately || (rect.top < window.innerHeight * 0.98 && rect.bottom > 0)) {
+      triggerAnimation();
+      return () => {
+        if (delayTimer) window.clearTimeout(delayTimer);
+        if (rafId) window.cancelAnimationFrame(rafId);
+      };
     }
 
     const obs = new IntersectionObserver(
       (entries) => {
         if (!entries.some((e) => e.isIntersecting) || hasAnimatedRef.current) return;
-        hasAnimatedRef.current = true;
         obs.disconnect();
-
-        const start = performance.now();
-        const step = (now: number) => {
-          const progress = Math.min(1, (now - start) / durationMs);
-          const eased = 1 - Math.pow(1 - progress, 3);
-          setValue(Math.round(target * eased));
-          if (progress < 1) {
-            window.requestAnimationFrame(step);
-          } else {
-            setValue(target);
-          }
-        };
-        window.requestAnimationFrame(step);
+        triggerAnimation();
       },
-      { threshold: 0.35 }
+      { threshold: 0.2 }
     );
 
     obs.observe(node);
-    return () => obs.disconnect();
-  }, [target, durationMs]);
+    return () => {
+      obs.disconnect();
+      if (delayTimer) window.clearTimeout(delayTimer);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [target, durationMs, delayMs, startWhen, triggerImmediately]);
 
   return (
-    <span ref={ref} className={className}>
+    <span
+      ref={ref}
+      aria-label={`${target.toLocaleString("en-US")}${suffix}`}
+      className={`tabular-nums inline-block ${className}`}
+    >
       {value.toLocaleString("en-US")}
       {suffix}
     </span>

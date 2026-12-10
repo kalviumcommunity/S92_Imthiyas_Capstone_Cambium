@@ -13,7 +13,7 @@ import { randomUUID, randomBytes } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { User, UserRole } from '../users/entities/user.entity';
 import { ResearchInterest } from '../users/entities/research-interest.entity';
-import { RegisterDto, LoginDto, OrcidLoginDto } from './dto/auth.dto';
+import { RegisterDto, LoginDto, OrcidLoginDto, ChangePasswordDto } from './dto/auth.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { RedisService } from '../../common/redis/redis.service';
 import { getJwtSecret, getJwtRefreshSecret } from './jwt.config';
@@ -630,6 +630,42 @@ export class AuthService {
       success: true,
       message: 'User authorization verified via Bearer JWT',
       user,
+    };
+  }
+
+  /**
+   * Verifies current password for authenticated local users and updates the bcrypt hash.
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException('User account not found');
+    }
+
+    if (!user.passwordHash) {
+      throw new BadRequestException(
+        'This account authenticates via external SSO or OAuth without a local password.',
+      );
+    }
+
+    const currentMatches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!currentMatches) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+
+    if (dto.currentPassword === dto.newPassword) {
+      throw new BadRequestException(
+        'New password must be different from your current password.',
+      );
+    }
+
+    const salt = await bcrypt.genSalt(12);
+    user.passwordHash = await bcrypt.hash(dto.newPassword, salt);
+    await this.userRepo.save(user);
+
+    return {
+      success: true,
+      message: 'Password updated successfully.',
     };
   }
 
