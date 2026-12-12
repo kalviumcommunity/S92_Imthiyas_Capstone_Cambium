@@ -608,7 +608,7 @@ Cambium strictly adheres to **GitHub Flow** to maintain a clean, auditable devel
 <div align="center">
 
 ### **Shaik Mohamed Imthiyas T**
-**Lead Architect, Product Designer & Full-Stack Engineer**  
+**AI x Product Designer & Full-Stack Engineer**  
 *Kalvium Capstone Project · Academic Year 2026*
 
 Cambium was conceived, architected, designed, and engineered from the ground up to eliminate systemic administrative friction in modern scholarship, restoring focus to pure scientific inquiry.
