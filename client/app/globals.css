@@ -217,6 +217,8 @@
 
   html {
     scroll-behavior: smooth;
+    background-color: var(--background);
+    overflow-x: hidden;
   }
 
   section[id] {
@@ -623,13 +625,25 @@
   background: #F7F6F1;
 }
 
+html.dark ::-webkit-scrollbar-track {
+  background: #0E140F;
+}
+
 ::-webkit-scrollbar-thumb {
   background: #DDE2DE;
   border-radius: 4px;
 }
 
+html.dark ::-webkit-scrollbar-thumb {
+  background: #233327;
+}
+
 ::-webkit-scrollbar-thumb:hover {
   background: #B8C4BE;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #324A38;
 }
 
 @keyframes fadeUp {
@@ -1165,10 +1179,7 @@ html.dark ::-moz-selection {
   color: var(--color-emerald, #4ADE80);
 }
 
-/* ── Scrollbar Gutter Stability (Prevents modal/accordion reflow jitter) ───── */
-html {
-  scrollbar-gutter: stable;
-}
+/* ── Full-bleed edge-to-edge canvas without reserved white gutter ─────────── */
 
 /* ── Print Stylesheet (Clean Scholarly Artifacts & Invoices) ──────────────── */
 @media print {
