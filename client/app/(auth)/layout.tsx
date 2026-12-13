@@ -4,7 +4,59 @@ import CambiumLogo from "@/components/CambiumLogo";
 import { ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { MotionProvider } from "@/components/motion/MotionProvider";
-import { CambiumAuthNetwork } from "@/components/auth/CambiumAuthNetwork";
+
+const NODES = [
+  { label: "Scientific ML", x: "15%", y: "16%", dot: "#66866A" },
+  { label: "Imthiyas", x: "48%", y: "12%", dot: "#805B43" },
+  { label: "Protein Folding", x: "65%", y: "35%", dot: "#3E6248" },
+  { label: "Dr. Patel", x: "22%", y: "46%", dot: "#66866A" },
+  { label: "Climate Systems", x: "10%", y: "70%", dot: "#3E6248" },
+  { label: "Quantum Bio", x: "45%", y: "58%", dot: "#805B43" },
+  { label: "Nature, 2026", x: "66%", y: "74%", dot: "#3E6248" },
+  { label: "Graph Theory", x: "26%", y: "82%", dot: "#66866A" },
+];
+
+const EDGES = [
+  [0, 1], [1, 2], [0, 3], [3, 4], [3, 5], [2, 5], [5, 6], [5, 7], [4, 7]
+];
+
+function NetworkGraph() {
+  return (
+    <div className="relative w-full flex-1 min-h-[280px]" aria-hidden="true">
+      {/* Background Connected Edges */}
+      <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
+        {EDGES.map(([a, b], i) => {
+          const na = NODES[a], nb = NODES[b];
+          return (
+            <line
+              key={i}
+              x1={na.x} y1={na.y}
+              x2={nb.x} y2={nb.y}
+              stroke="#66866A"
+              strokeOpacity="0.45"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
+            />
+          );
+        })}
+      </svg>
+
+      {/* Foreground Vertices (Pill Boxes Placed Directly Above Connected Edges) */}
+      {NODES.map((node) => (
+        <div
+          key={node.label}
+          className="absolute z-10 select-none cursor-default transition-transform duration-200 hover:scale-105"
+          style={{ left: node.x, top: node.y, transform: "translate(-50%,-50%)" }}
+        >
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-sans font-medium whitespace-nowrap bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] shadow-[0_2px_8px_rgba(32,41,32,0.08)] hover:border-[#66866A] dark:hover:border-[#4ADE80] transition-all">
+            <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: node.dot }} />
+            {node.label}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
@@ -33,7 +85,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             </p>
           </div>
 
-          <CambiumAuthNetwork />
+          <NetworkGraph />
         </div>
       </div>
 
