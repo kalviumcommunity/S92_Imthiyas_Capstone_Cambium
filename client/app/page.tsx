@@ -3936,107 +3936,157 @@ function CTASection() {
   )
 }
 
-// ─── Footer ───────────────────────────────────────────────────────────────────
+// ─── Footer (Three-Layer Research Ecosystem Directory) ────────────────────────
 function Footer() {
-  const cols = [
-    { heading: 'Platform', links: [
-      { label: 'Discover', href: '/discover' },
-      { label: 'Workspaces', href: '/workspace' },
-      { label: 'Intelligence', href: '/intelligence' },
-      { label: 'Portfolio', href: '/portfolio' },
-    ]},
-    { heading: 'Research', links: [
-      { label: 'Opportunities', href: '/opportunities' },
-      { label: 'Publications', href: '/publications' },
-      { label: 'Constellation Graph', href: '/graph' },
-      { label: 'Agentic Reader', href: '/agent-reader' },
-    ]},
-    { heading: 'Resources', links: [
-      { label: 'Help Center', href: '/help' },
-      { label: 'Changelog', href: '/changelog' },
-      { label: 'Pricing', href: '/pricing' },
-      { label: 'System Status', href: '/status' },
-    ]},
-    { heading: 'Organization', links: [
-      { label: 'About Cambium', href: '/about' },
-      { label: 'Careers', href: '/careers' },
-      { label: 'Contact', href: '/contact' },
-    ]},
-  ]
+  const divisions = [
+    {
+      heading: 'Cambium Platform',
+      description: 'Connected tools for literature, grants, and collaborative workspaces.',
+      links: [
+        { label: 'Platform Overview', href: '/dashboard' },
+        { label: 'Research Workspace', href: '/workspace' },
+        { label: 'Discovery', href: '/discover' },
+        { label: 'Research Intelligence', href: '/intelligence' },
+        { label: 'Research Portfolio', href: '/portfolio' },
+      ],
+    },
+    {
+      heading: 'Research',
+      description: 'Explore funding opportunities, primary sources, and scholarly networks.',
+      links: [
+        { label: 'Opportunities & Grants', href: '/opportunities' },
+        { label: 'Publications', href: '/publications' },
+        { label: 'Constellation Graph', href: '/graph' },
+        { label: 'Agentic Reader', href: '/agent-reader' },
+        { label: 'Institutions', href: '/institution' },
+      ],
+    },
+    {
+      heading: 'Resources',
+      description: 'Documentation, release history, and practical research workflows.',
+      links: [
+        { label: 'Documentation & Guides', href: '/help' },
+        { label: 'Changelog', href: '/changelog' },
+        { label: 'Pricing', href: '/pricing' },
+        { label: 'System Status', href: '/status' },
+      ],
+    },
+    {
+      heading: 'Organization',
+      description: 'The mission, principles, and people behind Cambium Research.',
+      links: [
+        { label: 'About Cambium', href: '/about' },
+        { label: 'A Note from the Builder', href: '/#builders-note' },
+        { label: 'Careers', href: '/careers' },
+        { label: 'Contact', href: '/contact' },
+      ],
+    },
+  ];
 
   return (
-    <footer className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-[#E4DCCB] dark:border-[#233327] px-6 md:px-16 pt-20 pb-12 transition-colors duration-200">
-      <div style={{ maxWidth: 1280, margin: '0 auto' }}>
-        <div className="pb-12 mb-12 border-b border-[#E4DCCB] dark:border-[#233327] flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="space-y-2 max-w-xl">
-            <p className="font-serif text-2xl sm:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2] leading-tight m-0">
-              Better research begins with better connections.
-            </p>
-            <p className="font-sans text-sm text-[#62685E] dark:text-[#A3B899] m-0">
+    <footer className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-[#E4DCCB] dark:border-[#233327] px-6 md:px-16 pt-14 pb-12 transition-colors duration-200">
+      <div className="max-w-7xl mx-auto">
+        {/* Layer 01 — Brand & Ecosystem Identity Row */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-10 mb-12 border-b border-[#E4DCCB] dark:border-[#233327]">
+          <div className="flex items-center gap-4 flex-wrap">
+            <CambiumLogo size="md" href="/" />
+            <span className="hidden sm:inline-block h-4 w-px bg-[#E4DCCB] dark:bg-[#233327]" aria-hidden="true" />
+            <p className="text-xs font-sans text-[#62685E] dark:text-[#A3B899] m-0">
               Rooted in knowledge. Growing through discovery.
             </p>
           </div>
-          <Link
-            href="/sign-up"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] font-sans text-xs font-semibold uppercase tracking-wider no-underline transition-colors w-fit shrink-0"
-          >
-            <span>Explore Cambium</span>
-            <ArrowUpRight size={14} aria-hidden="true" />
-          </Link>
+          <div className="flex items-center gap-5 text-xs font-sans">
+            <a
+              href="https://github.com/shaikimthiyas/cambium-research"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors inline-flex items-center gap-1"
+            >
+              <span>GitHub</span>
+              <ArrowUpRight size={12} aria-hidden="true" />
+            </a>
+            <Link
+              href="/changelog"
+              className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors"
+            >
+              Releases
+            </Link>
+            <Link
+              href="/help"
+              className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors"
+            >
+              Documentation
+            </Link>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.5fr_repeat(4,1fr)] gap-8 lg:gap-12 mb-14">
-          {/* Brand */}
-          <div>
-            <div className="mb-3">
-              <CambiumLogo size="md" href="/" />
-            </div>
-            <p className="text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed max-w-[220px]">
-              The Enterprise Research Operating System for modern scholarship.
+        {/* Layer 02 — Wide 5-Column Research Ecosystem Directory */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.45fr_repeat(4,1fr)] gap-10 lg:gap-10 mb-16">
+          {/* Editorial Introduction Column */}
+          <div className="space-y-4 pr-2">
+            <h2 className="font-serif text-2xl sm:text-[28px] font-normal text-[#202920] dark:text-[#EDEAE2] leading-[1.18] tracking-[-0.015em] m-0">
+              Explore the Cambium research ecosystem
+            </h2>
+            <p className="text-sm font-sans text-[#62685E] dark:text-[#A3B899] leading-relaxed max-w-xs m-0">
+              A connected environment for research discovery, knowledge, and collaboration.
             </p>
           </div>
 
-          {/* Link columns */}
-          {cols.map(({ heading, links }) => (
-            <div key={heading}>
-              <div className="text-[11px] font-bold tracking-wider text-[#3E6248] dark:text-[#4ADE80] uppercase mb-4">{heading}</div>
-              <div className="flex flex-col gap-2.5">
-                {links.map((link) => (
-                  <a
-                    key={link.label}
-                    href={link.href}
-                    className="text-xs text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors"
-                  >
-                    {link.label}
-                  </a>
-                ))}
+          {/* Four Ecosystem Divisions */}
+          {divisions.map(({ heading, description, links }) => (
+            <div key={heading} className="space-y-4">
+              <div className="space-y-1.5">
+                <h3 className="font-sans text-sm font-semibold text-[#202920] dark:text-[#EDEAE2] m-0">
+                  {heading}
+                </h3>
+                <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0">
+                  {description}
+                </p>
               </div>
+              <ul className="list-none p-0 m-0 space-y-2.5">
+                {links.map((link) => (
+                  <li key={link.label}>
+                    <Link
+                      href={link.href}
+                      className="font-sans text-[13px] text-[#3E6248] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors inline-block"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
         </div>
 
-        <div className="flex justify-between items-center pt-6 border-t border-[#E4DCCB] dark:border-[#233327] flex-wrap gap-4 text-xs text-[#85877B] dark:text-[#7E8B7B]">
-          <span>© 2026 Cambium Research. All rights reserved.</span>
-          <div className="flex gap-6">
+        {/* Layer 03 — Restrained Corporate & Trust Closure */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pt-7 border-t border-[#E4DCCB] dark:border-[#233327] gap-4 text-xs text-[#62685E] dark:text-[#A3B899]">
+          <div className="flex items-center gap-3">
+            <span className="font-serif text-sm font-semibold text-[#202920] dark:text-[#EDEAE2]">
+              Cambium Research
+            </span>
+            <span className="text-[#85877B] dark:text-[#7E8B7B]">© 2026</span>
+          </div>
+          <div className="flex flex-wrap gap-6">
             {[
-              { label: 'Terms of Service', href: '/terms' },
-              { label: 'Privacy Policy', href: '/privacy' },
+              { label: 'Privacy', href: '/privacy' },
+              { label: 'Terms', href: '/terms' },
               { label: 'AI Disclaimer', href: '/disclaimer' },
               { label: 'Security & Help', href: '/help' },
             ].map(({ label, href }) => (
-              <a
+              <Link
                 key={label}
                 href={href}
                 className="text-xs text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors"
               >
                 {label}
-              </a>
+              </Link>
             ))}
           </div>
         </div>
       </div>
     </footer>
-  )
+  );
 }
 
 // ─── App ──────────────────────────────────────────────────────────────────────
