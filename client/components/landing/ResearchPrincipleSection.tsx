@@ -41,16 +41,16 @@ export function ResearchPrincipleSection() {
           style={{ scale: cardScale, y: cardY, opacity: cardOpacity }}
           className="relative rounded-3xl overflow-hidden border border-[#233327] px-7 sm:px-12 md:px-16 py-14 md:py-20 shadow-[0_28px_70px_rgba(14,20,15,0.28)]"
         >
-          {/* Real Textured Botanical Backdrop Image + Contrast Scrim */}
+          {/* Calm Aerial Braided River Delta Backdrop + Soft Contrast Scrim */}
           <img
-            src="/backgrounds/cambium-collage-nocturne-canvas.webp"
+            src="/backgrounds/cambium-river-delta.webp"
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover object-center scale-105"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#0E140F]/88 via-[#0E140F]/72 to-[#0E140F]/55"
+            className="absolute inset-0 bg-gradient-to-r from-[#0E140F]/86 via-[#0E140F]/70 to-[#0E140F]/56"
           />
 
           <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-10">

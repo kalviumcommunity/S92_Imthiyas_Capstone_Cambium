@@ -82,8 +82,8 @@ export function HeroMonarchButterfly() {
 
 /**
  * FloatingCottonSeed
- * Realistic macro cotton / milkweed pappus seed (/landing/cotton-seed.png)
- * drifting gracefully across the Research Principle canvas as the user scrolls.
+ * Photorealistic complete dandelion puffball (/landing/dandelion-puffball.png)
+ * swaying and drifting gracefully across the Research Principle canvas as the user scrolls.
  */
 export function FloatingCottonSeed({
   targetRef,
@@ -95,21 +95,21 @@ export function FloatingCottonSeed({
     offset: ["start end", "end start"],
   });
 
-  const driftY = useTransform(scrollYProgress, [0, 1], [32, -38]);
-  const driftX = useTransform(scrollYProgress, [0, 1], [-12, 16]);
-  const driftRotate = useTransform(scrollYProgress, [0, 1], [-10, 12]);
-  const seedOpacity = useTransform(scrollYProgress, [0.08, 0.3, 0.85, 1], [0.45, 1, 1, 0.7]);
+  const driftY = useTransform(scrollYProgress, [0, 1], [24, -28]);
+  const driftX = useTransform(scrollYProgress, [0, 1], [-8, 12]);
+  const driftRotate = useTransform(scrollYProgress, [0, 1], [-6, 6]);
+  const seedOpacity = useTransform(scrollYProgress, [0.08, 0.3, 0.85, 1], [0.55, 1, 1, 0.78]);
 
   return (
-    <div className="relative w-28 h-28 sm:w-32 sm:h-32 shrink-0 select-none" aria-hidden="true">
+    <div className="relative w-36 h-36 sm:w-44 sm:h-44 shrink-0 select-none" aria-hidden="true">
       <m.div
         style={{ y: driftY, x: driftX, rotate: driftRotate, opacity: seedOpacity }}
         className="w-full h-full"
       >
         <img
-          src="/landing/cotton-seed.png"
+          src="/landing/dandelion-puffball.png"
           alt=""
-          className="w-full h-full object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
+          className="w-full h-full object-contain drop-shadow-[0_14px_26px_rgba(0,0,0,0.45)]"
         />
       </m.div>
     </div>
