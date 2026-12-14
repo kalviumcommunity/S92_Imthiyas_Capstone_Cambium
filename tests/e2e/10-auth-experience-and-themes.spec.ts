@@ -15,11 +15,14 @@ test.describe("10: Authentication Experience, Redirect Context, Dark Mode & Vali
 
     await expect(page.getByText("Access to institutional workspaces")).toBeVisible();
     await expect(page.getByText("Destination after sign-in: /workspace")).toBeVisible();
-    await expect(page.getByText("Cambium Workspace Preview")).toBeVisible();
-    await page.getByRole("tab", { name: "Citations" }).click();
-    await expect(page.getByText("CONSTELLATION CITATION GRAPH")).toBeVisible();
-    await page.getByRole("tab", { name: "Grants" }).click();
-    await expect(page.getByText("OPPORTUNITY PIPELINE")).toBeVisible();
+    await expect(page.getByText("Smooth access,")).toBeVisible();
+    await expect(page.getByText("Grounded RAG & Citation Match")).toBeVisible();
+    await expect(page.getByText("ORCID 2.0")).toBeVisible();
+    const hasLeftScroll = await page.evaluate(() => {
+      const main = document.querySelector("main#main-content");
+      return main ? main.scrollHeight > main.clientHeight + 2 : false;
+    });
+    expect(hasLeftScroll).toBe(false);
 
     // Password visibility toggle
     const pwdInput = page.locator("#sign-in-password");

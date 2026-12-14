@@ -214,7 +214,7 @@ export default function SignUpPage() {
       variants={fadeUpVariants}
       initial="hidden"
       animate="visible"
-      className="flex flex-col gap-4 font-sans"
+      className="flex flex-col gap-3 font-sans"
     >
       {/* Contextual Institutional Access Notice */}
       {searchParams?.get("notice") === "auth_required" && (
