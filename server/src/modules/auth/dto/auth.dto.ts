@@ -118,3 +118,51 @@ export class ChangePasswordDto {
   @MaxLength(128)
   newPassword: string;
 }
+
+export class ForgotPasswordDto {
+  @ApiProperty({ example: 'janesmith@mit.edu' })
+  @IsEmail({}, { message: 'Please enter a valid email address' })
+  @IsNotEmpty()
+  @MaxLength(255)
+  email: string;
+}
+
+export class VerifyOtpDto {
+  @ApiProperty({ example: 'janesmith@mit.edu' })
+  @IsEmail()
+  @IsNotEmpty()
+  @MaxLength(255)
+  email: string;
+
+  @ApiProperty({ example: '482910' })
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^\d{6}$/, { message: 'Verification code must be a 6-digit number' })
+  otp: string;
+}
+
+export class ResetPasswordDto {
+  @ApiProperty({ description: 'Single-use password reset token returned by /auth/verify-otp' })
+  @IsString()
+  @IsNotEmpty()
+  resetToken: string;
+
+  @ApiProperty({ example: 'UpdatedStrongPass456!', minLength: 8, maxLength: 128 })
+  @IsString()
+  @MinLength(8, { message: 'New password must be at least 8 characters long' })
+  @MaxLength(128)
+  newPassword: string;
+}
+
+export class GithubLoginDto {
+  @ApiProperty({ description: 'GitHub OAuth authorization code' })
+  @IsString()
+  @IsNotEmpty()
+  code: string;
+
+  @ApiPropertyOptional({ description: 'Optional redirect URI used in OAuth authorize call' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  redirectUri?: string;
+}

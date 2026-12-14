@@ -4,18 +4,30 @@ import {
   UnauthorizedException,
   NotFoundException,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
-import { randomUUID, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { User, UserAccountStatus, UserRole } from '../users/entities/user.entity';
 import { ResearchInterest } from '../users/entities/research-interest.entity';
-import { RegisterDto, LoginDto, OrcidLoginDto, ChangePasswordDto } from './dto/auth.dto';
+import { AuthVerificationOtp, OtpPurpose } from './entities/auth-verification-otp.entity';
+import {
+  RegisterDto,
+  LoginDto,
+  OrcidLoginDto,
+  ChangePasswordDto,
+  ForgotPasswordDto,
+  VerifyOtpDto,
+  ResetPasswordDto,
+  GithubLoginDto,
+} from './dto/auth.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { RedisService } from '../../common/redis/redis.service';
+import { EmailService } from '../email/email.service';
 import { getJwtSecret, getJwtRefreshSecret } from './jwt.config';
 
 export interface TokenPair {
@@ -51,6 +63,11 @@ export class AuthService {
     @InjectRepository(ResearchInterest)
     private readonly interestRepo: Repository<ResearchInterest>,
     private readonly redisService: RedisService,
+    @Optional()
+    @InjectRepository(AuthVerificationOtp)
+    private readonly otpRepo?: Repository<AuthVerificationOtp>,
+    @Optional()
+    private readonly emailService?: EmailService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -736,6 +753,370 @@ export class AuthService {
       refreshToken,
       accessJti,
       refreshJti,
+    };
+  }
+
+  private hashOtp(otp: string): string {
+    return createHash('sha256').update(otp, 'utf8').digest('hex');
+  }
+
+  private safeCompareHex(a: string, b: string): boolean {
+    if (a.length !== b.length) return false;
+    return timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+  }
+
+  /**
+   * Generates a 6-digit password reset OTP and dispatches via EmailService.
+   * Always returns a generic success response to prevent account enumeration.
+   */
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const cooldownKey = `otp_cooldown:${normalizedEmail}`;
+    const inCooldown = await this.redisService.get(cooldownKey);
+
+    if (inCooldown) {
+      return {
+        success: true,
+        message: 'If an account exists for that email, a 6-digit verification code has been sent.',
+        cooldownSeconds: 45,
+      };
+    }
+
+    const user = await this.userRepo
+      .createQueryBuilder('user')
+      .where('LOWER(user.email) = LOWER(:email)', { email: normalizedEmail })
+      .getOne();
+
+    let deliveryMode: 'email' | 'outbox_console' | 'suppressed' = 'suppressed';
+
+    if (user && user.status === UserAccountStatus.ACTIVE) {
+      const otp = String(randomInt(100000, 1000000));
+      const otpHash = this.hashOtp(otp);
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+      if (this.otpRepo) {
+        await this.otpRepo
+          .createQueryBuilder()
+          .update(AuthVerificationOtp)
+          .set({ usedAt: new Date() })
+          .where('LOWER(email) = LOWER(:email)', { email: normalizedEmail })
+          .andWhere('purpose = :purpose', { purpose: OtpPurpose.PASSWORD_RESET })
+          .andWhere('used_at IS NULL')
+          .execute();
+
+        const record = this.otpRepo.create({
+          userId: user.id,
+          email: normalizedEmail,
+          otpHash,
+          purpose: OtpPurpose.PASSWORD_RESET,
+          attempts: 0,
+          expiresAt,
+          usedAt: null,
+        });
+        await this.otpRepo.save(record);
+      } else {
+        await this.redisService.set(
+          `otp_fallback:${normalizedEmail}`,
+          JSON.stringify({ userId: user.id, otpHash, attempts: 0, expiresAt: expiresAt.toISOString() }),
+          600,
+        );
+      }
+
+      await this.redisService.set(cooldownKey, '1', 45);
+
+      const html = `
+        <div style="font-family: Georgia, serif; max-width: 520px; margin: 0 auto; padding: 24px; background: #FAF7F0; color: #202920; border: 1px solid #E4DCCB;">
+          <h2 style="margin: 0 0 12px; color: #3E6248;">Cambium Research · Password Reset</h2>
+          <p style="font-family: sans-serif; font-size: 14px; line-height: 1.6;">
+            Use the 6-digit verification code below to reset your Cambium password. This code expires in 10 minutes.
+          </p>
+          <div style="margin: 20px 0; padding: 14px 20px; background: #F2EBDD; border: 1px solid #E4DCCB; font-family: monospace; font-size: 28px; font-weight: 700; letter-spacing: 6px; text-align: center; color: #202920;">
+            ${otp}
+          </div>
+          <p style="font-family: sans-serif; font-size: 12px; color: #62685E;">
+            If you did not request this code, you can safely ignore this message.
+          </p>
+        </div>
+      `;
+
+      if (this.emailService) {
+        const res = await this.emailService.sendMail(
+          user.email,
+          'Cambium Research · Your 6-digit verification code',
+          html,
+        );
+        deliveryMode = res.isMockFallback ? 'outbox_console' : 'email';
+      } else {
+        deliveryMode = 'outbox_console';
+      }
+
+      if (deliveryMode === 'outbox_console') {
+        this.logger.warn(`[DEV/PILOT OTP OUTBOX] Password reset code for ${normalizedEmail}: ${otp}`);
+      }
+    }
+
+    return {
+      success: true,
+      message: 'If an account exists for that email, a 6-digit verification code has been sent.',
+      deliveryMode,
+      cooldownSeconds: 45,
+    };
+  }
+
+  /**
+   * Verifies a 6-digit password reset OTP and issues a single-use 10-minute resetToken JWT.
+   */
+  async verifyOtp(dto: VerifyOtpDto) {
+    const normalizedEmail = dto.email.trim().toLowerCase();
+    const candidateHash = this.hashOtp(dto.otp.trim());
+
+    if (this.otpRepo) {
+      const record = await this.otpRepo
+        .createQueryBuilder('otp')
+        .where('LOWER(otp.email) = LOWER(:email)', { email: normalizedEmail })
+        .andWhere('otp.purpose = :purpose', { purpose: OtpPurpose.PASSWORD_RESET })
+        .andWhere('otp.used_at IS NULL')
+        .orderBy('otp.created_at', 'DESC')
+        .getOne();
+
+      if (!record) {
+        throw new UnauthorizedException('Invalid or expired verification code.');
+      }
+
+      if (record.expiresAt.getTime() < Date.now()) {
+        record.usedAt = new Date();
+        await this.otpRepo.save(record);
+        throw new UnauthorizedException('Verification code has expired. Please request a new code.');
+      }
+
+      if (record.attempts >= 5) {
+        throw new UnauthorizedException('Maximum verification attempts exceeded. Please request a new code.');
+      }
+
+      if (!this.safeCompareHex(candidateHash, record.otpHash)) {
+        record.attempts += 1;
+        await this.otpRepo.save(record);
+        throw new UnauthorizedException('Invalid verification code.');
+      }
+
+      record.usedAt = new Date();
+      await this.otpRepo.save(record);
+
+      const resetJti = randomUUID();
+      const resetToken = jwt.sign(
+        {
+          id: record.userId,
+          email: normalizedEmail,
+          purpose: 'password_reset',
+          jti: resetJti,
+        },
+        this.jwtSecret,
+        { expiresIn: '10m' },
+      );
+
+      return {
+        success: true,
+        resetToken,
+        message: 'Verification code confirmed. You may now set a new password.',
+      };
+    }
+
+    // Redis fallback for unit tests without TypeORM repository
+    const raw = await this.redisService.get(`otp_fallback:${normalizedEmail}`);
+    if (!raw) {
+      throw new UnauthorizedException('Invalid or expired verification code.');
+    }
+    const parsed = JSON.parse(raw);
+    if (new Date(parsed.expiresAt).getTime() < Date.now()) {
+      throw new UnauthorizedException('Verification code has expired. Please request a new code.');
+    }
+    if ((parsed.attempts || 0) >= 5) {
+      throw new UnauthorizedException('Maximum verification attempts exceeded. Please request a new code.');
+    }
+    if (!this.safeCompareHex(candidateHash, parsed.otpHash)) {
+      parsed.attempts = (parsed.attempts || 0) + 1;
+      await this.redisService.set(`otp_fallback:${normalizedEmail}`, JSON.stringify(parsed), 600);
+      throw new UnauthorizedException('Invalid verification code.');
+    }
+
+    const resetToken = jwt.sign(
+      {
+        id: parsed.userId,
+        email: normalizedEmail,
+        purpose: 'password_reset',
+        jti: randomUUID(),
+      },
+      this.jwtSecret,
+      { expiresIn: '10m' },
+    );
+
+    return {
+      success: true,
+      resetToken,
+      message: 'Verification code confirmed. You may now set a new password.',
+    };
+  }
+
+  /**
+   * Completes password reset with a single-use resetToken and revokes all active sessions.
+   */
+  async resetPassword(dto: ResetPasswordDto) {
+    let decoded: { id: string; email?: string; purpose?: string; jti?: string; exp?: number };
+    try {
+      decoded = jwt.verify(dto.resetToken, this.jwtSecret, { algorithms: ['HS256'] }) as any;
+    } catch {
+      throw new UnauthorizedException('Reset session has expired or is invalid. Please request a new code.');
+    }
+
+    if (decoded.purpose !== 'password_reset' || !decoded.id || !decoded.jti) {
+      throw new UnauthorizedException('Invalid password reset token.');
+    }
+
+    const alreadyUsed = await this.redisService.isBlacklisted(decoded.jti);
+    if (alreadyUsed) {
+      throw new UnauthorizedException('This reset link has already been used.');
+    }
+
+    const user = await this.userRepo.findOne({ where: { id: decoded.id } });
+    if (!user) {
+      throw new NotFoundException('User account not found.');
+    }
+
+    const salt = await bcrypt.genSalt(12);
+    user.passwordHash = await bcrypt.hash(dto.newPassword, salt);
+    user.tokenVersion = (user.tokenVersion ?? 1) + 1;
+    await this.userRepo.save(user);
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const remainingTtl = decoded.exp ? Math.max(decoded.exp - nowSec, 60) : 600;
+    await this.redisService.blacklistJti(decoded.jti, remainingTtl);
+
+    return {
+      success: true,
+      message: 'Password updated successfully. All previous sessions have been revoked.',
+    };
+  }
+
+  /**
+   * Exchanges a GitHub OAuth authorization code for verified GitHub identity and issues Cambium JWTs.
+   */
+  async githubLogin(dto: GithubLoginDto) {
+    const clientId = process.env.GITHUB_CLIENT_ID;
+    const clientSecret = process.env.GITHUB_CLIENT_SECRET;
+    if (!clientId || !clientSecret) {
+      throw new BadRequestException(
+        'GitHub OAuth is not configured on this server (missing GITHUB_CLIENT_ID/GITHUB_CLIENT_SECRET).',
+      );
+    }
+
+    const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code: dto.code,
+        redirect_uri: dto.redirectUri,
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      throw new UnauthorizedException('Failed to exchange GitHub authorization code.');
+    }
+
+    const tokenData = (await tokenRes.json()) as { access_token?: string; error_description?: string };
+    if (!tokenData.access_token) {
+      throw new UnauthorizedException(tokenData.error_description || 'Invalid GitHub authorization code.');
+    }
+
+    const ghHeaders = {
+      Authorization: `Bearer ${tokenData.access_token}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'Cambium-Research-Auth',
+    };
+
+    const userRes = await fetch('https://api.github.com/user', { headers: ghHeaders });
+    if (!userRes.ok) {
+      throw new UnauthorizedException('Unable to retrieve GitHub user profile.');
+    }
+    const ghUser = (await userRes.json()) as { login: string; name?: string; email?: string; company?: string };
+
+    let verifiedEmail = ghUser.email;
+    if (!verifiedEmail) {
+      const emailsRes = await fetch('https://api.github.com/user/emails', { headers: ghHeaders });
+      if (emailsRes.ok) {
+        const emails = (await emailsRes.json()) as Array<{ email: string; primary: boolean; verified: boolean }>;
+        const primary = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
+        verifiedEmail = primary?.email;
+      }
+    }
+
+    if (!verifiedEmail) {
+      throw new BadRequestException('A verified primary email on your GitHub account is required.');
+    }
+
+    let user = await this.userRepo.findOne({
+      where: { email: verifiedEmail },
+      relations: { researchInterests: true },
+    });
+
+    if (!user) {
+      const baseUsername = (ghUser.login || verifiedEmail.split('@')[0])
+        .replace(/[^a-zA-Z0-9._-]/g, '_')
+        .slice(0, 40);
+      let username = baseUsername;
+      const conflict = await this.userRepo.findOne({ where: { username } });
+      if (conflict) {
+        username = `${baseUsername}_${randomBytes(2).toString('hex')}`;
+      }
+
+      const placeholderHash = await bcrypt.hash(randomBytes(24).toString('hex'), 10);
+      user = this.userRepo.create({
+        username,
+        email: verifiedEmail,
+        passwordHash: placeholderHash,
+        fullName: ghUser.name || ghUser.login,
+        institution: ghUser.company || undefined,
+        role: UserRole.RESEARCHER,
+        status: UserAccountStatus.ACTIVE,
+        tokenVersion: 1,
+      });
+      user = await this.userRepo.save(user);
+    }
+
+    if (user.status !== UserAccountStatus.ACTIVE) {
+      throw new UnauthorizedException(`Account is ${user.status.toLowerCase()}. Please contact your institutional administrator.`);
+    }
+
+    const tokens = this.generateTokenPair(
+      user.id,
+      user.email,
+      user.username,
+      user.role,
+      user.organizationId,
+      user.departmentId,
+      user.tokenVersion ?? 1,
+    );
+
+    return {
+      success: true,
+      message: 'GitHub OAuth authentication successful',
+      token: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+      user: {
+        id: user.id,
+        username: user.username,
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+        institution: user.institution,
+        organizationId: user.organizationId || null,
+        departmentId: user.departmentId || null,
+        researchInterests: user.researchInterests ? user.researchInterests.map((i) => i.name) : [],
+      },
     };
   }
 

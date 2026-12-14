@@ -108,3 +108,45 @@ export function buildAuthSwitchHref(
   const qs = params.toString();
   return qs ? `${targetPath}?${qs}` : targetPath;
 }
+
+export type AuthProviderKey = "orcid" | "google" | "github" | "sso" | "email";
+
+const LAST_PROVIDER_KEY = "cambium_last_auth_provider";
+
+export function getLastUsedAuthProvider(): AuthProviderKey | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const val = window.localStorage.getItem(LAST_PROVIDER_KEY);
+    if (val === "orcid" || val === "google" || val === "github" || val === "sso" || val === "email") {
+      return val;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function setLastUsedAuthProvider(provider: AuthProviderKey): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(LAST_PROVIDER_KEY, provider);
+  } catch {
+    // Ignore storage quota / private mode restrictions
+  }
+}
+
+export function isGitHubAuthConfigured(): boolean {
+  return Boolean(process.env.NEXT_PUBLIC_GITHUB_CLIENT_ID?.trim());
+}
+
+export function buildGitHubAuthorizeUrl(redirectPath = "/sign-in"): string | null {
+  const clientId = process.env.NEXT_PUBLIC_GITHUB_CLIENT_ID?.trim();
+  if (!clientId || typeof window === "undefined") return null;
+  const callbackUri = `${window.location.origin}${redirectPath}`;
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: callbackUri,
+    scope: "read:user user:email",
+  });
+  return `https://github.com/login/oauth/authorize?${params.toString()}`;
+}

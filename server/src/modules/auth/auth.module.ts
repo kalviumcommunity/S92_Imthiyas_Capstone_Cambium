@@ -1,6 +1,8 @@
 import { Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity';
+import { AuthVerificationOtp } from './entities/auth-verification-otp.entity';
+import { EmailModule } from '../email/email.module';
 import { ResearchInterest } from '../users/entities/research-interest.entity';
 import { InstitutionMembership } from '../institution/entities/institution-membership.entity';
 import { GroupProject } from '../projects/entities/group-project.entity';
@@ -19,11 +21,13 @@ import { SamlModule } from './saml/saml.module';
   imports: [
     TypeOrmModule.forFeature([
       User,
+      AuthVerificationOtp,
       ResearchInterest,
       InstitutionMembership,
       GroupProject,
       ProjectMember,
     ]),
+    EmailModule,
     SamlModule,
   ],
   controllers: [AuthController],

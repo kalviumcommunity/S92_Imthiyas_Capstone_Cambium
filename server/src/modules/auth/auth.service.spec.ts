@@ -269,4 +269,57 @@ describe('AuthService', () => {
       }),
     ).rejects.toThrow(BadRequestException);
   });
+
+  it('should issue, verify 6-digit OTP, and reset password with tokenVersion session revocation', async () => {
+    const crypto = await import('crypto');
+    const savedUser = {
+      id: 'otp-user-1',
+      email: 'scholar@mit.edu',
+      status: 'ACTIVE',
+      tokenVersion: 1,
+      passwordHash: 'old_hash',
+    };
+
+    const storedMap = new Map<string, string>();
+    mockRedisService.get = vi.fn().mockImplementation(async (k: string) => storedMap.get(k) ?? null);
+    mockRedisService.set = vi.fn().mockImplementation(async (k: string, v: string) => {
+      storedMap.set(k, v);
+    });
+    mockUserRepo.createQueryBuilder = vi.fn().mockReturnValue({
+      where: vi.fn().mockReturnThis(),
+      getOne: vi.fn().mockResolvedValue(savedUser),
+    });
+    mockUserRepo.findOne = vi.fn().mockResolvedValue(savedUser);
+
+    const forgotRes = await authService.forgotPassword({ email: 'scholar@mit.edu' });
+    expect(forgotRes.success).toBe(true);
+
+    // Inject known 6-digit OTP hash in fallback store to verify verifyOtp + resetPassword deterministically
+    const testOtp = '482910';
+    const testHash = crypto.createHash('sha256').update(testOtp, 'utf8').digest('hex');
+    storedMap.set(
+      'otp_fallback:scholar@mit.edu',
+      JSON.stringify({
+        userId: savedUser.id,
+        otpHash: testHash,
+        attempts: 0,
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      }),
+    );
+
+    await expect(
+      authService.verifyOtp({ email: 'scholar@mit.edu', otp: '000000' }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    const verifyRes = await authService.verifyOtp({ email: 'scholar@mit.edu', otp: testOtp });
+    expect(verifyRes.success).toBe(true);
+    expect(verifyRes.resetToken).toBeTruthy();
+
+    const resetRes = await authService.resetPassword({
+      resetToken: verifyRes.resetToken,
+      newPassword: 'BrandNewPassword99!',
+    });
+    expect(resetRes.success).toBe(true);
+    expect(savedUser.tokenVersion).toBe(2);
+  });
 });

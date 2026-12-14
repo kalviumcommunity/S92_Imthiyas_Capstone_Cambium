@@ -14,6 +14,7 @@ if (fs.existsSync(localEnv)) {
 }
 
 import { User } from '../modules/users/entities/user.entity';
+import { AuthVerificationOtp } from '../modules/auth/entities/auth-verification-otp.entity';
 import { ResearchInterest } from '../modules/users/entities/research-interest.entity';
 import { ResearchOpportunity } from '../modules/opportunities/entities/research-opportunity.entity';
 import { Tag } from '../modules/opportunities/entities/tag.entity';
@@ -103,6 +104,7 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
 
   const entities = [
     User,
+    AuthVerificationOtp,
     ResearchInterest,
     ResearchOpportunity,
     Tag,

@@ -12,7 +12,16 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { RegisterDto, LoginDto, OrcidLoginDto, ChangePasswordDto } from './dto/auth.dto';
+import {
+  RegisterDto,
+  LoginDto,
+  OrcidLoginDto,
+  ChangePasswordDto,
+  ForgotPasswordDto,
+  VerifyOtpDto,
+  ResetPasswordDto,
+  GithubLoginDto,
+} from './dto/auth.dto';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { JwtAuthGuard, AuthenticatedUser } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -95,6 +104,40 @@ export class AuthController {
     const result = await this.authService.orcidLogin(dto);
     this.setAuthCookies(res, result.token, result.refreshToken);
     return this.sanitizeAuthResponse(result);
+  }
+
+  @Post('github')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Exchange GitHub OAuth code and issue signed Cambium JWT pair' })
+  @ApiResponse({ status: 200, description: 'GitHub authenticated successfully' })
+  async githubLogin(@Body() dto: GithubLoginDto, @Res({ passthrough: true }) res: Response) {
+    const result = await this.authService.githubLogin(dto);
+    this.setAuthCookies(res, result.token, result.refreshToken);
+    return this.sanitizeAuthResponse(result);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Request a 6-digit password reset OTP via email' })
+  @ApiResponse({ status: 200, description: 'Generic confirmation returned to prevent enumeration' })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Post('verify-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify 6-digit password reset OTP and issue single-use resetToken' })
+  @ApiResponse({ status: 200, description: 'OTP verified and resetToken issued' })
+  async verifyOtp(@Body() dto: VerifyOtpDto) {
+    return this.authService.verifyOtp(dto);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Complete password reset using resetToken and revoke old sessions' })
+  @ApiResponse({ status: 200, description: 'Password updated and old sessions revoked' })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 
   @Post('refresh')

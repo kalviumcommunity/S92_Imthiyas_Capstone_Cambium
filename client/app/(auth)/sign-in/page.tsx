@@ -4,18 +4,23 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useGoogleLogin } from "@react-oauth/google";
-import { Eye, EyeOff, GraduationCap, Info, Lock } from "lucide-react";
+import { Eye, EyeOff, Info, Lock } from "lucide-react";
 import { m } from "framer-motion";
-import { GoogleIcon, OrcidIcon } from "@/components/auth/AuthIcons";
+import { AuthProviderStack } from "@/components/auth/AuthProviderStack";
 import { InstitutionalSsoModal } from "@/components/auth/InstitutionalSsoModal";
 import { OrcidLoginModal } from "@/components/auth/OrcidLoginModal";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { sanitizeInternalRedirect } from "@/lib/auth-redirect";
-import { googleAuthenticate, loginUser, warmUpBackend } from "@/lib/api";
+import { githubAuthenticate, googleAuthenticate, loginUser, warmUpBackend } from "@/lib/api";
 import {
+  type AuthProviderKey,
   buildAuthSwitchHref,
+  buildGitHubAuthorizeUrl,
   formatAuthError,
+  getLastUsedAuthProvider,
+  isGitHubAuthConfigured,
   isGoogleAuthConfigured,
+  setLastUsedAuthProvider,
   validateEmailInput,
 } from "@/lib/auth-helpers";
 import { fadeUpVariants } from "@/lib/motion/variants";
@@ -27,11 +32,13 @@ export default function SignInPage() {
   const destination = sanitizeInternalRedirect(rawRedirect, "/dashboard");
   const hasCustomDestination = Boolean(rawRedirect && destination !== "/dashboard");
   const googleConfigured = isGoogleAuthConfigured();
+  const githubConfigured = isGitHubAuthConfigured();
 
   const setAuth = useAuthStore((state) => state.setAuth);
   const [showPassword, setShowPassword] = useState(false);
   const [showSsoModal, setShowSsoModal] = useState(false);
   const [showOrcidModal, setShowOrcidModal] = useState(false);
+  const [lastUsedProvider, setLastUsedProvider] = useState<AuthProviderKey | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
@@ -40,7 +47,37 @@ export default function SignInPage() {
 
   useEffect(() => {
     warmUpBackend();
+    setLastUsedProvider(getLastUsedAuthProvider());
   }, []);
+
+  useEffect(() => {
+    const code = searchParams.get("code");
+    if (!code || !githubConfigured) return;
+    let cancelled = false;
+    const exchangeCode = async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const redirectUri = `${window.location.origin}/sign-in`;
+        const data = await githubAuthenticate({ code, redirectUri });
+        if (!cancelled && data?.token && data?.user) {
+          setLastUsedAuthProvider("github");
+          setAuth(data.user, data.token);
+          router.push(destination);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(formatAuthError(err, "sign-in", "GitHub authentication failed. Please try again."));
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void exchangeCode();
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, githubConfigured, setAuth, router, destination]);
 
   const loginWithGoogle = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
@@ -75,6 +112,7 @@ export default function SignInPage() {
           googleId: gUser?.sub,
         });
         if (data?.success && data?.token && data?.user) {
+          setLastUsedAuthProvider("google");
           setAuth(data.user, data.token);
           router.push(destination);
           return;
@@ -118,6 +156,16 @@ export default function SignInPage() {
     }
   };
 
+  const handleGitHubClick = () => {
+    const authUrl = buildGitHubAuthorizeUrl("/sign-in");
+    if (!authUrl) {
+      setError("GitHub OAuth is not configured for this environment.");
+      return;
+    }
+    setLastUsedAuthProvider("github");
+    window.location.href = authUrl;
+  };
+
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
@@ -139,6 +187,7 @@ export default function SignInPage() {
     try {
       const data = await loginUser({ usernameOrEmail: email, password });
       if (data.token && data.user) {
+        setLastUsedAuthProvider("email");
         setAuth(data.user, data.token);
         router.push(destination);
       }
@@ -213,42 +262,23 @@ export default function SignInPage() {
       </div>
 
       {/* OAuth / Identity Provider Buttons */}
-      <div className="flex flex-col gap-2">
-        {googleConfigured && (
-          <button
-            type="button"
-            onClick={handleGoogleClick}
-            disabled={loading}
-            className="auth-oauth-btn"
-            aria-label="Sign in with Google"
-          >
-            <GoogleIcon />
-            <span>{loading ? "Connecting with Google…" : "Sign in with Google"}</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setShowOrcidModal(true)}
-          disabled={loading}
-          className="auth-oauth-btn hover:border-[#A6CE39] dark:hover:border-[#A6CE39]"
-          aria-label="Continue with ORCID iD"
-        >
-          <OrcidIcon />
-          <span>Continue with ORCID iD</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setShowSsoModal(true)}
-          disabled={loading}
-          className="auth-oauth-btn border-[#3E6248]/30 dark:border-[#4ADE80]/30 hover:border-[#3E6248] dark:hover:border-[#4ADE80] hover:bg-[#DCE6D7]/30 dark:hover:bg-[#1F2E23]/40 transition-all text-[#202920] dark:text-[#EDEAE2]"
-          aria-label="Sign in with University Portal (SSO / SAML)"
-        >
-          <GraduationCap className="w-4 h-4 text-[#3E6248] dark:text-[#4ADE80]" />
-          <span className="font-medium">Sign in with University Portal (SSO / SAML)</span>
-        </button>
-      </div>
+      <AuthProviderStack
+        mode="sign-in"
+        loading={loading}
+        googleConfigured={googleConfigured}
+        githubConfigured={githubConfigured}
+        lastUsedProvider={lastUsedProvider}
+        onGoogleClick={handleGoogleClick}
+        onOrcidClick={() => {
+          setLastUsedAuthProvider("orcid");
+          setShowOrcidModal(true);
+        }}
+        onGitHubClick={handleGitHubClick}
+        onSsoClick={() => {
+          setLastUsedAuthProvider("sso");
+          setShowSsoModal(true);
+        }}
+      />
 
       {/* Server / Summary Error */}
       {error && (

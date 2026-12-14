@@ -15,10 +15,11 @@ test.describe("10: Authentication Experience, Redirect Context, Dark Mode & Vali
 
     await expect(page.getByText("Access to institutional workspaces")).toBeVisible();
     await expect(page.getByText("Destination after sign-in: /workspace")).toBeVisible();
-    await expect(page.getByText("Research begins with a")).toBeVisible();
-    await expect(
-      page.getByRole("img", { name: "Illustrative Cambium scholarly connection diagram" }),
-    ).toBeVisible();
+    await expect(page.getByText("Cambium Workspace Preview")).toBeVisible();
+    await page.getByRole("tab", { name: "Citations" }).click();
+    await expect(page.getByText("CONSTELLATION CITATION GRAPH")).toBeVisible();
+    await page.getByRole("tab", { name: "Grants" }).click();
+    await expect(page.getByText("OPPORTUNITY PIPELINE")).toBeVisible();
 
     // Password visibility toggle
     const pwdInput = page.locator("#sign-in-password");
@@ -36,9 +37,10 @@ test.describe("10: Authentication Experience, Redirect Context, Dark Mode & Vali
     await expect(page.locator("#sign-in-email-error")).toBeVisible();
     await expect(pwdInput).toHaveValue("ScholarPass123!");
 
-    // Preserve redirect param across Create account link
+    // Preserve redirect param across Create account link and verify Community Showcase on /sign-up
     await page.getByRole("link", { name: "Create account" }).click();
     await expect(page).toHaveURL(/\/sign-up\?redirect=%2Fworkspace/);
+    await expect(page.getByText("Research begins with a")).toBeVisible();
     await expect(page.getByText("At least 8 characters")).toBeVisible();
 
     expect(pageErrors).toEqual([]);
@@ -88,14 +90,16 @@ test.describe("10: Authentication Experience, Redirect Context, Dark Mode & Vali
     expect(darkMetrics.h1Color).toBe("rgb(237, 234, 226)");
 
     // Invalid email inline error
-    await page.locator("#forgot-email").fill("bad-format");
-    await page.getByRole("button", { name: "Continue recovery" }).click();
-    await expect(page.locator("#forgot-email-error")).toBeVisible();
+    await page.locator("#forgot-password-email").fill("bad-format");
+    await page.getByRole("button", { name: /Send 6-digit code/i }).click();
+    await expect(page.locator("#forgot-password-email-error")).toBeVisible();
 
-    // Valid email transitions cleanly to honest pilot message
-    await page.locator("#forgot-email").fill("researcher@stanford.edu");
-    await page.getByRole("button", { name: "Continue recovery" }).click();
-    await expect(page.getByText("Coordinator-assisted password reset")).toBeVisible();
+    // Valid email transitions cleanly to /verify-otp with 6-digit accessible inputs
+    await page.locator("#forgot-password-email").fill("researcher@stanford.edu");
+    await page.getByRole("button", { name: /Send 6-digit code/i }).click();
+    await expect(page).toHaveURL(/\/verify-otp\?email=researcher%40stanford\.edu/);
+    await expect(page.getByRole("textbox", { name: "Digit 1 of 6" })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Digit 6 of 6" })).toBeVisible();
 
     await page.goto("/reset-password", { waitUntil: "load" });
     const resetH1Color = await page.evaluate(() => {

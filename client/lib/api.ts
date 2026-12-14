@@ -287,6 +287,67 @@ export async function orcidAuthenticate(payload: {
   return json;
 }
 
+export async function githubAuthenticate(payload: { code: string; redirectUri?: string }) {
+  const res = await apiFetch(`${API_BASE}/auth/github`, {
+    method: "POST",
+    timeoutMs: 45000,
+    maxRetries: 1,
+    skipAuthRefresh: true,
+    idempotencyKey: generateRequestId(),
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `GitHub authentication failed (HTTP ${res.status}).`));
+  }
+  return json;
+}
+
+export async function requestPasswordResetOtp(email: string) {
+  const res = await apiFetch(`${API_BASE}/auth/forgot-password`, {
+    method: "POST",
+    timeoutMs: 30000,
+    maxRetries: 0,
+    skipAuthRefresh: true,
+    body: JSON.stringify({ email }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Unable to send verification code (HTTP ${res.status}).`));
+  }
+  return json as { success: boolean; message: string; deliveryMode?: string; cooldownSeconds?: number };
+}
+
+export async function verifyPasswordResetOtp(email: string, otp: string) {
+  const res = await apiFetch(`${API_BASE}/auth/verify-otp`, {
+    method: "POST",
+    timeoutMs: 30000,
+    maxRetries: 0,
+    skipAuthRefresh: true,
+    body: JSON.stringify({ email, otp }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Invalid verification code (HTTP ${res.status}).`));
+  }
+  return json as { success: boolean; resetToken: string; message: string };
+}
+
+export async function completePasswordReset(resetToken: string, newPassword: string) {
+  const res = await apiFetch(`${API_BASE}/auth/reset-password`, {
+    method: "POST",
+    timeoutMs: 30000,
+    maxRetries: 0,
+    skipAuthRefresh: true,
+    body: JSON.stringify({ resetToken, newPassword }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Password reset failed (HTTP ${res.status}).`));
+  }
+  return json as { success: boolean; message: string };
+}
+
 export async function changePassword(payload: {
   currentPassword: string;
   newPassword: string;
