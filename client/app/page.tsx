@@ -9,6 +9,8 @@ import { ArrowUpRight, User, AlertCircle, Sparkles, Check, Flame, Bookmark, File
 import { resolveApiV1Base } from '@/lib/http-client'
 import { CambiumIntroPreloader } from '@/components/landing/CambiumIntroPreloader'
 import { HeroSmartSearch } from '@/components/landing/HeroSmartSearch'
+import { HeroMonarchButterfly } from '@/components/landing/LivingOrganisms'
+import { ResearchPrincipleSection } from '@/components/landing/ResearchPrincipleSection'
 import {
   CountUpMetric,
   GuidedDeskPointer,
@@ -107,17 +109,16 @@ function getServerReplayQuerySnapshot() {
 
 // ─── Navigation (Mathematically Aligned Optical Grid & WCAG 2.2 Touch Targets) ───
 const LANDING_NAV_LINKS = [
-  { id: 'discover', label: 'Discover', href: '#discover', external: false },
-  { id: 'community', label: 'Community', href: '#community', external: false },
-  { id: 'opportunities', label: 'Opportunities', href: '#opportunities', external: false },
+  { id: 'platform', label: 'Platform', href: '#discover', external: false },
   { id: 'research', label: 'Research', href: '#research', external: false },
-  { id: 'pricing', label: 'Pricing', href: '/pricing', external: true },
+  { id: 'resources', label: 'Resources', href: '/help', external: true },
+  { id: 'about', label: 'About', href: '/about', external: true },
 ] as const;
 
 function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeNavId, setActiveNavId] = useState<string>('discover');
+  const [activeNavId, setActiveNavId] = useState<string>('platform');
   const user = useAuthStore((state) => state.user);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
@@ -197,8 +198,23 @@ function Nav() {
           })}
         </nav>
 
-        {/* Action Threshold with Cambium Aligned Theme Toggle */}
-        <div className="hidden md:flex items-center gap-3.5">
+        {/* Action Threshold with Search Jump & Cambium Aligned Theme Toggle */}
+        <div className="hidden md:flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              const input = document.querySelector<HTMLInputElement>('#hero input[type="search"], #hero input[type="text"]');
+              if (input) {
+                input.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                input.focus();
+              }
+            }}
+            aria-label="Search Cambium research"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#233327] bg-white/80 dark:bg-[#131C15] text-xs font-sans text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:border-[#3E6248]/40 dark:hover:border-[#4ADE80]/40 transition-colors cursor-pointer"
+          >
+            <Search size={13} aria-hidden="true" />
+            <span>Search</span>
+          </button>
           <ThemeToggle />
           {isAuthenticated ? (
             <div className="flex items-center gap-3">
@@ -666,6 +682,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
             <h1 data-hero-reveal className="font-serif text-[clamp(2.75rem,5.6vw,4.75rem)] text-[#202920] dark:text-[#EDEAE2] font-normal leading-[1.08] tracking-tight mb-8">
               Your research <br />
               <span className="italic text-[#3E6248] dark:text-[#4ADE80]">world, connected.</span>
+              <HeroMonarchButterfly />
             </h1>
 
             {/* Three Pillar Metadata Anchors */}
@@ -3921,42 +3938,61 @@ function CTASection() {
 // ─── Footer ───────────────────────────────────────────────────────────────────
 function Footer() {
   const cols = [
-    { heading: 'Product', links: [
+    { heading: 'Platform', links: [
       { label: 'Discover', href: '/discover' },
-      { label: 'Research', href: '/publications' },
-      { label: 'Opportunities', href: '/opportunities' },
-      { label: 'Workspace', href: '/workspace' },
+      { label: 'Workspaces', href: '/workspace' },
+      { label: 'Intelligence', href: '/intelligence' },
       { label: 'Portfolio', href: '/portfolio' },
     ]},
     { heading: 'Research', links: [
-      { label: 'Papers', href: '/publications' },
-      { label: 'Journals', href: '/publications' },
-      { label: 'Conferences', href: '/discover' },
-      { label: 'Grants', href: '/opportunities' },
-      { label: 'Collaborations', href: '/discover' },
-    ]},
-    { heading: 'Company', links: [
-      { label: 'About', href: '/about' },
-      { label: 'Careers', href: '/careers' },
-      { label: 'Contact', href: '/contact' },
+      { label: 'Opportunities', href: '/opportunities' },
+      { label: 'Publications', href: '/publications' },
+      { label: 'Constellation Graph', href: '/graph' },
+      { label: 'Agentic Reader', href: '/agent-reader' },
     ]},
     { heading: 'Resources', links: [
-      { label: 'Documentation', href: '/help' },
-      { label: 'Research Guide', href: '/help' },
       { label: 'Help Center', href: '/help' },
+      { label: 'Changelog', href: '/changelog' },
+      { label: 'Pricing', href: '/pricing' },
+      { label: 'System Status', href: '/status' },
+    ]},
+    { heading: 'Organization', links: [
+      { label: 'About Cambium', href: '/about' },
+      { label: 'Careers', href: '/careers' },
+      { label: 'Contact', href: '/contact' },
     ]},
   ]
 
   return (
-    <footer className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-[#E4DCCB] dark:border-[#233327] px-6 md:px-16 pt-16 pb-10 transition-colors duration-200">
+    <footer className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-[#E4DCCB] dark:border-[#233327] px-6 md:px-16 pt-20 pb-12 transition-colors duration-200">
       <div style={{ maxWidth: 1280, margin: '0 auto' }}>
+        <div className="pb-12 mb-12 border-b border-[#E4DCCB] dark:border-[#233327] flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="space-y-2 max-w-xl">
+            <p className="font-serif text-2xl sm:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2] leading-tight m-0">
+              Better research begins with better connections.
+            </p>
+            <p className="font-sans text-sm text-[#62685E] dark:text-[#A3B899] m-0">
+              Rooted in knowledge. Growing through discovery.
+            </p>
+          </div>
+          <Link
+            href="/sign-up"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] font-sans text-xs font-semibold uppercase tracking-wider no-underline transition-colors w-fit shrink-0"
+          >
+            <span>Explore Cambium</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.5fr_repeat(4,1fr)] gap-8 lg:gap-12 mb-14">
           {/* Brand */}
           <div>
             <div className="mb-3">
               <CambiumLogo size="md" href="/" />
             </div>
-            <p className="text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed max-w-[200px]">The Research Operating System.</p>
+            <p className="text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed max-w-[220px]">
+              The Enterprise Research Operating System for modern scholarship.
+            </p>
           </div>
 
           {/* Link columns */}
@@ -4054,6 +4090,7 @@ export default function App() {
       <Nav />
       <main ref={mainRef} id="main-content" tabIndex={-1} className="outline-none">
         <Hero introSettled={introSettled} />
+        <ResearchPrincipleSection />
         <KnowledgeGraphSection />
         <TrustSection />
         <ProblemSection />
