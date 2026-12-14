@@ -754,8 +754,6 @@ export function AuthShowcasePanel() {
       pathname.startsWith("/verify-otp") ||
       pathname.startsWith("/reset-password") ? (
         <RecoveryTrustShowcase pathname={pathname} />
-      ) : pathname.startsWith("/sign-up") ? (
-        <CommunityNetworkShowcase />
       ) : (
         <DashboardCutoutShowcase />
       )}

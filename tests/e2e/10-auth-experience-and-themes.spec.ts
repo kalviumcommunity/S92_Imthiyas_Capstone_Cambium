@@ -40,10 +40,10 @@ test.describe("10: Authentication Experience, Redirect Context, Dark Mode & Vali
     await expect(page.locator("#sign-in-email-error")).toBeVisible();
     await expect(pwdInput).toHaveValue("ScholarPass123!");
 
-    // Preserve redirect param across Create account link and verify Community Showcase on /sign-up
+    // Preserve redirect param across Create account link and verify shared Dashboard Cutout on /sign-up
     await page.getByRole("link", { name: "Create account" }).click();
     await expect(page).toHaveURL(/\/sign-up\?redirect=%2Fworkspace/);
-    await expect(page.getByText("Research begins with a")).toBeVisible();
+    await expect(page.getByText("Smooth access,")).toBeVisible();
     await expect(page.getByText("At least 8 characters")).toBeVisible();
 
     expect(pageErrors).toEqual([]);
