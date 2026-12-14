@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { m } from "framer-motion";
 import {
@@ -42,126 +42,59 @@ const EDGES = [
   [4, 7],
 ];
 
-const HONEYCOMB_CELLS: Array<{ col: number; row: number; weight: "bold" | "medium" | "light"; inner?: boolean }> = [
-  // Central dense cambium cluster
-  { col: 0, row: 0, weight: "bold", inner: true },
-  { col: 1, row: 0, weight: "bold" },
-  { col: -1, row: 0, weight: "medium" },
-  { col: 0, row: -1, weight: "bold" },
-  { col: 1, row: -1, weight: "medium", inner: true },
-  { col: -1, row: -1, weight: "bold" },
-  { col: 0, row: 1, weight: "bold" },
-  { col: 1, row: 1, weight: "medium" },
-  { col: -1, row: 1, weight: "bold", inner: true },
-  // Second ring
-  { col: 2, row: 0, weight: "medium", inner: true },
-  { col: 2, row: -1, weight: "bold" },
-  { col: 2, row: 1, weight: "light" },
-  { col: -2, row: 0, weight: "bold" },
-  { col: -2, row: -1, weight: "medium" },
-  { col: -2, row: 1, weight: "light" },
-  { col: 0, row: -2, weight: "medium", inner: true },
-  { col: 1, row: -2, weight: "bold" },
-  { col: -1, row: -2, weight: "light" },
-  { col: 0, row: 2, weight: "medium" },
-  { col: 1, row: 2, weight: "bold", inner: true },
-  { col: -1, row: 2, weight: "bold" },
-  // Organic outer branches matching honeycomb reference
-  { col: 3, row: -1, weight: "medium", inner: true },
-  { col: 3, row: 0, weight: "light" },
-  { col: 3, row: -2, weight: "light" },
-  { col: -3, row: -1, weight: "bold", inner: true },
-  { col: -3, row: 0, weight: "medium" },
-  { col: -3, row: 1, weight: "bold" },
-  { col: 0, row: -3, weight: "bold" },
-  { col: 1, row: -3, weight: "medium" },
-  { col: -2, row: -2, weight: "bold" },
-  { col: -2, row: 2, weight: "medium", inner: true },
-  { col: 1, row: 3, weight: "bold" },
-  { col: 2, row: 2, weight: "light" },
-  { col: 0, row: 3, weight: "light", inner: true },
-  // Detached floating satellite hexagons
-  { col: 4, row: -2, weight: "light" },
-  { col: -4, row: 0, weight: "light" },
-  { col: 0, row: -4, weight: "light" },
-  { col: 2, row: 3, weight: "light" },
-  { col: -3, row: 2, weight: "light" },
-];
-
-function hexPoints(cx: number, cy: number, r: number): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI / 180) * (60 * i - 30);
-    pts.push(`${(cx + r * Math.cos(angle)).toFixed(1)},${(cy + r * Math.sin(angle)).toFixed(1)}`);
-  }
-  return pts.join(" ");
-}
-
 function GeometricBackdropGrid() {
-  const r = 38;
-  const dx = Math.sqrt(3) * r;
-  const dy = 1.5 * r;
-
+  // Seamless pointy-top honeycomb tile (r = 18): width = 2 * sqrt(3) * r ≈ 62.354, height = 3 * r = 54
   return (
     <div
-      className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center"
+      className="absolute inset-0 pointer-events-none overflow-hidden"
       aria-hidden="true"
     >
       <svg
-        viewBox="-360 -320 720 640"
-        className="w-[115%] h-[115%] max-w-none opacity-[0.62] dark:opacity-[0.38]"
+        className="w-full h-full opacity-[0.55] dark:opacity-[0.34]"
         xmlns="http://www.w3.org/2000/svg"
       >
-        {HONEYCOMB_CELLS.map((cell, idx) => {
-          const cx = cell.col * dx + (Math.abs(cell.row) % 2 === 1 ? dx / 2 : 0);
-          const cy = cell.row * dy;
-          const strokeWidth = cell.weight === "bold" ? 2.1 : cell.weight === "medium" ? 1.35 : 0.85;
-          const strokeOpacity = cell.weight === "bold" ? 0.55 : cell.weight === "medium" ? 0.36 : 0.22;
-
-          return (
-            <g key={idx}>
-              <polygon
-                points={hexPoints(cx, cy, r - 0.5)}
-                fill="none"
-                stroke="#66866A"
-                strokeWidth={strokeWidth}
-                strokeOpacity={strokeOpacity}
-                strokeLinejoin="round"
-              />
-              {cell.inner && (
-                <polygon
-                  points={hexPoints(cx, cy, r * 0.52)}
-                  fill="none"
-                  stroke="#3E6248"
-                  strokeWidth={1.1}
-                  strokeOpacity={0.35}
-                  strokeLinejoin="round"
-                />
-              )}
-            </g>
-          );
-        })}
+        <defs>
+          <pattern
+            id="cambium-honeycomb-tile"
+            width="62.354"
+            height="54"
+            patternUnits="userSpaceOnUse"
+          >
+            {/* Primary seamless hexagon lattice */}
+            <path
+              d="M 15.588 0 L 31.177 9 L 31.177 27 L 15.588 36 L 0 27 L 0 9 Z M 46.765 0 L 62.354 9 L 62.354 27 L 46.765 36 L 31.177 27 L 31.177 9 Z M 31.177 27 L 46.765 36 L 46.765 54 M 15.588 36 L 15.588 54 M 0 27 L 0 45 L 15.588 54 M 62.354 27 L 62.354 45 L 46.765 54"
+              fill="none"
+              stroke="#66866A"
+              strokeOpacity="0.34"
+              strokeWidth="0.85"
+              strokeLinejoin="round"
+            />
+            {/* Delicate inner botanical cell ring */}
+            <polygon
+              points="15.588,9.5 23,13.8 23,22.2 15.588,26.5 8.2,22.2 8.2,13.8"
+              fill="none"
+              stroke="#3E6248"
+              strokeOpacity="0.20"
+              strokeWidth="0.7"
+            />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#cambium-honeycomb-tile)" />
       </svg>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_52%_50%,transparent_38%,#F2EBDD_96%)] dark:bg-[radial-gradient(circle_at_52%_50%,transparent_38%,#131C15_96%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_55%_50%,transparent_48%,#F2EBDD_98%)] dark:bg-[radial-gradient(circle_at_55%_50%,transparent_48%,#131C15_98%)]" />
     </div>
   );
 }
 
 type NavTab = "Dashboard" | "Discover" | "Opportunities" | "Graph";
+type TourStepId = "nav-discover" | "nav-opportunities" | "nav-graph" | "pin-citation" | "nav-dashboard";
 
-interface TourTarget {
-  id: "nav-dashboard" | "nav-discover" | "nav-opportunities" | "nav-graph" | "pin-citation";
-  x: string;
-  y: string;
-  label: string;
-}
-
-const DASHBOARD_TOUR: TourTarget[] = [
-  { id: "nav-discover", x: "14%", y: "39%", label: "Discover" },
-  { id: "nav-opportunities", x: "14%", y: "51%", label: "Grants" },
-  { id: "nav-graph", x: "14%", y: "63%", label: "Graph" },
-  { id: "pin-citation", x: "82%", y: "88%", label: "Pin Source" },
-  { id: "nav-dashboard", x: "14%", y: "27%", label: "Dashboard" },
+const DASHBOARD_TOUR: Array<{ id: TourStepId; label: string }> = [
+  { id: "nav-discover", label: "Discover" },
+  { id: "nav-opportunities", label: "Grants" },
+  { id: "nav-graph", label: "Graph" },
+  { id: "pin-citation", label: "Pin Source" },
+  { id: "nav-dashboard", label: "Dashboard" },
 ];
 
 function DashboardCutoutShowcase() {
@@ -171,6 +104,22 @@ function DashboardCutoutShowcase() {
   const [pinnedCitation, setPinnedCitation] = useState(false);
   const [activeNav, setActiveNav] = useState<NavTab>("Discover");
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [pointerPos, setPointerPos] = useState<{ x: number; y: number } | null>(null);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const targetRefs = useRef<Partial<Record<TourStepId, HTMLElement | null>>>({});
+
+  const updatePointerToTarget = useCallback((id: TourStepId) => {
+    const stage = stageRef.current;
+    const el = targetRefs.current[id];
+    if (!stage || !el) return;
+    const stageRect = stage.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    setPointerPos({
+      x: Math.round(elRect.left - stageRect.left + elRect.width * 0.78),
+      y: Math.round(elRect.top - stageRect.top + elRect.height * 0.58),
+    });
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -180,6 +129,14 @@ function DashboardCutoutShowcase() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  useEffect(() => {
+    const current = DASHBOARD_TOUR[stepIdx];
+    updatePointerToTarget(current.id);
+    const onResize = () => updatePointerToTarget(current.id);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [stepIdx, updatePointerToTarget]);
 
   useEffect(() => {
     if (paused || reducedMotion) return;
@@ -226,6 +183,7 @@ function DashboardCutoutShowcase() {
 
       {/* Layered Dashboard Cutout Stage (hover pauses auto-pointer so user can click freely) */}
       <div
+        ref={stageRef}
         className="relative pb-12 pt-3"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
@@ -275,16 +233,19 @@ function DashboardCutoutShowcase() {
             <div className="border-r border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD]/55 dark:bg-[#131C15]/70 p-2.5 space-y-1.5">
               {(
                 [
-                  { label: "Dashboard", Icon: LayoutDashboard },
-                  { label: "Discover", Icon: Compass },
-                  { label: "Opportunities", Icon: FolderGit2 },
-                  { label: "Graph", Icon: Network },
+                  { label: "Dashboard", Icon: LayoutDashboard, refId: "nav-dashboard" },
+                  { label: "Discover", Icon: Compass, refId: "nav-discover" },
+                  { label: "Opportunities", Icon: FolderGit2, refId: "nav-opportunities" },
+                  { label: "Graph", Icon: Network, refId: "nav-graph" },
                 ] as const
-              ).map(({ label, Icon }) => {
+              ).map(({ label, Icon, refId }) => {
                 const isSelected = activeNav === label;
                 return (
                   <button
                     key={label}
+                    ref={(el) => {
+                      targetRefs.current[refId] = el;
+                    }}
                     type="button"
                     onClick={() => setActiveNav(label)}
                     className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
@@ -453,6 +414,9 @@ function DashboardCutoutShowcase() {
               4 Scholarly Auditor Modes
             </span>
             <button
+              ref={(el) => {
+                targetRefs.current["pin-citation"] = el;
+              }}
               type="button"
               onClick={() => setPinnedCitation((prev) => !prev)}
               className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -467,14 +431,14 @@ function DashboardCutoutShowcase() {
           </div>
         </div>
 
-        {/* Auto-Clicking Guided Pointer (Matches Landing Page Desk Pointer, offset below button so label never blocks text) */}
-        {!paused && !reducedMotion && (
+        {/* Auto-Clicking Guided Pointer (Pixel-exact DOM coordinates measured via ref) */}
+        {!paused && !reducedMotion && pointerPos && (
           <m.div
             aria-hidden="true"
-            className="pointer-events-none absolute z-30"
+            className="pointer-events-none absolute z-30 left-0 top-0"
             animate={{
-              left: activeTarget.x,
-              top: activeTarget.y,
+              x: pointerPos.x,
+              y: pointerPos.y,
               scale: clicking ? 0.88 : 1,
             }}
             transition={{ type: "spring", stiffness: 210, damping: 24 }}
