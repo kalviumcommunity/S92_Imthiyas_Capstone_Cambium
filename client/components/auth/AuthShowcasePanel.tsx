@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Compass,
   FolderGit2,
+  GitBranch,
   KeyRound,
   LayoutDashboard,
   Lock,
@@ -48,45 +49,48 @@ function GeometricBackdropGrid() {
       aria-hidden="true"
     >
       <svg
-        className="w-full h-full opacity-[0.38] dark:opacity-[0.22]"
+        className="w-full h-full opacity-[0.68] dark:opacity-[0.42]"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
           <pattern
             id="cambium-auth-grid"
-            width="36"
-            height="36"
+            width="32"
+            height="32"
             patternUnits="userSpaceOnUse"
           >
             <path
-              d="M 36 0 L 0 0 0 36"
+              d="M 32 0 L 0 0 0 32"
               fill="none"
               stroke="#66866A"
-              strokeOpacity="0.28"
-              strokeWidth="0.75"
+              strokeOpacity="0.42"
+              strokeWidth="0.9"
             />
-            <circle cx="0" cy="0" r="1.1" fill="#66866A" fillOpacity="0.32" />
+            <circle cx="0" cy="0" r="1.35" fill="#3E6248" fillOpacity="0.45" />
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill="url(#cambium-auth-grid)" />
       </svg>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_55%_45%,transparent_35%,#F2EBDD_95%)] dark:bg-[radial-gradient(circle_at_55%_45%,transparent_35%,#131C15_95%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_55%_48%,transparent_42%,#F2EBDD_98%)] dark:bg-[radial-gradient(circle_at_55%_48%,transparent_42%,#131C15_98%)]" />
     </div>
   );
 }
 
+type NavTab = "Dashboard" | "Discover" | "Opportunities" | "Graph";
+
 interface TourTarget {
-  id: "rail-discover" | "search-bar" | "pin-citation" | "grant-card";
+  id: "nav-dashboard" | "nav-discover" | "nav-opportunities" | "nav-graph" | "pin-citation";
   x: string;
   y: string;
   label: string;
 }
 
 const DASHBOARD_TOUR: TourTarget[] = [
-  { id: "rail-discover", x: "13%", y: "35%", label: "Discover" },
-  { id: "search-bar", x: "48%", y: "14%", label: "Semantic Search" },
-  { id: "pin-citation", x: "78%", y: "77%", label: "Pin DOI Source" },
-  { id: "grant-card", x: "34%", y: "66%", label: "Track NSF Grant" },
+  { id: "nav-discover", x: "14%", y: "39%", label: "Discover" },
+  { id: "nav-opportunities", x: "14%", y: "51%", label: "Grants" },
+  { id: "nav-graph", x: "14%", y: "63%", label: "Graph" },
+  { id: "pin-citation", x: "82%", y: "88%", label: "Pin Source" },
+  { id: "nav-dashboard", x: "14%", y: "27%", label: "Dashboard" },
 ];
 
 function DashboardCutoutShowcase() {
@@ -94,9 +98,7 @@ function DashboardCutoutShowcase() {
   const [clicking, setClicking] = useState(false);
   const [paused, setPaused] = useState(false);
   const [pinnedCitation, setPinnedCitation] = useState(false);
-  const [activeNav, setActiveNav] = useState<"Dashboard" | "Discover" | "Opportunities" | "Graph">(
-    "Discover",
-  );
+  const [activeNav, setActiveNav] = useState<NavTab>("Discover");
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -114,15 +116,17 @@ function DashboardCutoutShowcase() {
     const current = DASHBOARD_TOUR[stepIdx];
     const tClick = window.setTimeout(() => {
       setClicking(true);
-      if (current.id === "rail-discover") setActiveNav("Discover");
-      if (current.id === "grant-card") setActiveNav("Opportunities");
+      if (current.id === "nav-dashboard") setActiveNav("Dashboard");
+      if (current.id === "nav-discover") setActiveNav("Discover");
+      if (current.id === "nav-opportunities") setActiveNav("Opportunities");
+      if (current.id === "nav-graph") setActiveNav("Graph");
       if (current.id === "pin-citation") setPinnedCitation((prev) => !prev);
     }, 650);
 
     const tRelease = window.setTimeout(() => setClicking(false), 1100);
     const tNext = window.setTimeout(() => {
       setStepIdx((prev) => (prev + 1) % DASHBOARD_TOUR.length);
-    }, 2600);
+    }, 2500);
 
     return () => {
       window.clearTimeout(tClick);
@@ -134,9 +138,9 @@ function DashboardCutoutShowcase() {
   const activeTarget = DASHBOARD_TOUR[stepIdx];
 
   return (
-    <div className="flex flex-col justify-center gap-6 w-full max-w-[600px] mx-auto relative z-10">
+    <div className="flex flex-col justify-center gap-6 w-full max-w-[610px] mx-auto relative z-10">
       {/* Concise Editorial Header */}
-      <div className="space-y-2 max-w-[500px]">
+      <div className="space-y-2 max-w-[520px]">
         <h2 className="text-3xl lg:text-[34px] text-[#202920] dark:text-[#EDEAE2] font-serif font-normal leading-[1.14] tracking-[-0.02em] m-0">
           Smooth access,{" "}
           <em className="italic text-[#3E6248] dark:text-[#4ADE80] font-serif">
@@ -151,12 +155,12 @@ function DashboardCutoutShowcase() {
 
       {/* Layered Dashboard Cutout Stage (hover pauses auto-pointer so user can click freely) */}
       <div
-        className="relative pb-10 pt-3"
+        className="relative pb-12 pt-3"
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
       >
         {/* Floating Top-Right Collaborator / Identity Pill (Cutout Layer 2) */}
-        <div className="relative z-20 ml-auto mb-[-18px] mr-3 w-fit flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0E140F] border border-[#E4DCCB] dark:border-[#233327] shadow-[0_10px_30px_rgba(32,41,32,0.10)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+        <div className="relative z-20 ml-auto mb-[-16px] mr-4 w-fit flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0E140F] border border-[#E4DCCB] dark:border-[#233327] shadow-[0_10px_30px_rgba(32,41,32,0.10)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
           <div className="flex -space-x-2" aria-hidden="true">
             {[
               { initials: "SI", bg: "bg-[#3E6248] text-[#FAF7F0]" },
@@ -179,31 +183,25 @@ function DashboardCutoutShowcase() {
         {/* Back Layer: Main Cambium Workspace Frame */}
         <div className="relative z-10 rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] shadow-[0_22px_54px_rgba(32,41,32,0.10)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.5)] overflow-hidden">
           {/* Top Bar */}
-          <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-white/90 dark:bg-[#131C15] border-b border-[#E4DCCB] dark:border-[#233327]">
-            <div className="flex items-center gap-1.5" aria-hidden="true">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#B33D35]/60" />
-              <span className="w-2.5 h-2.5 rounded-full bg-[#8A5A12]/60" />
-              <span className="w-2.5 h-2.5 rounded-full bg-[#3E6248]/70" />
+          <div className="flex items-center justify-between gap-3 px-4 py-2.5 bg-white/95 dark:bg-[#131C15] border-b border-[#E4DCCB] dark:border-[#233327]">
+            <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#B33D35]/65" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#8A5A12]/65" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#3E6248]/75" />
             </div>
-            <div
-              className={`flex-1 max-w-[260px] flex items-center gap-2 px-3 py-1 rounded-lg border text-[11px] font-sans transition-colors ${
-                activeTarget.id === "search-bar" && !paused
-                  ? "border-[#3E6248] dark:border-[#4ADE80] bg-[#DCE6D7]/30 dark:bg-[#1F2E23] text-[#202920] dark:text-[#EDEAE2]"
-                  : "border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] text-[#62685E] dark:text-[#A3B899]"
-              }`}
-            >
-              <Search size={12} aria-hidden="true" />
-              <span className="truncate">Search 250M+ OpenAlex papers &amp; grants…</span>
+            <div className="flex-1 max-w-[270px] flex items-center gap-2 px-3 py-1 rounded-lg border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] text-[11px] font-sans text-[#62685E] dark:text-[#A3B899]">
+              <Search size={12} className="shrink-0" aria-hidden="true" />
+              <span className="truncate whitespace-nowrap">Search 250M+ papers &amp; grants…</span>
             </div>
-            <span className="hidden sm:inline-flex text-[10px] font-mono px-2 py-0.5 rounded bg-[#DCE6D7]/70 dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80]">
+            <span className="hidden sm:inline-flex whitespace-nowrap shrink-0 text-[10px] font-mono px-2 py-0.5 rounded bg-[#DCE6D7]/70 dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80]">
               LIVE INDEX
             </span>
           </div>
 
-          {/* Workspace Interior: Left Mini-Rail + Main Content */}
-          <div className="grid grid-cols-[130px_1fr] min-h-[250px]">
+          {/* Workspace Interior: Left Mini-Rail + Distinct Route Views */}
+          <div className="grid grid-cols-[136px_1fr] min-h-[258px]">
             {/* Mini Sidebar Rail */}
-            <div className="border-r border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD]/50 dark:bg-[#131C15]/70 p-2.5 space-y-1">
+            <div className="border-r border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD]/55 dark:bg-[#131C15]/70 p-2.5 space-y-1.5">
               {(
                 [
                   { label: "Dashboard", Icon: LayoutDashboard },
@@ -218,86 +216,175 @@ function DashboardCutoutShowcase() {
                     key={label}
                     type="button"
                     onClick={() => setActiveNav(label)}
-                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       isSelected
                         ? "bg-[#3E6248] text-[#FAF7F0] dark:bg-[#4ADE80] dark:text-[#0E140F]"
                         : "text-[#62685E] dark:text-[#A3B899] hover:bg-[#FAF7F0] dark:hover:bg-[#18231B]"
                     }`}
                   >
-                    <Icon size={12} aria-hidden="true" />
+                    <Icon size={12} className="shrink-0" aria-hidden="true" />
                     <span>{label}</span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Main Dashboard Feed */}
-            <div className="p-4 space-y-3 bg-[#FAF7F0] dark:bg-[#0E140F]">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
-                  {activeNav} · Active Workspace
-                </span>
-                <span className="text-[10px] font-mono text-[#3E6248] dark:text-[#4ADE80]">
-                  OpenAlex · NSF · NIH
-                </span>
-              </div>
-
-              <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] space-y-1">
-                <p className="text-[11px] font-mono text-[#805B43] dark:text-[#D4B483]">
-                  Nature Computational Science · Primary Source
-                </p>
-                <p className="text-xs font-semibold text-[#202920] dark:text-[#EDEAE2]">
-                  Geometric Graph Neural Networks for Cross-Scale Molecular Modeling
-                </p>
-              </div>
-
-              <div
-                className={`p-3 rounded-xl border transition-colors ${
-                  activeTarget.id === "grant-card" && !paused
-                    ? "border-[#3E6248] dark:border-[#4ADE80] bg-[#DCE6D7]/35 dark:bg-[#1F2E23]/70"
-                    : "border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div>
+            {/* Distinct Content per Selected View */}
+            <div className="p-4 space-y-2.5 bg-[#FAF7F0] dark:bg-[#0E140F]">
+              {activeNav === "Dashboard" && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
+                      Scholarly Overview
+                    </span>
+                    <span className="text-[10px] font-mono text-[#3E6248] dark:text-[#4ADE80] whitespace-nowrap">
+                      ORCID Synced
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15]">
+                      <p className="text-[10px] font-mono uppercase text-[#62685E] dark:text-[#A3B899]">Saved Grants</p>
+                      <p className="text-lg font-serif text-[#202920] dark:text-[#EDEAE2] mt-0.5">4 Active</p>
+                    </div>
+                    <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15]">
+                      <p className="text-[10px] font-mono uppercase text-[#62685E] dark:text-[#A3B899]">Workspaces</p>
+                      <p className="text-lg font-serif text-[#202920] dark:text-[#EDEAE2] mt-0.5">2 Shared</p>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15]">
                     <p className="text-xs font-semibold text-[#202920] dark:text-[#EDEAE2]">
-                      NSF SaTC Interdisciplinary Track
+                      Weekly Literature Digest Ready
                     </p>
-                    <p className="text-[11px] font-mono text-[#62685E] dark:text-[#A3B899]">
-                      Deadline Tracked · Preparing
+                    <p className="text-[11px] text-[#62685E] dark:text-[#A3B899] mt-0.5">
+                      3 new OpenAlex matches in Computational Biology
                     </p>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80]">
-                    Active
-                  </span>
-                </div>
-              </div>
+                </>
+              )}
+
+              {activeNav === "Discover" && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
+                      Discover · Semantic Index
+                    </span>
+                    <span className="text-[10px] font-mono text-[#3E6248] dark:text-[#4ADE80] whitespace-nowrap">
+                      OpenAlex · Europe PMC
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] space-y-1">
+                    <p className="text-[11px] font-mono text-[#805B43] dark:text-[#D4B483]">
+                      Nature Computational Science · 2026
+                    </p>
+                    <p className="text-xs font-semibold text-[#202920] dark:text-[#EDEAE2]">
+                      Geometric Graph Neural Networks for Molecular Modeling
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] space-y-1">
+                    <p className="text-[11px] font-mono text-[#3E6248] dark:text-[#4ADE80]">
+                      Europe PMC · Open Access Preprint
+                    </p>
+                    <p className="text-xs font-semibold text-[#202920] dark:text-[#EDEAE2]">
+                      Cross-Modal Spatial Transcriptomics Benchmarks
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {activeNav === "Opportunities" && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
+                      Funding &amp; CFP Pipeline
+                    </span>
+                    <span className="text-[10px] font-mono text-[#3E6248] dark:text-[#4ADE80] whitespace-nowrap">
+                      NSF · NIH · ERC
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl border border-[#3E6248]/40 dark:border-[#4ADE80]/40 bg-[#DCE6D7]/30 dark:bg-[#1F2E23]/60 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-[#202920] dark:text-[#EDEAE2]">
+                        NSF SaTC Interdisciplinary Track
+                      </p>
+                      <p className="text-[11px] font-mono text-[#62685E] dark:text-[#A3B899]">
+                        Deadline Tracked · Preparing
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#3E6248] text-[#FAF7F0] dark:bg-[#4ADE80] dark:text-[#0E140F] whitespace-nowrap shrink-0">
+                      Active
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-[#202920] dark:text-[#EDEAE2]">
+                        NIH R01 Translational Biomarkers
+                      </p>
+                      <p className="text-[11px] font-mono text-[#62685E] dark:text-[#A3B899]">
+                        Saved · Reviewing Eligibility
+                      </p>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#F2EBDD] dark:bg-[#18231B] text-[#62685E] dark:text-[#A3B899] whitespace-nowrap shrink-0">
+                      Saved
+                    </span>
+                  </div>
+                </>
+              )}
+
+              {activeNav === "Graph" && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
+                      Constellation Citation Graph
+                    </span>
+                    <span className="text-[10px] font-mono text-[#3E6248] dark:text-[#4ADE80] whitespace-nowrap">
+                      2-Hop Lineage
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-[#202920] dark:text-[#EDEAE2]">
+                      <GitBranch size={13} className="text-[#3E6248] dark:text-[#4ADE80]" />
+                      <span>Co-Citation &amp; Ancestor Map</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-[10px] font-mono text-center">
+                      <div className="p-2 rounded bg-[#F2EBDD]/80 dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2]">
+                        14 Ancestors
+                      </div>
+                      <div className="p-2 rounded bg-[#DCE6D7]/80 dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80]">
+                        9 Co-Authors
+                      </div>
+                      <div className="p-2 rounded bg-[#F2EBDD]/80 dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2]">
+                        APA / BibTeX
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Floating Cutout Layer 1 (Foreground Card overlapping bottom-right) */}
-        <div className="relative z-20 mt-[-52px] ml-auto mr-3 w-[82%] sm:w-[320px] rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] p-3.5 shadow-[0_18px_40px_rgba(32,41,32,0.16)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.55)] space-y-2">
+        {/* Floating Cutout Layer 1 (Foreground Card overlapping bottom-right cleanly without clipping) */}
+        <div className="relative z-20 mt-[-46px] ml-auto mr-3 w-[90%] sm:w-[356px] rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] p-3.5 shadow-[0_18px_40px_rgba(32,41,32,0.16)] dark:shadow-[0_18px_40px_rgba(0,0,0,0.55)] space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#202920] dark:text-[#EDEAE2]">
-              <Sparkles size={12} className="text-[#3E6248] dark:text-[#4ADE80]" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold text-[#202920] dark:text-[#EDEAE2] whitespace-nowrap">
+              <Sparkles size={12} className="text-[#3E6248] dark:text-[#4ADE80] shrink-0" aria-hidden="true" />
               <span>Grounded RAG &amp; Citation Match</span>
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80]">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] whitespace-nowrap shrink-0">
               DOI Verified
             </span>
           </div>
-          <p className="text-[11px] font-mono text-[#62685E] dark:text-[#A3B899] truncate">
-            doi:10.1038/s43588-026-00412-9 · BibTeX Ready
+          <p className="text-[11px] font-mono text-[#62685E] dark:text-[#A3B899] whitespace-nowrap">
+            doi:10.1038/s43588-026 · BibTeX Ready
           </p>
           <div className="flex items-center justify-between pt-1">
-            <span className="text-[11px] text-[#62685E] dark:text-[#A3B899]">
+            <span className="text-[11px] text-[#62685E] dark:text-[#A3B899] whitespace-nowrap">
               4 Scholarly Auditor Modes
             </span>
             <button
               type="button"
               onClick={() => setPinnedCitation((prev) => !prev)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 pinnedCitation
                   ? "bg-[#3E6248] text-[#FAF7F0] dark:bg-[#4ADE80] dark:text-[#0E140F]"
                   : "bg-[#F2EBDD] dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2] border border-[#E4DCCB] dark:border-[#233327]"
@@ -309,7 +396,7 @@ function DashboardCutoutShowcase() {
           </div>
         </div>
 
-        {/* Auto-Clicking Guided Pointer (Matches Landing Page Desk Pointer) */}
+        {/* Auto-Clicking Guided Pointer (Matches Landing Page Desk Pointer, offset below button so label never blocks text) */}
         {!paused && !reducedMotion && (
           <m.div
             aria-hidden="true"
@@ -345,7 +432,7 @@ function DashboardCutoutShowcase() {
                   strokeLinejoin="round"
                 />
               </svg>
-              <span className="mt-3 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[#202920] text-[#FAF7F0] dark:bg-[#4ADE80] dark:text-[#0E140F] shadow-md whitespace-nowrap">
+              <span className="mt-4 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[#202920] text-[#FAF7F0] dark:bg-[#4ADE80] dark:text-[#0E140F] shadow-md whitespace-nowrap">
                 {activeTarget.label}
               </span>
             </div>
