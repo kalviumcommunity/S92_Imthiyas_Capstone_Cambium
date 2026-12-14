@@ -9,6 +9,7 @@ import { ArrowUpRight, User, AlertCircle, Sparkles, Check, Flame, Bookmark, File
 import { resolveApiV1Base } from '@/lib/http-client'
 import { CambiumIntroPreloader } from '@/components/landing/CambiumIntroPreloader'
 import { HeroSmartSearch } from '@/components/landing/HeroSmartSearch'
+import { LandingMegaNav } from '@/components/landing/LandingMegaNav'
 import { HeroMonarchButterfly } from '@/components/landing/LivingOrganisms'
 import { ResearchPrincipleSection } from '@/components/landing/ResearchPrincipleSection'
 import {
@@ -4087,7 +4088,7 @@ export default function App() {
           setIntroSettled(true);
         }}
       />
-      <Nav />
+      <LandingMegaNav />
       <main ref={mainRef} id="main-content" tabIndex={-1} className="outline-none">
         <Hero introSettled={introSettled} />
         <ResearchPrincipleSection />
