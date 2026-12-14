@@ -42,46 +42,175 @@ const EDGES = [
   [4, 7],
 ];
 
+function hexPath(cx: number, cy: number, r: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const angle = (Math.PI / 180) * (60 * i - 30);
+    pts.push(`${(cx + r * Math.cos(angle)).toFixed(1)},${(cy + r * Math.sin(angle)).toFixed(1)}`);
+  }
+  return `M ${pts.join(" L ")} Z`;
+}
+
+// Organic cluster pattern tile (420x360) with connected clusters, open breathing space, inner rings & dashed links
+const CLUSTER_HEXES: Array<{
+  col: number;
+  row: number;
+  ring?: "inner" | "double";
+  tone?: "algae" | "root";
+  opacity?: number;
+}> = [
+  // Primary diagonal organic cluster
+  { col: 1, row: 1, tone: "algae", opacity: 0.36 },
+  { col: 2, row: 1, ring: "inner", tone: "algae", opacity: 0.42 },
+  { col: 3, row: 1, tone: "algae", opacity: 0.30 },
+  { col: 1, row: 2, ring: "double", tone: "root", opacity: 0.34 },
+  { col: 2, row: 2, tone: "algae", opacity: 0.44 },
+  { col: 3, row: 2, ring: "inner", tone: "algae", opacity: 0.36 },
+  { col: 4, row: 2, tone: "algae", opacity: 0.24 },
+  { col: 2, row: 3, tone: "algae", opacity: 0.40 },
+  { col: 3, row: 3, ring: "double", tone: "algae", opacity: 0.38 },
+  { col: 4, row: 3, tone: "root", opacity: 0.28 },
+  { col: 3, row: 4, tone: "algae", opacity: 0.32 },
+  { col: 2, row: 4, ring: "inner", tone: "algae", opacity: 0.24 },
+  // Secondary offset cluster across tile seam
+  { col: 6, row: 0, tone: "algae", opacity: 0.32 },
+  { col: 7, row: 0, ring: "inner", tone: "root", opacity: 0.30 },
+  { col: 6, row: 1, ring: "double", tone: "algae", opacity: 0.38 },
+  { col: 7, row: 1, tone: "algae", opacity: 0.34 },
+  { col: 8, row: 1, tone: "algae", opacity: 0.24 },
+  { col: 7, row: 2, tone: "algae", opacity: 0.36 },
+  { col: 8, row: 2, ring: "inner", tone: "algae", opacity: 0.28 },
+  // Lower-left bridging cluster
+  { col: 0, row: 5, tone: "algae", opacity: 0.30 },
+  { col: 1, row: 5, ring: "inner", tone: "algae", opacity: 0.36 },
+  { col: 0, row: 6, tone: "root", opacity: 0.26 },
+  { col: 1, row: 6, tone: "algae", opacity: 0.32 },
+  { col: 6, row: 5, ring: "double", tone: "algae", opacity: 0.34 },
+  { col: 7, row: 5, tone: "algae", opacity: 0.28 },
+  { col: 7, row: 6, tone: "algae", opacity: 0.24 },
+];
+
+const SATELLITE_HEXES: Array<{ x: number; y: number; r: number; double?: boolean; opacity: number }> = [
+  { x: 182, y: 38, r: 10, opacity: 0.28 },
+  { x: 208, y: 58, r: 14, double: true, opacity: 0.30 },
+  { x: 356, y: 175, r: 11, opacity: 0.26 },
+  { x: 46, y: 162, r: 9, opacity: 0.26 },
+  { x: 224, y: 278, r: 12, double: true, opacity: 0.28 },
+  { x: 256, y: 245, r: 8, opacity: 0.24 },
+];
+
 function GeometricBackdropGrid() {
-  // Seamless pointy-top honeycomb tile (r = 18): width = 2 * sqrt(3) * r ≈ 62.354, height = 3 * r = 54
+  const r = 21;
+  const dx = Math.sqrt(3) * r; // ~36.37
+  const dy = 1.5 * r; // 31.5
+  const tileW = dx * 9; // ~327.36
+  const tileH = dy * 8; // 252
+
   return (
     <div
       className="absolute inset-0 pointer-events-none overflow-hidden"
       aria-hidden="true"
     >
       <svg
-        className="w-full h-full opacity-[0.55] dark:opacity-[0.34]"
+        className="w-full h-full opacity-[0.44] dark:opacity-[0.26]"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
           <pattern
-            id="cambium-honeycomb-tile"
-            width="62.354"
-            height="54"
+            id="cambium-honeycomb-clusters"
+            width={tileW}
+            height={tileH}
             patternUnits="userSpaceOnUse"
           >
-            {/* Primary seamless hexagon lattice */}
-            <path
-              d="M 15.588 0 L 31.177 9 L 31.177 27 L 15.588 36 L 0 27 L 0 9 Z M 46.765 0 L 62.354 9 L 62.354 27 L 46.765 36 L 31.177 27 L 31.177 9 Z M 31.177 27 L 46.765 36 L 46.765 54 M 15.588 36 L 15.588 54 M 0 27 L 0 45 L 15.588 54 M 62.354 27 L 62.354 45 L 46.765 54"
-              fill="none"
+            {/* Delicate dashed connector lines between clusters */}
+            <line
+              x1={115}
+              y1={126}
+              x2={198}
+              y2={66}
               stroke="#66866A"
-              strokeOpacity="0.34"
-              strokeWidth="0.85"
-              strokeLinejoin="round"
+              strokeWidth="0.75"
+              strokeOpacity="0.26"
+              strokeDasharray="2.5 3.5"
             />
-            {/* Delicate inner botanical cell ring */}
-            <polygon
-              points="15.588,9.5 23,13.8 23,22.2 15.588,26.5 8.2,22.2 8.2,13.8"
-              fill="none"
-              stroke="#3E6248"
-              strokeOpacity="0.20"
-              strokeWidth="0.7"
+            <line
+              x1={148}
+              y1={156}
+              x2={224}
+              y2={212}
+              stroke="#805B43"
+              strokeWidth="0.75"
+              strokeOpacity="0.22"
+              strokeDasharray="2.5 3.5"
             />
+
+            {CLUSTER_HEXES.map((cell, idx) => {
+              const cx = cell.col * dx + (cell.row % 2 === 1 ? dx / 2 : 0) + 18;
+              const cy = cell.row * dy + 22;
+              const strokeColor = cell.tone === "root" ? "#805B43" : "#66866A";
+              const op = cell.opacity ?? 0.32;
+
+              return (
+                <g key={idx}>
+                  <path
+                    d={hexPath(cx, cy, r - 0.6)}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeWidth="0.9"
+                    strokeOpacity={op}
+                    strokeLinejoin="round"
+                  />
+                  {cell.ring === "inner" && (
+                    <path
+                      d={hexPath(cx, cy, r * 0.45)}
+                      fill="none"
+                      stroke={strokeColor}
+                      strokeWidth="0.7"
+                      strokeOpacity={op * 0.78}
+                      strokeLinejoin="round"
+                    />
+                  )}
+                  {cell.ring === "double" && (
+                    <path
+                      d={hexPath(cx, cy, r * 0.74)}
+                      fill="none"
+                      stroke="#3E6248"
+                      strokeWidth="0.7"
+                      strokeOpacity={op * 0.8}
+                      strokeLinejoin="round"
+                    />
+                  )}
+                </g>
+              );
+            })}
+
+            {SATELLITE_HEXES.map((sat, idx) => (
+              <g key={`sat-${idx}`}>
+                <path
+                  d={hexPath(sat.x, sat.y, sat.r)}
+                  fill="none"
+                  stroke="#66866A"
+                  strokeWidth="0.75"
+                  strokeOpacity={sat.opacity}
+                  strokeLinejoin="round"
+                />
+                {sat.double && (
+                  <path
+                    d={hexPath(sat.x, sat.y, sat.r * 0.65)}
+                    fill="none"
+                    stroke="#805B43"
+                    strokeWidth="0.65"
+                    strokeOpacity={sat.opacity * 0.85}
+                    strokeLinejoin="round"
+                  />
+                )}
+              </g>
+            ))}
           </pattern>
         </defs>
-        <rect width="100%" height="100%" fill="url(#cambium-honeycomb-tile)" />
+        <rect width="100%" height="100%" fill="url(#cambium-honeycomb-clusters)" />
       </svg>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_55%_50%,transparent_48%,#F2EBDD_98%)] dark:bg-[radial-gradient(circle_at_55%_50%,transparent_48%,#131C15_98%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_55%_48%,transparent_55%,#F2EBDD_100%)] dark:bg-[radial-gradient(circle_at_55%_48%,transparent_55%,#131C15_100%)]" />
     </div>
   );
 }
