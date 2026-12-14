@@ -82,36 +82,24 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(destination, request.url));
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+
+  // 3. Indexing policy enforcement via X-Robots-Tag:
+  //    - Preview deployments are strictly non-indexable
+  //    - Production allows indexing ONLY for the canonical homepage '/'
+  if (process.env.VERCEL_ENV === "preview") {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  } else if (pathname === "/") {
+    response.headers.set("X-Robots-Tag", "index, follow");
+  } else if (!pathname.startsWith("/api/")) {
+    response.headers.set("X-Robots-Tag", "noindex, follow");
+  }
+
+  return response;
 }
 
 export const config = {
   matcher: [
-    "/dashboard/:path*",
-    "/workspace/:path*",
-    "/discover/:path*",
-    "/graph/:path*",
-    "/intelligence/:path*",
-    "/profile/:path*",
-    "/settings/:path*",
-    "/billing/:path*",
-    "/community/:path*",
-    "/publications/:path*",
-    "/lab/:path*",
-    "/data-management/:path*",
-    "/compliance/:path*",
-    "/audit/:path*",
-    "/peer-review/:path*",
-    "/opportunities/:path*",
-    "/grants/:path*",
-    "/portfolio/:path*",
-    "/bookmarks/:path*",
-    "/messages/:path*",
-    "/notifications/:path*",
-    "/reader/:path*",
-    "/agent-reader/:path*",
-    "/os/:path*",
-    "/sign-in",
-    "/sign-up",
+    "/((?!_next/static|_next/image|favicon\\.ico|icon\\.png|apple-icon\\.png|public_logo|landing|backgrounds|manifest\\.json|sitemap\\.xml|robots\\.txt|opengraph-image).*)",
   ],
 };

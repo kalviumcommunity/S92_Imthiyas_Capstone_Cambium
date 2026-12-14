@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import GlobalSidebar from "@/components/GlobalSidebar";
 import MobileNavigation from "@/components/MobileNavigation";
 import OfflineBanner from "@/components/OfflineBanner";
@@ -6,6 +7,13 @@ import { MotionProvider } from "@/components/motion/MotionProvider";
 import { ToastProvider } from "@/components/ui/toast";
 import { ProtectedGlobalOverlays } from "@/components/ProtectedGlobalOverlays";
 import { AuthGuard } from "@/components/auth/AuthGuard";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: true,
+  },
+};
 
 export default function ProtectedLayout({
   children,

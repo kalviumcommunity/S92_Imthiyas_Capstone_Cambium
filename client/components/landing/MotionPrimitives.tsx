@@ -309,7 +309,8 @@ export function CountUpMetric({
   className = "",
 }: CountUpMetricProps) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const [value, setValue] = useState(startFromZero ? 0 : target);
+  // Render target in SSR/initial HTML for search crawlers; client animation resets to 0 on trigger
+  const [value, setValue] = useState(target);
   const hasAnimatedRef = useRef(false);
 
   useEffect(() => {

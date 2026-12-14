@@ -1,10 +1,18 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { ReactNode } from "react";
 import CambiumLogo from "@/components/CambiumLogo";
 import { ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { MotionProvider } from "@/components/motion/MotionProvider";
 import { AuthShowcasePanel } from "@/components/auth/AuthShowcasePanel";
+
+export const metadata: Metadata = {
+  robots: {
+    index: false,
+    follow: true,
+  },
+};
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (

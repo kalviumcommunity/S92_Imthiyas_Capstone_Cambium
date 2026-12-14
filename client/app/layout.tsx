@@ -49,30 +49,25 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+const HOMEPAGE_TITLE = "Cambium Research — The Research Operating System";
+const HOMEPAGE_DESCRIPTION =
+  "Discover scholarly literature, research opportunities, academic connections and intelligent research workflows in one connected research environment.";
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Cambium Research · Knowledge compounds. Cambium connects it.",
+    default: HOMEPAGE_TITLE,
     template: "%s · Cambium Research",
   },
-  description:
-    "Discover 250M+ scientific publications, track active grants, and synthesize cross-disciplinary literature in one unified scholarly workspace.",
+  description: HOMEPAGE_DESCRIPTION,
   applicationName: "Cambium Research",
   authors: [{ name: "Shaik Mohamed Imthiyas T", url: siteUrl }],
   creator: "Shaik Mohamed Imthiyas T",
   publisher: "Cambium Research",
-  keywords: [
-    "Cambium Research",
-    "Cambium",
-    "research opportunities",
-    "grant discovery",
-    "literature synthesis",
-    "open science",
-    "citation graph",
-    "academic identity",
-    "peer review",
-    "scholarly operating system",
-  ],
+  robots: {
+    index: true,
+    follow: true,
+  },
   alternates: {
     canonical: "/",
   },
@@ -86,38 +81,32 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: siteUrl,
     siteName: "Cambium Research",
-    title: "Cambium Research · Knowledge compounds. Cambium connects it.",
-    description:
-      "Discover 250M+ scientific publications, track active grants, and synthesize cross-disciplinary literature in one unified scholarly workspace.",
+    title: HOMEPAGE_TITLE,
+    description: HOMEPAGE_DESCRIPTION,
     images: [
       {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "Cambium Research · The Enterprise Research Operating System",
+        alt: "Cambium Research — The Research Operating System",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Cambium Research · Knowledge compounds. Cambium connects it.",
-    description:
-      "Discover 250M+ scientific publications, track active grants, and synthesize cross-disciplinary literature in one unified scholarly workspace.",
+    title: HOMEPAGE_TITLE,
+    description: HOMEPAGE_DESCRIPTION,
     images: ["/opengraph-image"],
-    creator: "@cambiumresearch",
   },
   manifest: "/manifest.json",
   icons: {
     icon: [
-      { url: "/icon.png", sizes: "32x32", type: "image/png" },
-      { url: "/public_logo/cambium-icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon.png", sizes: "48x48", type: "image/png" },
       { url: "/public_logo/cambium-icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/public_logo/favicon.svg", type: "image/svg+xml" },
-      { url: "/public_logo/favicon-light.svg", type: "image/svg+xml", media: "(prefers-color-scheme: light)" },
-      { url: "/public_logo/favicon-dark.svg", type: "image/svg+xml", media: "(prefers-color-scheme: dark)" },
     ],
-    shortcut: "/icon.png",
-    apple: "/apple-icon.png",
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
@@ -127,18 +116,11 @@ const jsonLd = {
     {
       "@type": "WebSite",
       "@id": `${siteUrl}/#website`,
-      url: siteUrl,
+      url: `${siteUrl}/`,
       name: "Cambium Research",
-      alternateName: ["Cambium", "Cambium OS"],
-      description:
-        "Discover 250M+ scientific publications, track active grants, and synthesize cross-disciplinary literature in one unified scholarly workspace.",
+      description: HOMEPAGE_DESCRIPTION,
       publisher: {
         "@id": `${siteUrl}/#organization`,
-      },
-      potentialAction: {
-        "@type": "SearchAction",
-        target: `${siteUrl}/?q={search_term_string}`,
-        "query-input": "required name=search_term_string",
       },
       inLanguage: "en-US",
     },
@@ -146,38 +128,10 @@ const jsonLd = {
       "@type": "Organization",
       "@id": `${siteUrl}/#organization`,
       name: "Cambium Research",
-      url: siteUrl,
-      logo: `${siteUrl}/icon.svg`,
-      sameAs: [
-        "https://github.com/shaikimthiyas/cambium-research",
-        "https://www.linkedin.com/in/shaik-mohamed-imthiyas/",
-      ],
-      description: "AI-Powered Research Opportunity Discovery and Intelligence Platform for Global Scholarship.",
-      founder: {
-        "@type": "Person",
-        name: "Shaik Mohamed Imthiyas T",
-      },
-    },
-    {
-      "@type": "SoftwareApplication",
-      "@id": `${siteUrl}/#application`,
-      name: "Cambium Research Platform",
-      applicationCategory: "EducationalApplication",
-      operatingSystem: "Web",
-      featureList: [
-        "OpenAlex 250M+ Literature Discovery",
-        "Hybrid Vector & Lexical Grant Matching",
-        "ORCID 2.0 Verified Academic Identity",
-        "Relational Citation & Funding Graph",
-        "CRediT Co-Authoring & Proposal Workspace",
-        "SHA-256 Compliance & Audit Ledger",
-      ],
-      offers: {
-        "@type": "Offer",
-        price: "0",
-        priceCurrency: "USD",
-      },
-      description: "Unified scholarly discovery, grant intelligence, ORCID identity, and collaborative proposal workspace.",
+      url: `${siteUrl}/`,
+      logo: `${siteUrl}/public_logo/cambium-icon-192.png`,
+      sameAs: ["https://github.com/shaikimthiyas/cambium-research"],
+      description: HOMEPAGE_DESCRIPTION,
     },
   ],
 };
