@@ -216,23 +216,21 @@ export default function SignUpPage() {
       animate="visible"
       className="flex flex-col gap-3 font-sans"
     >
-      {/* Contextual Institutional Access Notice */}
+      {/* Minimal Institutional Access Notice */}
       {searchParams?.get("notice") === "auth_required" && (
         <div
           role="status"
-          className="p-3.5 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD]/80 dark:bg-[#131C15] text-[#202920] dark:text-[#EDEAE2] text-xs flex items-start gap-2.5 shadow-2xs"
+          className="px-3 py-2 rounded-lg border border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD]/80 dark:bg-[#131C15] text-[#202920] dark:text-[#EDEAE2] text-xs flex items-center justify-between gap-2"
         >
-          <div className="w-6 h-6 rounded-full bg-[#3E6248]/12 dark:bg-[#4ADE80]/15 text-[#3E6248] dark:text-[#4ADE80] flex items-center justify-center shrink-0 mt-0.5">
-            <Lock size={13} aria-hidden="true" />
-          </div>
-          <div className="flex flex-col gap-1">
-            <strong className="font-semibold text-[#202920] dark:text-[#EDEAE2]">
-              Access to institutional workspaces
-            </strong>
-            <span className="text-[#62685E] dark:text-[#A3B899] leading-relaxed">
-              Sign in or create an account to continue. Some research workspaces require an active institutional membership.
+          <span className="inline-flex items-center gap-2 font-medium truncate">
+            <Lock size={12} className="text-[#3E6248] dark:text-[#4ADE80] shrink-0" aria-hidden="true" />
+            <span>Access to institutional workspaces</span>
+          </span>
+          {hasCustomDestination && (
+            <span className="font-mono text-[11px] text-[#3E6248] dark:text-[#4ADE80] shrink-0">
+              → {destination}
             </span>
-          </div>
+          )}
         </div>
       )}
 

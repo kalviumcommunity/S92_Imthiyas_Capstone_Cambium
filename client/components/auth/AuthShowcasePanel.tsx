@@ -42,36 +42,107 @@ const EDGES = [
   [4, 7],
 ];
 
+const HONEYCOMB_CELLS: Array<{ col: number; row: number; weight: "bold" | "medium" | "light"; inner?: boolean }> = [
+  // Central dense cambium cluster
+  { col: 0, row: 0, weight: "bold", inner: true },
+  { col: 1, row: 0, weight: "bold" },
+  { col: -1, row: 0, weight: "medium" },
+  { col: 0, row: -1, weight: "bold" },
+  { col: 1, row: -1, weight: "medium", inner: true },
+  { col: -1, row: -1, weight: "bold" },
+  { col: 0, row: 1, weight: "bold" },
+  { col: 1, row: 1, weight: "medium" },
+  { col: -1, row: 1, weight: "bold", inner: true },
+  // Second ring
+  { col: 2, row: 0, weight: "medium", inner: true },
+  { col: 2, row: -1, weight: "bold" },
+  { col: 2, row: 1, weight: "light" },
+  { col: -2, row: 0, weight: "bold" },
+  { col: -2, row: -1, weight: "medium" },
+  { col: -2, row: 1, weight: "light" },
+  { col: 0, row: -2, weight: "medium", inner: true },
+  { col: 1, row: -2, weight: "bold" },
+  { col: -1, row: -2, weight: "light" },
+  { col: 0, row: 2, weight: "medium" },
+  { col: 1, row: 2, weight: "bold", inner: true },
+  { col: -1, row: 2, weight: "bold" },
+  // Organic outer branches matching honeycomb reference
+  { col: 3, row: -1, weight: "medium", inner: true },
+  { col: 3, row: 0, weight: "light" },
+  { col: 3, row: -2, weight: "light" },
+  { col: -3, row: -1, weight: "bold", inner: true },
+  { col: -3, row: 0, weight: "medium" },
+  { col: -3, row: 1, weight: "bold" },
+  { col: 0, row: -3, weight: "bold" },
+  { col: 1, row: -3, weight: "medium" },
+  { col: -2, row: -2, weight: "bold" },
+  { col: -2, row: 2, weight: "medium", inner: true },
+  { col: 1, row: 3, weight: "bold" },
+  { col: 2, row: 2, weight: "light" },
+  { col: 0, row: 3, weight: "light", inner: true },
+  // Detached floating satellite hexagons
+  { col: 4, row: -2, weight: "light" },
+  { col: -4, row: 0, weight: "light" },
+  { col: 0, row: -4, weight: "light" },
+  { col: 2, row: 3, weight: "light" },
+  { col: -3, row: 2, weight: "light" },
+];
+
+function hexPoints(cx: number, cy: number, r: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 6; i++) {
+    const angle = (Math.PI / 180) * (60 * i - 30);
+    pts.push(`${(cx + r * Math.cos(angle)).toFixed(1)},${(cy + r * Math.sin(angle)).toFixed(1)}`);
+  }
+  return pts.join(" ");
+}
+
 function GeometricBackdropGrid() {
+  const r = 38;
+  const dx = Math.sqrt(3) * r;
+  const dy = 1.5 * r;
+
   return (
     <div
-      className="absolute inset-0 pointer-events-none overflow-hidden"
+      className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center"
       aria-hidden="true"
     >
       <svg
-        className="w-full h-full opacity-[0.68] dark:opacity-[0.42]"
+        viewBox="-360 -320 720 640"
+        className="w-[115%] h-[115%] max-w-none opacity-[0.62] dark:opacity-[0.38]"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <defs>
-          <pattern
-            id="cambium-auth-grid"
-            width="32"
-            height="32"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M 32 0 L 0 0 0 32"
-              fill="none"
-              stroke="#66866A"
-              strokeOpacity="0.42"
-              strokeWidth="0.9"
-            />
-            <circle cx="0" cy="0" r="1.35" fill="#3E6248" fillOpacity="0.45" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#cambium-auth-grid)" />
+        {HONEYCOMB_CELLS.map((cell, idx) => {
+          const cx = cell.col * dx + (Math.abs(cell.row) % 2 === 1 ? dx / 2 : 0);
+          const cy = cell.row * dy;
+          const strokeWidth = cell.weight === "bold" ? 2.1 : cell.weight === "medium" ? 1.35 : 0.85;
+          const strokeOpacity = cell.weight === "bold" ? 0.55 : cell.weight === "medium" ? 0.36 : 0.22;
+
+          return (
+            <g key={idx}>
+              <polygon
+                points={hexPoints(cx, cy, r - 0.5)}
+                fill="none"
+                stroke="#66866A"
+                strokeWidth={strokeWidth}
+                strokeOpacity={strokeOpacity}
+                strokeLinejoin="round"
+              />
+              {cell.inner && (
+                <polygon
+                  points={hexPoints(cx, cy, r * 0.52)}
+                  fill="none"
+                  stroke="#3E6248"
+                  strokeWidth={1.1}
+                  strokeOpacity={0.35}
+                  strokeLinejoin="round"
+                />
+              )}
+            </g>
+          );
+        })}
       </svg>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_55%_48%,transparent_42%,#F2EBDD_98%)] dark:bg-[radial-gradient(circle_at_55%_48%,transparent_42%,#131C15_98%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_52%_50%,transparent_38%,#F2EBDD_96%)] dark:bg-[radial-gradient(circle_at_52%_50%,transparent_38%,#131C15_96%)]" />
     </div>
   );
 }

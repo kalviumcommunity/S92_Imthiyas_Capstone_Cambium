@@ -14,7 +14,7 @@ test.describe("10: Authentication Experience, Redirect Context, Dark Mode & Vali
     });
 
     await expect(page.getByText("Access to institutional workspaces")).toBeVisible();
-    await expect(page.getByText("Destination after sign-in: /workspace")).toBeVisible();
+    await expect(page.getByText("→ /workspace")).toBeVisible();
     await expect(page.getByText("Smooth access,")).toBeVisible();
     await expect(page.getByText("Grounded RAG & Citation Match")).toBeVisible();
     await expect(page.getByText("ORCID 2.0")).toBeVisible();
