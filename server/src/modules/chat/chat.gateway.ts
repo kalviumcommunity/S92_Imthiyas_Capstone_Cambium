@@ -18,6 +18,7 @@ import { ChatMessage } from './entities/chat-message.entity';
 import { GroupProject } from '../projects/entities/group-project.entity';
 import { ProjectMember } from '../projects/entities/project-member.entity';
 import { RedisService } from '../../common/redis/redis.service';
+import { AuthorizationPolicyService } from '../auth/authorization-policy.service';
 import { extractAccessTokenFromHeaders, getJwtSecret } from '../auth/jwt.config';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 
@@ -113,6 +114,8 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     private readonly memberRepo?: Repository<ProjectMember>,
     @Optional()
     private readonly redisService?: RedisService,
+    @Optional()
+    private readonly policyService?: AuthorizationPolicyService,
   ) {}
 
   afterInit(_server: Server) {
@@ -554,6 +557,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         const revoked = await this.redisService.isBlacklisted(decoded.jti);
         if (revoked) return null;
       }
+      if (this.policyService) {
+        await this.policyService.verifyActiveSessionState(decoded.id, (decoded as any).tokenVersion);
+      }
       return decoded;
     } catch {
       return null;
@@ -582,7 +588,11 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         const membership = await this.memberRepo.findOne({
           where: { projectId: stripped, userId, status: 'ACCEPTED' },
         });
-        return Boolean(membership);
+        if (!membership) return false;
+        if (membership.expiresAt && new Date(membership.expiresAt).getTime() <= Date.now()) {
+          return false;
+        }
+        return true;
       }
       return false;
     }
@@ -591,8 +601,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       return false;
     }
 
-    // Named non-scoped collaborative channels (e.g., general, lobby, methodology, community)
-    return /^[a-z0-9_-]{2,48}$/i.test(room);
+    // Explicit allowlist of public named collaborative channels (prevents guessing arbitrary private rooms)
+    const PUBLIC_COLLAB_CHANNELS = new Set(['general', 'lobby', 'methodology', 'community']);
+    return PUBLIC_COLLAB_CHANNELS.has(room.toLowerCase());
   }
 
   private broadcastPresence(room: string) {

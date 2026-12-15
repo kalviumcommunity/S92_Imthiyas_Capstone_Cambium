@@ -41,7 +41,11 @@ export class ProposalsService {
     if (!isInstitutionWideRole(user.role)) {
       if (user.role === UserRole.DEPARTMENT_HEAD && user.departmentId) {
         qb.andWhere('p.department_id = :deptId', { deptId: user.departmentId });
-      } else if (user.role !== UserRole.EXTERNAL_REVIEWER) {
+      } else if (user.role === UserRole.EXTERNAL_REVIEWER) {
+        qb.andWhere('p.status IN (:...reviewStatuses)', {
+          reviewStatuses: ['SUBMITTED', 'INTERNAL_REVIEW', 'APPROVED', 'REVISION_REQUESTED'],
+        });
+      } else {
         qb.andWhere('p.lead_user_id = :uid', { uid: user.id });
       }
     }
@@ -266,12 +270,18 @@ export class ProposalsService {
     const proposal = await this.proposalRepo.findOne({ where: { id } });
     if (!proposal) throw new NotFoundException(`Proposal ${id} not found.`);
 
-    if (reviewer.role === UserRole.DEPARTMENT_HEAD) {
+    if (proposal.leadUserId === reviewer.id && reviewer.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException('Conflict of interest: proposal leads cannot review their own submission.');
+    }
+
+    if (reviewer.role !== UserRole.EXTERNAL_REVIEWER) {
       assertTenantRecordAccess(
         reviewer,
         { organizationId: proposal.organizationId, departmentId: proposal.departmentId },
         'proposal review',
       );
+    } else if (proposal.status === 'DRAFTING') {
+      throw new ForbiddenException('External reviewers cannot review unsubmitted drafting proposals.');
     }
 
     const nextStatus: ProposalStatus =

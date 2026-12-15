@@ -23,9 +23,13 @@ import {
   FilterOpportunityDto,
   RecommendationQueryDto,
   AssignTagsDto,
+  BulkCreateOpportunityDto,
 } from './dto/opportunity.dto';
 import { OpportunityType } from './entities/research-opportunity.entity';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { UserRole } from '../users/entities/user.entity';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { EdgeCache } from '../../common/decorators/edge-cache.decorator';
 import { EdgeCacheInterceptor } from '../../common/interceptors/edge-cache.interceptor';
@@ -125,7 +129,15 @@ export class OpportunitiesController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.UNIVERSITY_LEADERSHIP,
+    UserRole.RD_DIRECTOR,
+    UserRole.DEPARTMENT_HEAD,
+    UserRole.PI,
+    UserRole.COMPLIANCE_OFFICER,
+  )
   @ApiBearerAuth()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Create a new research opportunity and purge edge cache' })
@@ -140,17 +152,24 @@ export class OpportunitiesController {
   }
 
   @Post('bulk')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.UNIVERSITY_LEADERSHIP,
+    UserRole.RD_DIRECTOR,
+    UserRole.DEPARTMENT_HEAD,
+    UserRole.PI,
+    UserRole.COMPLIANCE_OFFICER,
+  )
   @ApiBearerAuth()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Bulk create research opportunities with transactional integrity' })
   @ApiResponse({ status: 201, description: 'Bulk opportunities created' })
   async createMultipleOpportunities(
-    @Body() body: any,
+    @Body() body: BulkCreateOpportunityDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const list = Array.isArray(body) ? body : body.opportunities;
-    const result = await this.oppService.bulkCreate(list, user?.id);
+    const result = await this.oppService.bulkCreate(body.opportunities, user?.id);
     this.cloudflarePurge.purgeTags(['cambium-catalog', 'grants-list', 'grants-stats']).catch(() => {});
     return result;
   }

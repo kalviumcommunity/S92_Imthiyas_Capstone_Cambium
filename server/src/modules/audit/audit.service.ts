@@ -1,6 +1,6 @@
 import { Injectable, Logger, Optional, Inject } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { createHash } from 'crypto';
+import { createHash, createHmac } from 'crypto';
 import { AuditLog, AuditAction } from '../../database/entities/audit-log.entity';
 
 export interface AuditVerificationResult {
@@ -251,9 +251,10 @@ export class AuditService {
       })),
     };
 
-    const signature = createHash('sha256')
-      .update(JSON.stringify(proofPayload))
-      .digest('hex');
+    const hmacSecret = process.env.AUDIT_HMAC_SECRET?.trim();
+    const signature = hmacSecret
+      ? createHmac('sha256', hmacSecret).update(JSON.stringify(proofPayload)).digest('hex')
+      : createHash('sha256').update(JSON.stringify(proofPayload)).digest('hex');
 
     return {
       ...proofPayload,

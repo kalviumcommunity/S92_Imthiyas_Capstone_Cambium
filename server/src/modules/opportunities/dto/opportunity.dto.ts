@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNotEmpty, IsOptional, IsString, IsArray, IsDateString, IsUrl, IsInt, Min, Max } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, IsArray, IsDateString, IsUrl, IsInt, Min, Max, ValidateNested, ArrayMinSize, ArrayMaxSize } from 'class-validator';
 import { Type } from 'class-transformer';
 import { OpportunityType } from '../entities/research-opportunity.entity';
 
@@ -146,4 +146,14 @@ export class AssignTagsDto {
   @IsArray()
   @IsString({ each: true })
   tags: string[];
+}
+
+export class BulkCreateOpportunityDto {
+  @ApiProperty({ type: [CreateOpportunityDto], description: 'Validated batch of opportunities to create' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => CreateOpportunityDto)
+  opportunities: CreateOpportunityDto[];
 }

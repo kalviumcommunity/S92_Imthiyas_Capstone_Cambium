@@ -11,6 +11,7 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { Idempotent } from '../../common/decorators/idempotent.decorator';
 import { FundingService } from './funding.service';
 import {
   CreateFundingAccountDto,
@@ -67,6 +68,7 @@ export class FundingController {
 
   @Post('expenses')
   @RequirePermission(Permission.INSTITUTION_SUBMIT_PROPOSAL)
+  @Idempotent({ required: false, ttlSeconds: 86400 })
   @ApiOperation({ summary: 'Submit purchase request committing available grant funds atomically' })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   createExpense(@Body() dto: CreateExpenseRequestDto, @CurrentUser() user: AuthenticatedUser) {
@@ -75,6 +77,7 @@ export class FundingController {
 
   @Post('expenses/:id/approve')
   @RequirePermission(Permission.INSTITUTION_APPROVE_EXPENSE)
+  @Idempotent({ required: false, ttlSeconds: 86400 })
   @ApiOperation({ summary: 'Approve committed expense request (Finance Officer / R&D Director)' })
   approveExpense(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.fundingService.settleExpense(id, user, true);

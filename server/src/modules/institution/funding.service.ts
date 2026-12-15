@@ -193,6 +193,16 @@ export class FundingService {
     const account = await this.accountRepo.findOne({ where: { id } });
     if (!account) throw new NotFoundException(`Funding account ${id} not found.`);
 
+    assertTenantRecordAccess(
+      user,
+      {
+        organizationId: account.organizationId,
+        departmentId: account.departmentId,
+        ownerUserId: account.piUserId,
+      },
+      'funding account',
+    );
+
     account.financialState = nextState;
     if (nextState === 'CLOSED') {
       account.closedAt = new Date();
@@ -202,7 +212,17 @@ export class FundingService {
   }
 
   async listExpenses(user: AuthenticatedUser) {
-    const qb = this.expenseRepo.createQueryBuilder('ex').orderBy('ex.createdAt', 'DESC');
+    const qb = this.expenseRepo
+      .createQueryBuilder('ex')
+      .leftJoin('funding_accounts', 'fa', 'fa.id = ex.funding_account_id')
+      .orderBy('ex.createdAt', 'DESC');
+
+    if (user.organizationId && user.role !== UserRole.SUPER_ADMIN) {
+      qb.andWhere('(fa.organization_id = :orgId OR fa.organization_id IS NULL)', {
+        orgId: user.organizationId,
+      });
+    }
+
     if (!isInstitutionWideRole(user.role)) {
       if (user.role === UserRole.DEPARTMENT_HEAD && user.departmentId) {
         qb.andWhere('ex.department_id = :deptId', { deptId: user.departmentId });
@@ -368,6 +388,16 @@ export class FundingService {
 
       const account = await this.loadAccountLocked(aRepo, expense.fundingAccountId, useLock);
       if (!account) throw new NotFoundException('Parent funding account not found.');
+
+      assertTenantRecordAccess(
+        approver,
+        {
+          organizationId: account.organizationId,
+          departmentId: account.departmentId,
+          ownerUserId: account.piUserId,
+        },
+        'expense settlement',
+      );
 
       const amount = Number(expense.amount);
       const nextCommitted = Math.max(0, Number(account.committedAmount || 0) - amount);

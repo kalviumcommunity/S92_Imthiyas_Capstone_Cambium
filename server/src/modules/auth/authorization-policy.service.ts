@@ -2,6 +2,7 @@ import {
   Injectable,
   ForbiddenException,
   UnauthorizedException,
+  ServiceUnavailableException,
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -176,8 +177,11 @@ export class AuthorizationPolicyService {
         where: { id: userId },
         select: { id: true, status: true, tokenVersion: true },
       });
-    } catch {
-      // Resilient fallback during unit tests or mocked repositories without status/tokenVersion columns
+    } catch (err) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new ServiceUnavailableException('Unable to verify active session state.');
+      }
+      // Resilient fallback during non-production mocked repositories
       return;
     }
 

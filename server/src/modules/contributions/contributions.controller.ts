@@ -29,6 +29,8 @@ export class ContributionsController {
   constructor(private readonly contributionsService: ContributionsService) {}
 
   @Get()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Retrieve attributable, evidence-based research contributions for a scholar',
   })
@@ -40,6 +42,8 @@ export class ContributionsController {
   }
 
   @Get('summary')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
   @ApiOperation({
     summary:
       'Retrieve 4-pillar research metrics summary: eligible events, active days, distinct outputs, and impact',

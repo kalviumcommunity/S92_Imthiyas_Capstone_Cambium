@@ -107,53 +107,66 @@ export class AuditInterceptor implements NestInterceptor {
 
     const auditRepo = this.dataSource.getRepository(AuditLog);
 
-    // Fetch the most recent hash to maintain cryptographic chain
-    const latestRecord = await auditRepo.findOne({
-      order: { createdAt: 'DESC' },
-    });
+    const appendEntry = async (repo: typeof auditRepo) => {
+      const latestRecord = await repo.findOne({
+        order: { createdAt: 'DESC' },
+      });
 
-    const previousHash = latestRecord?.currentHash || GENESIS_HASH;
+      const previousHash = latestRecord?.currentHash || GENESIS_HASH;
 
-    let action: AuditAction = 'UPDATE';
-    if (info.method === 'POST') action = 'CREATE';
-    if (info.method === 'DELETE') action = 'DELETE';
+      let action: AuditAction = 'UPDATE';
+      if (info.method === 'POST') action = 'CREATE';
+      if (info.method === 'DELETE') action = 'DELETE';
 
-    const entityName = info.path.split('/')[2] || 'system_resource';
-    const entityId =
-      info.responseData?.data?.id ||
-      info.responseData?.id ||
-      info.payload?.id ||
-      info.path.split('/').pop() ||
-      'unknown-entity';
+      const entityName = info.path.split('/')[2] || 'system_resource';
+      const entityId =
+        info.responseData?.data?.id ||
+        info.responseData?.id ||
+        info.payload?.id ||
+        info.path.split('/').pop() ||
+        'unknown-entity';
 
-    const timestamp = new Date();
-    const payloadStr = JSON.stringify({
-      path: info.path,
-      payload: info.payload,
-      responseId: info.responseData?.data?.id || info.responseData?.id,
-    });
-
-    // Compute H_n = SHA256(H_n-1 || payload || timestamp)
-    const currentHash = createHash('sha256')
-      .update(previousHash + payloadStr + timestamp.toISOString())
-      .digest('hex');
-
-    const auditEntry = auditRepo.create({
-      entityName,
-      entityId: String(entityId),
-      action,
-      userId: info.userId,
-      payload: {
+      const timestamp = new Date();
+      const payloadStr = JSON.stringify({
         path: info.path,
-        method: info.method,
-        sample: info.payload,
-      },
-      previousHash,
-      currentHash,
-      createdAt: timestamp,
-    });
+        payload: info.payload,
+        responseId: info.responseData?.data?.id || info.responseData?.id,
+      });
 
-    await auditRepo.save(auditEntry);
-    this.logger.debug(` Immutable SHA-256 receipt recorded: [${currentHash.slice(0, 12)}...] for ${action} on ${entityName}`);
+      // Compute H_n = SHA256(H_n-1 || payload || timestamp)
+      const currentHash = createHash('sha256')
+        .update(previousHash + payloadStr + timestamp.toISOString())
+        .digest('hex');
+
+      const auditEntry = repo.create({
+        entityName,
+        entityId: String(entityId),
+        action,
+        userId: info.userId,
+        payload: {
+          path: info.path,
+          method: info.method,
+          sample: info.payload,
+        },
+        previousHash,
+        currentHash,
+        createdAt: timestamp,
+      });
+
+      await repo.save(auditEntry);
+      this.logger.debug(` Immutable SHA-256 receipt recorded: [${currentHash.slice(0, 12)}...] for ${action} on ${entityName}`);
+    };
+
+    if (typeof this.dataSource.transaction === 'function') {
+      await this.dataSource.transaction(async (manager) => {
+        if (typeof manager.query === 'function') {
+          await manager.query('SELECT pg_advisory_xact_lock(72819401)');
+        }
+        await appendEntry(manager.getRepository(AuditLog));
+      });
+      return;
+    }
+
+    await appendEntry(auditRepo);
   }
 }

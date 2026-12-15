@@ -20,7 +20,6 @@ export class AuditController {
     UserRole.UNIVERSITY_LEADERSHIP,
     UserRole.RD_DIRECTOR,
     UserRole.COMPLIANCE_OFFICER,
-    UserRole.PI,
   )
   @ApiOperation({
     summary: 'Retrieve cryptographic audit logs with SHA-256 receipts (Authorized Leadership & Compliance)',

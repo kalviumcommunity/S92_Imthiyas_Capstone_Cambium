@@ -74,9 +74,13 @@ export class RedisIoAdapter extends IoAdapter {
   }
 
   override createIOServer(port: number, options?: ServerOptions): any {
+    const configuredOrigins = process.env.CORS_ORIGIN
+      ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+      : ['http://localhost:3000', 'http://127.0.0.1:3000', 'https://cambium-research.vercel.app'];
+
     const serverOptions: ServerOptions = {
       cors: {
-        origin: '*',
+        origin: configuredOrigins,
         methods: ['GET', 'POST'],
         credentials: true,
       },

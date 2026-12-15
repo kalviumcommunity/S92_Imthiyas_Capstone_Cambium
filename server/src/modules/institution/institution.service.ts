@@ -55,7 +55,13 @@ export class InstitutionService {
       throw new ForbiddenException('Only University Leadership or R&D Directors may register departments.');
     }
 
-    let orgId = dto.organizationId || user.organizationId;
+    let orgId =
+      user.role === UserRole.SUPER_ADMIN
+        ? dto.organizationId || user.organizationId
+        : user.organizationId;
+    if (dto.organizationId && user.role !== UserRole.SUPER_ADMIN && user.organizationId && dto.organizationId !== user.organizationId) {
+      throw new ForbiddenException('Cannot register departments under an external organization.');
+    }
     if (!orgId) {
       let defaultOrg = await this.orgRepo.findOne({ where: { shortCode: 'AMET' } });
       if (!defaultOrg) {
@@ -133,8 +139,12 @@ export class InstitutionService {
             ? { organizationId: orgId }
             : {},
         }),
-        this.projectRepo.find({ where: ownerFilter ? { ownerId: ownerFilter } : {} }),
-        this.userRepo.count(),
+        this.projectRepo.find({
+          where: ownerFilter ? { ownerId: ownerFilter } : {},
+        }),
+        orgId && user.role !== UserRole.SUPER_ADMIN
+          ? this.userRepo.count({ where: { organizationId: orgId } })
+          : this.userRepo.count(),
       ]);
 
     const fundingTotals = fundingAccounts.reduce(

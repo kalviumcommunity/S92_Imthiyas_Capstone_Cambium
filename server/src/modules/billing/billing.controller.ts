@@ -1,6 +1,7 @@
 import { Controller, Post, Get, Body, UseGuards, Req } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { Idempotent } from '../../common/decorators/idempotent.decorator';
 import { BillingService } from './billing.service';
 import { SubscribeDto } from './dto/subscribe.dto';
 
@@ -12,6 +13,7 @@ export class BillingController {
   constructor(private readonly billingService: BillingService) {}
 
   @Post('subscribe')
+  @Idempotent({ required: false, ttlSeconds: 86400 })
   @ApiOperation({ summary: 'Create or upgrade scholar subscription' })
   async subscribe(@Body() dto: SubscribeDto, @Req() req: any) {
     const userId = req.user?.id || req.user?.userId;

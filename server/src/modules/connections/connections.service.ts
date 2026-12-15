@@ -3,9 +3,10 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { ScholarConnection, ConnectionStatus } from './entities/scholar-connection.entity';
 import { ScholarFollow } from './entities/scholar-follow.entity';
 import { User } from '../users/entities/user.entity';
@@ -19,6 +20,7 @@ export class ConnectionsService {
     private readonly followRepo: Repository<ScholarFollow>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @Optional() private readonly dataSource?: DataSource,
   ) {}
 
   /**
@@ -38,53 +40,66 @@ export class ConnectionsService {
       throw new NotFoundException('Addressee scholar profile not found.');
     }
 
-    const existing = await this.connRepo.findOne({
-      where: [
-        { requesterId, addresseeId },
-        { requesterId: addresseeId, addresseeId: requesterId },
-      ],
-    });
+    const executeRequest = async (cRepo: Repository<ScholarConnection>) => {
+      const existing = await cRepo.findOne({
+        where: [
+          { requesterId, addresseeId },
+          { requesterId: addresseeId, addresseeId: requesterId },
+        ],
+      });
 
-    if (existing) {
-      if (existing.status === ConnectionStatus.ACCEPTED) {
-        throw new ConflictException('Already connected with this scholar.');
+      if (existing) {
+        if (existing.status === ConnectionStatus.ACCEPTED) {
+          throw new ConflictException('Already connected with this scholar.');
+        }
+        if (existing.status === ConnectionStatus.PENDING) {
+          throw new ConflictException('A connection request is already pending.');
+        }
+        existing.requesterId = requesterId;
+        existing.addresseeId = addresseeId;
+        existing.status = ConnectionStatus.PENDING;
+        existing.academicContext = academicContext || 'Shared scientific domain and potential collaboration';
+        const reactivated = await cRepo.save(existing);
+        return {
+          success: true,
+          message: 'Connection request dispatched successfully.',
+          data: reactivated,
+        };
       }
-      if (existing.status === ConnectionStatus.PENDING) {
-        throw new ConflictException('A connection request is already pending.');
+
+      const connection = cRepo.create({
+        requesterId,
+        addresseeId,
+        status: ConnectionStatus.PENDING,
+        academicContext: academicContext || 'Shared scientific domain and potential collaboration',
+      });
+
+      try {
+        const saved = await cRepo.save(connection);
+        return {
+          success: true,
+          message: 'Connection request dispatched successfully.',
+          data: saved,
+        };
+      } catch (err: any) {
+        if (err?.code === '23505') {
+          throw new ConflictException('A connection request already exists between these scholars.');
+        }
+        throw err;
       }
-      // Reactivate a previously declined connection row instead of triggering unique-constraint 23505
-      existing.requesterId = requesterId;
-      existing.addresseeId = addresseeId;
-      existing.status = ConnectionStatus.PENDING;
-      existing.academicContext = academicContext || 'Shared scientific domain and potential collaboration';
-      const reactivated = await this.connRepo.save(existing);
-      return {
-        success: true,
-        message: 'Connection request dispatched successfully.',
-        data: reactivated,
-      };
+    };
+
+    if (this.dataSource && typeof this.dataSource.transaction === 'function') {
+      const pairKey = [requesterId, addresseeId].sort().join(':');
+      return this.dataSource.transaction(async (manager) => {
+        if (typeof manager.query === 'function') {
+          await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [pairKey]);
+        }
+        return executeRequest(manager.getRepository(ScholarConnection));
+      });
     }
 
-    const connection = this.connRepo.create({
-      requesterId,
-      addresseeId,
-      status: ConnectionStatus.PENDING,
-      academicContext: academicContext || 'Shared scientific domain and potential collaboration',
-    });
-
-    try {
-      const saved = await this.connRepo.save(connection);
-      return {
-        success: true,
-        message: 'Connection request dispatched successfully.',
-        data: saved,
-      };
-    } catch (err: any) {
-      if (err?.code === '23505') {
-        throw new ConflictException('A connection request already exists between these scholars.');
-      }
-      throw err;
-    }
+    return executeRequest(this.connRepo);
   }
 
   /**

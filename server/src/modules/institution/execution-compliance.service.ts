@@ -17,6 +17,7 @@ import {
 import { OutboxService } from '../../common/outbox/outbox.service';
 import { assertTenantRecordAccess, isInstitutionWideRole } from './institution-access.util';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import { AuthorizationPolicyService } from '../auth/authorization-policy.service';
 import { UserRole } from '../users/entities/user.entity';
 
 @Injectable()
@@ -30,16 +31,22 @@ export class ExecutionComplianceService {
     private readonly protocolRepo: Repository<ComplianceProtocol>,
     @Optional() private readonly outboxService?: OutboxService,
     @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly policyService?: AuthorizationPolicyService,
   ) {}
 
   async listMilestones(projectId?: string, user?: AuthenticatedUser) {
+    if (projectId && user && this.policyService) {
+      await this.policyService.assertWorkspaceAccess(user, projectId);
+    }
+
     const qb = this.milestoneRepo.createQueryBuilder('m').orderBy('m.dueDate', 'ASC');
     if (projectId) {
       qb.andWhere('m.project_id = :projectId', { projectId });
-    } else if (user && !isInstitutionWideRole(user.role)) {
+    }
+    if (user && !isInstitutionWideRole(user.role)) {
       if (user.role === UserRole.DEPARTMENT_HEAD && user.departmentId) {
         qb.andWhere('m.department_id = :deptId', { deptId: user.departmentId });
-      } else {
+      } else if (!projectId) {
         qb.andWhere('m.owner_id = :uid', { uid: user.id });
       }
     }
@@ -48,6 +55,10 @@ export class ExecutionComplianceService {
   }
 
   async createMilestone(user: AuthenticatedUser, dto: CreateMilestoneDto) {
+    if (this.policyService && dto.projectId) {
+      await this.policyService.assertWorkspaceAccess(user, dto.projectId);
+    }
+
     const milestone = await this.milestoneRepo.save(
       this.milestoneRepo.create({
         projectId: dto.projectId,
@@ -98,11 +109,15 @@ export class ExecutionComplianceService {
   }
 
   async listRisks(projectId?: string, user?: AuthenticatedUser) {
+    if (projectId && user && this.policyService) {
+      await this.policyService.assertWorkspaceAccess(user, projectId);
+    }
+
     const qb = this.riskRepo.createQueryBuilder('r').orderBy('r.createdAt', 'DESC');
     if (projectId) {
       qb.andWhere('r.project_id = :projectId', { projectId });
     }
-    if (user && !isInstitutionWideRole(user.role)) {
+    if (user && !isInstitutionWideRole(user.role) && !projectId) {
       qb.andWhere('r.owner_id = :uid', { uid: user.id });
     }
     const data = await qb.getMany();
@@ -113,6 +128,10 @@ export class ExecutionComplianceService {
     user: AuthenticatedUser,
     body: { projectId: string; title: string; severity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'; mitigationPlan?: string },
   ) {
+    if (this.policyService && body.projectId) {
+      await this.policyService.assertWorkspaceAccess(user, body.projectId);
+    }
+
     const risk = await this.riskRepo.save(
       this.riskRepo.create({
         projectId: body.projectId,
@@ -190,6 +209,15 @@ export class ExecutionComplianceService {
 
     const protocol = await this.protocolRepo.findOne({ where: { id } });
     if (!protocol) throw new NotFoundException(`Compliance protocol ${id} not found.`);
+
+    assertTenantRecordAccess(
+      officer,
+      {
+        organizationId: protocol.organizationId,
+        departmentId: protocol.departmentId,
+      },
+      'compliance protocol',
+    );
 
     protocol.status = dto.status;
     protocol.reviewedById = officer.id;
