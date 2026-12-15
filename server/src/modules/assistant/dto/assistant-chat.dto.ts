@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -64,6 +65,14 @@ export class AssistantContextDto {
   @IsString()
   @MaxLength(10000)
   documentSnippet?: string;
+
+  @IsOptional()
+  @IsUUID()
+  artifactId?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  allowExternalAi?: boolean;
 }
 
 export class AssistantChatDto {

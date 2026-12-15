@@ -255,10 +255,15 @@ export class HybridSearchService {
         .leftJoinAndSelect('opp.tags', 'tag')
         .leftJoinAndSelect('opp.createdBy', 'creator')
         .where(
-          `(opp.title ILIKE :q OR opp.description ILIKE :q OR opp.organization ILIKE :q OR tag.name ILIKE :q)`,
-          { q: `%${query}%` },
+          `(to_tsvector('english', coalesce(opp.title, '') || ' ' || coalesce(opp.description, '') || ' ' || coalesce(opp.organization, '')) @@ plainto_tsquery('english', :q) OR tag.name ILIKE :ilikeQ)`,
+          { q: query, ilikeQ: `%${query}%` },
         )
-        .orderBy('opp.createdAt', 'DESC')
+        .addSelect(
+          `ts_rank(to_tsvector('english', coalesce(opp.title, '') || ' ' || coalesce(opp.description, '') || ' ' || coalesce(opp.organization, '')), plainto_tsquery('english', :q))`,
+          'lex_rank',
+        )
+        .orderBy('lex_rank', 'DESC')
+        .addOrderBy('opp.createdAt', 'DESC')
         .take(limit);
 
       if (type) {

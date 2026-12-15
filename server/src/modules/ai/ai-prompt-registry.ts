@@ -25,6 +25,11 @@ const PERSONA_GUIDANCE: Record<string, string> = {
     'Synthesize scholarly grants, publications, and institutional compliance requirements clearly and concisely.',
 };
 
+export function escapeSourceDelimiter(raw: string): string {
+  if (!raw) return '';
+  return raw.replace(/<\/?untrusted_source_data\s*>/gi, '[escaped_source_delimiter]');
+}
+
 @Injectable()
 export class AiPromptRegistry {
   readonly registryVersion = '2026.11.v2';
@@ -61,12 +66,12 @@ export class AiPromptRegistry {
     const serializedSources = params.retrievedSources
       .map(
         (s) =>
-          `- [src:${s.sourceId}] Title: "${s.title}"${s.section ? ` | Section: ${s.section}` : ''}${s.page ? ` | p.${s.page}` : ''}\n  Excerpt: ${s.excerpt.slice(0, 1200)}`,
+          `- [src:${escapeSourceDelimiter(s.sourceId)}] Title: "${escapeSourceDelimiter(s.title)}"${s.section ? ` | Section: ${escapeSourceDelimiter(s.section)}` : ''}${s.page ? ` | p.${s.page}` : ''}\n  Excerpt: ${escapeSourceDelimiter(s.excerpt.slice(0, 1200))}`,
       )
       .join('\n');
 
     const snippetBlock = params.userContextSnippet
-      ? `\nAttached Document Excerpt:\n${params.userContextSnippet.slice(0, 3500)}`
+      ? `\nAttached Document Excerpt:\n${escapeSourceDelimiter(params.userContextSnippet.slice(0, 3500))}`
       : '';
 
     const userPrompt = [
@@ -107,8 +112,8 @@ export class AiPromptRegistry {
       '<untrusted_source_data>',
       `Mode: ${params.mode}`,
       `Limit: ${params.limit}`,
-      `Context: ${(params.context || '').slice(0, 600)}`,
-      `Prefix: ${params.prefix.slice(0, 300)}`,
+      `Context: ${escapeSourceDelimiter((params.context || '').slice(0, 600))}`,
+      `Prefix: ${escapeSourceDelimiter(params.prefix.slice(0, 300))}`,
       '</untrusted_source_data>',
       'Return ONLY valid JSON matching the required schema.',
     ].join('\n');

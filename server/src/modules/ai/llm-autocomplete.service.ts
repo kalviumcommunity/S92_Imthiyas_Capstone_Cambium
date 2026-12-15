@@ -3,6 +3,7 @@ import { AutocompleteDto } from './dto/autocomplete.dto';
 import { AiModelRegistry } from './ai-model-registry';
 import { AiPromptRegistry } from './ai-prompt-registry';
 import { GeminiProviderService } from './gemini-provider.service';
+import { redactPiiForExternalLlm } from '../assistant/assistant.service';
 
 export interface AutocompleteResult {
   prefix: string;
@@ -142,12 +143,16 @@ export class LlmAutocompleteService {
    * Generates real-time, context-aware LLM autocompletions for scholarly search queries,
    * research proposals, and manuscript drafting.
    */
-  async autocomplete(dto: AutocompleteDto): Promise<AutocompleteResult> {
+  async autocomplete(
+    dto: AutocompleteDto,
+    options?: { allowExternalAi?: boolean },
+  ): Promise<AutocompleteResult> {
     const startTime = Date.now();
     const prefix = dto.prefix.trim().slice(0, 500);
     const mode = dto.mode || 'search';
     const limit = Math.max(1, Math.min(dto.limit || 5, 10));
     const context = dto.context?.trim().slice(0, 2000) || '';
+    const allowExternalAi = options?.allowExternalAi !== false;
 
     if (!prefix) {
       return {
@@ -160,8 +165,8 @@ export class LlmAutocompleteService {
       };
     }
 
-    // 1. Attempt Live LLM Generation via centralized Provider & Prompt Registry
-    if (this.provider.isConfigured()) {
+    // 1. Attempt Live LLM Generation via centralized Provider & Prompt Registry when consent allows
+    if (allowExternalAi && this.provider.isConfigured()) {
       try {
         const promptObj = this.promptRegistry.buildAutocompletePrompt({
           prefix,
@@ -171,7 +176,7 @@ export class LlmAutocompleteService {
         });
         const providerRes = await this.provider.generateText({
           task: 'autocomplete',
-          prompt: promptObj.fullText,
+          prompt: redactPiiForExternalLlm(promptObj.fullText),
           responseMimeType: 'application/json',
         });
 

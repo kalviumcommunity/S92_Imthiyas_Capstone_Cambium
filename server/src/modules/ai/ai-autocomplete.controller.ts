@@ -7,19 +7,25 @@ import {
   UsePipes,
   UseGuards,
   ValidationPipe,
+  Optional,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
 import { LlmAutocompleteService, AutocompleteResult } from './llm-autocomplete.service';
 import { AutocompleteDto } from './dto/autocomplete.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { NetworkRateLimiterGuard } from '../network/network-rate-limiter.guard';
+import { PrivacyService } from '../privacy/privacy.service';
 
 @ApiTags('AI Intelligence & Autocomplete')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, NetworkRateLimiterGuard)
 @Controller('api/v1/ai')
 export class AiAutocompleteController {
-  constructor(private readonly autocompleteService: LlmAutocompleteService) {}
+  constructor(
+    private readonly autocompleteService: LlmAutocompleteService,
+    @Optional() private readonly privacyService?: PrivacyService,
+  ) {}
 
   @Post('autocomplete')
   @HttpCode(HttpStatus.OK)
@@ -55,7 +61,14 @@ export class AiAutocompleteController {
       },
     },
   })
-  async getAutocomplete(@Body() dto: AutocompleteDto): Promise<AutocompleteResult> {
-    return this.autocompleteService.autocomplete(dto);
+  async getAutocomplete(
+    @Body() dto: AutocompleteDto,
+    @CurrentUser() caller?: AuthenticatedUser,
+  ): Promise<AutocompleteResult> {
+    const allowExternalAi =
+      this.privacyService && caller?.id
+        ? await this.privacyService.hasAiProcessingConsent(caller.id)
+        : true;
+    return this.autocompleteService.autocomplete(dto, { allowExternalAi });
   }
 }

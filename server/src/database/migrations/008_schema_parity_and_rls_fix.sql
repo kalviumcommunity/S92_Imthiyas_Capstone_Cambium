@@ -169,3 +169,49 @@ DO $$ BEGIN
 EXCEPTION
     WHEN duplicate_object THEN NULL;
 END $$;
+
+-- 9. Durable upload_artifacts table and RLS isolation
+CREATE TABLE IF NOT EXISTS public.upload_artifacts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    original_name VARCHAR(255) NOT NULL,
+    sanitized_name VARCHAR(255) NOT NULL,
+    stored_file_name VARCHAR(300) NOT NULL,
+    mime_type VARCHAR(150) NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    sha256_hash VARCHAR(64) NOT NULL,
+    uploader_id VARCHAR(120) NOT NULL,
+    data_classification VARCHAR(30) NOT NULL DEFAULT 'CONFIDENTIAL',
+    workspace_id UUID NULL REFERENCES public.group_projects(id) ON DELETE SET NULL,
+    ai_processing_allowed BOOLEAN NOT NULL DEFAULT FALSE,
+    file_path TEXT NOT NULL,
+    uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_upload_artifacts_uploader ON public.upload_artifacts(uploader_id, uploaded_at DESC);
+CREATE INDEX IF NOT EXISTS idx_upload_artifacts_workspace ON public.upload_artifacts(workspace_id) WHERE workspace_id IS NOT NULL;
+
+ALTER TABLE IF EXISTS public.upload_artifacts ENABLE ROW LEVEL SECURITY;
+
+DO $$ BEGIN
+    CREATE POLICY upload_artifacts_owner_or_workspace_read ON public.upload_artifacts
+        USING (
+            uploader_id = COALESCE(
+                NULLIF(current_setting('app.current_user_id', true), ''),
+                NULLIF(current_setting('app.user_id', true), '')
+            )
+            OR current_setting('app.user_role', true) = 'SuperAdmin'
+            OR (
+                workspace_id IS NOT NULL
+                AND EXISTS (
+                    SELECT 1 FROM public.project_members pm
+                    WHERE pm.project_id = upload_artifacts.workspace_id
+                      AND pm.user_id::text = COALESCE(
+                          NULLIF(current_setting('app.current_user_id', true), ''),
+                          NULLIF(current_setting('app.user_id', true), '')
+                      )
+                )
+            )
+        );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;

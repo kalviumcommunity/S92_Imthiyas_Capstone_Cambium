@@ -7,12 +7,14 @@ import { ResearchInterest } from '../users/entities/research-interest.entity';
 import { InstitutionMembership } from '../institution/entities/institution-membership.entity';
 import { GroupProject } from '../projects/entities/group-project.entity';
 import { ProjectMember } from '../projects/entities/project-member.entity';
+import { Subscription } from '../billing/entities/subscription.entity';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { AuthorizationPolicyService } from './authorization-policy.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { PolicyGuard } from './guards/policy.guard';
+import { SubscriptionGuard } from './guards/subscription.guard';
 
 import { SamlModule } from './saml/saml.module';
 
@@ -26,6 +28,7 @@ import { SamlModule } from './saml/saml.module';
       InstitutionMembership,
       GroupProject,
       ProjectMember,
+      Subscription,
     ]),
     EmailModule,
     SamlModule,
@@ -37,6 +40,7 @@ import { SamlModule } from './saml/saml.module';
     JwtAuthGuard,
     RolesGuard,
     PolicyGuard,
+    SubscriptionGuard,
   ],
   exports: [
     AuthService,
@@ -44,6 +48,7 @@ import { SamlModule } from './saml/saml.module';
     JwtAuthGuard,
     RolesGuard,
     PolicyGuard,
+    SubscriptionGuard,
     SamlModule,
   ],
 })

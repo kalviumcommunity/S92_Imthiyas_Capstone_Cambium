@@ -76,10 +76,13 @@ export class GeminiProviderService {
         const timer = setTimeout(() => controller.abort(), spec.timeoutMs);
 
         try {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${apiKey}`;
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`;
           const res = await fetch(endpoint, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
             signal: controller.signal,
             body: JSON.stringify({
               contents: [{ role: 'user', parts: [{ text: truncatedText }] }],

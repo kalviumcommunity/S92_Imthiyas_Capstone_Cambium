@@ -150,7 +150,7 @@ function createAclMockChunkRepo(chunks: DocumentChunk[]) {
           if (sql.includes('filterWsId') && params?.filterWsId) {
             filterWsId = params.filterWsId;
           }
-          if (sql.includes('ILIKE') && params?.q) {
+          if ((sql.includes('ILIKE') || sql.includes('plainto_tsquery')) && params?.q) {
             lexicalNeedle = String(params.q).replace(/%/g, '').toLowerCase();
           }
           if (sql.includes('embedding IS NOT NULL')) {
@@ -161,6 +161,7 @@ function createAclMockChunkRepo(chunks: DocumentChunk[]) {
         addSelect: () => qb,
         setParameter: () => qb,
         orderBy: () => qb,
+        addOrderBy: () => qb,
         take: () => qb,
         getRawAndEntities: async () => ({ entities: [], raw: [] }),
         getMany: async () => {

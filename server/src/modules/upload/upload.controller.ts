@@ -145,12 +145,12 @@ export class UploadController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List caller-owned uploaded research artifact records and hashes' })
-  @ApiResponse({ status: 200, description: 'List of owned artifact metadata' })
-  listArtifacts(
+  @ApiOperation({ summary: 'List caller-owned or workspace-shared research artifact records and hashes' })
+  @ApiResponse({ status: 200, description: 'List of accessible artifact metadata' })
+  async listArtifacts(
     @CurrentUser() user: AuthenticatedUser,
-  ): { success: boolean; count: number; data: UploadedArtifactMetadata[] } {
-    const list = this.uploadService.listArtifacts(user.id, this.isAdmin(user));
+  ): Promise<{ success: boolean; count: number; data: UploadedArtifactMetadata[] }> {
+    const list = await this.uploadService.listArtifactsAsync(user.id, this.isAdmin(user));
     return {
       success: true,
       count: list.length,
@@ -159,14 +159,14 @@ export class UploadController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Download or stream an owned research artifact by ID' })
+  @ApiOperation({ summary: 'Download or stream an accessible research artifact by ID' })
   @ApiParam({ name: 'id', description: 'Artifact UUID' })
-  downloadArtifact(
+  async downloadArtifact(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
     @Res() res: Response,
-  ): void {
-    const meta = this.uploadService.getArtifactMetadata(id, user.id, this.isAdmin(user));
+  ): Promise<void> {
+    const meta = await this.uploadService.getArtifactMetadataAsync(id, user.id, this.isAdmin(user));
 
     if (!fs.existsSync(meta.filePath)) {
       throw new NotFoundException('Stored artifact file is no longer available on disk');
@@ -201,13 +201,13 @@ export class UploadController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const meta = this.uploadService.getArtifactMetadata(id, user.id, this.isAdmin(user));
+    const meta = await this.uploadService.getArtifactMetadataAsync(id, user.id, this.isAdmin(user));
     let buffer: Buffer;
 
     try {
       buffer = await fs.promises.readFile(meta.filePath);
     } catch {
-      buffer = Buffer.from('Cambium Research Grant Proposal: Default Fallback Buffer');
+      throw new NotFoundException('Stored artifact file could not be read from disk');
     }
 
     const extraction = await this.ocrService.extractPdfTablesAndText(buffer);

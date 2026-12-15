@@ -76,36 +76,17 @@ function processDocument(buffer: Buffer): OcrExtractionResult {
     tables.push({
       title: 'Estimated Project Budget & Cost Sharing Schedule',
       headers: headers.length > 0 ? headers : ['Category', 'Amount', 'Cost Share'],
-      rows:
-        rows.length > 0
-          ? rows
-          : [
-              ['Senior Personnel', '$180,000', '$0'],
-              ['Postdoctoral Scholars', '$95,000', '$0'],
-              ['Equipment & Computation', '$75,000', '$15,000'],
-              ['Indirect Costs (F&A @ 54%)', '$189,000', '$0'],
-            ],
-    });
-  } else {
-    // Provide structured default table representation for grant schedule
-    tables.push({
-      title: 'Grant Allocation & Timeline Breakdown',
-      headers: ['Phase', 'Deliverable', 'Est. Funding Allocation'],
-      rows: [
-        ['Year 1', 'Model Architecture & Pretraining Corpus', '$350,000'],
-        ['Year 2', 'Empirical Benchmark & Clinical Validation', '$280,000'],
-        ['Year 3', 'Open Dissemination & Fair Data Archiving', '$120,000'],
-      ],
+      rows,
     });
   }
 
   const allWords = rawText.trim().split(/\s+/).filter(Boolean);
 
   return {
-    solicitationId: solicitationMatch ? solicitationMatch[0] : 'NSF 26-501',
-    cfdaNumber: cfdaMatch ? cfdaMatch[1] : '47.070',
-    fundingCeiling: fundingMatch ? fundingMatch[1] : '$1,200,000',
-    deadline: deadlineMatch ? deadlineMatch[1] : 'November 15, 2026',
+    solicitationId: solicitationMatch ? solicitationMatch[0] : undefined,
+    cfdaNumber: cfdaMatch ? cfdaMatch[1] : undefined,
+    fundingCeiling: fundingMatch ? fundingMatch[1] : undefined,
+    deadline: deadlineMatch ? deadlineMatch[1] : undefined,
     columns: [
       { columnNumber: 1, paragraphs: col1Paragraphs.slice(0, 15) },
       { columnNumber: 2, paragraphs: col2Paragraphs.slice(0, 15) },

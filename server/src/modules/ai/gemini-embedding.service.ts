@@ -59,10 +59,13 @@ export class GeminiEmbeddingService {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), spec.timeoutMs);
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.defaultModel}:embedContent?key=${apiKey}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.defaultModel}:embedContent`;
         const response = await fetch(url, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
           signal: controller.signal,
           body: JSON.stringify({
             model: `models/${this.defaultModel}`,

@@ -26,6 +26,7 @@ import { UserRole } from '../users/entities/user.entity';
 import { TelemetryService } from '../../common/telemetry/telemetry.service';
 import { QueueService } from '../../common/queues/queue.service';
 import { CircuitBreakerService } from '../../common/resilience/circuit-breaker.service';
+import { PrivacyService } from '../privacy/privacy.service';
 
 @ApiTags('Product Analytics & Observability')
 @Controller('api/v1')
@@ -38,6 +39,7 @@ export class AnalyticsController {
     @Optional() private readonly queueService?: QueueService,
     @Optional() private readonly circuitBreaker?: CircuitBreakerService,
     @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly privacyService?: PrivacyService,
   ) {}
 
   @Get('analytics/dashboards/product')
@@ -224,7 +226,11 @@ export class AnalyticsController {
     @Body() dto: RecordClientEventDto,
     @Headers('x-cambium-analytics-consent') consentHeader?: string,
   ) {
-    const consentGranted = (consentHeader || '').toLowerCase() === 'granted';
+    const headerGranted = (consentHeader || '').toLowerCase() === 'granted';
+    const dbConsentGranted = this.privacyService
+      ? (await this.privacyService.getPreferences(user.id)).optionalAnalyticsConsent
+      : true;
+    const consentGranted = headerGranted && dbConsentGranted;
     return this.productAnalytics.recordClientInteractionEvent(
       { id: user.id, email: user.email, organizationId: user.organizationId },
       dto,

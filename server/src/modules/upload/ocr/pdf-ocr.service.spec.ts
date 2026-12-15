@@ -61,7 +61,7 @@ Non-profit, non-academic organizations: Independent museums, observatories, rese
 
     expect(result).toBeDefined();
     expect(result.totalWordCount).toBe(5);
-    expect(result.tables.length).toBeGreaterThan(0); // Returns default structured schedule
+    expect(result.tables).toEqual([]);
     expect(result.processingTimeMs).toBeGreaterThanOrEqual(0);
   });
 });

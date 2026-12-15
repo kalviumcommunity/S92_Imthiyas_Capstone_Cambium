@@ -82,10 +82,6 @@ export class CitationVerifierService {
         const matched = sourceMap.get(id);
         if (matched) selectedSources.push(matched);
       }
-    } else {
-      for (const src of authorizedSources) {
-        selectedSources.push(src);
-      }
     }
 
     const verifiedCitations: VerifiedCitation[] = selectedSources.map((src) => ({

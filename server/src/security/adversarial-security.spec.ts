@@ -324,9 +324,9 @@ describe('Cambium Adversarial Security Regression Suite (Multi-Actor Matrix)', (
     );
 
     const uploadController = new UploadController(uploadService, {} as any);
-    expect(() =>
+    await expect(
       uploadController.downloadArtifact(saved.id, ACTORS.userB, { setHeader: vi.fn() } as any),
-    ).toThrow(ForbiddenException);
+    ).rejects.toThrow(ForbiddenException);
     await expect(uploadController.deleteArtifact(saved.id, ACTORS.userB)).rejects.toThrow(
       ForbiddenException,
     );

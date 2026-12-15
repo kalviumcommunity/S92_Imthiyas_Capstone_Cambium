@@ -6,7 +6,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { UserPrivacyPreference } from './entities/user-privacy-preference.entity';
 import {
   ConsentRecord,
@@ -73,7 +73,18 @@ export class PrivacyService {
     private readonly redisService?: RedisService,
     @Optional()
     private readonly cacheService?: MultiTierCacheService,
+    @Optional()
+    private readonly dataSource?: DataSource,
   ) {}
+
+  private async safeQueryRows(sql: string, params: any[]): Promise<any[]> {
+    if (!this.dataSource?.isInitialized) return [];
+    try {
+      return await this.dataSource.query(sql, params);
+    } catch {
+      return [];
+    }
+  }
 
   private defaultPreferences(userId: string): EffectivePrivacyPreferences {
     return {
@@ -304,8 +315,51 @@ export class PrivacyService {
       : [];
 
     const ownedArtifacts = this.uploadService
-      ? this.uploadService.listArtifacts(userId, false)
+      ? await this.uploadService.listArtifactsAsync(userId, false)
       : [];
+
+    const [
+      aiConversations,
+      aiMessages,
+      documentChunks,
+      notifications,
+      connections,
+      contributions,
+      chatMessages,
+    ] = await Promise.all([
+      this.safeQueryRows(
+        `SELECT id, title, persona, created_at FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 200`,
+        [userId],
+      ),
+      this.safeQueryRows(
+        `SELECT m.id, m.conversation_id, m.role, m.content, m.created_at
+         FROM ai_messages m
+         INNER JOIN ai_conversations c ON c.id = m.conversation_id
+         WHERE c.user_id = $1
+         ORDER BY m.created_at DESC LIMIT 500`,
+        [userId],
+      ),
+      this.safeQueryRows(
+        `SELECT id, document_id, title, section_header, chunk_index, visibility, created_at
+         FROM document_chunks WHERE owner_id = $1 ORDER BY created_at DESC LIMIT 500`,
+        [userId],
+      ),
+      typeof this.notificationRepo?.find === 'function'
+        ? this.notificationRepo.find({ where: { userId }, take: 200 })
+        : Promise.resolve([]),
+      this.safeQueryRows(
+        `SELECT id, requester_id, addressee_id, status, created_at FROM connections WHERE requester_id = $1 OR addressee_id = $1 LIMIT 200`,
+        [userId],
+      ),
+      this.safeQueryRows(
+        `SELECT id, title, contribution_type, doi, created_at FROM contributions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 200`,
+        [userId],
+      ),
+      this.safeQueryRows(
+        `SELECT id, room_id, content, created_at FROM chat_messages WHERE sender_id = $1 ORDER BY created_at DESC LIMIT 500`,
+        [userId],
+      ),
+    ]);
 
     const exportRequest = await this.requestRepo.save(
       this.requestRepo.create({
@@ -322,13 +376,20 @@ export class PrivacyService {
       exportedAt: new Date().toISOString(),
       noticeVersion: CURRENT_PRIVACY_NOTICE_VERSION,
       scopeDisclosure:
-        'Includes strictly caller-owned account, preference, consent, bookmark, workspace metadata, and uploaded artifact metadata. Secrets and third-party collaborator data are excluded.',
+        'Includes strictly caller-owned account, preference, consent, bookmark, workspace metadata, uploaded artifacts, AI conversations/chunks, notifications, connections, contributions, and chat messages. Secrets and third-party collaborator data are excluded.',
       account: safeAccount,
       privacyPreferences: preferences,
       consentHistory,
       bookmarks,
       ownedWorkspaces,
       ownedArtifacts,
+      aiConversations,
+      aiMessages,
+      documentChunks,
+      notifications,
+      connections,
+      contributions,
+      chatMessages,
     };
   }
 
@@ -358,21 +419,55 @@ export class PrivacyService {
       ? await this.uploadService.deleteArtifactsByOwner(userId)
       : { deletedCount: 0, deletedIds: [] };
 
-    if (this.bookmarkRepo) {
-      await this.bookmarkRepo.delete({ userId });
-    }
-    if (this.notificationRepo) {
-      await this.notificationRepo.delete({ userId });
-    }
-    await this.prefRepo.delete({ userId });
-
     let accountDeleted = false;
-    if (this.userRepo) {
-      const targetUser = await this.userRepo.findOne({ where: { id: userId } });
-      if (targetUser) {
-        await this.userRepo.remove(targetUser);
-        accountDeleted = true;
+
+    const executeDbErasure = async (manager?: any) => {
+      if (manager) {
+        const safeExec = async (sql: string, params: any[]) => {
+          try {
+            await manager.query(sql, params);
+          } catch {
+            // Optional table may not be initialized in unit test schemas
+          }
+        };
+        await safeExec(
+          `DELETE FROM ai_messages WHERE conversation_id IN (SELECT id FROM ai_conversations WHERE user_id = $1)`,
+          [userId],
+        );
+        await safeExec(`DELETE FROM ai_conversations WHERE user_id = $1`, [userId]);
+        await safeExec(`DELETE FROM document_chunks WHERE owner_id = $1`, [userId]);
+        await safeExec(`DELETE FROM connections WHERE requester_id = $1 OR addressee_id = $1`, [userId]);
+        await safeExec(`DELETE FROM contributions WHERE user_id = $1`, [userId]);
+        await safeExec(`DELETE FROM chat_messages WHERE sender_id = $1`, [userId]);
+        await safeExec(`DELETE FROM upload_artifacts WHERE uploader_id = $1`, [userId]);
       }
+
+      const bmRepo = manager ? manager.getRepository(Bookmark) : this.bookmarkRepo;
+      const notifRepo = manager ? manager.getRepository(Notification) : this.notificationRepo;
+      const pRepo = manager ? manager.getRepository(UserPrivacyPreference) : this.prefRepo;
+      const uRepo = manager ? manager.getRepository(User) : this.userRepo;
+
+      if (bmRepo) {
+        await bmRepo.delete({ userId });
+      }
+      if (notifRepo) {
+        await notifRepo.delete({ userId });
+      }
+      await pRepo.delete({ userId });
+
+      if (uRepo) {
+        const targetUser = await uRepo.findOne({ where: { id: userId } });
+        if (targetUser) {
+          await uRepo.remove(targetUser);
+          accountDeleted = true;
+        }
+      }
+    };
+
+    if (this.dataSource?.isInitialized) {
+      await this.dataSource.transaction(executeDbErasure);
+    } else {
+      await executeDbErasure();
     }
 
     if (tokenJti && this.redisService) {

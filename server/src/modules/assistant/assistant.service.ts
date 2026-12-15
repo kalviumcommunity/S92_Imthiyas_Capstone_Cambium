@@ -37,7 +37,10 @@ export function redactPiiForExternalLlm(text: string): string {
   return text
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED_TOKEN]')
-    .replace(/AIza[0-9A-Za-z-_]{20,}/g, '[REDACTED_API_KEY]');
+    .replace(/AIza[0-9A-Za-z-_]{20,}/g, '[REDACTED_API_KEY]')
+    .replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]+)\b/g, '[REDACTED_SECRET]')
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[REDACTED_SSN]')
+    .replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, '[REDACTED_PHONE]');
 }
 
 export interface AssistantChatMessage {
@@ -513,7 +516,7 @@ export class AssistantService {
       if (!caller?.id) {
         throw new ForbiddenException('Authentication required for artifact-scoped AI context');
       }
-      const meta = this.uploadService.getArtifactMetadata(
+      const meta = await this.uploadService.getArtifactMetadataAsync(
         artifactId,
         caller.id,
         caller.role === UserRole.SUPER_ADMIN,
@@ -894,7 +897,8 @@ export class AssistantService {
   }
 
   /**
-   * Stream grounded responses token-by-token via Server-Sent Events (SSE)
+   * Emit verified post-citation-checked response via Server-Sent Events (SSE)
+   * without synthetic word-by-word delay.
    */
   async *streamChat(
     request: AssistantChatRequest,
@@ -902,19 +906,14 @@ export class AssistantService {
     requestId?: string,
   ): AsyncGenerator<{ data: string }, void, unknown> {
     const response = await this.chat(request, caller, requestId);
-    const words = response.reply.split(' ');
-    const chunkSize = 4;
 
-    for (let i = 0; i < words.length; i += chunkSize) {
-      const chunk = words.slice(i, i + chunkSize).join(' ') + ' ';
-      yield { data: JSON.stringify({ token: chunk, done: false }) };
-      await new Promise((resolve) => setTimeout(resolve, 20));
-    }
+    yield { data: JSON.stringify({ token: response.reply, done: false }) };
 
     yield {
       data: JSON.stringify({
         token: '',
         done: true,
+        streamingMode: 'single_turn_grounded',
         conversationId: response.conversationId,
         modelUsed: response.modelUsed,
         promptVersion: response.promptVersion,

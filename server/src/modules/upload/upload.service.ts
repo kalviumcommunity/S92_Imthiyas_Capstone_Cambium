@@ -5,11 +5,17 @@ import {
   PayloadTooLargeException,
   ForbiddenException,
   Logger,
+  Optional,
 } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import { randomUUID } from 'crypto';
+import { UploadArtifact } from './entities/upload-artifact.entity';
+import { ProjectMember } from '../projects/entities/project-member.entity';
+import { DocumentParserService } from '../reader/document-parser.service';
 
 export type DataClassification = 'PUBLIC' | 'INTERNAL' | 'CONFIDENTIAL' | 'RESTRICTED';
 
@@ -64,9 +70,56 @@ export class UploadService {
   private readonly uploadDir: string;
   private readonly metadataStore = new Map<string, UploadedArtifactMetadata>();
 
-  constructor() {
+  constructor(
+    @Optional()
+    @InjectRepository(UploadArtifact)
+    private readonly artifactRepo?: Repository<UploadArtifact>,
+    @Optional()
+    @InjectRepository(ProjectMember)
+    private readonly projectMemberRepo?: Repository<ProjectMember>,
+    @Optional()
+    private readonly documentParser?: DocumentParserService,
+  ) {
     this.uploadDir = path.resolve(process.cwd(), 'uploads', 'artifacts');
     this.ensureUploadDirectory();
+  }
+
+  private toMetadata(entity: UploadArtifact): UploadedArtifactMetadata {
+    return {
+      id: entity.id,
+      originalName: entity.originalName,
+      sanitizedName: entity.sanitizedName,
+      storedFileName: entity.storedFileName,
+      mimeType: entity.mimeType,
+      sizeBytes: entity.sizeBytes,
+      sha256Hash: entity.sha256Hash,
+      uploadedAt:
+        entity.uploadedAt instanceof Date
+          ? entity.uploadedAt.toISOString()
+          : String(entity.uploadedAt || new Date().toISOString()),
+      uploaderId: entity.uploaderId,
+      dataClassification: entity.dataClassification as DataClassification,
+      workspaceId: entity.workspaceId ?? undefined,
+      aiProcessingAllowed: entity.aiProcessingAllowed,
+      filePath: entity.filePath,
+    };
+  }
+
+  private async isWorkspaceCollaborator(
+    workspaceId?: string,
+    requesterId?: string,
+  ): Promise<boolean> {
+    if (!workspaceId || !requesterId || !this.projectMemberRepo) {
+      return false;
+    }
+    const member = await this.projectMemberRepo.findOne({
+      where: { projectId: workspaceId, userId: requesterId },
+    });
+    if (!member) return false;
+    if (member.expiresAt && member.expiresAt.getTime() < Date.now()) {
+      return false;
+    }
+    return true;
   }
 
   private ensureUploadDirectory(): void {
@@ -232,10 +285,117 @@ export class UploadService {
       filePath: destinationPath,
     };
 
+    if (this.artifactRepo) {
+      const entity = this.artifactRepo.create({
+        id,
+        originalName: file.originalname,
+        sanitizedName,
+        storedFileName,
+        mimeType: metadata.mimeType,
+        sizeBytes: file.size,
+        sha256Hash,
+        uploaderId: metadata.uploaderId || 'system-internal',
+        dataClassification: classification,
+        workspaceId: governance.workspaceId || null,
+        aiProcessingAllowed: aiAllowed,
+        filePath: destinationPath,
+      });
+      await this.artifactRepo.save(entity);
+    }
+
     this.metadataStore.set(id, metadata);
     this.logger.log(`Artifact saved successfully [ID: ${id}] (${sanitizedName}, ${file.size} bytes)`);
 
+    // Trigger chunk ingestion asynchronously when AI processing is explicitly permitted
+    if (aiAllowed && this.documentParser) {
+      const textCapable = new Set(['.csv', '.bib', '.tex', '.json', '.pdf']);
+      if (textCapable.has(ext)) {
+        const rawText = file.buffer.toString('utf8').replace(/\x00/g, '').trim();
+        if (rawText.length >= 20) {
+          this.documentParser
+            .ingestDocumentChunks({
+              documentId: id,
+              ownerId: metadata.uploaderId || 'system-internal',
+              workspaceId: governance.workspaceId,
+              visibility: governance.workspaceId ? 'WORKSPACE' : 'PRIVATE',
+              title: sanitizedName,
+              rawText: rawText.slice(0, 200000),
+            })
+            .catch((err: any) =>
+              this.logger.warn(`Async chunk ingestion degraded for artifact ${id}: ${err?.message}`),
+            );
+        }
+      }
+    }
+
     return metadata;
+  }
+
+  /**
+   * Async PostgreSQL-backed artifact metadata lookup with workspace collaborator support
+   */
+  async getArtifactMetadataAsync(
+    id: string,
+    requesterId?: string,
+    isAdmin = false,
+  ): Promise<UploadedArtifactMetadata> {
+    let meta = this.metadataStore.get(id);
+    if (!meta && this.artifactRepo) {
+      const entity = await this.artifactRepo.findOne({ where: { id } });
+      if (entity) {
+        meta = this.toMetadata(entity);
+      }
+    }
+    if (!meta) {
+      throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
+    }
+    if (requesterId !== undefined && !isAdmin) {
+      const isOwner = Boolean(requesterId) && meta.uploaderId === requesterId;
+      const isCollaborator =
+        !isOwner && (await this.isWorkspaceCollaborator(meta.workspaceId, requesterId));
+      if (!isOwner && !isCollaborator) {
+        throw new ForbiddenException('Access denied: cannot access another scholar artifact');
+      }
+    }
+    if (!fs.existsSync(meta.filePath)) {
+      throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
+    }
+    return meta;
+  }
+
+  /**
+   * Async PostgreSQL-backed artifact listing scoped to caller ownership or workspace collaboration
+   */
+  async listArtifactsAsync(
+    requesterId?: string,
+    isAdmin = false,
+  ): Promise<UploadedArtifactMetadata[]> {
+    if (this.artifactRepo) {
+      let rows: UploadArtifact[];
+      if (!requesterId || isAdmin) {
+        rows = await this.artifactRepo.find({ order: { uploadedAt: 'DESC' } });
+      } else {
+        const memberships = this.projectMemberRepo
+          ? await this.projectMemberRepo.find({ where: { userId: requesterId } })
+          : [];
+        const wsIds = memberships
+          .filter((m) => !m.expiresAt || m.expiresAt.getTime() > Date.now())
+          .map((m) => m.projectId);
+        const whereClauses: any[] = [{ uploaderId: requesterId }];
+        if (wsIds.length > 0) {
+          whereClauses.push({ workspaceId: In(wsIds) });
+        }
+        rows = await this.artifactRepo.find({
+          where: whereClauses,
+          order: { uploadedAt: 'DESC' },
+        });
+      }
+      return rows.map((row) => ({
+        ...this.toMetadata(row),
+        filePath: undefined as any,
+      }));
+    }
+    return this.listArtifacts(requesterId, isAdmin);
   }
 
   /**
@@ -277,7 +437,9 @@ export class UploadService {
     requesterId?: string,
     isAdmin = false,
   ): Promise<{ success: boolean; id: string }> {
-    const meta = this.getArtifactMetadata(id, requesterId, isAdmin);
+    const meta = this.artifactRepo
+      ? await this.getArtifactMetadataAsync(id, requesterId, isAdmin)
+      : this.getArtifactMetadata(id, requesterId, isAdmin);
 
     try {
       if (fs.existsSync(meta.filePath)) {
@@ -287,6 +449,9 @@ export class UploadService {
       this.logger.warn(`Failed to unlink file on disk for artifact ${id}: ${err.message}`);
     }
 
+    if (this.artifactRepo) {
+      await this.artifactRepo.delete({ id });
+    }
     this.metadataStore.delete(id);
     this.logger.log(`Artifact removed [ID: ${id}]`);
 
@@ -299,12 +464,21 @@ export class UploadService {
   async deleteArtifactsByOwner(
     ownerId: string,
   ): Promise<{ deletedCount: number; deletedIds: string[] }> {
-    const owned = Array.from(this.metadataStore.values()).filter(
-      (item) => item.uploaderId === ownerId,
-    );
+    const ownedMap = new Map<string, UploadedArtifactMetadata>();
+    for (const item of this.metadataStore.values()) {
+      if (item.uploaderId === ownerId) {
+        ownedMap.set(item.id, item);
+      }
+    }
+    if (this.artifactRepo) {
+      const dbOwned = await this.artifactRepo.find({ where: { uploaderId: ownerId } });
+      for (const entity of dbOwned) {
+        ownedMap.set(entity.id, this.toMetadata(entity));
+      }
+    }
     const deletedIds: string[] = [];
 
-    for (const artifact of owned) {
+    for (const artifact of ownedMap.values()) {
       await this.deleteArtifact(artifact.id, ownerId, true);
       deletedIds.push(artifact.id);
     }

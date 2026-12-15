@@ -184,10 +184,15 @@ export class DocumentRetrievalService {
       const qb = this.chunkRepo!.createQueryBuilder('chunk');
       this.applyAuthorizationScope(qb, options);
       qb.andWhere(
-        `(chunk.title ILIKE :q OR chunk.sectionHeader ILIKE :q OR chunk.content ILIKE :q)`,
-        { q: `%${query}%` },
+        `to_tsvector('english', coalesce(chunk.title, '') || ' ' || coalesce(chunk.sectionHeader, '') || ' ' || chunk.content) @@ plainto_tsquery('english', :q)`,
+        { q: query },
       )
-        .orderBy('chunk.createdAt', 'DESC')
+        .addSelect(
+          `ts_rank(to_tsvector('english', coalesce(chunk.title, '') || ' ' || coalesce(chunk.sectionHeader, '') || ' ' || chunk.content), plainto_tsquery('english', :q))`,
+          'lex_rank',
+        )
+        .orderBy('lex_rank', 'DESC')
+        .addOrderBy('chunk.createdAt', 'DESC')
         .take(limit);
       return await qb.getMany();
     } catch (err: any) {

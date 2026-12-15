@@ -1,5 +1,6 @@
-import { Global, Module } from '@nestjs/common';
+import { Global, Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { PrivacyModule } from '../privacy/privacy.module';
 import { AnalyticsEvent } from './entities/analytics-event.entity';
 import { AiTelemetryEvent } from './entities/ai-telemetry-event.entity';
 import { ClientErrorEvent } from './entities/client-error-event.entity';
@@ -13,6 +14,7 @@ import { StructuredLoggerService } from '../../common/logging/structured-logger.
 @Module({
   imports: [
     TypeOrmModule.forFeature([AnalyticsEvent, AiTelemetryEvent, ClientErrorEvent]),
+    forwardRef(() => PrivacyModule),
   ],
   controllers: [AnalyticsController],
   providers: [
