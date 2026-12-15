@@ -33,24 +33,24 @@ export function ResearchPrincipleSection() {
       id="cambium-principle"
       ref={containerRef}
       aria-labelledby="cambium-principle-heading"
-      className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] py-16 md:py-24 px-6 border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
+      className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] py-16 md:py-24 px-6 sm:px-10 lg:px-12 border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
     >
-      <div className="max-w-6xl mx-auto space-y-12">
+      <div className="max-w-[1360px] mx-auto space-y-12">
         {/* Scroll-Popping Botanical Backdrop Canvas */}
         <m.div
           style={{ scale: cardScale, y: cardY, opacity: cardOpacity }}
-          className="relative rounded-3xl overflow-hidden border border-[#233327] px-7 sm:px-12 md:px-16 py-14 md:py-20 shadow-[0_28px_70px_rgba(14,20,15,0.28)]"
+          className="relative rounded-3xl overflow-hidden bg-[#0E140F] border border-[#233327] px-7 sm:px-12 md:px-16 py-14 md:py-20 shadow-[0_28px_70px_rgba(14,20,15,0.28)]"
         >
-          {/* Calm Aerial Braided River Delta Backdrop + Soft Contrast Scrim */}
+          {/* Calm Aerial Braided River Delta Backdrop + Dark Contrast Scrim */}
           <img
             src="/backgrounds/cambium-river-delta.webp"
             alt=""
             aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-55"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-65"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#0E140F]/86 via-[#0E140F]/70 to-[#0E140F]/56"
+            className="absolute inset-0 bg-gradient-to-r from-[#0E140F]/84 via-[#0E140F]/68 to-[#0E140F]/48"
           />
 
           <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-10">

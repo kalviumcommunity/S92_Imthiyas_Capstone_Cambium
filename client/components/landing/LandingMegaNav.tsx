@@ -138,7 +138,7 @@ export function LandingMegaNav() {
         }`}
       >
         <div
-          className={`max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between transition-[height] duration-200 ${
+          className={`max-w-[1360px] mx-auto px-6 sm:px-10 lg:px-12 flex items-center justify-between transition-[height] duration-200 ${
             scrolled ? "h-14 md:h-16" : "h-14 md:h-[72px]"
           }`}
         >

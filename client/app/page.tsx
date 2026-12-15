@@ -653,12 +653,12 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
     <section
       ref={heroRef}
       id="hero"
-      className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] min-h-[calc(100vh-80px)] flex flex-col justify-between pt-8 md:pt-14 pb-8 md:pb-10 px-6 relative border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
+      className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] min-h-[calc(100vh-80px)] flex flex-col justify-between pt-8 md:pt-14 pb-8 md:pb-10 px-6 sm:px-10 lg:px-12 relative border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
     >
       {/* Subtle organic radial glow */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_75%_35%,rgba(62,98,72,0.06)_0%,transparent_65%)] dark:bg-[radial-gradient(circle_at_75%_35%,rgba(74,222,128,0.08)_0%,transparent_65%)]" />
 
-      <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center relative z-[45]">
+      <div className="max-w-[1360px] mx-auto w-full flex-1 flex flex-col justify-center relative z-[45]">
         {/* Asymmetric 7/5 Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start my-auto">
           {/* Left Column: Semantic Typographic Statement (7 Cols) */}
@@ -3984,18 +3984,18 @@ function Footer() {
   ];
 
   return (
-    <footer className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-[#E4DCCB] dark:border-[#233327] px-6 md:px-16 pt-14 pb-12 transition-colors duration-200">
-      <div className="max-w-7xl mx-auto">
+    <footer className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-[#E4DCCB] dark:border-[#233327] px-6 sm:px-10 lg:px-12 pt-16 md:pt-20 pb-14 transition-colors duration-200">
+      <div className="max-w-[1360px] mx-auto">
         {/* Layer 01 — Brand & Ecosystem Identity Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-10 mb-12 border-b border-[#E4DCCB] dark:border-[#233327]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-12 mb-16 border-b border-[#E4DCCB] dark:border-[#233327]">
           <div className="flex items-center gap-4 flex-wrap">
             <CambiumLogo size="md" href="/" />
             <span className="hidden sm:inline-block h-4 w-px bg-[#E4DCCB] dark:bg-[#233327]" aria-hidden="true" />
-            <p className="text-xs font-sans text-[#62685E] dark:text-[#A3B899] m-0">
+            <p className="text-[13px] font-sans text-[#62685E] dark:text-[#A3B899] m-0">
               Rooted in knowledge. Growing through discovery.
             </p>
           </div>
-          <div className="flex items-center gap-5 text-xs font-sans">
+          <div className="flex items-center gap-7 text-[13px] font-sans">
             <a
               href="https://github.com/shaikimthiyas/cambium-research"
               target="_blank"
@@ -4003,7 +4003,7 @@ function Footer() {
               className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors inline-flex items-center gap-1"
             >
               <span>GitHub</span>
-              <ArrowUpRight size={12} aria-hidden="true" />
+              <ArrowUpRight size={13} aria-hidden="true" />
             </a>
             <Link
               href="/changelog"
@@ -4020,54 +4020,56 @@ function Footer() {
           </div>
         </div>
 
-        {/* Layer 02 — Wide 5-Column Research Ecosystem Directory */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.45fr_repeat(4,1fr)] gap-10 lg:gap-10 mb-16">
+        {/* Layer 02 — Spacious Editorial Research Ecosystem Directory */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-y-12 lg:gap-x-14 pb-20">
           {/* Editorial Introduction Column */}
-          <div className="space-y-4 pr-2">
-            <h2 className="font-serif text-2xl sm:text-[28px] font-normal text-[#202920] dark:text-[#EDEAE2] leading-[1.18] tracking-[-0.015em] m-0">
+          <div className="lg:col-span-4 space-y-5 lg:pr-8">
+            <h2 className="font-serif text-3xl sm:text-[34px] font-normal text-[#202920] dark:text-[#EDEAE2] leading-[1.15] tracking-[-0.02em] m-0 max-w-xs">
               Explore the Cambium research ecosystem
             </h2>
-            <p className="text-sm font-sans text-[#62685E] dark:text-[#A3B899] leading-relaxed max-w-xs m-0">
+            <p className="text-[14px] font-sans text-[#62685E] dark:text-[#A3B899] leading-relaxed max-w-xs m-0">
               A connected environment for research discovery, knowledge, and collaboration.
             </p>
           </div>
 
           {/* Four Ecosystem Divisions */}
-          {divisions.map(({ heading, description, links }) => (
-            <div key={heading} className="space-y-4">
-              <div className="space-y-1.5">
-                <h3 className="font-sans text-sm font-semibold text-[#202920] dark:text-[#EDEAE2] m-0">
-                  {heading}
-                </h3>
-                <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0">
-                  {description}
-                </p>
+          <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-12">
+            {divisions.map(({ heading, description, links }) => (
+              <div key={heading} className="space-y-5">
+                <div className="space-y-2.5">
+                  <h3 className="font-sans text-[15px] font-semibold text-[#202920] dark:text-[#EDEAE2] m-0">
+                    {heading}
+                  </h3>
+                  <p className="font-sans text-[13px] text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0">
+                    {description}
+                  </p>
+                </div>
+                <ul className="list-none p-0 m-0 space-y-3.5">
+                  {links.map((link) => (
+                    <li key={link.label}>
+                      <Link
+                        href={link.href}
+                        className="font-sans text-[13.5px] text-[#3E6248] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors inline-block"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <ul className="list-none p-0 m-0 space-y-2.5">
-                {links.map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      href={link.href}
-                      className="font-sans text-[13px] text-[#3E6248] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors inline-block"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
         {/* Layer 03 — Restrained Corporate & Trust Closure */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pt-7 border-t border-[#E4DCCB] dark:border-[#233327] gap-4 text-xs text-[#62685E] dark:text-[#A3B899]">
-          <div className="flex items-center gap-3">
-            <span className="font-serif text-sm font-semibold text-[#202920] dark:text-[#EDEAE2]">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pt-9 border-t border-[#E4DCCB] dark:border-[#233327] gap-6 text-[13px] text-[#62685E] dark:text-[#A3B899]">
+          <div className="flex items-center gap-3.5">
+            <span className="font-serif text-[15px] font-semibold text-[#202920] dark:text-[#EDEAE2]">
               Cambium Research
             </span>
             <span className="text-[#85877B] dark:text-[#7E8B7B]">© 2026</span>
           </div>
-          <div className="flex flex-wrap gap-6">
+          <div className="flex flex-wrap gap-8">
             {[
               { label: 'Privacy', href: '/privacy' },
               { label: 'Terms', href: '/terms' },
@@ -4077,7 +4079,7 @@ function Footer() {
               <Link
                 key={label}
                 href={href}
-                className="text-xs text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors"
+                className="text-[13px] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline transition-colors"
               >
                 {label}
               </Link>
