@@ -25,6 +25,7 @@ import LanguageSelector from "@/components/LanguageSelector";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { NAV_ITEMS, type NavItem } from "@/components/GlobalSidebar";
+import { filterNavItemsByRole } from "@/lib/rbac";
 import { m } from "framer-motion";
 import { CAMBIUM_SPRING } from "@/lib/motion/motion-tokens";
 
@@ -211,7 +212,7 @@ export default function MobileNavigation() {
               aria-label="Mobile drawer navigation"
               className="flex-1 overflow-y-auto px-2 py-3 space-y-1"
             >
-              {NAV_ITEMS.map((item) => {
+              {filterNavItemsByRole(NAV_ITEMS, user?.role).map((item) => {
                 const active = isActive(item.href);
                 const Icon = item.icon;
 
@@ -294,13 +295,16 @@ export default function MobileNavigation() {
         aria-label="Mobile quick actions"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#FAF7F0]/95 dark:bg-[#131C15]/95 backdrop-blur-md border-t border-[#E4DCCB] dark:border-[#233327] flex items-center justify-around px-2"
       >
-        {[
-          { label: "Dashboard", href: "/dashboard", icon: Home },
-          { label: "Discover", href: "/discover", icon: Compass },
-          { label: "Opportunities", href: "/opportunities", icon: Sparkles },
-          { label: "Reader", href: "/agent-reader", icon: Bot },
-          { label: "Workspace", href: "/workspace", icon: Layers },
-        ].map((tab) => {
+        {filterNavItemsByRole(
+          [
+            { label: "Dashboard", href: "/dashboard", icon: Home },
+            { label: "Discover", href: "/discover", icon: Compass },
+            { label: "Opportunities", href: "/opportunities", icon: Sparkles },
+            { label: "Reader", href: "/agent-reader", icon: Bot },
+            { label: "Workspace", href: "/workspace", icon: Layers },
+          ] as NavItem[],
+          user?.role,
+        ).map((tab) => {
           const active = isActive(tab.href);
           const Icon = tab.icon;
 

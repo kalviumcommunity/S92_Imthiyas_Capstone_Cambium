@@ -19,9 +19,43 @@ export default function ResetPasswordPage() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [completed, setCompleted] = useState(!resetToken);
+  const [completed, setCompleted] = useState(false);
 
   const criteria = evaluatePasswordCriteria(newPassword);
+
+  if (!resetToken && !completed) {
+    return (
+      <m.div
+        variants={fadeUpVariants}
+        initial="hidden"
+        animate="visible"
+        className="w-full space-y-6 font-sans"
+      >
+        <div className="space-y-2">
+          <h1 className="font-serif text-[28px] font-normal text-[#202920] dark:text-[#EDEAE2] leading-tight m-0">
+            Reset token required
+          </h1>
+          <p className="text-sm text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0">
+            This password reset link is missing a valid verification token or has expired. Request a new 6-digit verification code to continue.
+          </p>
+        </div>
+        <div className="space-y-3">
+          <Link
+            href="/forgot-password"
+            className="flex items-center justify-center w-full rounded-lg bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] px-4 py-2.5 text-sm font-semibold text-[#FAF7F0] dark:text-[#0E140F] transition-colors border border-[#66866A]/30 shadow-xs no-underline"
+          >
+            Request new reset code
+          </Link>
+          <Link
+            href="/sign-in"
+            className="flex items-center justify-center w-full rounded-lg border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] hover:bg-[#F2EBDD] dark:hover:bg-[#18231B] px-4 py-2.5 text-xs font-medium text-[#202920] dark:text-[#EDEAE2] transition-colors no-underline"
+          >
+            Return to sign in
+          </Link>
+        </div>
+      </m.div>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

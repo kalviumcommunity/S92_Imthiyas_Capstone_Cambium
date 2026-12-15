@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { resolveApiBase } from "@/lib/http-client";
 import { CheckCircle2, AlertTriangle, XCircle, Sparkles, ArrowRight, Play, ExternalLink } from "lucide-react";
 
 type StatusCode = "200" | "201" | "404" | "500";
@@ -59,7 +60,7 @@ const STATUS_ITEMS: Record<StatusCode, StatusItem> = {
         doi: "10.1038/CAMBIUM-2026.04",
         title: "Foundation Models for Medical Image Understanding",
         provenance: "Metadata Verified",
-        author: "Imthiyas",
+        author: "Cambium Release Engineering",
       },
     },
   },
@@ -100,15 +101,25 @@ export default function StatusHubPage() {
   const [selectedCode, setSelectedCode] = useState<StatusCode>("200");
   const [simulating, setSimulating] = useState(false);
   const [lastExecuted, setLastExecuted] = useState<string | null>(null);
+  const [liveHealthPayload, setLiveHealthPayload] = useState<Record<string, unknown> | null>(null);
 
   const current = STATUS_ITEMS[selectedCode];
 
-  function runSimulation() {
+  async function runSimulation() {
     setSimulating(true);
-    setTimeout(() => {
+    try {
+      const res = await fetch(`${resolveApiBase()}/health`, {
+        signal: AbortSignal.timeout(5000),
+      });
+      const json = await res.json().catch(() => ({ status: res.status }));
+      setLiveHealthPayload(json);
+      setLastExecuted(`Live /api/health returned HTTP ${res.status} at ${new Date().toLocaleTimeString()}`);
+    } catch {
+      setLiveHealthPayload(null);
+      setLastExecuted(`Backend /api/health unreachable at ${new Date().toLocaleTimeString()}`);
+    } finally {
       setSimulating(false);
-      setLastExecuted(`Simulated ${current.code} response at ${new Date().toLocaleTimeString()}`);
-    }, 600);
+    }
   }
 
   return (

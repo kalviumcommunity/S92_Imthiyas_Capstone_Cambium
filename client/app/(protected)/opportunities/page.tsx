@@ -10,7 +10,12 @@ import { GrantEligibilityCheckerModal, GrantOpportunitySummary } from "@/compone
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { fetchScholarlyWorks } from "@/lib/scholarly-api";
 import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
-import { API_BASE } from "@/lib/api";
+import {
+  API_BASE,
+  getMyBookmarks,
+  removeBookmarkByOpportunity,
+  toggleBookmark,
+} from "@/lib/api";
 import { m } from "framer-motion";
 import { panelVariants } from "@/lib/motion/variants";
 
@@ -1400,7 +1405,6 @@ function OpportunityHubContent() {
     setShowCitationModal(true);
   }, []);
 
-  const activeOpp = activeOppId ? ALL_OPPS.find((o) => o.id === activeOppId) ?? null : null;
   const totalFilters = Object.values(activeFilters).reduce((sum, s) => sum + s.size, 0);
 
   const handleSave = useCallback((id: string) => {
@@ -1410,10 +1414,13 @@ function OpportunityHubContent() {
       if (next.has(id)) next.delete(id);
       else next.add(id);
 
+      const oppObj =
+        (Array.isArray(serverOpps) ? serverOpps : []).find((o: any) => o.id === id) ||
+        ALL_OPPS.find((o) => o.id === id);
+
       if (typeof window !== "undefined") {
         try {
           localStorage.setItem("cambium_opportunities_saved", JSON.stringify(Array.from(next)));
-          const oppObj = ALL_OPPS.find((o) => o.id === id);
           if (oppObj) {
             const rawBookmarks = localStorage.getItem("cambium_bookmarks") || "[]";
             let bookmarksList: any[] = JSON.parse(rawBookmarks);
@@ -1423,7 +1430,7 @@ function OpportunityHubContent() {
                   id: oppObj.id,
                   type: "opportunity",
                   title: oppObj.title,
-                  funder: oppObj.org,
+                  funder: oppObj.org || oppObj.organization,
                   amount: oppObj.funding || "$500,000",
                   deadline: oppObj.deadline,
                   url: oppObj.officialSource || "/opportunities",
@@ -1439,8 +1446,31 @@ function OpportunityHubContent() {
           console.error(e);
         }
       }
+
+      if (isSaving && oppObj) {
+        toggleBookmark(id).catch(() => {});
+      } else if (!isSaving) {
+        removeBookmarkByOpportunity(id).catch(() => {});
+      }
       return next;
     });
+  }, [serverOpps]);
+
+  useEffect(() => {
+    getMyBookmarks()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) {
+          setSavedIds((prev) => {
+            const merged = new Set(prev);
+            for (const b of list) {
+              if (b.opportunityId) merged.add(b.opportunityId);
+              else if (b.id) merged.add(b.id);
+            }
+            return merged;
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleTrack = useCallback((id: string, status: TrackStatus) => {
@@ -1473,6 +1503,43 @@ function OpportunityHubContent() {
     return idx;
   }, []);
 
+  const liveExploreOpps = useMemo<Opportunity[]>(() => {
+    if (!Array.isArray(serverOpps) || serverOpps.length === 0) {
+      return EXPLORE_OPPS;
+    }
+    return serverOpps.map((raw: any, idx: number) => ({
+      id: String(raw.id || `opp-${idx}`),
+      title: String(raw.title || "Research Opportunity"),
+      org: String(raw.org || raw.organization || "Research Funder"),
+      kind: (raw.kind || raw.type || "Grant") as OpportunityKind,
+      deadline: String(raw.deadline || "Open Call"),
+      daysLeft: typeof raw.daysLeft === "number" ? raw.daysLeft : 30,
+      funding: raw.funding || raw.amount || undefined,
+      eligibility: raw.eligibility || "Principal Investigators & Researchers",
+      location: raw.location || "International",
+      areas: Array.isArray(raw.areas)
+        ? raw.areas
+        : Array.isArray(raw.tags)
+          ? raw.tags.map((t: any) => (typeof t === "string" ? t : t?.name)).filter(Boolean)
+          : ["Interdisciplinary Research"],
+      matchScore: typeof raw.matchScore === "number" ? raw.matchScore : 88,
+      matchReason: raw.matchReason || raw.description || "Matched via Cambium hybrid opportunity index.",
+      matchPoints: Array.isArray(raw.matchPoints)
+        ? raw.matchPoints
+        : [raw.description ? String(raw.description).slice(0, 140) : "Active funding or scholarly opportunity."],
+      overview: String(raw.overview || raw.description || "Official research opportunity record."),
+      requirements: Array.isArray(raw.requirements)
+        ? raw.requirements
+        : ["Institutional eligibility verification", "Research proposal narrative"],
+      timeline: Array.isArray(raw.timeline) ? raw.timeline : [{ date: "Active", label: "Open" }],
+      applicationProcess: Array.isArray(raw.applicationProcess)
+        ? raw.applicationProcess
+        : ["Review official solicitation guidelines and submit through portal."],
+      officialSource: String(raw.officialSource || raw.url || "cambium.research"),
+      relatedIds: Array.isArray(raw.relatedIds) ? raw.relatedIds : [],
+    }));
+  }, [serverOpps]);
+
   const exploreOppsIndex = useMemo(() => {
     const idx = new InvertedIndex<Opportunity & SearchableDocument>({
       title: 5.0,
@@ -1482,7 +1549,7 @@ function OpportunityHubContent() {
       description: 1.0,
     });
     idx.addDocuments(
-      EXPLORE_OPPS.map((opp) => ({
+      liveExploreOpps.map((opp) => ({
         ...opp,
         author: opp.org,
         category: opp.kind,
@@ -1491,7 +1558,7 @@ function OpportunityHubContent() {
       }))
     );
     return idx;
-  }, []);
+  }, [liveExploreOpps]);
 
   // Filter & Search Logic with BM25 Scoring
   const filteredStrongMatches = useMemo(() => {
@@ -1525,8 +1592,14 @@ function OpportunityHubContent() {
     });
   }, [activeTab, searchQuery, activeFilters, strongMatchesIndex]);
 
+  const activeOpp = activeOppId
+    ? liveExploreOpps.find((o) => o.id === activeOppId) ??
+      ALL_OPPS.find((o) => o.id === activeOppId) ??
+      null
+    : null;
+
   const filteredExploreOpps = useMemo(() => {
-    let list: Opportunity[] = EXPLORE_OPPS;
+    let list: Opportunity[] = liveExploreOpps;
 
     if (searchQuery.trim()) {
       const searchResults = exploreOppsIndex.search(searchQuery.trim(), { limit: 50 });
@@ -1565,7 +1638,7 @@ function OpportunityHubContent() {
     }
 
     return list;
-  }, [activeTab, searchQuery, activeFilters, activeSort, exploreOppsIndex]);
+  }, [activeTab, searchQuery, activeFilters, activeSort, exploreOppsIndex, liveExploreOpps]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-bg font-sans text-ink">

@@ -32,6 +32,19 @@ let globalSocket: Socket | null = null;
 const joinedRoomsRegistry = new Map<string, { id: string; name: string; avatar?: string }>();
 const seenEventIds = new Set<string>();
 
+export function disconnectGlobalSocket(): void {
+  if (globalSocket) {
+    try {
+      globalSocket.disconnect();
+    } catch {
+      // ignore disconnect errors during teardown
+    }
+    globalSocket = null;
+  }
+  joinedRoomsRegistry.clear();
+  seenEventIds.clear();
+}
+
 function trackSeenEvent(eventId?: string): boolean {
   if (!eventId) return false;
   if (seenEventIds.has(eventId)) return true;

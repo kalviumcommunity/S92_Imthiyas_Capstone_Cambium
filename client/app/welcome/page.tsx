@@ -101,7 +101,7 @@ const DEFAULT_ORCID_PUBLICATIONS: Publication[] = [
   {
     id: "p1",
     title: "Federated Learning for Clinical Decision Support",
-    authors: "Imthiyas, Park J., Williams M.",
+    authors: "Scholar, Park J., Williams M.",
     year: 2024,
     venue: "Nature Machine Intelligence",
     selected: true,
@@ -111,7 +111,7 @@ const DEFAULT_ORCID_PUBLICATIONS: Publication[] = [
   {
     id: "p2",
     title: "Self-Supervised Representations in Medical Imaging",
-    authors: "Imthiyas, Kumar A.",
+    authors: "Scholar, Kumar A.",
     year: 2023,
     venue: "NeurIPS 2023",
     selected: true,
@@ -121,7 +121,7 @@ const DEFAULT_ORCID_PUBLICATIONS: Publication[] = [
   {
     id: "p3",
     title: "Graph Neural Networks for Drug Interaction Prediction",
-    authors: "Imthiyas, Liu R., Park J.",
+    authors: "Scholar, Liu R., Park J.",
     year: 2023,
     venue: "Bioinformatics",
     selected: true,
@@ -131,7 +131,7 @@ const DEFAULT_ORCID_PUBLICATIONS: Publication[] = [
   {
     id: "p4",
     title: "Explainability Methods in Clinical AI Systems",
-    authors: "Imthiyas, Thompson K.",
+    authors: "Scholar, Thompson K.",
     year: 2022,
     venue: "JAMIA",
     selected: false,
@@ -141,7 +141,7 @@ const DEFAULT_ORCID_PUBLICATIONS: Publication[] = [
   {
     id: "p5",
     title: "Scalable Attention Mechanisms for Genomic Sequences",
-    authors: "Imthiyas, Li H., Park J.",
+    authors: "Scholar, Li H., Park J.",
     year: 2022,
     venue: "ICML 2022",
     selected: false,
@@ -604,7 +604,7 @@ function ConnectORCID({
       setOrcidState("connected");
       updateSetup({
         orcidConnected: true,
-        orcidName: "Imthiyas",
+        orcidName: "Scholar",
         orcidId: "0000-0002-1234-5678",
         publications: DEFAULT_ORCID_PUBLICATIONS,
       });
@@ -626,7 +626,7 @@ function ConnectORCID({
     setOrcidState("connected");
     updateSetup({
       orcidConnected: true,
-      orcidName: "Imthiyas",
+      orcidName: "Scholar",
       orcidId: manualId.trim(),
       publications: DEFAULT_ORCID_PUBLICATIONS,
     });
@@ -740,7 +740,7 @@ function ConnectORCID({
               <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
                 <div>
                   <div className="text-sm font-semibold text-ink-primary">
-                    {setupData.orcidName || "Imthiyas"}
+                    {setupData.orcidName || "Scholar"}
                   </div>
                   <div className="text-xs text-ink-tertiary font-mono">
                     {setupData.orcidId || "0000-0002-1234-5678"}
@@ -1277,7 +1277,7 @@ function ReviewContext({
             {setupData.orcidConnected ? (
               <div>
                 <div className="text-sm font-semibold text-ink-primary">
-                  {setupData.orcidName || "Imthiyas"}
+                  {setupData.orcidName || "Scholar"}
                 </div>
                 <div className="text-xs text-ink-tertiary font-mono">
                   ORCID {setupData.orcidId || "0000-0002-1234-5678"}
@@ -1422,7 +1422,7 @@ function SetupComplete({
       icon: <User size={16} className="text-moss-700" />,
       label: "Academic Identity",
       value: setupData.orcidConnected
-        ? setupData.orcidName || "Imthiyas"
+        ? setupData.orcidName || "Scholar"
         : "Not connected",
       empty: !setupData.orcidConnected,
     },
@@ -1626,7 +1626,7 @@ export default function WelcomeOnboardingPage() {
   const loadSampleProfile = () => {
     setSetupData({
       orcidConnected: true,
-      orcidName: "Imthiyas",
+      orcidName: "Scholar",
       orcidId: "0000-0002-1825-0097",
       interests: ["Scientific ML", "Computational Biology", "Medical Imaging"],
       topics: ["Federated Learning", "Foundation Models", "Graph Neural Networks"],

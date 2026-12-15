@@ -752,40 +752,29 @@ export async function getContributionSummary(params?: {
     // Fallback if offline
   }
 
-  // Authentic fallback matching default seeded scholar records
+  // Honest empty-state fallback when contribution API is unreachable (never fabricates citations/h-index)
   return {
-    actorId: params?.actorId || "00000000-0000-0000-0000-000000000001",
+    actorId: params?.actorId || "",
     year: params?.year || 2026,
     timezone: params?.timezone || "UTC",
     metrics: {
-      totalContributions: 6,
-      activeDays: 5,
-      distinctOutputs: 4,
-      activeMonths: 3,
-      longestActiveStreakDays: 1,
+      totalContributions: 0,
+      activeDays: 0,
+      distinctOutputs: 0,
+      activeMonths: 0,
+      longestActiveStreakDays: 0,
       currentActiveStreakDays: 0,
     },
     impact: {
-      totalCitations: 420,
-      hIndex: 11,
-      i10Index: 12,
-      source: "Google Scholar & OpenAlex Academic Graph",
+      totalCitations: 0,
+      hIndex: 0,
+      i10Index: 0,
+      source: "Unavailable — API unreachable",
       statement:
-        "Impact metrics represent cumulative academic citation influence and community adoption, deliberately evaluated separately from temporal activity cadences.",
+        "Contribution and citation telemetry could not be retrieved from the server.",
     },
-    byType: {
-      MANUSCRIPT_PUBLISHED: 1,
-      DATASET_RELEASE: 1,
-      SOFTWARE_RELEASE: 1,
-      PEER_REVIEW_CONFIRMED: 1,
-      EXPERIMENT_MILESTONE: 1,
-      PREPRINT_RELEASE: 1,
-    },
-    monthlyTotals: [
-      { month: "2026-01", count: 2, activeDays: 2 },
-      { month: "2026-02", count: 2, activeDays: 2 },
-      { month: "2026-03", count: 2, activeDays: 1 },
-    ],
+    byType: {},
+    monthlyTotals: [],
     dailyHeatmap: [],
     githubIntegration: {
       connected: false,
@@ -807,8 +796,9 @@ export async function createManualContribution(payload: {
   visibility?: ContributionVisibility;
   metadata?: Record<string, any>;
 }): Promise<ResearchContributionItem> {
-  const res = await apiFetch(`${API_BASE}/contributions`, {
+  const res = await apiFetch(`${resolveApiBase()}/contributions`, {
     method: "POST",
+    idempotencyKey: generateRequestId(),
     body: JSON.stringify(payload),
   });
   if (!res.ok) {

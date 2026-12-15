@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import VirtualizedAuditLedger, { generate10kAuditEvents, VirtualAuditEvent } from "@/components/ui/VirtualizedAuditLedger";
 import {
@@ -8,6 +8,7 @@ import {
   exportSignedLedgerProof,
   AuditVerificationResult,
 } from "@/lib/api";
+import { apiFetch, resolveApiBase } from "@/lib/http-client";
 import {
   ShieldAlert,
   ShieldCheck,
@@ -49,8 +50,8 @@ const AUDIT_LOGS: AuditEvent[] = [
     id: "evt-90182",
     timestamp: "2026-10-06 15:42:19 UTC",
     actor: {
-      name: "Imthiyas (PI)",
-      email: "imthiyas@cambium.mit.edu",
+      name: "Principal Investigator",
+      email: "pi@cambium.edu",
       role: "Principal Investigator",
       institution: "MIT CSAIL (ROR: 0428wax08)",
     },
@@ -202,7 +203,44 @@ export default function EnterpriseAuditRbacPage() {
   const [verificationReport, setVerificationReport] = useState<AuditVerificationResult | null>(null);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
   const [isVirtualized, setIsVirtualized] = useState(false);
+  const [liveLogs, setLiveLogs] = useState<AuditEvent[]>(AUDIT_LOGS);
   const [tenThousandEvents] = useState<VirtualAuditEvent[]>(() => generate10kAuditEvents());
+
+  useEffect(() => {
+    let active = true;
+    apiFetch(`${resolveApiBase()}/audit`)
+      .then(async (res) => {
+        if (!active) return;
+        if (res.ok) {
+          const json = await res.json();
+          const rows = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+          if (rows.length > 0) {
+            setLiveLogs(
+              rows.map((r: any, idx: number) => ({
+                id: String(r.id || `evt-live-${idx}`),
+                timestamp: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
+                actor: {
+                  name: r.actorEmail || r.actorId || "System Actor",
+                  email: r.actorEmail || "audit@cambium.research",
+                  role: r.actorRole || "Authenticated",
+                  institution: r.organizationId || "Cambium",
+                },
+                action: String(r.action || "AUDIT_EVENT"),
+                target: String(r.resourceType ? `${r.resourceType}:${r.resourceId || ""}` : r.path || "Platform"),
+                ipAddress: String(r.ipAddress || "Private"),
+                sha256: String(r.hash || r.entryHash || ""),
+                status: "Audited",
+                severity: "Low",
+              })),
+            );
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleVerifyChain = async () => {
     setIsVerifying(true);
@@ -241,7 +279,7 @@ export default function EnterpriseAuditRbacPage() {
     }
   };
 
-  const filteredLogs = AUDIT_LOGS.filter((log) => {
+  const filteredLogs = liveLogs.filter((log) => {
     const matchesSearch =
       !searchFilter ||
       log.actor.name.toLowerCase().includes(searchFilter.toLowerCase()) ||

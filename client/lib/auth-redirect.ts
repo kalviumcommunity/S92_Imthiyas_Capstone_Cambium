@@ -84,12 +84,16 @@ export function syncSessionCookie(token: string | null, maxAgeSeconds = SESSION_
  */
 export function clearClientSessionStorage(): void {
   if (typeof window !== "undefined") {
-    localStorage.removeItem("cambium_token");
-    localStorage.removeItem("cambium_access_token");
-    localStorage.removeItem("cambium_refresh_token");
-    localStorage.removeItem("cambium_user");
-    localStorage.removeItem("cambium_session_expiry");
-    localStorage.removeItem("cambium_onboarding_completed");
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("cambium_") && key !== "cambium_theme") {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      localStorage.removeItem(key);
+    }
   }
   syncSessionCookie(null);
 }

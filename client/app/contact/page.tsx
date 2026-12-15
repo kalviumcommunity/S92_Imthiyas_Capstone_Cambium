@@ -419,7 +419,7 @@ function ContactContent() {
                         type="text"
                         value={organization}
                         onChange={(e) => setOrganizationInput(e.target.value)}
-                        placeholder="e.g. Stanford Bio-AI Lab"
+                        placeholder="e.g. Institute for Quantitative Biology"
                         className="w-full px-4 py-2.5 rounded-xl border border-[#E4DCCB] text-sm font-sans bg-[#FAF7F0]/60 text-[#202920] placeholder-[#85877B] focus:outline-none focus:ring-1 focus:ring-[#3E6248]"
                       />
                     </div>

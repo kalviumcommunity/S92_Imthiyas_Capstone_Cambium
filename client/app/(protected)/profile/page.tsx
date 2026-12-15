@@ -33,7 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/lib/store/useAuthStore";
-import { apiFetch, extractApiErrorMessage, resolveApiV1Base } from "@/lib/http-client";
+import { apiFetch, extractApiErrorMessage, resolveApiBase, resolveApiV1Base } from "@/lib/http-client";
 import { fetchLiveOrcidScholar, OrcidScholarData } from "@/lib/orcid-api";
 
 // ─── Profile Data Structure ───────────────────────────────────────────────────
@@ -229,10 +229,23 @@ export default function ProfileCalibrationPage() {
       return next;
     });
     setIsSaving(true);
-    setTimeout(() => {
-      setIsSaving(false);
-      setLastSaved("Synchronized to local ledger");
-    }, 300);
+    apiFetch(`${resolveApiBase()}/users/me`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        ...(patch.name ? { fullName: patch.name } : {}),
+        ...(patch.institution ? { institution: patch.institution } : {}),
+        ...(patch.headline ? { headline: patch.headline } : {}),
+        ...(patch.bio ? { bio: patch.bio } : {}),
+      }),
+    })
+      .then((res) => {
+        setIsSaving(false);
+        setLastSaved(res.ok ? "Synchronized with server" : "Saved locally (server offline)");
+      })
+      .catch(() => {
+        setIsSaving(false);
+        setLastSaved("Saved locally (server offline)");
+      });
   }, []);
 
   const handleGenerateOrcid = () => {

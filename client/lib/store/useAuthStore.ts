@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { resolveApiBase } from "@/lib/http-client";
 import { clearFrontendQueryCache } from "@/lib/query-client";
+import { disconnectGlobalSocket } from "@/lib/hooks/useSocket";
+import { useSubscriptionStore } from "@/lib/store/useSubscriptionStore";
 import {
   SESSION_EXPIRED_EVENT,
   SESSION_WINDOW_SECONDS,
@@ -83,6 +85,12 @@ export const useAuthStore = create<AuthState>((set) => {
         : ({} as UserProfile);
 
       if (typeof window !== "undefined") {
+        // Purge any prior account's cached state before storing the new session
+        clearClientSessionStorage();
+        clearFrontendQueryCache();
+        disconnectGlobalSocket();
+        useSubscriptionStore.getState().resetSubscriptionState();
+
         localStorage.setItem("cambium_token", token);
         localStorage.setItem("cambium_access_token", token);
         localStorage.setItem("cambium_user", JSON.stringify(sanitizedUser));
@@ -131,6 +139,8 @@ export const useAuthStore = create<AuthState>((set) => {
 
         clearClientSessionStorage();
         clearFrontendQueryCache();
+        disconnectGlobalSocket();
+        useSubscriptionStore.getState().resetSubscriptionState();
       }
       set({ user: null, token: null, isAuthenticated: false });
     },

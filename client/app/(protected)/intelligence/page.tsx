@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, KeyboardEvent } from "react";
 import Link from "next/link";
 import { ClaimEvidenceGraphStudio } from "@/components/intelligence/ClaimEvidenceGraphStudio";
+import { apiFetch, generateRequestId, resolveApiV1Base } from "@/lib/http-client";
 import {
   Brain,
   Search,
@@ -721,16 +722,43 @@ export default function ResearchIntelligencePage() {
   const [rightTab, setRightTab] = useState<RightTab>("Sources");
   const [savedToast, setSavedToast] = useState(false);
   const [historySearch, setHistorySearch] = useState("");
+  const [liveReply, setLiveReply] = useState<string | null>(null);
+  const [liveCitations, setLiveCitations] = useState<Array<{ sourceId?: string; title?: string; funder?: string }>>([]);
+  const [apiError, setApiError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!query.trim() || loading) return;
     setLoading(true);
     setSubmitted(false);
-    setTimeout(() => {
+    setApiError(null);
+    setLiveReply(null);
+    setLiveCitations([]);
+
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/assistant/chat`, {
+        method: "POST",
+        idempotencyKey: generateRequestId(),
+        body: JSON.stringify({
+          messages: [{ role: "user", content: query.trim() }],
+          context: {
+            persona: mode === "ClaimGraph" ? "Methodology Auditor" : "General Assistant",
+          },
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && typeof json?.reply === "string") {
+        setLiveReply(json.reply);
+        setLiveCitations(Array.isArray(json.evidenceCitations) ? json.evidenceCitations : []);
+      } else {
+        setApiError(json?.message || `Assistant service returned HTTP ${res.status}`);
+      }
+    } catch (err: any) {
+      setApiError(err?.message || "Assistant service is currently unreachable.");
+    } finally {
       setLoading(false);
       setSubmitted(true);
-    }, 2800);
+    }
   };
 
   const handleQuickAction = (action: string) => {
@@ -918,12 +946,40 @@ export default function ResearchIntelligencePage() {
                         {query}
                       </p>
                     </div>
-                    <ResearchAnswer
-                      onSave={() => {
-                        setSavedToast(true);
-                        setTimeout(() => setSavedToast(false), 2400);
-                      }}
-                    />
+                    {apiError && (
+                      <div className="p-3.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs text-ink-primary">
+                        {apiError}
+                      </div>
+                    )}
+                    {liveReply ? (
+                      <div className="p-4 rounded-lg border border-edge-default bg-surface-raised space-y-3">
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-moss-700 font-semibold">
+                          Grounded Assistant Response
+                        </div>
+                        <div className="text-sm text-ink-primary whitespace-pre-wrap leading-relaxed">
+                          {liveReply}
+                        </div>
+                        {liveCitations.length > 0 && (
+                          <div className="pt-2 border-t border-edge-default space-y-1">
+                            <div className="text-[10px] font-mono uppercase text-ink-tertiary">
+                              Verified Evidence Citations
+                            </div>
+                            {liveCitations.map((c, idx) => (
+                              <div key={c.sourceId || idx} className="text-xs text-ink-secondary">
+                                • {c.title || c.sourceId} {c.funder ? `(${c.funder})` : ""}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <ResearchAnswer
+                        onSave={() => {
+                          setSavedToast(true);
+                          setTimeout(() => setSavedToast(false), 2400);
+                        }}
+                      />
+                    )}
                   </div>
                 )}
               </>

@@ -49,6 +49,7 @@ export interface SubscriptionState {
   addTokens: (amount: number, costDisplay: string) => void;
   consumeTokens: (amount: number) => boolean;
   setLabName: (name: string) => void;
+  resetSubscriptionState: () => void;
   checkFeatureAccess: (feature: "unlimited_drafts" | "deep_rag" | "team_collaboration" | "latex_export" | "merkle_audit" | "multi_site_irb") => FeatureAccessResult;
 }
 
@@ -157,11 +158,29 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
     tokensUsed: initialTokensUsed,
     tokensTotal: initialTokensTotal,
     renewalDate: "Nov 1, 2026",
-    labName: "Stanford Neural & Bio-Topology Lab",
+    labName: "Institutional Research Lab",
     activeLabMembers: initialLabMembers,
     maxLabMembers: initialMaxMembers,
     paymentMethod: initialPaymentMethod,
     invoices: initialInvoices,
+
+    resetSubscriptionState: () => {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+      set({
+        currentPlan: "free",
+        billingCycle: "monthly",
+        currency: "USD",
+        tokensUsed: 0,
+        tokensTotal: 1000,
+        labName: "Institutional Research Lab",
+        activeLabMembers: 1,
+        maxLabMembers: 1,
+        paymentMethod: null,
+        invoices: [],
+      });
+    },
 
     setCurrency: (currency) => {
       set({ currency });

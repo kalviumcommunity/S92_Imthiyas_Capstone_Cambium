@@ -30,6 +30,9 @@ const PROTECTED_PREFIXES = [
   "/reader",
   "/agent-reader",
   "/os",
+  "/observability",
+  "/changelog",
+  "/help",
 ];
 
 /**
