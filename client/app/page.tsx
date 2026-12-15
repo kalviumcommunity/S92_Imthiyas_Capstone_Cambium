@@ -653,12 +653,12 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
     <section
       ref={heroRef}
       id="hero"
-      className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] min-h-[calc(100vh-80px)] flex flex-col justify-between pt-8 md:pt-14 pb-8 md:pb-10 px-6 sm:px-10 lg:px-12 relative border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
+      className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] min-h-[calc(100vh-80px)] flex flex-col justify-between pt-8 md:pt-14 pb-8 md:pb-10 px-6 relative border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
     >
       {/* Subtle organic radial glow */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_75%_35%,rgba(62,98,72,0.06)_0%,transparent_65%)] dark:bg-[radial-gradient(circle_at_75%_35%,rgba(74,222,128,0.08)_0%,transparent_65%)]" />
 
-      <div className="max-w-[1360px] mx-auto w-full flex-1 flex flex-col justify-center relative z-[45]">
+      <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center relative z-[45]">
         {/* Asymmetric 7/5 Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-start my-auto">
           {/* Left Column: Semantic Typographic Statement (7 Cols) */}
@@ -3984,8 +3984,8 @@ function Footer() {
   ];
 
   return (
-    <footer className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-[#E4DCCB] dark:border-[#233327] px-6 sm:px-10 lg:px-12 pt-16 md:pt-20 pb-14 transition-colors duration-200">
-      <div className="max-w-[1360px] mx-auto">
+    <footer className="bg-[#FAF7F0] dark:bg-[#0E140F] border-t border-[#E4DCCB] dark:border-[#233327] px-6 md:px-16 pt-16 md:pt-20 pb-14 transition-colors duration-200">
+      <div className="max-w-7xl mx-auto">
         {/* Layer 01 — Brand & Ecosystem Identity Row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-12 mb-16 border-b border-[#E4DCCB] dark:border-[#233327]">
           <div className="flex items-center gap-4 flex-wrap">

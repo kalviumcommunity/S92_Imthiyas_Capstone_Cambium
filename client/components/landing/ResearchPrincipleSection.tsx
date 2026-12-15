@@ -33,9 +33,9 @@ export function ResearchPrincipleSection() {
       id="cambium-principle"
       ref={containerRef}
       aria-labelledby="cambium-principle-heading"
-      className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] py-16 md:py-24 px-6 sm:px-10 lg:px-12 border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
+      className="w-full bg-[#FAF7F0] dark:bg-[#0E140F] py-16 md:py-24 px-6 border-b border-[#E4DCCB] dark:border-[#233327] transition-colors duration-200"
     >
-      <div className="max-w-[1360px] mx-auto space-y-12">
+      <div className="max-w-6xl mx-auto space-y-12">
         {/* Scroll-Popping Botanical Backdrop Canvas */}
         <m.div
           style={{ scale: cardScale, y: cardY, opacity: cardOpacity }}
