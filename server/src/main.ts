@@ -23,6 +23,21 @@ if (fs.existsSync(localEnv)) {
 }
 
 async function bootstrap() {
+  if (process.env.NODE_ENV === 'production') {
+    const migrationScriptPath = path.resolve(process.cwd(), 'scripts', 'run-migrations.js');
+    if (fs.existsSync(migrationScriptPath)) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const runMigrations = require(migrationScriptPath);
+        if (typeof runMigrations === 'function') {
+          await runMigrations();
+        }
+      } catch (err: any) {
+        console.error('[Cambium Startup] Migration runner warning:', err?.message || err);
+      }
+    }
+  }
+
   const envCheck = validateStartupEnvironment();
   for (const warning of envCheck.warnings) {
     console.warn(`[Cambium Env] ${warning}`);

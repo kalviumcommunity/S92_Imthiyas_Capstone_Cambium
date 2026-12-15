@@ -12,7 +12,7 @@
     "start": "node dist/src/main.js",
     "dev": "node ../scripts/check-dev-port.mjs 5000 && tsx watch src/main.ts",
     "start:dev": "tsx watch src/main.ts",
-    "start:prod": "node dist/src/main.js",
+    "start:prod": "node scripts/run-migrations.js && node dist/src/main.js",
     "init:db": "node scripts/init-db.js",
     "schema:apply": "node scripts/run-schema.js",
     "migrate:up": "node scripts/run-migrations.js",
