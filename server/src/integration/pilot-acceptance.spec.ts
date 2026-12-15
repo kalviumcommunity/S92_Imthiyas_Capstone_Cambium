@@ -60,7 +60,7 @@ describe('Program 14 — Multi-Actor Pilot Integration & Authorization Acceptanc
     expect(resMock.cookie).toHaveBeenCalledWith(
       'cambium_refresh_token',
       'refresh-secret-456',
-      expect.objectContaining({ httpOnly: true, path: '/api' }),
+      expect.objectContaining({ httpOnly: true, path: '/' }),
     );
     expect((responseBody as any).refreshToken).toBeUndefined();
     expect(responseBody.token).toBe('access-jwt-123');

@@ -79,13 +79,13 @@ describe('SamlService (Institutional SAML 2.0 / Shibboleth Provider)', () => {
       const result = service.processScholarLogin(attrs);
       expect(result.accessToken).toBeDefined();
       expect(result.refreshToken).toBeDefined();
-      expect(result.scholar.role).toBe('REVIEWER'); // Faculty maps to REVIEWER role
+      expect(result.scholar.role).toBe('PI'); // Faculty maps to canonical PI UserRole
       expect(result.scholar.authMethod).toBe('SAML_2.0_SHIBBOLETH');
 
       // Verify JWT payload
       const decoded: any = jwt.decode(result.accessToken);
       expect(decoded.email).toBe('marcus.thorne@harvard.edu');
-      expect(decoded.role).toBe('REVIEWER');
+      expect(decoded.role).toBe('PI');
     });
   });
 });

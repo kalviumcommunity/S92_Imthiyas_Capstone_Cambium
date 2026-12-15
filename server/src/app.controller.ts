@@ -79,10 +79,24 @@ export class AppController {
   }
 
   @Get(['health/readiness', 'api/v1/health/readiness'])
-  @ApiOperation({ summary: 'Kubernetes readiness probe verifying DB connectivity and circuit breaker health' })
+  @ApiOperation({ summary: 'Kubernetes readiness probe verifying DB connectivity, schema parity, and circuit breaker health' })
   @ApiResponse({ status: 200, description: 'Readiness status: READY' })
   async getReadiness() {
-    return this.getLivenessAndReadiness();
+    const base = await this.getLivenessAndReadiness();
+    if (typeof this.diagnosticService?.ensureCoreSchemaIntegrity !== 'function') {
+      return base;
+    }
+    const parity = await this.diagnosticService.ensureCoreSchemaIntegrity();
+    if (!parity.ok && process.env.NODE_ENV === 'production') {
+      throw new ServiceUnavailableException(
+        `Database schema migrations pending (missing: ${parity.missingTables.join(', ')})`,
+      );
+    }
+    return {
+      ...base,
+      schemaParity: parity.ok ? 'ok' : 'pending_migrations',
+      appliedMigrations: parity.appliedMigrations,
+    };
   }
 
   @Get('api/v1/health/circuit-breakers')

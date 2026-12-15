@@ -84,6 +84,18 @@ export class OrcidLoginDto {
   })
   orcid: string;
 
+  @ApiPropertyOptional({ description: 'OAuth 2.0 authorization code issued by ORCID (required in production)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  code?: string;
+
+  @ApiPropertyOptional({ description: 'OAuth 2.0 redirect_uri registered with ORCID' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  redirectUri?: string;
+
   @ApiPropertyOptional({ example: 'Dr. Josiah Carberry' })
   @IsOptional()
   @IsString()

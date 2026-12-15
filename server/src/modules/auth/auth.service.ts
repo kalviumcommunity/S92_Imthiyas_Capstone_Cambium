@@ -115,6 +115,7 @@ export class AuthService {
       saved.role,
       saved.organizationId,
       saved.departmentId,
+      saved.tokenVersion ?? 1,
     );
 
     return {
@@ -157,21 +158,39 @@ export class AuthService {
       if (lockoutErr instanceof UnauthorizedException) throw lockoutErr;
     }
 
+    const userSelect = {
+      id: true,
+      username: true,
+      email: true,
+      passwordHash: true,
+      fullName: true,
+      role: true,
+      status: true,
+      tokenVersion: true,
+      institution: true,
+      organizationId: true,
+      departmentId: true,
+    } as const;
+
     let user: User | null = null;
     try {
-      // Direct lookup with relations
+      // Direct lookup with relations + explicit passwordHash selection (select: false on entity)
       user = await this.userRepo.findOne({
         where: [
           { username: identifier },
           { email: identifier },
         ],
+        select: userSelect,
         relations: { researchInterests: true },
       });
 
       // Case-insensitive fallback if direct match not found
       if (!user) {
-        user = await this.userRepo
-          .createQueryBuilder('u')
+        const qb = this.userRepo.createQueryBuilder('u');
+        if (typeof (qb as any).addSelect === 'function') {
+          qb.addSelect('u.passwordHash');
+        }
+        user = await qb
           .leftJoinAndSelect('u.researchInterests', 'interest')
           .where('LOWER(u.username) = :identifier', { identifier })
           .orWhere('LOWER(u.email) = :identifier', { identifier })
@@ -184,6 +203,7 @@ export class AuthService {
           { username: identifier },
           { email: identifier },
         ],
+        select: userSelect,
       });
     }
 
@@ -378,6 +398,12 @@ export class AuthService {
       await this.userRepo.save(user);
     }
 
+    if (user.status && user.status !== UserAccountStatus.ACTIVE) {
+      throw new UnauthorizedException(
+        `Account access is ${user.status.toLowerCase()}. Please contact your institutional administrator.`,
+      );
+    }
+
     const effectiveRole = user.role || UserRole.RESEARCHER;
     const tokens = this.generateTokenPair(
       user.id,
@@ -386,6 +412,7 @@ export class AuthService {
       effectiveRole,
       user.organizationId,
       user.departmentId,
+      user.tokenVersion ?? 1,
     );
 
     return {
@@ -419,24 +446,87 @@ export class AuthService {
       throw new BadRequestException('Invalid ORCID iD format. Expected XXXX-XXXX-XXXX-XXXX.');
     }
 
-    let resolvedName = dto.fullName?.trim() || 'ORCID Research Scholar';
-    let resolvedInstitution = dto.institution?.trim() || 'ORCID Verified Registry';
+    const isProd = process.env.NODE_ENV === 'production';
+    const orcidClientId = process.env.ORCID_CLIENT_ID?.trim();
+    const orcidClientSecret = process.env.ORCID_CLIENT_SECRET?.trim();
 
-    try {
-      const response = await fetch(`https://pub.orcid.org/v3.0/${cleanOrcid}/person`, {
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (response.ok) {
-        const data: any = await response.json();
-        const given = data?.name?.['given-names']?.value;
-        const family = data?.name?.['family-name']?.value;
-        if (given || family) {
-          resolvedName = [given, family].filter(Boolean).join(' ').trim();
-        }
+    let resolvedName = dto.fullName?.trim() || 'ORCID Research Scholar';
+    const resolvedInstitution = dto.institution?.trim() || 'ORCID Verified Registry';
+
+    if (isProd) {
+      if (!orcidClientId || !orcidClientSecret || !dto.code) {
+        throw new UnauthorizedException(
+          'ORCID OAuth 2.0 verification is required in production. Unverified ORCID iD sign-in is disabled.',
+        );
       }
-    } catch {
-      // Allow offline / sandbox fallback when ORCID registry cannot be reached
+      const tokenRes = await fetch('https://orcid.org/oauth/token', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: orcidClientId,
+          client_secret: orcidClientSecret,
+          grant_type: 'authorization_code',
+          code: dto.code,
+          ...(dto.redirectUri ? { redirect_uri: dto.redirectUri } : {}),
+        }).toString(),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!tokenRes.ok) {
+        throw new UnauthorizedException('ORCID OAuth 2.0 authorization code exchange failed.');
+      }
+      const tokenData: any = await tokenRes.json();
+      if (!tokenData?.access_token || String(tokenData?.orcid || '').toUpperCase() !== cleanOrcid) {
+        throw new UnauthorizedException('ORCID OAuth 2.0 identity mismatch.');
+      }
+      if (tokenData.name) {
+        resolvedName = String(tokenData.name).trim();
+      }
+    } else if (orcidClientId && orcidClientSecret && dto.code) {
+      const tokenRes = await fetch('https://orcid.org/oauth/token', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          client_id: orcidClientId,
+          client_secret: orcidClientSecret,
+          grant_type: 'authorization_code',
+          code: dto.code,
+          ...(dto.redirectUri ? { redirect_uri: dto.redirectUri } : {}),
+        }).toString(),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!tokenRes.ok) {
+        throw new UnauthorizedException('ORCID OAuth 2.0 authorization code exchange failed.');
+      }
+      const tokenData: any = await tokenRes.json();
+      if (!tokenData?.access_token || String(tokenData?.orcid || '').toUpperCase() !== cleanOrcid) {
+        throw new UnauthorizedException('ORCID OAuth 2.0 identity mismatch.');
+      }
+      if (tokenData.name) {
+        resolvedName = String(tokenData.name).trim();
+      }
+    } else {
+      try {
+        const response = await fetch(`https://pub.orcid.org/v3.0/${cleanOrcid}/person`, {
+          headers: { Accept: 'application/json' },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (response.ok) {
+          const data: any = await response.json();
+          const given = data?.name?.['given-names']?.value;
+          const family = data?.name?.['family-name']?.value;
+          if (given || family) {
+            resolvedName = [given, family].filter(Boolean).join(' ').trim();
+          }
+        }
+      } catch {
+        // Non-production offline fallback when ORCID registry cannot be reached
+      }
     }
 
     const canonicalEmail = `${cleanOrcid.replace(/-/g, '').toLowerCase()}@orcid.cambium.scholar`;
@@ -494,6 +584,12 @@ export class AuthService {
       await this.userRepo.save(user);
     }
 
+    if (user.status && user.status !== UserAccountStatus.ACTIVE) {
+      throw new UnauthorizedException(
+        `Account access is ${user.status.toLowerCase()}. Please contact your institutional administrator.`,
+      );
+    }
+
     const effectiveRole = user.role || UserRole.RESEARCHER;
     const tokens = this.generateTokenPair(
       user.id,
@@ -502,6 +598,7 @@ export class AuthService {
       effectiveRole,
       user.organizationId,
       user.departmentId,
+      user.tokenVersion ?? 1,
     );
 
     return {
@@ -568,7 +665,13 @@ export class AuthService {
       throw new UnauthorizedException('User associated with session not found');
     }
 
-    // Issue brand new token pair
+    if (user.status && user.status !== UserAccountStatus.ACTIVE) {
+      throw new UnauthorizedException(
+        `Account access is ${user.status.toLowerCase()}. Please contact your institutional administrator.`,
+      );
+    }
+
+    // Issue brand new token pair preserving current tokenVersion
     const newTokens = this.generateTokenPair(
       user.id,
       user.email,
@@ -576,6 +679,7 @@ export class AuthService {
       user.role,
       user.organizationId,
       user.departmentId,
+      user.tokenVersion ?? 1,
     );
 
     return {
@@ -650,10 +754,13 @@ export class AuthService {
       throw new NotFoundException('User not found');
     }
 
+    const { passwordHash: _omitted, ...safeUser } = user as any;
+    void _omitted;
+
     return {
       success: true,
       message: 'User authorization verified via Bearer JWT',
-      user,
+      user: safeUser,
     };
   }
 
@@ -661,7 +768,17 @@ export class AuthService {
    * Verifies current password for authenticated local users and updates the bcrypt hash.
    */
   async changePassword(userId: string, dto: ChangePasswordDto) {
-    const user = await this.userRepo.findOne({ where: { id: userId } });
+    const user = await this.userRepo.findOne({
+      where: { id: userId },
+      select: {
+        id: true,
+        username: true,
+        email: true,
+        passwordHash: true,
+        tokenVersion: true,
+        status: true,
+      },
+    });
     if (!user) {
       throw new NotFoundException('User account not found');
     }
@@ -939,6 +1056,13 @@ export class AuthService {
       throw new UnauthorizedException('Invalid verification code.');
     }
 
+    // Single-use invalidation in fallback mode
+    if (typeof (this.redisService as any).del === 'function') {
+      await (this.redisService as any).del(`otp_fallback:${normalizedEmail}`);
+    } else {
+      await this.redisService.set(`otp_fallback:${normalizedEmail}`, '', 1);
+    }
+
     const resetToken = jwt.sign(
       {
         id: parsed.userId,
@@ -1021,6 +1145,7 @@ export class AuthService {
         code: dto.code,
         redirect_uri: dto.redirectUri,
       }),
+      signal: AbortSignal.timeout(10000),
     });
 
     if (!tokenRes.ok) {
@@ -1038,7 +1163,10 @@ export class AuthService {
       'User-Agent': 'Cambium-Research-Auth',
     };
 
-    const userRes = await fetch('https://api.github.com/user', { headers: ghHeaders });
+    const userRes = await fetch('https://api.github.com/user', {
+      headers: ghHeaders,
+      signal: AbortSignal.timeout(10000),
+    });
     if (!userRes.ok) {
       throw new UnauthorizedException('Unable to retrieve GitHub user profile.');
     }
@@ -1046,7 +1174,10 @@ export class AuthService {
 
     let verifiedEmail = ghUser.email;
     if (!verifiedEmail) {
-      const emailsRes = await fetch('https://api.github.com/user/emails', { headers: ghHeaders });
+      const emailsRes = await fetch('https://api.github.com/user/emails', {
+        headers: ghHeaders,
+        signal: AbortSignal.timeout(10000),
+      });
       if (emailsRes.ok) {
         const emails = (await emailsRes.json()) as Array<{ email: string; primary: boolean; verified: boolean }>;
         const primary = emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified);
@@ -1058,13 +1189,23 @@ export class AuthService {
       throw new BadRequestException('A verified primary email on your GitHub account is required.');
     }
 
-    let user = await this.userRepo.findOne({
-      where: { email: verifiedEmail },
-      relations: { researchInterests: true },
-    });
+    const normalizedEmail = verifiedEmail.trim().toLowerCase();
+    let user: User | null = null;
+    try {
+      user = await this.userRepo
+        .createQueryBuilder('u')
+        .leftJoinAndSelect('u.researchInterests', 'interest')
+        .where('LOWER(u.email) = LOWER(:email)', { email: normalizedEmail })
+        .getOne();
+    } catch {
+      user = await this.userRepo.findOne({
+        where: { email: normalizedEmail },
+        relations: { researchInterests: true },
+      });
+    }
 
     if (!user) {
-      const baseUsername = (ghUser.login || verifiedEmail.split('@')[0])
+      const baseUsername = (ghUser.login || normalizedEmail.split('@')[0])
         .replace(/[^a-zA-Z0-9._-]/g, '_')
         .slice(0, 40);
       let username = baseUsername;
@@ -1076,7 +1217,7 @@ export class AuthService {
       const placeholderHash = await bcrypt.hash(randomBytes(24).toString('hex'), 10);
       user = this.userRepo.create({
         username,
-        email: verifiedEmail,
+        email: normalizedEmail,
         passwordHash: placeholderHash,
         fullName: ghUser.name || ghUser.login,
         institution: ghUser.company || undefined,

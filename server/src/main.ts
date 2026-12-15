@@ -23,7 +23,7 @@ if (fs.existsSync(localEnv)) {
 }
 
 async function bootstrap() {
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' && process.env.SKIP_STARTUP_MIGRATIONS !== 'true') {
     const migrationScriptPath = path.resolve(process.cwd(), 'scripts', 'run-migrations.js');
     if (fs.existsSync(migrationScriptPath)) {
       try {
@@ -33,7 +33,8 @@ async function bootstrap() {
           await runMigrations();
         }
       } catch (err: any) {
-        console.error('[Cambium Startup] Migration runner warning:', err?.message || err);
+        console.error('[Cambium Startup] Fatal migration failure:', err?.message || err);
+        throw err;
       }
     }
   }

@@ -17,6 +17,13 @@ describe('DatabaseDiagnosticService (Advanced DBMS Diagnostics & Pooling)', () =
       if (sql.includes('pg_relation_size')) {
         return [{ size: '2097152' }];
       }
+      if (sql.includes('pg_stat_user_tables')) {
+        return [
+          { relname: 'users', count: 42 },
+          { relname: 'research_opportunities', count: 18 },
+          { relname: 'audit_logs', count: 120 },
+        ];
+      }
       return [];
     },
   };
@@ -61,9 +68,11 @@ describe('DatabaseDiagnosticService (Advanced DBMS Diagnostics & Pooling)', () =
   it('should verify 768-dim pgvector HNSW index and GIN FTS status', async () => {
     const report = await service.getDiagnosticReport();
 
+    expect(report.vectorEngine.hnswIndexName).toBe('idx_opps_embedding_hnsw');
     expect(report.vectorEngine.hnswDimensions).toBe(768);
     expect(report.vectorEngine.distanceOperator).toContain('Cosine Distance');
     expect(report.vectorEngine.status).toBe('OPTIMAL');
+    expect(report.lexicalSearch.indexName).toBe('idx_opps_fts');
     expect(report.lexicalSearch.indexType).toBe('GIN');
     expect(report.lexicalSearch.status).toBe('ACTIVE');
   });
@@ -81,30 +90,30 @@ describe('DatabaseDiagnosticService (Advanced DBMS Diagnostics & Pooling)', () =
     expect(report.telemetry.p95LatencyMs).toBe(42);
   });
 
-  it('should report table cardinalities across critical research entities', async () => {
+  it('should report live table cardinalities from pg_stat_user_tables', async () => {
     const report = await service.getDiagnosticReport();
 
-    expect(report.tableCardinality.users).toBeGreaterThan(0);
-    expect(report.tableCardinality.opportunities).toBeGreaterThan(0);
-    expect(report.tableCardinality.auditLogs).toBeGreaterThan(0);
+    expect(report.tableCardinality.users).toBe(42);
+    expect(report.tableCardinality.opportunities).toBe(18);
+    expect(report.tableCardinality.auditLogs).toBe(120);
   });
 
-  it('should execute idempotent core auth/billing schema repair statements on startup', async () => {
+  it('should run read-only schema parity checks without executing runtime DDL', async () => {
     const executed: string[] = [];
     const ds: any = {
       isInitialized: true,
       query: async (sql: string) => {
         executed.push(sql);
+        if (sql.includes('schema_migrations')) return [{ version: '008_schema_parity_and_rls_fix.sql' }];
+        if (sql.includes('to_regclass')) return [{ reg: 'ok' }];
         return [];
       },
     };
     const svc = new DatabaseDiagnosticService(ds);
-    await svc.ensureCoreSchemaIntegrity();
+    const result = await svc.ensureCoreSchemaIntegrity();
 
-    expect(executed.some((s) => s.includes('users ADD COLUMN IF NOT EXISTS organization_id'))).toBe(true);
-    expect(executed.some((s) => s.includes('users ADD COLUMN IF NOT EXISTS department_id'))).toBe(true);
-    expect(executed.some((s) => s.includes('NO FORCE ROW LEVEL SECURITY'))).toBe(true);
-    expect(executed.some((s) => s.includes('CREATE TABLE IF NOT EXISTS subscriptions'))).toBe(true);
-    expect(executed.some((s) => s.includes('CREATE TABLE IF NOT EXISTS invoices'))).toBe(true);
+    expect(result.ok).toBe(true);
+    expect(result.appliedMigrations).toBe(1);
+    expect(executed.some((s) => /\bCREATE TABLE\b|\bALTER TABLE\b/i.test(s))).toBe(false);
   });
 });

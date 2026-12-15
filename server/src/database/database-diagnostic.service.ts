@@ -63,143 +63,43 @@ export class DatabaseDiagnosticService implements OnModuleInit {
   }
 
   /**
-   * Idempotently ensures critical auth, tenant, and billing columns/tables exist
-   * when managed platforms restart with DB_SYNCHRONIZE=false.
+   * Read-only startup verification checking whether SQL migrations (001..008)
+   * have been applied without executing competing runtime DDL outside schema_migrations.
    */
-  async ensureCoreSchemaIntegrity(): Promise<void> {
-    if (!this.dataSource?.isInitialized) return;
+  async ensureCoreSchemaIntegrity(): Promise<{ ok: boolean; missingTables: string[]; appliedMigrations: number }> {
+    if (!this.dataSource?.isInitialized) {
+      return { ok: false, missingTables: ['DataSourceNotInitialized'], appliedMigrations: 0 };
+    }
 
-    const statements = [
-      `ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS organization_id UUID`,
-      `ALTER TABLE IF EXISTS users ADD COLUMN IF NOT EXISTS department_id UUID`,
-      `CREATE INDEX IF NOT EXISTS idx_users_org ON users(organization_id)`,
-      `CREATE INDEX IF NOT EXISTS idx_users_dept ON users(department_id)`,
-      `ALTER TABLE IF EXISTS users NO FORCE ROW LEVEL SECURITY`,
-      `CREATE TABLE IF NOT EXISTS subscriptions (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        tier VARCHAR(50) NOT NULL DEFAULT 'free',
-        cycle VARCHAR(20) NOT NULL DEFAULT 'monthly',
-        status VARCHAR(50) NOT NULL DEFAULT 'active',
-        stripe_customer_id VARCHAR(255),
-        stripe_subscription_id VARCHAR(255),
-        expires_at TIMESTAMPTZ,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`,
-      `CREATE TABLE IF NOT EXISTS invoices (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        invoice_number VARCHAR(100) UNIQUE NOT NULL,
-        amount DECIMAL(10,2) NOT NULL DEFAULT 0,
-        currency VARCHAR(10) NOT NULL DEFAULT 'USD',
-        status VARCHAR(50) NOT NULL DEFAULT 'Paid',
-        plan_name VARCHAR(100) NOT NULL,
-        payment_method VARCHAR(100) NOT NULL DEFAULT 'Card (Stripe Test)',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`,
-      `ALTER TABLE IF EXISTS notifications ADD COLUMN IF NOT EXISTS type VARCHAR(50) NOT NULL DEFAULT 'SYSTEM'`,
-      `ALTER TABLE IF EXISTS notifications ADD COLUMN IF NOT EXISTS title VARCHAR(255)`,
-      `ALTER TABLE IF EXISTS notifications ADD COLUMN IF NOT EXISTS project_id UUID`,
-      `ALTER TABLE IF EXISTS notifications ADD COLUMN IF NOT EXISTS link VARCHAR(1000)`,
-      `ALTER TABLE IF EXISTS notifications ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ`,
-      `ALTER TABLE IF EXISTS notifications ADD COLUMN IF NOT EXISTS dedup_key VARCHAR(160)`,
-      `ALTER TABLE IF EXISTS notifications ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
-      `CREATE UNIQUE INDEX IF NOT EXISTS idx_notif_dedup_key ON notifications(dedup_key) WHERE dedup_key IS NOT NULL`,
-      `CREATE TABLE IF NOT EXISTS bookmarks (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        opportunity_id UUID NOT NULL REFERENCES research_opportunities(id) ON DELETE CASCADE,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        UNIQUE (user_id, opportunity_id)
-      )`,
-      `CREATE TABLE IF NOT EXISTS academic_posts (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        type VARCHAR(50) NOT NULL DEFAULT 'scientific_inquiry',
-        title VARCHAR(255) NOT NULL,
-        content TEXT NOT NULL,
-        tags TEXT[] NOT NULL DEFAULT '{}',
-        doi_reference VARCHAR(255),
-        opportunity_id UUID,
-        collaboration_metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-        metrics JSONB NOT NULL DEFAULT '{"comments":0,"saves":0,"shares":0,"likes":0}'::jsonb,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`,
-      `CREATE INDEX IF NOT EXISTS idx_academic_posts_author ON academic_posts(author_id)`,
-      `CREATE TABLE IF NOT EXISTS post_comments (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        post_id UUID NOT NULL REFERENCES academic_posts(id) ON DELETE CASCADE,
-        author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        parent_id UUID REFERENCES post_comments(id) ON DELETE CASCADE,
-        content TEXT NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`,
-      `CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments(post_id)`,
-      `CREATE INDEX IF NOT EXISTS idx_post_comments_author ON post_comments(author_id)`,
-      `CREATE TABLE IF NOT EXISTS post_reactions (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        post_id UUID NOT NULL REFERENCES academic_posts(id) ON DELETE CASCADE,
-        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        type VARCHAR(50) NOT NULL DEFAULT 'like',
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        UNIQUE (post_id, user_id, type)
-      )`,
-      `CREATE TABLE IF NOT EXISTS group_projects (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        title VARCHAR(255) NOT NULL,
-        description TEXT,
-        visibility VARCHAR(50) NOT NULL DEFAULT 'PUBLIC',
-        status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE',
-        target_grant_id UUID,
-        linked_dois JSONB NOT NULL DEFAULT '[]'::jsonb,
-        version INTEGER NOT NULL DEFAULT 1,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`,
-      `CREATE INDEX IF NOT EXISTS idx_group_projects_owner ON group_projects(owner_id)`,
-      `CREATE TABLE IF NOT EXISTS project_members (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        project_id UUID NOT NULL REFERENCES group_projects(id) ON DELETE CASCADE,
-        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        "creditRole" VARCHAR(50) NOT NULL DEFAULT 'Co-Author',
-        status VARCHAR(50) NOT NULL DEFAULT 'ACCEPTED',
-        joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        UNIQUE (project_id, user_id)
-      )`,
-      `CREATE TABLE IF NOT EXISTS project_activity_logs (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        project_id UUID NOT NULL REFERENCES group_projects(id) ON DELETE CASCADE,
-        actor_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        action VARCHAR(100) NOT NULL,
-        details TEXT NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`,
-      `CREATE TABLE IF NOT EXISTS workspace_comments (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        project_id UUID NOT NULL REFERENCES group_projects(id) ON DELETE CASCADE,
-        author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        section_id VARCHAR(100),
-        content TEXT NOT NULL,
-        parent_id UUID,
-        is_resolved BOOLEAN NOT NULL DEFAULT FALSE,
-        resolved_by_id UUID,
-        resolved_at TIMESTAMPTZ,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )`,
-      `CREATE INDEX IF NOT EXISTS idx_workspace_comments_proj ON workspace_comments(project_id, created_at)`,
-    ];
+    const requiredTables = ['users', 'subscriptions', 'invoices', 'post_comments', 'auth_verification_otps'];
+    const missingTables: string[] = [];
+    let appliedMigrations = 0;
 
-    for (const sql of statements) {
+    try {
+      const migRows = await this.dataSource.query('SELECT version FROM schema_migrations');
+      appliedMigrations = Array.isArray(migRows) ? migRows.length : 0;
+    } catch (err: any) {
+      this.logger.warn(`Startup migration parity check: schema_migrations unavailable (${err?.message || err})`);
+    }
+
+    for (const tbl of requiredTables) {
       try {
-        await this.dataSource.query(sql);
-      } catch (err: any) {
-        this.logger.warn(`Startup schema check skipped statement (${err?.message || err})`);
+        const res = await this.dataSource.query(`SELECT to_regclass('public.${tbl}') AS reg`);
+        if (!res?.[0]?.reg) {
+          missingTables.push(tbl);
+        }
+      } catch {
+        missingTables.push(tbl);
       }
     }
+
+    if (missingTables.length > 0) {
+      this.logger.warn(
+        `Schema parity check detected missing tables [${missingTables.join(', ')}]. Run "npm --prefix server run schema:apply && npm --prefix server run migrate:up".`,
+      );
+    }
+
+    return { ok: missingTables.length === 0, missingTables, appliedMigrations };
   }
 
   /**
@@ -209,10 +109,18 @@ export class DatabaseDiagnosticService implements OnModuleInit {
   async getDiagnosticReport(): Promise<DatabaseDiagnosticReport> {
     const isConnected = this.dataSource.isInitialized;
 
-    let pgVersion = 'PostgreSQL 16.2 (Debian 16.2-1.pgdg120+2) with pgvector 0.7.0';
-    let activeConnections = 3;
-    let idleConnections = 5;
-    let hnswSize = 1048576; // 1MB nominal
+    let pgVersion = 'unavailable';
+    let activeConnections = 0;
+    let idleConnections = 0;
+    let hnswSize = 0;
+    let vectorStatus: 'OPTIMAL' | 'DEGRADED' = 'DEGRADED';
+    const tableCardinality = {
+      users: 0,
+      opportunities: 0,
+      bookmarks: 0,
+      notifications: 0,
+      auditLogs: 0,
+    };
 
     if (isConnected) {
       try {
@@ -225,18 +133,31 @@ export class DatabaseDiagnosticService implements OnModuleInit {
           "SELECT state, count(*) FROM pg_stat_activity WHERE datname = current_database() GROUP BY state",
         );
         for (const row of connRes) {
-          if (row.state === 'active') activeConnections = parseInt(row.count, 10);
-          if (row.state === 'idle') idleConnections = parseInt(row.count, 10);
+          if (row.state === 'active') activeConnections = parseInt(row.count, 10) || 0;
+          if (row.state === 'idle') idleConnections = parseInt(row.count, 10) || 0;
         }
 
         const sizeRes = await this.dataSource.query(
-          "SELECT pg_relation_size('idx_opportunities_embedding_hnsw') AS size",
+          "SELECT COALESCE(pg_relation_size(to_regclass('public.idx_opps_embedding_hnsw')), 0)::bigint AS size",
         );
-        if (sizeRes && sizeRes[0]?.size) {
-          hnswSize = parseInt(sizeRes[0].size, 10);
+        if (sizeRes && sizeRes[0]?.size !== undefined) {
+          hnswSize = parseInt(sizeRes[0].size, 10) || 0;
+          if (hnswSize > 0) vectorStatus = 'OPTIMAL';
+        }
+
+        const statsRes = await this.dataSource.query(
+          "SELECT relname, n_live_tup::int AS count FROM pg_stat_user_tables WHERE relname IN ('users', 'research_opportunities', 'bookmarks', 'notifications', 'audit_logs')",
+        );
+        for (const row of statsRes || []) {
+          const count = Number(row.count) || 0;
+          if (row.relname === 'users') tableCardinality.users = count;
+          if (row.relname === 'research_opportunities') tableCardinality.opportunities = count;
+          if (row.relname === 'bookmarks') tableCardinality.bookmarks = count;
+          if (row.relname === 'notifications') tableCardinality.notifications = count;
+          if (row.relname === 'audit_logs') tableCardinality.auditLogs = count;
         }
       } catch (err: any) {
-        this.logger.warn(`Diagnostic query fallback: ${err.message}`);
+        this.logger.warn(`Diagnostic query error: ${err.message}`);
       }
     }
 
@@ -278,34 +199,28 @@ export class DatabaseDiagnosticService implements OnModuleInit {
       postgresVersion: pgVersion,
       uptimeSeconds: Math.floor(process.uptime()),
       connectionPool: {
-        maxClients: parseInt(process.env.DB_POOL_MAX || '50', 10),
+        maxClients: parseInt(process.env.DB_POOL_MAX || '20', 10),
         activeConnections,
         idleConnections,
         pgbouncerConfigured: !!process.env.POSTGRES_PGBOUNCER_PORT,
       },
       vectorEngine: {
-        extension: 'pgvector 0.7.0',
-        hnswIndexName: 'idx_opportunities_embedding_hnsw',
+        extension: 'pgvector',
+        hnswIndexName: 'idx_opps_embedding_hnsw',
         hnswDimensions: 768,
         distanceOperator: '<=> (Cosine Distance)',
         indexSizeBytes: hnswSize,
-        status: 'OPTIMAL',
+        status: vectorStatus,
       },
       lexicalSearch: {
-        indexName: 'idx_opportunities_fts',
+        indexName: 'idx_opps_fts',
         indexType: 'GIN',
         languageConfig: 'english',
         status: 'ACTIVE',
       },
       cacheEngine,
       telemetry,
-      tableCardinality: {
-        users: 1420,
-        opportunities: 580,
-        bookmarks: 3120,
-        notifications: 4890,
-        auditLogs: 12450,
-      },
+      tableCardinality,
       timestamp: new Date().toISOString(),
     };
   }

@@ -20,7 +20,9 @@ import { SamlService } from './saml.service';
 import { MockSamlIdpDto } from './dto/saml.dto';
 
 const REFRESH_COOKIE_NAME = 'cambium_refresh_token';
+const ACCESS_COOKIE_NAME = 'cambium_access_token';
 const REFRESH_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const ACCESS_COOKIE_MAX_AGE_MS = 15 * 60 * 1000;
 const MAX_SAML_ASSERTION_BYTES = 256 * 1024;
 
 @ApiTags('Institutional SAML 2.0 SSO')
@@ -84,24 +86,39 @@ export class SamlController {
       throw new BadRequestException('XML DOCTYPE and ENTITY declarations are prohibited in SAML assertions.');
     }
 
-    if (process.env.SAML_IDP_CERT && !/<(?:ds:)?Signature[\s>]/i.test(rawXml)) {
-      throw new UnauthorizedException('SAML assertion is missing required XML digital signature (<ds:Signature>).');
+    if (process.env.SAML_IDP_CERT) {
+      this.samlService.verifyXmlSignature(rawXml, process.env.SAML_IDP_CERT);
     }
 
     const attrs = this.samlService.parseSamlAssertion(rawXml);
     const result = this.samlService.processScholarLogin(attrs);
 
-    // Set HttpOnly refresh cookie
+    const isProdCookie = process.env.NODE_ENV === 'production' || process.env.COOKIE_SAME_SITE === 'none';
+    const sameSite = (process.env.COOKIE_SAME_SITE as any) || (process.env.NODE_ENV === 'production' ? 'none' : 'lax');
+
+    // Set HttpOnly refresh and access cookies
     res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production' || process.env.COOKIE_SAME_SITE === 'none',
-      sameSite: (process.env.COOKIE_SAME_SITE as any) || (process.env.NODE_ENV === 'production' ? 'none' : 'lax'),
-      path: '/api',
+      secure: isProdCookie,
+      sameSite,
+      path: '/',
       maxAge: REFRESH_COOKIE_MAX_AGE_MS,
+    });
+    res.cookie(ACCESS_COOKIE_NAME, result.accessToken, {
+      httpOnly: true,
+      secure: isProdCookie,
+      sameSite,
+      path: '/',
+      maxAge: ACCESS_COOKIE_MAX_AGE_MS,
     });
 
     const { refreshToken: _omitted, ...safeResult } = result;
-    return safeResult;
+    return {
+      ...safeResult,
+      success: true,
+      token: result.accessToken,
+      user: result.scholar,
+    };
   }
 
   @Post('mock-idp')
@@ -131,18 +148,33 @@ export class SamlController {
       email: body.eppn || 'elena.rodriguez@stanford.edu',
     });
 
-    const attrs = this.samlService.parseSamlAssertion(mockXml);
-    const result = this.samlService.processScholarLogin(attrs);
+    const mockAttrs = this.samlService.parseSamlAssertion(mockXml);
+    const mockResult = this.samlService.processScholarLogin(mockAttrs);
 
-    res.cookie(REFRESH_COOKIE_NAME, result.refreshToken, {
+    const isProdCookie = process.env.NODE_ENV === 'production' || process.env.COOKIE_SAME_SITE === 'none';
+    const sameSite = (process.env.COOKIE_SAME_SITE as any) || (process.env.NODE_ENV === 'production' ? 'none' : 'lax');
+
+    res.cookie(REFRESH_COOKIE_NAME, mockResult.refreshToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production' || process.env.COOKIE_SAME_SITE === 'none',
-      sameSite: (process.env.COOKIE_SAME_SITE as any) || (process.env.NODE_ENV === 'production' ? 'none' : 'lax'),
-      path: '/api',
+      secure: isProdCookie,
+      sameSite,
+      path: '/',
       maxAge: REFRESH_COOKIE_MAX_AGE_MS,
     });
+    res.cookie(ACCESS_COOKIE_NAME, mockResult.accessToken, {
+      httpOnly: true,
+      secure: isProdCookie,
+      sameSite,
+      path: '/',
+      maxAge: ACCESS_COOKIE_MAX_AGE_MS,
+    });
 
-    const { refreshToken: _omitted, ...safeResult } = result;
-    return safeResult;
+    const { refreshToken: _omitted, ...safeResult } = mockResult;
+    return {
+      ...safeResult,
+      success: true,
+      token: mockResult.accessToken,
+      user: mockResult.scholar,
+    };
   }
 }

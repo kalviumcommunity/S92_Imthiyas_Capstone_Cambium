@@ -24,6 +24,6 @@ export class ResearchInterest {
   @ManyToMany(() => User, (user) => user.researchInterests)
   users: User[];
 
-  @CreateDateColumn({ type: 'timestamptz' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

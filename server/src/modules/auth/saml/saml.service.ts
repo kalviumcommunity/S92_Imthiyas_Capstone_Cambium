@@ -2,6 +2,7 @@ import { Injectable, Logger, BadRequestException, UnauthorizedException } from '
 import * as crypto from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { getJwtSecret, getJwtRefreshSecret } from '../jwt.config';
+import { UserRole } from '../../users/entities/user.entity';
 
 export interface SamlScholarAttributes {
   eppn: string; // eduPersonPrincipalName (e.g. elena@stanford.edu)
@@ -191,18 +192,91 @@ export class SamlService {
   }
 
   /**
+   * Cryptographically verifies an XML-DSig signature inside a SAML 2.0 response/assertion
+   * against the configured IdP X.509 certificate. Rejects unsigned, wrapped, or forged XML.
+   */
+  verifyXmlSignature(samlXml: string, certInput: string): void {
+    const normalizedCert = certInput.includes('BEGIN CERTIFICATE')
+      ? certInput
+      : `-----BEGIN CERTIFICATE-----\n${certInput.replace(/\s+/g, '')}\n-----END CERTIFICATE-----`;
+
+    const sigBlockMatch = samlXml.match(/<(?:ds:)?Signature\b[^>]*>[\s\S]*?<\/(?:ds:)?Signature>/i);
+    if (!sigBlockMatch) {
+      throw new UnauthorizedException('SAML assertion is missing required XML digital signature (<ds:Signature>).');
+    }
+
+    const signedInfoMatch = sigBlockMatch[0].match(/<(?:ds:)?SignedInfo\b[^>]*>[\s\S]*?<\/(?:ds:)?SignedInfo>/i);
+    const sigValMatch = sigBlockMatch[0].match(/<(?:ds:)?SignatureValue[^>]*>([\s\S]*?)<\/(?:ds:)?SignatureValue>/i);
+    const digestValMatch = sigBlockMatch[0].match(/<(?:ds:)?DigestValue[^>]*>([\s\S]*?)<\/(?:ds:)?DigestValue>/i);
+
+    if (!signedInfoMatch || !sigValMatch || !digestValMatch) {
+      throw new UnauthorizedException('Malformed XML digital signature structure in SAML assertion.');
+    }
+
+    const isSha1Sig = /rsa-sha1/i.test(signedInfoMatch[0]);
+    const verifyAlg = isSha1Sig ? 'RSA-SHA1' : 'RSA-SHA256';
+    const digestAlg = /sha1/i.test(sigBlockMatch[0]) && !/sha256/i.test(sigBlockMatch[0]) ? 'sha1' : 'sha256';
+
+    // Validate Reference DigestValue if URI targets an ID within the document
+    const refUriMatch = signedInfoMatch[0].match(/<(?:ds:)?Reference[^>]*URI="#([^"]+)"/i);
+    if (refUriMatch) {
+      const targetId = refUriMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const targetRegex = new RegExp(`<(?:saml2?p?:)?[A-Za-z]+\\b[^>]*\\bID="${targetId}"[^>]*>[\\s\\S]*?<\\/(?:saml2?p?:)?[A-Za-z]+>`, 'i');
+      const targetMatch = samlXml.match(targetRegex);
+      if (!targetMatch) {
+        throw new UnauthorizedException('SAML XML signature reference target could not be resolved.');
+      }
+      const strippedTarget = targetMatch[0].replace(sigBlockMatch[0], '');
+      const computedDigest = crypto.createHash(digestAlg).update(strippedTarget, 'utf8').digest('base64');
+      const expectedDigest = digestValMatch[1].replace(/\s+/g, '');
+      if (computedDigest !== expectedDigest) {
+        throw new UnauthorizedException('SAML XML reference digest mismatch.');
+      }
+    }
+
+    try {
+      const x509 = new crypto.X509Certificate(normalizedCert);
+      const signatureBytes = Buffer.from(sigValMatch[1].replace(/\s+/g, ''), 'base64');
+      const verifier = crypto.createVerify(verifyAlg);
+      verifier.update(signedInfoMatch[0], 'utf8');
+      verifier.end();
+      const valid = verifier.verify(x509.publicKey, signatureBytes);
+      if (!valid) {
+        throw new UnauthorizedException('SAML XML digital signature verification failed.');
+      }
+    } catch (err) {
+      if (err instanceof UnauthorizedException) throw err;
+      throw new UnauthorizedException('Invalid SAML IdP certificate or cryptographic XML signature.');
+    }
+  }
+
+  private deriveDeterministicUuid(input: string): string {
+    const hex = crypto.createHash('sha256').update(input, 'utf8').digest('hex');
+    const variantByte = ((parseInt(hex.slice(16, 18), 16) & 0x3f) | 0x80).toString(16).padStart(2, '0');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variantByte}${hex.slice(18, 20)}-${hex.slice(20, 32)}`;
+  }
+
+  /**
    * Processes validated SAML scholar and generates Cambium JWT token credentials
    */
   processScholarLogin(attrs: SamlScholarAttributes): SamlAuthResult {
-    const scholarId = `usr-sso-${crypto.createHash('sha256').update(attrs.eppn).digest('hex').substring(0, 16)}`;
+    const scholarId = this.deriveDeterministicUuid(attrs.eppn.toLowerCase());
+    const canonicalRole = attrs.affiliation === 'faculty' ? UserRole.PI : UserRole.RESEARCHER;
+    const accessJti = crypto.randomUUID();
+    const refreshJti = crypto.randomUUID();
 
     const accessToken = jwt.sign(
       {
         id: scholarId,
         sub: scholarId,
         email: attrs.email,
+        username: attrs.eppn.split('@')[0],
         fullName: attrs.fullName,
-        role: attrs.affiliation === 'faculty' ? 'REVIEWER' : 'SCHOLAR',
+        role: canonicalRole,
+        organizationId: null,
+        departmentId: null,
+        tokenVersion: 1,
+        jti: accessJti,
         institution: attrs.institution,
         authMethod: 'SAML_2.0_SHIBBOLETH',
         type: 'access',
@@ -215,7 +289,12 @@ export class SamlService {
       {
         id: scholarId,
         sub: scholarId,
+        email: attrs.email,
+        role: canonicalRole,
+        organizationId: null,
+        departmentId: null,
         tokenVersion: 1,
+        jti: refreshJti,
         type: 'refresh',
       },
       getJwtRefreshSecret(),
@@ -232,7 +311,7 @@ export class SamlService {
         email: attrs.email,
         fullName: attrs.fullName,
         institution: attrs.institution,
-        role: attrs.affiliation === 'faculty' ? 'REVIEWER' : 'SCHOLAR',
+        role: canonicalRole,
         federation: attrs.federation,
         authMethod: 'SAML_2.0_SHIBBOLETH',
       },

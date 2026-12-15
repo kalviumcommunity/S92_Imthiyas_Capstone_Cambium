@@ -42,7 +42,7 @@ export class AuthController {
       httpOnly: true,
       secure: isProduction || process.env.COOKIE_SAME_SITE === 'none',
       sameSite: (process.env.COOKIE_SAME_SITE as any) || (isProduction ? 'none' : 'lax'),
-      path: '/api',
+      path: '/',
     };
     return typeof maxAge === 'number' ? { ...base, maxAge } : base;
   }
@@ -58,6 +58,8 @@ export class AuthController {
     const opts = this.buildCookieOptions();
     res.clearCookie(REFRESH_COOKIE_NAME, opts);
     res.clearCookie(ACCESS_COOKIE_NAME, opts);
+    res.clearCookie(REFRESH_COOKIE_NAME, { ...opts, path: '/api' });
+    res.clearCookie(ACCESS_COOKIE_NAME, { ...opts, path: '/api' });
   }
 
   private sanitizeAuthResponse<T extends { refreshToken?: string }>(result: T): Omit<T, 'refreshToken'> {

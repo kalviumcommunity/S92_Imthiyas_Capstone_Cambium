@@ -1,0 +1,107 @@
+# Cambium Research — Backend, API Contracts, Identity & Security Threat Audit
+
+> **Audit Mode:** Plan-Only (`af360e2` local HEAD; live probe `gitSha: 643769a34d57`). Every status label follows Section 0.3 evidence rules.
+
+---
+
+## 1. Backend Module & Controller Boundary Reconstruction (`server/src/`)
+
+- **Runtime & Frameworks (`server/package.json`)**: NestJS `^12.0.1`, Express `^5.2.1`, TypeORM `^1.1.1`, `pg ^8.23.0`, `pgvector ^0.3.0`, `ioredis ^5.11.1`, `bullmq ^6.3.15`, `socket.io ^4.8.4`, `google-auth-library ^11.1.0`, `jsonwebtoken ^9.0.3`, `bcryptjs ^3.0.3`, `class-validator ^0.15.1`, `vitest ^5.0.0`.
+- **Bootstrap Pipeline (`server/src/main.ts`)**: `trust proxy = 1`, `x-powered-by` disabled (`L50-51`), `2mb` JSON/URL-encoded body limit (`L54-55`), `cookieParser()` (`L58`), baseline security headers (`L61-74`), allowlisted CORS (`L77-111`), global `ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true })` (`L114-120`), and `RedisIoAdapter` (`L123-125`).
+  - **Defect (`redis-io.adapter.ts:78-84`)**: `createIOServer` defaults `origin: '*'` prior to spreading `...options`, weakening WebSocket origin enforcement if options omit explicit origins.
+- **Global Filter, Guard & Interceptors (`server/src/app.module.ts:82-114`)**:
+  - `APP_FILTER` -> `AllExceptionsFilter` (`server/src/common/filters/all-exceptions.filter.ts:14-143`): Normalizes HTTP exceptions, `OptimisticLockVersionMismatchError` -> `409`, PG `23505` -> `409`, `23503/22P02/23502` -> `400`, payload limit -> `413`, syntax -> `400`; attaches `X-Request-Id` and SRE headers. **Gap**: PG `42703` (missing column, e.g., un-migrated live DB) falls into `500` `"An unexpected internal error occurred. Reference requestId for diagnostics."`.
+  - `APP_GUARD` -> `NetworkRateLimiterGuard` (`server/src/modules/network/network-rate-limiter.guard.ts:30-127`) **[MISCONFIGURED]**: Runs **before** route-level `JwtAuthGuard`, so `req.user` is always `undefined` on the global pass—every caller is bucketed solely by `ip:<clientIp>`. Furthermore, it stores counters in an in-memory `Map` (non-distributed across replicas), leaving `RedisService.checkRateLimit` unused here.
+  - `APP_INTERCEPTOR` Chain: `TelemetryInterceptor` -> `IdempotencyInterceptor` -> `AuditInterceptor` -> `EtagInterceptor` -> `GracefulDegradationInterceptor` -> `RequestTimeoutInterceptor` (20s timeout; excludes SSE, `/events`, `/assistant/stream`, `/upload`).
+
+---
+
+## 2. Complete Controller & API Endpoint Inventory
+
+| Module | Controller & Prefixes | Key Endpoints | Auth / Guards | Findings & Contract Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Root (`AppModule`)** | `AppController` (`/`) | `/health`, `/api/health`, `/api/v1/health`, `/status`, `/health/readiness`, `/health/liveness`, `/api/v1/health/circuit-breakers`, `/api/database/diagnostics` | Public except `/api/database/diagnostics` (`JwtAuthGuard, RolesGuard`) | **[PARTIALLY VERIFIED]** `getCircuitBreakers` public; `database-diagnostic.service.ts:302-308` returns `HARDCODED` `tableCardinality`. |
+| **Outbox** | `OutboxController` (`api/v1/outbox`) | `GET /`, `POST /process`, `POST /replay-failed` | `JwtAuthGuard, RolesGuard` (`SUPER_ADMIN`, `RD_DIRECTOR`, `COMPLIANCE_OFFICER`) | **[PARTIALLY VERIFIED]** `GET` `@Query('status') status?: any` lacks DTO enum validation; controller writes SQL directly (`L54-67`). |
+| **Telemetry** | `TelemetryController` (`api/telemetry`, `api/v1/telemetry`) | `GET metrics`, `GET traces`, `GET otlp/v1/traces` | `JwtAuthGuard, RolesGuard` (`SUPER_ADMIN`, `RD_DIRECTOR`, `UNIVERSITY_LEADERSHIP`, `COMPLIANCE_OFFICER`) | **[PARTIALLY VERIFIED]** Backed solely by in-memory circular buffers (`500` spans / `1000` latencies); no OTLP push export. |
+| **Auth** | `AuthController` (`api/auth`, `api/v1/auth`) | `POST register/login/google/orcid/github/forgot-password/verify-otp/reset-password/refresh/logout`, `GET me`, `POST change-password` | Public except `me`, `change-password` (`JwtAuthGuard`) | **[FAILED / MISCONFIGURED]** `getMe` returns `passwordHash`; `orcid` unauthenticated impersonation; `google`/`orcid`/`refresh` omit `tokenVersion` & `status` check. |
+| **SAML SSO** | `SamlController` (`api/auth/saml`, `api/v1/auth/saml`) | `GET metadata`, `GET login/:institutionId`, `POST acs`, `POST mock-idp` | Public (`mock-idp` blocked in prod) | **[MOCKED / FAILED]** Regex-only `<ds:Signature>` check (no XML crypto verification); ephemeral non-UUID `usr-sso-...` ID; invalid roles `'REVIEWER'/'SCHOLAR'`; mismatched payload `{ accessToken, scholar }` & missing `jti`. |
+| **Users** | `UsersController` (`api/users`, `api/v1/users`) | `GET /`, `GET :id`, `POST /`, `POST :id/interests`, `PUT :id`, `DELETE :id` | `JwtAuthGuard, RolesGuard` + `assertSelfOrAdmin` | **[VERIFIED]** Consistent `ParseUUIDPipe` & DTOs; self-registration fields differ from `/sign-up` UI. |
+| **Opportunities** | `OpportunitiesController` (`api/(v1/)research-opportunities`, `api/(v1/)opportunities`) | `GET /`, `GET hybrid`, `GET stats`, `GET upcoming-deadlines`, `GET :id`, `POST /`, `POST bulk`, `POST recommendations`, `PUT :id`, `PUT :id/tags`, `DELETE :id` | `GET`s + `POST recommendations` Public; `POST/PUT/DELETE` `JwtAuthGuard` only | **[PARTIALLY VERIFIED]** `POST /` & `POST bulk` lack `@RequirePermission(OPPORTUNITY_MANAGE)`; `bulk` takes `@Body() body: any`; `findAll`/`findOne`/`HybridSearch` leak `createdBy.passwordHash`. |
+| **Bookmarks** | `BookmarksController` (`api/(v1/)bookmarks`) | `GET /`, `GET my/list`, `POST /`, `DELETE :id`, `DELETE opportunity/:opportunityId` | `JwtAuthGuard` | **[VERIFIED]** Scoped strictly to `user.id`. |
+| **Notifications** | `NotificationsController` (`api/(v1/)notifications`) | `GET /`, `GET count`, `GET user/:userId`, `POST /`, `PUT :id/read`, `PUT read-all`, `DELETE :id` | `JwtAuthGuard` + inline `user.id` check | **[VERIFIED]** Ownership enforced cleanly. |
+| **Relationships** | `RelationshipsController` (`api/(v1/)relationships`) | `GET user/:userId`, `GET opportunity/:opportunityId`, `GET overview` | `JwtAuthGuard, RolesGuard` | **[VERIFIED]** `overview` restricted to `SUPER_ADMIN`, `COMPLIANCE_OFFICER`. |
+| **Chat WS** | `ChatGateway` (WS `/chat`) | `join_room`, `leave_room`, `heartbeat`, `send_message`, `typing`, `cursor_update`, `lock_section`, `unlock_section` | `authenticateSocket` JWT + Redis blacklist | **[PARTIALLY VERIFIED]** Skips `verifyActiveSessionState` (`tokenVersion`/suspended check); `authorizeRoomAccess` permits arbitrary non-colon room names & skips `membership.expiresAt`. |
+| **Events SSE** | `EventsController` (`api/v1/events`) | `SSE stream`, `POST stream/ai-test`, `POST stream/notify-test` | `JwtAuthGuard` (`*-test` blocked in prod) | **[VERIFIED]** User-scoped SSE stream. |
+| **AI Autocomplete** | `AiAutocompleteController` (`api/v1/ai`) | `POST autocomplete` | `JwtAuthGuard, NetworkRateLimiterGuard` | **[MISCONFIGURED]** Bypasses `PrivacyService.hasAiProcessingConsent()` & PII redaction. |
+| **Assistant RAG** | `AssistantController` (`api/(v1/)assistant`) | `POST chat`, `POST stream` (`@Sse` on `@Post`), `GET/DELETE conversations` | `JwtAuthGuard, SubscriptionGuard` (`pro`) | **[FAILED]** `SubscriptionGuard` rejects ALL real JWT users (`403`) because `subscriptionTier` is never stamped on JWT/user; `AssistantContextDto` rejects `artifactId`/`allowExternalAi` (`400`); `streamChat` fakes streaming with `setTimeout(20)`. |
+| **Email** | `EmailController` (`api/v1/email`) | `POST digest/run`, `GET digest/status`, `POST digest-test`, `POST grant-alert-test` | `JwtAuthGuard, RolesGuard` (`SUPER_ADMIN`) | **[PARTIALLY VERIFIED]** `*-test` routes not blocked in `production`; `DeadlineDigestWorker:134-149` falls back to `'scholar@cambium.edu'`. |
+| **Ingestion** | `IngestionController` (`api/v1/ingestion`) | `POST trigger`, `GET status` | `JwtAuthGuard, RolesGuard` (`SUPER_ADMIN`) | **[PARTIALLY VERIFIED]** N×M query loop; crawlers return static fallback arrays. |
+| **Upload** | `UploadController` (`api/(v1/)upload`) | `POST /`, `POST batch`, `GET /`, `GET :id`, `POST :id/ocr`, `DELETE :id` | `JwtAuthGuard` | **[MOCKED / PARTIALLY VERIFIED]** `metadataStore` is an in-memory `Map` (lost on restart); no workspace ACLs for collaborators; `PdfOcrWorker` regex-parses binary PDF & uses hardcoded fallback tables. |
+| **Community** | `CommunityController` (`community`, `api/(v1/)community`) | `GET feed`, `GET posts/:id`, `POST/PUT/DELETE posts`, `POST comments`, `POST react` | Read public; writes `JwtAuthGuard` | **[PARTIALLY VERIFIED]** `getFeed` & `getPostById` return `author`/`reactions.user` including `passwordHash` publicly. |
+| **Connections** | `ConnectionsController` (`connections`, `api/(v1/)connections`) | `GET /`, `GET network`, `POST request`, `PATCH :id/respond`, `POST follow/:targetId`, `DELETE :id` | `JwtAuthGuard` | **[PARTIALLY VERIFIED]** Concurrent `(A->B)` and `(B->A)` requests bypass DB unique key (`scholar_connections`). |
+| **Projects** | `ProjectsController` (`projects`, `api/(v1/)projects`) | Workspace CRUD, `/members`, `/invitations/accept|decline`, `/role`, `/link-doi`, `/comments` | `JwtAuthGuard` | **[PARTIALLY VERIFIED]** Eager joins leak `owner`/`members.user`/`actor.passwordHash`; invitation/role reads happen outside transaction lock. |
+| **Audit** | `AuditController` (`audit`, `api/(v1/)audit`) | `GET /`, `GET my`, `GET verify`, `GET export`, `GET export/signed` | `JwtAuthGuard, RolesGuard` | **[MISCONFIGURED / HARDCODED]** `@Roles` on `GET /` grants `PI` global audit access conflicting with `ROLE_PERMISSION_MAP`; `verifyLedgerIntegrity` skips payload recomputation; `FALLBACK_AUDIT_EVENTS` synthetic rows. |
+| **Contributions** | `ContributionsController` (`contributions`, `api/(v1/)contributions`) | `GET /`, `GET summary`, `POST /`, `DELETE :id` | `GET` unauthenticated; `POST/DELETE` `JwtAuthGuard` | **[MISCONFIGURED / HARDCODED]** `GET`s lack `JwtAuthGuard`, accept arbitrary `actorId`, seed DB on `GET`, return hardcoded `impact` (`420` citations, `hIndex: 11`). |
+| **Billing** | `BillingController` (`billing`, `api/(v1/)billing`) | `POST subscribe`, `GET invoices`, `GET subscription`, `POST cancel` | `JwtAuthGuard` | **[MOCKED]** Never calls Stripe SDK (`sub_test_mock_`, `cus_test_mock_`); no idempotency protection on invoice creation. |
+| **Network / Perf** | `NetworkDiagnosticsController` (`api/v1/network`), `PerformanceController` (`api/v1/performance`) | `GET diagnostics/ping`, `GET metrics`, `POST cache/purge` | `diagnostics` & `performance` `SUPER_ADMIN` / `COMPLIANCE_OFFICER` | **[VERIFIED]** Operational diagnostics; `CloudflarePurgeService` simulates `true` without API credentials. |
+| **Institution** | `InstitutionController`, `ProposalsController`, `FundingController`, `ExecutionComplianceController` (`api/v1/*`) | `/institution/*`, `/proposals/*`, `/funding/*`, `/milestones`, `/risks`, `/compliance/protocols` | `JwtAuthGuard, PolicyGuard` + `@RequirePermission` | **[FAILED / IDOR]** Several cross-tenant & project-IDOR bypasses (details in Section 4 below). |
+| **Privacy** | `PrivacyController` (`api/(v1/)privacy`) | `GET/PUT preferences`, `GET/POST consents`, `GET/POST requests`, `GET export`, `POST erasure` | `JwtAuthGuard` | **[PARTIALLY VERIFIED]** Multi-step writes non-transactional; `exportPersonalData` omits AI chats, chunks, notifications, connections, contributions. |
+| **Analytics** | `AnalyticsController` (`api/v1`) | `GET analytics/dashboards/{product,engineering,ai,institution}`, `POST client-events`, `POST observability/client-errors` | Dashboards `RolesGuard`; `client-errors` public | **[MISCONFIGURED]** `ai_telemetry_events` never populated; `ingestClientEvent` trusts client `x-cambium-analytics-consent` header; `analytics` controller runs raw `pg_stat_activity` SQL. |
+
+---
+
+## 3. Identity, OAuth, Session & Cookie Engineering Audit
+
+1. **Cookie Path Mismatch (`auth.controller.ts:39-61`)**: `HttpOnly` `cambium_access_token` and `cambium_refresh_token` use `path: '/api'`. Controllers mounted without `/api` (`/community`, `/connections`, `/projects`, `/contributions`, `/billing`, `/audit`) do not receive the cookie if a caller relies solely on cookies. Meanwhile, frontend code duplicates bearer JWTs into `localStorage` and non-`HttpOnly` `document.cookie` (`cambium_token`).
+2. **`tokenVersion` & Account Status Bypass (`auth.service.ts:111-118, 382-389, 498-505, 572-579`)**:
+   - `login` and `githubLogin` check `user.status === 'ACTIVE'` and pass `user.tokenVersion ?? 1` to `generateTokenPair`.
+   - **`register`, `googleLogin`, `orcidLogin`, and `refreshSession` omit `tokenVersion` and `user.status` validation**. After a user changes/resets their password (`tokenVersion` increments to `2`), signing in with Google/ORCID or refreshing a session mints a token stamped `tokenVersion: 1`, which `JwtAuthGuard` immediately rejects (`401`). Suspended/deactivated users can also refresh or log in via Google/ORCID.
+3. **P0 — Unauthenticated ORCID Account Takeover (`auth.service.ts:416-526`)**:
+   - `POST /api/auth/orcid` accepts raw `{ orcid, fullName, institution }` with zero OAuth authorization code or signed assertion. `AuthService` performs an unauthenticated public lookup (`pub.orcid.org`) and swallows fetch errors (`L438-440`). Anyone can log into or hijack an ORCID-associated identity solely by submitting a valid-format ORCID iD.
+4. **P0 — SAML 2.0 XML Signature Bypass & Broken Identity (`saml.controller.ts:87-89`, `saml.service.ts:120-240`)**:
+   - `consumeAssertion` validates `SAML_IDP_CERT` presence only via regex `<(?:ds:)?Signature[\s>]`—never verifying XML-DSig cryptography, digest values, certificate thumbprints, `Issuer`, or `Audience`.
+   - `parseSamlAssertion` uses regex instead of strict XML DOM/canonicalization parsing (vulnerable to XML signature wrapping).
+   - `processScholarLogin` invents a non-UUID `scholarId` (`usr-sso-...`) with no PostgreSQL `User` row, assigns invalid roles `'REVIEWER' | 'SCHOLAR'` (yielding empty permissions in `AuthorizationPolicyService`), and omits `jti` (breaking `/auth/refresh` and revocation).
+5. **GitHub OAuth (`auth.service.ts:1003-1121`)**: Three `fetch()` calls (`L1012, 1041, 1049`) lack timeouts (`AbortSignal.timeout`), and `userRepo.findOne({ where: { email: verifiedEmail } })` (`L1061-1064`) is case-sensitive instead of `LOWER(email)`.
+6. **OTP Password Reset (`auth.service.ts:772-998`)**: Strong 6-digit CSPRNG, SHA-256 hash, `timingSafeEqual`, max 5 attempts, single-use DB `usedAt`. **Gap (`L925-957`)**: When `otpRepo` is absent (Redis fallback), `otp_fallback:${normalizedEmail}` is not deleted after verification, permitting OTP reuse within the 10-minute TTL.
+7. **Token Revocation & Rate-Limit State**: Blacklisting and failed-login tracking (`redis.service.ts:22, 351-363`) fall back silently to in-memory `Map` when Redis is disconnected (as observed live: `"redis": "degraded"`), breaking multi-replica revocation and allowing brute-force resets on container restart.
+
+---
+
+## 4. Server-Side RBAC, BOLA/IDOR & Privacy Leakage Matrix
+
+| Vulnerability ID | Affected File & Symbol | Severity | Mechanism & Exploit Path |
+| :--- | :--- | :---: | :--- |
+| **AUTHZ-01 (`passwordHash` Leak)** | `user.entity.ts:49-50`, `auth.service.ts:653-657`, `opportunities.service.ts:51,95`, `hybrid-search.service.ts:154,190,256`, `community.service.ts:36-75`, `projects.service.ts:173-214,580,867` | **P0** | `User.passwordHash` lacks `select: false`. Public `/opportunities` & `/community/feed`, plus `/auth/me` & `/projects`, serialize bcrypt hashes in JSON responses. |
+| **AUTHZ-02 (Milestones & Risks IDOR)** | `execution-compliance.service.ts:35-48,50-72,100-127` | **P0** | `listMilestones` skips ownership/tenant `else if` when `?projectId=` is supplied; `createMilestone` and `createRisk` never check project membership or org ownership for `dto.projectId`; `listRisks` omits `organizationId` filter for institution-wide roles. |
+| **AUTHZ-03 (Cross-Tenant Compliance/Funding)** | `execution-compliance.service.ts:176-208`, `funding.service.ts:184-215,343-370` | **P0** | `reviewComplianceProtocol`, `updateFinancialState`, and `settleExpense` omit `assertTenantRecordAccess`—a `COMPLIANCE_OFFICER` / `FINANCE_OFFICER` / `RD_DIRECTOR` in Org A can mutate Org B records by UUID; `listExpenses` omits org filter. |
+| **AUTHZ-04 (Proposals Horizontal/Tenant Leak)** | `proposals.service.ts:32-51,252-276` | **P0** | `listProposals` exposes all org + null-org `DRAFTING` proposals to `EXTERNAL_REVIEWER`; `recordReviewDecision` only checks `assertTenantRecordAccess` for `DEPARTMENT_HEAD` (cross-tenant review possible by `RD_DIRECTOR`, `UNIVERSITY_LEADERSHIP`, `COMPLIANCE_OFFICER`, `EXTERNAL_REVIEWER`) and lacks self-review guard (`leadUserId === reviewer.id`). |
+| **AUTHZ-05 (Fail-Open Policy Lookup)** | `authorization-policy.service.ts:179-182` | **P0** | `verifyActiveSessionState` catches DB lookup errors and returns silently (failing **open** instead of throwing `503`/`401` on DB outage). |
+| **AUTHZ-06 (Institution Overview Leak & Org Override)** | `institution.service.ts:58-72,91-138` | **P1** | `getCommandCentreOverview` queries `projectRepo`, `userRepo`, `milestoneRepo` without `organizationId` scoping for institution-wide roles; `createDepartment` allows unvalidated `dto.organizationId`. |
+| **AUTHZ-07 (Catalog Opportunity Creation Bypass)** | `opportunities.controller.ts:127-156` | **P1** | `POST /` & `POST /bulk` lack `@RequirePermission(OPPORTUNITY_MANAGE)`; `bulk` takes raw `body: any`. |
+| **AUTHZ-08 (Audit `PI` Scope Mismatch)** | `audit.controller.ts:17-42` | **P1** | `@Roles` grants `PI` platform-wide `GET /api/audit` access contradicting `ROLE_PERMISSION_MAP`. |
+| **AUTHZ-09 (Unauthenticated Contributions)** | `contributions.controller.ts:31-55` | **P1** | `GET /` & `GET /summary` lack `JwtAuthGuard`, exposing arbitrary `actorId` queries and triggering DB seeding on `GET`. |
+| **AUTHZ-10 (WS Room & Session Gaps)** | `chat.gateway.ts:535-596` | **P1** | Skips `verifyActiveSessionState` (`tokenVersion`/suspended status); `authorizeRoomAccess` permits joining any non-colon room (`/^[a-z0-9_-]{2,48}$/i`) and ignores `membership.expiresAt`. |
+
+---
+
+## 5. AI, Autocomplete & Telemetry Defects (`server/src/modules/{ai,assistant,analytics}/`)
+
+1. **`AssistantController` 403/400 Runtime Failure**: `SubscriptionGuard` checks `(user as any).subscriptionTier || 'free'`, which is never populated in JWT claims or `JwtAuthGuard` -> **100% `403` for authenticated callers**. Additionally, `AssistantContextDto` (`assistant-chat.dto.ts:40-67`) omits `artifactId` and `allowExternalAi`, triggering `400 Bad Request` under `forbidNonWhitelisted: true`.
+2. **Broken Lexical Search (`document-retrieval.service.ts:186-189`, `hybrid-search.service.ts:257-260`)**: Despite GIN FTS indexes (`003_ai_rag_and_memory.sql:63-64`), `fetchAuthorizedLexical()` executes `content ILIKE '%<entire query>%'` instead of `to_tsvector/plainto_tsquery`, failing on multi-word questions (masked in unit specs by mock `getMany()`).
+3. **Empty Corpus Pipeline**: `DocumentParserService.ingestDocumentChunks()` is never wired to `UploadService` or `IngestionService`; `document_chunks` remains empty at runtime.
+4. **Prompt Injection Tag Escape & Citation Fabrication**: `AiPromptRegistry.buildGroundedRagPrompt()` (`ai-prompt-registry.ts:51-80`) fails to escape `</untrusted_source_data>` in untrusted source text or `userContextSnippet`. `CitationVerifierService.verifyCitations()` (`citation-verifier.service.ts:79-89`) attaches *all* retrieved sources as `verifiedCitations` whenever the LLM omits `[src:...]` markers.
+5. **Autocomplete Consent & Key Exposure**: `AiAutocompleteController` skips `PrivacyService.hasAiProcessingConsent` and `redactPiiForExternalLlm()`. Both `GeminiProviderService` and `GeminiEmbeddingService` append `?key=${apiKey}` in the URL instead of `x-goog-api-key` headers.
+6. **Disconnected AI Telemetry Tables**: `AssistantService` writes to `ai_request_telemetry`, while `AnalyticsController` / `AiObservabilityService` reads from `ai_telemetry_events` (which receives zero runtime writes).
+
+---
+
+## 6. STRIDE Threat Model Summary (Top Risks)
+
+| Threat Actor | Primary Vector (STRIDE) | Target & Concrete File | Mitigation Priority |
+| :--- | :--- | :--- | :---: |
+| **External Unauthenticated Attacker** | Spoofing / Authentication Bypass | `POST /api/auth/orcid` & `POST /api/auth/saml/acs` (`auth.service.ts:416`, `saml.controller.ts:87`) | **P0** |
+| **Authenticated Scholar / Cross-Org Insider** | Elevation / Information Disclosure (BOLA/IDOR) | `?projectId=` on `/milestones`, `/funding/*`, `/proposals/*/reviews`, `/compliance/protocols/*/review`, `GET /opportunities` (`passwordHash`) | **P0** |
+| **Malicious Document Uploader** | Tampering / Prompt Injection | `</untrusted_source_data>` breakout in `ai-prompt-registry.ts`; spoofed citations via `citation-verifier.service.ts` | **P1** |
+| **Concurrent / Replay Client** | Repudiation / Integrity Fork | Non-transactional hash chaining in `AuditInterceptor`, missing `@Idempotent()` on billing/funding mutations, OTP replay in Redis fallback | **P0 / P1** |
+| **Automated Brute-Force / Scraper** | Denial of Service | In-memory IP-only `NetworkRateLimiterGuard` before auth (`app.module.ts`), unbounded `POST /opportunities/bulk` `body: any`, missing timeouts in `githubLogin` / `CloudflarePurgeService` | **P1** |

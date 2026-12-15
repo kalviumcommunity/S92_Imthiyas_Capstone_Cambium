@@ -52,6 +52,7 @@ export class ProjectMember {
   user: User;
 
   @Column({
+    name: 'credit_role',
     type: 'varchar',
     length: 50,
     default: CRediTRole.CO_AUTHOR,
