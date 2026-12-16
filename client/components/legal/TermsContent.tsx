@@ -33,9 +33,9 @@ export function TermsContent() {
         </p>
         <div className="bg-white rounded-xl p-5 border border-[#E4DCCB] shadow-2xs space-y-2 font-sans text-sm text-[#202920]">
           <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Operator:</strong> <span className="text-[#202920] font-medium">Cambium Research Intelligence Technologies Inc. (Cambium Scholarly Trust)</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Registered Address:</strong> <span className="text-[#202920]">77 Massachusetts Avenue, Cambridge, MA 02139, USA</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Contact & Support:</strong> <span className="text-[#3E6248] font-mono">support@cambium.mit.edu</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Legal & Compliance Inquiries:</strong> <span className="text-[#3E6248] font-mono">legal@cambium.mit.edu</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Deployment Jurisdiction:</strong> <span className="text-[#202920]">India (Digital Deployment — Vercel &amp; Render)</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Contact &amp; Support:</strong> <span className="text-[#3E6248] font-mono">support@cambium.research</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Legal & Compliance Inquiries:</strong> <span className="text-[#3E6248] font-mono">legal@cambium.research</span></div>
           <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Security Vulnerability Reporting:</strong> <span className="text-[#3E6248] font-mono">security@cambium.mit.edu</span></div>
         </div>
         <p className="font-serif text-[16px] leading-[1.8] text-[#202920]/90 mt-4">
@@ -450,7 +450,7 @@ export function TermsContent() {
           Disputes will be handled by the competent state or federal courts located in <span className="font-semibold text-[#202920]">Boston, Massachusetts (Suffolk County)</span>, subject to applicable law and any non-waivable statutory consumer rights. For European Union and United Kingdom scholars, non-waivable local consumer jurisdiction rights under EU Regulation 1215/2012 and the UK Consumer Rights Act are expressly preserved.
         </p>
         <p className="font-serif text-[16px] leading-[1.8] text-[#202920]/90 mb-4">
-          Before initiating formal legal proceedings, the parties agree to attempt to resolve any dispute through good-faith amicable negotiation by contacting <span className="font-mono text-[#3E6248]">legal@cambium.mit.edu</span>. This does not limit any statutory rights, emergency injunctive relief, or intellectual property protections.
+          Before initiating formal legal proceedings, the parties agree to attempt to resolve any dispute through good-faith amicable negotiation by contacting <span className="font-mono text-[#3E6248]">legal@cambium.research</span>. This does not limit any statutory rights, emergency injunctive relief, or intellectual property protections.
         </p>
       </section>
 
@@ -483,10 +483,10 @@ export function TermsContent() {
         </p>
         <div className="bg-white rounded-xl p-5 border border-[#E4DCCB] shadow-2xs space-y-2 font-sans text-sm text-[#202920]">
           <div className="font-semibold text-base font-serif text-[#202920]">Cambium Enterprise Legal & Regulatory Counsel</div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Legal Inquiries:</strong> <span className="text-[#3E6248] font-mono">legal@cambium.mit.edu</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Security Escalations:</strong> <span className="text-[#3E6248] font-mono">security@cambium.mit.edu</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Operator:</strong> <span className="text-[#202920]">Cambium Research Intelligence Technologies Inc.</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Physical Service Address:</strong> <span className="text-[#202920]">77 Massachusetts Avenue, Cambridge, MA 02139, USA</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Legal Inquiries:</strong> <span className="text-[#3E6248] font-mono">legal@cambium.research</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Security Escalations:</strong> <span className="text-[#3E6248] font-mono">security@cambium.research</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Operator:</strong> <span className="text-[#202920]">Cambium Research Platform (Academic Capstone Deployment)</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Deployment Jurisdiction:</strong> <span className="text-[#202920]">India (Digital Deployment — Vercel &amp; Render)</span></div>
         </div>
       </section>
 

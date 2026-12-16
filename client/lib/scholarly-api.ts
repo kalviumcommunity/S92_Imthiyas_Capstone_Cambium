@@ -314,7 +314,7 @@ export async function fetchCrossrefWorks(query: string, limit = 6): Promise<Scho
   try {
     const url = `https://api.crossref.org/works?query=${encodeURIComponent(query)}&rows=${limit}&sort=relevance`;
     const res = await fetch(url, {
-      headers: { "User-Agent": "CambiumResearch/2.0 (mailto:team@cambium.research)" },
+      headers: { "User-Agent": `CambiumResearch/2.0 (mailto:${process.env.NEXT_PUBLIC_OPENALEX_POLITE_EMAIL || 'team@cambium.research'})` },
       signal: AbortSignal.timeout(4000),
     });
     if (res.ok) {
@@ -376,7 +376,7 @@ export async function fetchDoajWorks(query: string, limit = 6): Promise<Scholarl
   try {
     const url = `https://doaj.org/api/search/articles/${encodeURIComponent(query)}?pageSize=${limit}`;
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'CambiumResearch/2.0 (mailto:team@cambium.research)' },
+      headers: { 'User-Agent': `CambiumResearch/2.0 (mailto:${process.env.NEXT_PUBLIC_OPENALEX_POLITE_EMAIL || 'team@cambium.research'})` },
       signal: AbortSignal.timeout(4500),
     });
     if (res.ok) {
@@ -414,7 +414,7 @@ export async function fetchAcademicConcept(concept: string): Promise<AcademicCon
   try {
     const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(normalized)}`;
     const res = await fetch(url, {
-      headers: { 'User-Agent': 'CambiumResearch/2.0 (mailto:team@cambium.research)' },
+      headers: { 'User-Agent': `CambiumResearch/2.0 (mailto:${process.env.NEXT_PUBLIC_OPENALEX_POLITE_EMAIL || 'team@cambium.research'})` },
       signal: AbortSignal.timeout(3500),
     });
     if (res.ok) {
@@ -906,7 +906,7 @@ export async function fetchResearchArtifacts(
     const res = await fetch(url, {
       headers: {
         Accept: "application/json",
-        "User-Agent": "CambiumResearch/2.0 (mailto:team@cambium.research)",
+        "User-Agent": `CambiumResearch/2.0 (mailto:${process.env.NEXT_PUBLIC_OPENALEX_POLITE_EMAIL || 'team@cambium.research'})`,
       },
       signal: AbortSignal.timeout(4500),
     });

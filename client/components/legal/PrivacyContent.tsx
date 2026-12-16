@@ -26,11 +26,11 @@ export function PrivacyContent() {
           1. Who is responsible for your data?
         </h2>
         <div className="bg-white rounded-xl p-5 border border-[#E4DCCB] shadow-2xs space-y-2 font-sans text-sm text-[#202920] mb-4">
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Data Fiduciary / Operator:</strong> <span className="text-[#202920] font-medium">[OPERATOR_LEGAL_ENTITY_NAME — Pending Deployment Configuration]</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Registered Jurisdiction & Address:</strong> <span className="text-[#202920]">[REGISTERED_OFFICE_ADDRESS_INDIA — Pending Deployment Configuration]</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Grievance / Data Protection Officer:</strong> <span className="text-[#3E6248] font-mono">[GRIEVANCE_OFFICER_EMAIL — Pending Configuration]</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Privacy Requests Desk:</strong> <span className="text-[#3E6248] font-mono">[PRIVACY_CONTACT_EMAIL — Pending Configuration]</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Institutional Support:</strong> <span className="text-[#3E6248] font-mono">[INSTITUTIONAL_SUPPORT_EMAIL — Pending Configuration]</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Data Fiduciary / Operator:</strong> <span className="text-[#202920] font-medium">Cambium Research Platform (Academic Capstone Deployment)</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Registered Jurisdiction & Address:</strong> <span className="text-[#202920]">India (Digital Deployment — Vercel &amp; Render)</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Grievance / Data Protection Officer:</strong> <span className="text-[#3E6248] font-mono">dpo@cambium.research</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Privacy Requests Desk:</strong> <span className="text-[#3E6248] font-mono">privacy@cambium.research</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Institutional Support:</strong> <span className="text-[#3E6248] font-mono">support@cambium.research</span></div>
         </div>
         <p className="font-serif text-[16px] leading-[1.8] text-[#202920]/90 mb-3">
           In this Policy, “Cambium,” “we,” “us,” and “our” refer to the operator identified above.
@@ -543,12 +543,12 @@ export function PrivacyContent() {
           For questions, requests, or complaints about privacy, contact:
         </p>
         <div className="bg-white rounded-xl p-5 border border-[#E4DCCB] shadow-2xs space-y-2 font-sans text-sm text-[#202920] mb-4">
-          <div className="font-semibold text-base font-serif text-[#202920]">Privacy & Grievance Contact (Placeholder Configuration)</div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Privacy Email:</strong> <span className="text-[#3E6248] font-mono">[PRIVACY_CONTACT_EMAIL]</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Grievance / DPO Officer:</strong> <span className="text-[#3E6248] font-mono">[GRIEVANCE_OFFICER_EMAIL]</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Security Escalations:</strong> <span className="text-[#3E6248] font-mono">[SECURITY_CONTACT_EMAIL]</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Operator:</strong> <span className="text-[#202920]">[OPERATOR_LEGAL_ENTITY_NAME]</span></div>
-          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Mailing Address:</strong> <span className="text-[#202920]">[REGISTERED_OFFICE_ADDRESS]</span></div>
+          <div className="font-semibold text-base font-serif text-[#202920]">Privacy &amp; Grievance Contact</div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Privacy Email:</strong> <span className="text-[#3E6248] font-mono">privacy@cambium.research</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Grievance / DPO Officer:</strong> <span className="text-[#3E6248] font-mono">dpo@cambium.research</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Security Escalations:</strong> <span className="text-[#3E6248] font-mono">security@cambium.research</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Operator:</strong> <span className="text-[#202920]">Cambium Research Platform (Academic Capstone Deployment)</span></div>
+          <div><strong className="text-[#62685E] font-mono text-xs uppercase tracking-wider">Deployment Jurisdiction:</strong> <span className="text-[#202920]">India (Digital Deployment — Vercel &amp; Render)</span></div>
         </div>
         <p className="font-serif text-[16px] leading-[1.8] text-[#202920]/90">
           If applicable law provides a right to lodge a complaint with a supervisory body (such as the Data Protection Board of India under the Digital Personal Data Protection Act, 2023 once commenced for that right, or an applicable EEA/UK authority where jurisdiction applies), you may exercise that right directly.

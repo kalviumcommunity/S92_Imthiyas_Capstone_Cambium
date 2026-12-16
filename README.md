@@ -318,7 +318,7 @@ graph TB
         Admin["🛡️ Institutional Compliance Officer"]
     end
 
-    subgraph Client ["Client Presentation Layer (Next.js 15 + React 19)"]
+    subgraph Client ["Client Presentation Layer (Next.js 16.4.6 + React 19)"]
         UI["Living Materials UI (54 Prerendered Routes)"]
         Zustand["Zustand Client UI Stores"]
         TanStack["TanStack Query Server State Cache"]
@@ -330,7 +330,7 @@ graph TB
         RateLimiter["Redis Token Bucket Rate Limiter"]
     end
 
-    subgraph Server ["API & Application Layer (NestJS 10 Modular Core)"]
+    subgraph Server ["API & Application Layer (NestJS 12.0.1 Modular Core)"]
         AuthMod["Auth & RBAC Guards (JWT / OAuth2 / SAML)"]
         OppMod["Opportunity Engine (Semantic Matcher)"]
         GovMod["Compliance & IRB Protocol Engine"]
@@ -413,7 +413,7 @@ S92_Imthiyas_Capstone_Cambium/
 │   ├── App/                            # Core system ping, health checks & info
 │   ├── Auth/                           # Scholar registration, login & token refresh assertions
 │   └── Upload/                         # PDF research artifact upload & OCR endpoints
-├── client/                             # Frontend Next.js 15 App Router & React 19 Application
+├── client/                             # Frontend Next.js 16.4.6 App Router & React 19 Application
 │   ├── app/                            # 54 enterprise routes, layouts, and public views
 │   ├── components/                     # Living Materials component inventory & navigation shells
 │   ├── lib/                            # Zustand stores, TanStack Query hooks & offline cache
@@ -433,7 +433,7 @@ S92_Imthiyas_Capstone_Cambium/
 │   ├── systemd/                        # Linux service unit definitions
 │   ├── backup-db.sh / .ps1             # Cross-platform automated database backup engine
 │   └── restore-db.sh / .ps1            # Cryptographic SHA-256 pre-flight restore engine
-├── server/                             # Backend NestJS 10 Enterprise API & Vector Engine
+├── server/                             # Backend NestJS 12.0.1 Enterprise API & Vector Engine
 │   ├── src/                            # Modular domain architecture (auth, opportunities, etc.)
 │   └── uploads/                        # Sandboxed research artifact uploads (.gitkeep preserved)
 ├── tests/                              # Monorepo Automated Testing Suites

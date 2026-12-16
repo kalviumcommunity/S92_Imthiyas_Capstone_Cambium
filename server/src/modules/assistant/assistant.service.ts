@@ -25,6 +25,7 @@ import { PrivacyService } from '../privacy/privacy.service';
 import { ProjectsService } from '../projects/projects.service';
 import { UploadService } from '../upload/upload.service';
 import { UserRole } from '../users/entities/user.entity';
+import { AiObservabilityService } from '../analytics/ai-observability.service';
 import {
   CitationVerifierService,
   AuthorizedEvidenceSource,
@@ -149,6 +150,7 @@ export class AssistantService {
     @Optional() private readonly privacyService?: PrivacyService,
     @Optional() private readonly projectsService?: ProjectsService,
     @Optional() private readonly uploadService?: UploadService,
+    @Optional() private readonly aiObservability?: AiObservabilityService,
   ) {
     this.modelRegistry = modelRegistry || new AiModelRegistry();
     this.promptRegistry = promptRegistry || new AiPromptRegistry();
@@ -422,6 +424,33 @@ export class AssistantService {
     status: string;
     errorCode?: string;
   }): Promise<void> {
+    if (this.aiObservability) {
+      const outcome: 'SUCCESS' | 'FALLBACK' | 'FAILURE' =
+        params.status === 'OK'
+          ? 'SUCCESS'
+          : params.status === 'ABSTAINED_NO_EVIDENCE' ||
+              params.status === 'DEGRADED_FALLBACK' ||
+              params.status === 'OFFLINE_SYNTHESIS'
+            ? 'FALLBACK'
+            : 'FAILURE';
+      this.aiObservability
+        .recordAiInteraction({
+          requestId: params.requestId,
+          actorId: params.userId || null,
+          provider: params.modelUsed.includes('gemini') ? 'google-gemini' : 'cambium-deterministic',
+          model: params.modelUsed,
+          requestType: 'chat',
+          inputChars: params.estimatedInputTokens * 4,
+          outputChars: params.estimatedOutputTokens * 4,
+          latencyMs: params.latencyMs,
+          chunksRetrieved: params.retrievedCount,
+          outcome,
+          failureCategory: params.errorCode || null,
+          isLiveProviderCall: params.status === 'OK',
+        })
+        .catch(() => {});
+    }
+
     if (!this.telemetryRepo) return;
     try {
       await this.telemetryRepo.save(

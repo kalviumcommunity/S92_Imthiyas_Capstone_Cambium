@@ -55,7 +55,7 @@ export class OpenAlexCrawler {
         method: 'GET',
         headers: {
           Accept: 'application/json',
-          'User-Agent': 'mailto:scholar@cambium.research (Cambium Academic Crawler)',
+          'User-Agent': `mailto:${process.env.OPENALEX_POLITE_EMAIL || 'scholar@cambium.research'} (Cambium Academic Crawler)`,
         },
         signal: controller.signal,
       }).catch(() => null);

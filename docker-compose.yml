@@ -52,7 +52,7 @@ services:
       - cambium_mesh
 
   # ----------------------------------------------------------------------------
-  # 3. NestJS 10 Core Application Server (REST, SSE, WebSockets, Agentic RAG)
+  # 3. NestJS 12.0.1 Core Application Server (REST, SSE, WebSockets, Agentic RAG)
   # ----------------------------------------------------------------------------
   server:
     build:
@@ -93,7 +93,7 @@ services:
       - cambium_mesh
 
   # ----------------------------------------------------------------------------
-  # 4. Next.js 15 Presentation Client (Living Materials UI, App Router)
+  # 4. Next.js 16.4.6 Presentation Client (Living Materials UI, App Router)
   # ----------------------------------------------------------------------------
   client:
     build:

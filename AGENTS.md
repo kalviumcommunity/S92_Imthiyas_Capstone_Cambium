@@ -23,7 +23,7 @@ Every AI agent operating in this repository **MUST** understand the directory bo
 
 ```
 S92_Imthiyas_Capstone_Cambium/
-├── client/                     # Next.js 15 (App Router) + React 19 + TypeScript + Tailwind CSS
+├── client/                     # Next.js 16.4.6 (App Router) + React 19 + TypeScript + Tailwind CSS
 │   ├── app/                    # Route handlers & layouts (public, auth, protected)
 │   │   ├── (auth)/             # Authentication views (/sign-in, /sign-up)
 │   │   ├── (protected)/        # 23 enterprise routes (/dashboard, /workspace, /graph, etc.)
@@ -31,7 +31,7 @@ S92_Imthiyas_Capstone_Cambium/
 │   │   └── page.tsx            # High-conversion Living Materials landing page
 │   ├── components/             # Reusable UI component inventory (GlobalSidebar, CambiumLogo, etc.)
 │   └── lib/                    # Client stores (Zustand), API hooks (TanStack Query), utils
-├── server/                     # NestJS 10 Enterprise API + TypeORM + PostgreSQL 16
+├── server/                     # NestJS 12.0.1 Enterprise API + TypeORM + PostgreSQL 16
 │   └── src/                    # Modular domain architecture (auth, opportunities, users, etc.)
 ├── tokens/                     # W3C DTCG Living Materials Design Tokens
 │   └── cambium.tokens.json     # Single Source of Truth for colors, spacing, and typography
@@ -96,7 +96,7 @@ Before writing or editing code, agents **MUST** execute these three sequential s
 ## 4. Coding Conventions & Architecture Boundaries
 
 ### 4.1 Frontend Standards (`client/`)
-- **Framework**: Next.js 15 App Router with React 19 Server and Client Components (`"use client"` only when interactive state is required).
+- **Framework**: Next.js 16.4.6 App Router with React 19 Server and Client Components (`"use client"` only when interactive state is required).
 - **Styling**: Strictly utilize tokens from `tokens/cambium.tokens.json` or defined classes in `client/app/globals.css`.
   - **PROHIBITED**: Never use raw, unapproved hex values (e.g. generic `#ff0000`, `#0000ff`). Use semantic tokens (`#3E6248` Canopy, `#FAF7F0` Parchment, `#202920` Forest Ink, `#4ADE80` Emerald Glow).
 - **State Management**:
@@ -106,7 +106,7 @@ Before writing or editing code, agents **MUST** execute these three sequential s
 - **Icons**: Standardize on `lucide-react` with explicit `size={18}` or `size={20}`.
 
 ### 4.2 Backend Standards (`server/`)
-- **Framework**: NestJS 10 modular architecture with dependency injection.
+- **Framework**: NestJS 12.0.1 modular architecture with dependency injection.
 - **Data Access**: TypeORM with PostgreSQL 16.
   - **PROHIBITED**: Raw SQL string concatenation. Always use query parameters (`:id`).
 - **Validation**: All controller request bodies **MUST** use DTOs decorated with `class-validator` and `class-transformer`.

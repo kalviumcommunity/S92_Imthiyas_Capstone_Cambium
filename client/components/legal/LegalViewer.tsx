@@ -299,10 +299,10 @@ export function LegalViewer({ initialTab = "terms" }: LegalViewerProps) {
                 </span>
                 <span className="flex items-center gap-1.5 font-mono text-xs text-[#85877B] px-3 py-1 rounded-full bg-[#FAF7F0] border border-[#E4DCCB]">
                   <Calendar size={12} />
-                  <span>Effective: DD Month YYYY</span>
+                  <span>Effective: 15 December 2026</span>
                 </span>
                 <span className="font-mono text-xs text-[#85877B] px-3 py-1 rounded-full bg-[#FAF7F0] border border-[#E4DCCB]">
-                  Last updated: DD Month YYYY
+                  Last updated: 15 December 2026
                 </span>
               </div>
 

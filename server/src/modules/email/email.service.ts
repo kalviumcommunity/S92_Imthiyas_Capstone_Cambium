@@ -141,7 +141,7 @@ export class EmailService {
               ${grantItemsHtml}
             </table>
             <div style="margin-top: 28px; text-align: center;">
-              <a href="http://localhost:3000/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Open Cambium Workspace</a>
+              <a href="${(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')}/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Open Cambium Workspace</a>
             </div>
             <div style="margin-top: 28px; border-top: 1px solid #E5E1D8; padding-top: 16px; color: #888; font-size: 11px; text-align: center;">
               Cambium Research Platform · Cryptographically Audited Scholar Communications
@@ -183,7 +183,7 @@ export class EmailService {
               <p style="margin: 0; color: #636F63; font-size: 13px;">Funder: <strong>${opp.organization}</strong></p>
               <p style="margin: 8px 0 0 0; color: #555; font-size: 13px;">${opp.description || 'No description provided.'}</p>
             </div>
-            <a href="http://localhost:3000/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; font-size: 13px; display: inline-block;">View Opportunity in Cambium</a>
+            <a href="${(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')}/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; font-size: 13px; display: inline-block;">View Opportunity in Cambium</a>
           </td>
         </tr>
       </table>
