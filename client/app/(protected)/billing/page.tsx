@@ -676,7 +676,8 @@ function BillingPageContent() {
             )}
           </div>
 
-          <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl overflow-hidden shadow-2xs">
+          <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl overflow-x-auto shadow-2xs">
+            <div className="min-w-[640px]">
             {/* Table Header */}
             <div className="grid grid-cols-[1fr_120px_1fr_100px_90px] px-6 py-3.5 bg-[#FAF7F0] dark:bg-[#131C15] border-b border-[#E4DCCB] dark:border-[#233327]">
               {["Date & Ref", "Amount", "Plan & Method", "Status", ""].map((col, i) => (
@@ -725,6 +726,7 @@ function BillingPageContent() {
                 </div>
               </div>
             ))}
+            </div>
           </div>
         </div>
 

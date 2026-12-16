@@ -42,25 +42,31 @@ function NetworkBackground() {
       r: 2 + Math.random() * 2.5,
     }));
 
-    const draw = () => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    const draw = (loop = true) => {
       if (typeof document !== "undefined" && document.hidden) {
-        animRef.current = requestAnimationFrame(draw);
+        if (loop) animRef.current = requestAnimationFrame(() => draw(true));
         return;
       }
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const nodes = nodesRef.current;
 
-      nodes.forEach((n) => {
-        n.x += n.vx;
-        n.y += n.vy;
-        n.opacity += n.dOpacity;
-        if (n.opacity < 0.08 || n.opacity > 0.55) n.dOpacity *= -1;
-        if (n.x < -40) n.x = canvas.width + 40;
-        if (n.x > canvas.width + 40) n.x = -40;
-        if (n.y < -40) n.y = canvas.height + 40;
-        if (n.y > canvas.height + 40) n.y = -40;
-      });
+      if (loop) {
+        nodes.forEach((n) => {
+          n.x += n.vx;
+          n.y += n.vy;
+          n.opacity += n.dOpacity;
+          if (n.opacity < 0.08 || n.opacity > 0.55) n.dOpacity *= -1;
+          if (n.x < -40) n.x = canvas.width + 40;
+          if (n.x > canvas.width + 40) n.x = -40;
+          if (n.y < -40) n.y = canvas.height + 40;
+          if (n.y > canvas.height + 40) n.y = -40;
+        });
+      }
 
       // edges
       for (let i = 0; i < nodes.length; i++) {
@@ -90,10 +96,12 @@ function NetworkBackground() {
         ctx.fill();
       });
 
-      animRef.current = requestAnimationFrame(draw);
+      if (loop) {
+        animRef.current = requestAnimationFrame(() => draw(true));
+      }
     };
 
-    draw();
+    draw(!prefersReducedMotion);
     return () => {
       cancelAnimationFrame(animRef.current);
       window.removeEventListener("resize", resize);
