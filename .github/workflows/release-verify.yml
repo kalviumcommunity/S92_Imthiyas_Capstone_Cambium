@@ -18,7 +18,7 @@ on:
         description: Fail verification if backend /health probe fails
         type: boolean
         required: false
-        default: false
+        default: true
   push:
     tags:
       - 'v*'
@@ -41,7 +41,7 @@ jobs:
         env:
           FRONTEND_URL: ${{ inputs.frontend_url || vars.CAMBIUM_PROD_FRONTEND_URL || 'https://cambium-research.vercel.app' }}
           API_URL: ${{ inputs.api_url || vars.CAMBIUM_PROD_API_URL || 'https://cambium-api-ufj3.onrender.com' }}
-          REQUIRE_API: ${{ inputs.require_api || 'false' }}
+          REQUIRE_API: ${{ inputs.require_api ?? 'true' }}
         run: |
           ARGS="--strict --target=${FRONTEND_URL} --api=${API_URL}"
           if [ "${REQUIRE_API}" = "true" ]; then

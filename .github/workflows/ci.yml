@@ -48,6 +48,9 @@ jobs:
       - name: Install Server Dependencies
         run: npm ci
 
+      - name: Server Lint & Static Typecheck
+        run: npm run lint
+
       - name: TypeScript Static Typecheck & Build
         run: npm run build
 
@@ -81,6 +84,15 @@ jobs:
           - 5433:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d cambium"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -272,6 +284,15 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     steps:
       - name: Checkout Code Repository
@@ -321,7 +342,9 @@ jobs:
           POSTGRES_DB: cambium
           DB_SSL: "false"
           JWT_SECRET: ci_e2e_jwt_secret_key_for_ci_2026_32bytes
+          JWT_REFRESH_SECRET: ci_e2e_jwt_refresh_secret_2026_32bytes
           AUDIT_HMAC_SECRET: ci_e2e_audit_hmac_secret_2026_32bytes
+          REDIS_URL: redis://127.0.0.1:6379
           FRONTEND_URL: http://localhost:3000
 
       - name: Prebuild Next.js Client Production Chunks
@@ -336,6 +359,7 @@ jobs:
           CI: 1
           BASE_URL: http://localhost:3000
           E2E_API_URL: http://127.0.0.1:5000/api/v1
+          E2E_STRICT_API: "1"
 
       - name: Upload Playwright Test Report on Failure
         if: failure()

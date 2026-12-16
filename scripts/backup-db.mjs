@@ -59,11 +59,15 @@ function getDbConfig() {
     }
   }
 
+  if (!process.env.POSTGRES_PASSWORD) {
+    throw new Error('POSTGRES_PASSWORD or DATABASE_URL environment variable must be set.');
+  }
+
   return {
     host: process.env.POSTGRES_HOST || 'localhost',
     port: parseInt(process.env.POSTGRES_PORT || '5432', 10),
     user: process.env.POSTGRES_USER || 'postgres',
-    password: process.env.POSTGRES_PASSWORD || '2Live&letLive',
+    password: process.env.POSTGRES_PASSWORD,
     database: process.env.POSTGRES_DB || 'cambium',
     ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
   };
@@ -105,8 +109,37 @@ async function runBackup() {
       ORDER BY table_name ASC;
     `);
 
-    const tableNames = tablesRes.rows.map(r => r.table_name);
-    console.log(`${c.cyan}[2/4] Dumping data for ${tableNames.length} tables in public schema...${c.reset}`);
+    const rawTableNames = tablesRes.rows.map(r => r.table_name);
+    // Topological sort by foreign keys so parent tables are dumped before child tables
+    const fkRes = await client.query(`
+      SELECT
+        cl.relname AS child_table,
+        ref_cl.relname AS parent_table
+      FROM pg_constraint con
+      JOIN pg_class cl ON cl.oid = con.conrelid
+      JOIN pg_class ref_cl ON ref_cl.oid = con.confrelid
+      JOIN pg_namespace ns ON ns.oid = cl.relnamespace
+      WHERE con.contype = 'f' AND ns.nspname = 'public'
+    `);
+    const deps = new Map(rawTableNames.map((t) => [t, new Set()]));
+    for (const edge of fkRes.rows) {
+      if (edge.child_table !== edge.parent_table && deps.has(edge.child_table) && deps.has(edge.parent_table)) {
+        deps.get(edge.child_table).add(edge.parent_table);
+      }
+    }
+    const tableNames = [];
+    const visited = new Set();
+    const visit = (t, stack = new Set()) => {
+      if (visited.has(t)) return;
+      if (stack.has(t)) return;
+      stack.add(t);
+      for (const parent of deps.get(t) || []) visit(parent, stack);
+      stack.delete(t);
+      visited.add(t);
+      tableNames.push(t);
+    };
+    for (const t of rawTableNames) visit(t);
+    console.log(`${c.cyan}[2/4] Dumping data for ${tableNames.length} tables in topological FK order...${c.reset}`);
 
     let totalRows = 0;
     const writeStream = fs.createWriteStream(snapshotPath, { encoding: 'utf8' });
@@ -136,6 +169,12 @@ async function runBackup() {
           const vals = Object.values(row).map(v => {
             if (v === null || v === undefined) return 'NULL';
             if (typeof v === 'boolean' || typeof v === 'number') return v;
+            if (v instanceof Date) return `'${v.toISOString()}'`;
+            if (Array.isArray(v)) {
+              if (v.length === 0) return `'{}'`;
+              const items = v.map((el) => `'${String(el).replace(/'/g, "''")}'`).join(', ');
+              return `ARRAY[${items}]`;
+            }
             if (typeof v === 'object') return `'${JSON.stringify(v).replace(/'/g, "''")}'`;
             return `'${String(v).replace(/'/g, "''")}'`;
           }).join(', ');

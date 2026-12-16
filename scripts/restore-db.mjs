@@ -56,11 +56,15 @@ function getDbConfig() {
     } catch {}
   }
 
+  if (!process.env.POSTGRES_PASSWORD) {
+    throw new Error('POSTGRES_PASSWORD or DATABASE_URL environment variable must be set.');
+  }
+
   return {
     host: process.env.POSTGRES_HOST || 'localhost',
     port: parseInt(process.env.POSTGRES_PORT || '5432', 10),
     user: process.env.POSTGRES_USER || 'postgres',
-    password: process.env.POSTGRES_PASSWORD || '2Live&letLive',
+    password: process.env.POSTGRES_PASSWORD,
     database: process.env.POSTGRES_DB || 'cambium',
     ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
   };
@@ -151,28 +155,42 @@ async function runRestore() {
       // Ignored if vector extension dll is not present on host
     }
 
-    // Filter out comment lines and extension lines, and execute statements in batches
+    // Quote-aware statement splitter with fail-fast transaction semantics
     const lines = sqlContent.split('\n');
     let buffer = '';
     let executedCount = 0;
+    let inSingleQuote = false;
+    let inDollarBlock = false;
 
     await client.query('BEGIN;');
 
     for (const line of lines) {
       const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('--') || trimmed.startsWith('DO $$') || trimmed.startsWith('CREATE EXTENSION')) {
+      if (!inSingleQuote && !inDollarBlock && (!trimmed || trimmed.startsWith('--') || trimmed.startsWith('DO $$') || trimmed.startsWith('CREATE EXTENSION'))) {
         continue;
       }
 
+      for (let i = 0; i < line.length; i++) {
+        if (line[i] === '$' && line[i + 1] === '$' && !inSingleQuote) {
+          inDollarBlock = !inDollarBlock;
+          i++;
+        } else if (line[i] === "'" && !inDollarBlock) {
+          if (line[i + 1] === "'") {
+            i++;
+          } else {
+            inSingleQuote = !inSingleQuote;
+          }
+        }
+      }
+
       buffer += line + '\n';
-      if (trimmed.endsWith(';')) {
+      if (!inSingleQuote && !inDollarBlock && trimmed.endsWith(';')) {
         try {
           await client.query(buffer);
           executedCount++;
         } catch (err) {
-          // If conflict or duplicate, continue gracefully
           if (!err.message.includes('duplicate key') && !err.message.includes('already exists')) {
-            console.warn(`      ${c.amber}! Warning executing statement: ${err.message}${c.reset}`);
+            throw err;
           }
         }
         buffer = '';

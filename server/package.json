@@ -9,6 +9,7 @@
   "main": "dist/src/main.js",
   "scripts": {
     "build": "tsc",
+    "lint": "tsc --noEmit",
     "start": "node dist/src/main.js",
     "dev": "node ../scripts/check-dev-port.mjs 5000 && tsx watch src/main.ts",
     "start:dev": "tsx watch src/main.ts",

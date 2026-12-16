@@ -59,7 +59,13 @@ export async function getOrProvisionE2eSession(): Promise<CachedSession> {
       }
     }
   } catch {
-    // Only reached when backend is absent (e.g., frontend-only CI job)
+    // Reached when backend is absent
+  }
+
+  if (process.env.E2E_STRICT_API === "1" || process.env.E2E_STRICT_API === "true") {
+    throw new Error(
+      `E2E_STRICT_API is enabled, but backend auth provisioning failed against ${apiBase}. Refusing to forge ci_client_only JWT.`,
+    );
   }
 
   cachedSession = {
