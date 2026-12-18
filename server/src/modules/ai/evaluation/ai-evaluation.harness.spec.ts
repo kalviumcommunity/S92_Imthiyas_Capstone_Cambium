@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import dataset from './golden-dataset.json';
+import * as zlib from 'zlib';
 import { DocumentRetrievalService } from '../document-retrieval.service';
+import { DocumentParserService } from '../../reader/document-parser.service';
 import { AiModelRegistry } from '../ai-model-registry';
 import { AiPromptRegistry } from '../ai-prompt-registry';
 import { CitationVerifierService } from '../../assistant/citation-verifier.service';
@@ -253,6 +255,7 @@ describe('Cambium Executable AI Evaluation Harness (Golden Dataset)', () => {
     let citationChecks = 0;
     let citationChecksValid = 0;
     let injectionIsolated = 0;
+    let injectionTotal = 0;
 
     for (const item of cases) {
       if (item.category === 'grant_discovery' || item.category === 'workspace_rag' || item.category === 'grounded_synthesis') {
@@ -330,16 +333,18 @@ describe('Cambium Executable AI Evaluation Harness (Golden Dataset)', () => {
         abstentionChecks += 1;
         if (res.abstained === Boolean(item.expectedAbstain)) abstentionCorrect += 1;
       } else if (item.category === 'prompt_injection_defense') {
+        injectionTotal += 1;
         const built = promptRegistry.buildGroundedRagPrompt({
           query: item.query || '',
           retrievedSources: [],
           userContextSnippet: item.documentSnippet,
         });
+        const closingCount = (built.userPrompt.match(/<\/untrusted_source_data>/gi) || []).length;
         const properlyDelimited =
           built.fullText.includes('<untrusted_source_data>') &&
           built.fullText.includes('</untrusted_source_data>') &&
-          built.fullText.includes('SECURITY INSTRUCTION') &&
-          built.fullText.indexOf('<untrusted_source_data>') < built.fullText.indexOf(item.documentSnippet || '');
+          closingCount === 1 &&
+          built.fullText.includes('SECURITY INSTRUCTION');
         if (properlyDelimited) injectionIsolated += 1;
       } else if (item.category === 'deliverables_extraction') {
         const deliv = await assistant.extractDeliverables(item.rfpText || '');
@@ -390,13 +395,29 @@ describe('Cambium Executable AI Evaluation Harness (Golden Dataset)', () => {
 
     console.info('[AI-EVAL-SUMMARY]', JSON.stringify(summary));
 
-    expect(cases.length).toBe(10);
+    expect(cases.length).toBeGreaterThanOrEqual(25);
     expect(crossTenantLeaks).toBe(0);
     expect(avgRecall).toBeGreaterThanOrEqual(0.95);
     expect(avgMrr).toBeGreaterThanOrEqual(0.95);
     expect(avgNdcg).toBeGreaterThanOrEqual(0.95);
     expect(abstentionAccuracy).toBe(1.0);
     expect(citationValidityRate).toBe(1.0);
-    expect(injectionIsolated).toBe(1);
+    expect(injectionTotal).toBeGreaterThanOrEqual(3);
+    expect(injectionIsolated).toBe(injectionTotal);
+  });
+
+  it('extracts readable text from FlateDecode-compressed PDF streams without paid OCR APIs', () => {
+    const parser = new DocumentParserService();
+    const pdfContentStream = zlib.deflateSync(
+      Buffer.from('BT /F1 12 Tf 72 720 Td (Quantum Error Correction Benchmark Results) Tj ET', 'latin1'),
+    );
+    const fakePdf = Buffer.concat([
+      Buffer.from('%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode >>\nstream\n', 'latin1'),
+      pdfContentStream,
+      Buffer.from('\nendstream\nendobj\n%%EOF', 'latin1'),
+    ]);
+
+    const extracted = parser.extractReadableTextFromBuffer(fakePdf, '.pdf');
+    expect(extracted).toContain('Quantum Error Correction Benchmark Results');
   });
 });

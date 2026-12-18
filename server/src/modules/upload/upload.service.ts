@@ -310,7 +310,7 @@ export class UploadService {
     if (aiAllowed && this.documentParser) {
       const textCapable = new Set(['.csv', '.bib', '.tex', '.json', '.pdf']);
       if (textCapable.has(ext)) {
-        const rawText = file.buffer.toString('utf8').replace(/\x00/g, '').trim();
+        const rawText = this.documentParser.extractReadableTextFromBuffer(file.buffer, ext);
         if (rawText.length >= 20) {
           this.documentParser
             .ingestDocumentChunks({

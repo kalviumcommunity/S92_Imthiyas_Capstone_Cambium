@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { createHash } from 'crypto';
+import * as zlib from 'zlib';
 import { GeminiEmbeddingService } from '../ai/gemini-embedding.service';
 import { DocumentChunk, DocumentVisibility } from '../ai/entities/document-chunk.entity';
 
@@ -232,5 +233,81 @@ export class DocumentParserService {
     if (!this.chunkRepo) return 0;
     const res = await this.chunkRepo.delete({ documentId, ownerId });
     return res.affected || 0;
+  }
+
+  /**
+   * Pure-Node, zero-cost text extractor for uploaded scholarly documents (.pdf, .tex, .bib, .csv, .json).
+   * Decompresses PDF FlateDecode streams via zlib.inflateSync and extracts Tj/TJ text operators,
+   * falling back cleanly to printable UTF-8 lines for uncompressed PDFs and plain-text formats.
+   */
+  extractReadableTextFromBuffer(buffer: Buffer, ext: string): string {
+    if (!buffer || buffer.length === 0) return '';
+    const normalizedExt = (ext || '').toLowerCase();
+    if (normalizedExt !== '.pdf') {
+      return buffer.toString('utf8').replace(/\x00/g, '').trim();
+    }
+
+    const latin1 = buffer.toString('latin1');
+    const extractedParts: string[] = [];
+
+    const extractPdfOperators = (streamText: string) => {
+      const tjRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g;
+      let match: RegExpExecArray | null;
+      while ((match = tjRegex.exec(streamText)) !== null) {
+        const unescaped = match[1]
+          .replace(/\\n/g, '\n')
+          .replace(/\\r/g, ' ')
+          .replace(/\\t/g, ' ')
+          .replace(/\\([()\\])/g, '$1')
+          .trim();
+        if (unescaped) extractedParts.push(unescaped);
+      }
+
+      const tjArrayRegex = /\[((?:[^[\]]|\([^)]*\))*)\]\s*TJ/g;
+      while ((match = tjArrayRegex.exec(streamText)) !== null) {
+        const inner = match[1];
+        const innerText = Array.from(inner.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g))
+          .map((m) => m[1].replace(/\\([()\\])/g, '$1'))
+          .join('');
+        if (innerText.trim()) extractedParts.push(innerText.trim());
+      }
+    };
+
+    const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    let streamMatch: RegExpExecArray | null;
+    while ((streamMatch = streamRegex.exec(latin1)) !== null) {
+      const rawStream = Buffer.from(streamMatch[1], 'latin1');
+      let decodedText = '';
+      try {
+        decodedText = zlib.inflateSync(rawStream).toString('latin1');
+      } catch {
+        decodedText = streamMatch[1];
+      }
+      extractPdfOperators(decodedText);
+    }
+
+    if (extractedParts.length > 0) {
+      return extractedParts.join(' ').replace(/\s+/g, ' ').trim();
+    }
+
+    // Fallback for plain-text or uncompressed mock PDFs
+    return buffer
+      .toString('utf8')
+      .replace(/\x00/g, '')
+      .split(/\r?\n/)
+      .filter((line) => {
+        const t = line.trim();
+        return (
+          t.length > 0 &&
+          !t.startsWith('%PDF-') &&
+          !t.startsWith('%%EOF') &&
+          !/^\d+\s+\d+\s+obj$/.test(t) &&
+          t !== 'endobj' &&
+          t !== 'xref' &&
+          t !== 'trailer'
+        );
+      })
+      .join('\n')
+      .trim();
   }
 }
