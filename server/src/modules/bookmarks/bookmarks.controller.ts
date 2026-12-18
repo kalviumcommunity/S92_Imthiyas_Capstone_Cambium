@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { BookmarksService } from './bookmarks.service';
-import { CreateBookmarkDto } from './dto/bookmark.dto';
+import { CreateBookmarkDto, CreateSavedSearchDto } from './dto/bookmark.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -47,6 +47,31 @@ export class BookmarksController {
   ) {
     dto.user = user.id;
     return this.bookmarksService.create(dto);
+  }
+
+  @Get('saved-searches')
+  @ApiOperation({ summary: 'List caller-owned saved discovery searches' })
+  async listSavedSearches(@CurrentUser() user: AuthenticatedUser) {
+    return this.bookmarksService.listSavedSearches(user.id);
+  }
+
+  @Post('saved-searches')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Save a discovery search query and filter configuration' })
+  async createSavedSearch(
+    @Body() dto: CreateSavedSearchDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.bookmarksService.createSavedSearch(user.id, dto);
+  }
+
+  @Delete('saved-searches/:id')
+  @ApiOperation({ summary: 'Delete caller-owned saved discovery search' })
+  async deleteSavedSearch(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.bookmarksService.removeSavedSearch(id, user.id);
   }
 
   @Delete(':id')

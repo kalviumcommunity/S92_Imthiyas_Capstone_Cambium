@@ -59,6 +59,16 @@ export class ResearchOpportunity {
   @Column({ type: 'varchar', length: 50, default: 'ORIGINAL_FUNDER' })
   provenance: string;
 
+  @Index()
+  @Column({ name: 'canonical_identifier', type: 'varchar', length: 255, nullable: true })
+  canonicalIdentifier?: string | null;
+
+  @Column({ name: 'is_archived', type: 'boolean', default: false })
+  isArchived: boolean;
+
+  @Column({ name: 'last_verified_at', type: 'timestamptz', nullable: true })
+  lastVerifiedAt?: Date | null;
+
   @Column({ name: 'created_by_id', type: 'uuid', nullable: true })
   createdById?: string;
 

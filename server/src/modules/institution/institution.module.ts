@@ -12,7 +12,11 @@ import { ProjectMilestone } from './entities/project-milestone.entity';
 import { ProjectRisk } from './entities/project-risk.entity';
 import { ComplianceProtocol } from './entities/compliance-protocol.entity';
 import { GroupProject } from '../projects/entities/group-project.entity';
+import { ProjectMember } from '../projects/entities/project-member.entity';
 import { User } from '../users/entities/user.entity';
+import { InstitutionMembership } from './entities/institution-membership.entity';
+import { ChatModule } from '../chat/chat.module';
+import { FeatureFlagService } from '../../common/config/feature-flags.service';
 import { InstitutionService } from './institution.service';
 import { ProposalsService } from './proposals.service';
 import { FundingService } from './funding.service';
@@ -37,8 +41,11 @@ import { ExecutionComplianceController } from './execution-compliance.controller
       ProjectRisk,
       ComplianceProtocol,
       GroupProject,
+      ProjectMember,
+      InstitutionMembership,
       User,
     ]),
+    ChatModule,
   ],
   controllers: [
     InstitutionController,
@@ -51,12 +58,14 @@ import { ExecutionComplianceController } from './execution-compliance.controller
     ProposalsService,
     FundingService,
     ExecutionComplianceService,
+    FeatureFlagService,
   ],
   exports: [
     InstitutionService,
     ProposalsService,
     FundingService,
     ExecutionComplianceService,
+    FeatureFlagService,
   ],
 })
 export class InstitutionModule {}

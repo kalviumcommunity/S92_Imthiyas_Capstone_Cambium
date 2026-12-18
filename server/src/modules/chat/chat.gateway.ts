@@ -623,4 +623,80 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       timestamp: new Date().toISOString(),
     });
   }
+
+  /**
+   * Immediately evicts a removed collaborator from all active workspace/project WebSocket rooms
+   * and releases any section locks they held so revoked members cannot continue receiving updates.
+   */
+  async revokeWorkspaceAccess(projectId: string, userId: string): Promise<void> {
+    const targetRooms = [
+      `workspace:${projectId}`,
+      `project:${projectId}`,
+      `draft:${projectId}`,
+    ];
+
+    for (const room of targetRooms) {
+      const roomMap = this.roomPresence.get(room);
+      if (roomMap?.has(userId)) {
+        roomMap.delete(userId);
+        this.broadcastPresence(room);
+      }
+
+      for (const [lockKey, lock] of this.sectionLocks.entries()) {
+        if (lock.room === room && lock.userId === userId) {
+          this.sectionLocks.delete(lockKey);
+          this.server?.to(room)?.emit('section_unlocked', {
+            room,
+            sectionId: lock.sectionId,
+            releasedBy: userId,
+            reason: 'access_revoked',
+            unlockedAt: new Date().toISOString(),
+          });
+        }
+      }
+    }
+
+    this.server?.to(`user:${userId}`)?.emit('workspace_access_revoked', {
+      projectId,
+      rooms: targetRooms,
+      timestamp: new Date().toISOString(),
+    });
+
+    try {
+      const sockets = await this.server?.in?.(`user:${userId}`)?.fetchSockets?.();
+      if (Array.isArray(sockets)) {
+        for (const sock of sockets) {
+          for (const room of targetRooms) {
+            sock.leave(room);
+            this.socketRooms.get(sock.id)?.delete(room);
+          }
+        }
+      }
+    } catch {
+      // Safe fallback when adapter does not support fetchSockets in unit tests
+    }
+  }
+
+  /**
+   * Immediately terminates all active WebSocket connections for an offboarded or revoked user.
+   */
+  async disconnectUserSessions(userId: string, reason = 'session_revoked'): Promise<void> {
+    const personalRoom = `user:${userId}`;
+    this.server?.to(personalRoom)?.emit('auth_error', {
+      code: 'SESSION_REVOKED',
+      reason,
+      message: 'Your institutional or workspace session has been revoked.',
+    });
+
+    try {
+      const sockets = await this.server?.in?.(personalRoom)?.fetchSockets?.();
+      if (Array.isArray(sockets)) {
+        for (const sock of sockets) {
+          sock.disconnect(true);
+        }
+      }
+    } catch {
+      // Safe fallback in unit test mocks
+    }
+  }
 }

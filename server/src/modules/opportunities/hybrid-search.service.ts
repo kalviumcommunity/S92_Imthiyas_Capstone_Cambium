@@ -21,6 +21,7 @@ export interface HybridSearchOptions {
   type?: OpportunityType;
   funder?: string;
   minRrfScore?: number;
+  includeArchived?: boolean;
 }
 
 @Injectable()
@@ -57,11 +58,12 @@ export class HybridSearchService {
     results: ScoredOpportunity[];
   }> {
     const limit = Math.max(1, Math.min(options.limit || 20, 50));
-    const { type, funder } = options;
+    const { type, funder, includeArchived = false } = options;
     const cleanQuery = (options.query || '').trim().slice(0, 500);
 
     if (!cleanQuery) {
       const fallbackList = await this.oppRepo.find({
+        where: includeArchived ? {} : { isArchived: false },
         take: limit,
         order: { createdAt: 'DESC' },
         relations: { tags: true },
@@ -81,10 +83,10 @@ export class HybridSearchService {
     const { embedding: queryEmbedding } = await this.embeddingService.generateEmbedding(cleanQuery);
     const vectorLiteral = `[${queryEmbedding.join(',')}]`;
 
-    // 2. Parallel Search: Vector Semantic vs. Lexical GIN/ILIKE
+    // 2. Parallel Search: Vector Semantic vs. Lexical FTS
     const [semanticCandidates, lexicalCandidates] = await Promise.all([
-      this.fetchSemanticCandidates(vectorLiteral, limit * 2, type, funder),
-      this.fetchLexicalCandidates(cleanQuery, limit * 2, type, funder),
+      this.fetchSemanticCandidates(vectorLiteral, limit * 2, type, funder, includeArchived),
+      this.fetchLexicalCandidates(cleanQuery, limit * 2, type, funder, includeArchived),
     ]);
 
     // 3. Compute Reciprocal Rank Fusion (RRF, k=60)
@@ -146,6 +148,7 @@ export class HybridSearchService {
     limit: number,
     type?: OpportunityType,
     funder?: string,
+    includeArchived = false,
   ): Promise<(ResearchOpportunity & { rawDistance?: string })[]> {
     try {
       const qb = this.oppRepo
@@ -158,6 +161,9 @@ export class HybridSearchService {
         .orderBy('rawDistance', 'ASC')
         .take(limit);
 
+      if (!includeArchived) {
+        qb.andWhere('opp.isArchived = :isArchived', { isArchived: false });
+      }
       if (type) {
         qb.andWhere('opp.type = :type', { type });
       }
@@ -172,7 +178,7 @@ export class HybridSearchService {
       });
     } catch (err: any) {
       this.logger.warn(`Semantic vector query falling back to in-memory cosine ranking: ${err.message}`);
-      return this.fallbackInMemorySemanticSearch(vectorLiteral, limit, type, funder);
+      return this.fallbackInMemorySemanticSearch(vectorLiteral, limit, type, funder, includeArchived);
     }
   }
 
@@ -181,6 +187,7 @@ export class HybridSearchService {
     limit: number,
     type?: OpportunityType,
     funder?: string,
+    includeArchived = false,
   ): Promise<(ResearchOpportunity & { rawDistance?: string })[]> {
     try {
       const queryVec: number[] = JSON.parse(vectorLiteral);
@@ -190,6 +197,7 @@ export class HybridSearchService {
         .leftJoinAndSelect('opp.createdBy', 'creator')
         .where('opp.embedding IS NOT NULL');
 
+      if (!includeArchived) qb.andWhere('opp.isArchived = :isArchived', { isArchived: false });
       if (type) qb.andWhere('opp.type = :type', { type });
       if (funder) qb.andWhere('opp.organization ILIKE :funder', { funder: `%${funder}%` });
       qb.take(Math.max(limit * 5, 100));
@@ -248,6 +256,7 @@ export class HybridSearchService {
     limit: number,
     type?: OpportunityType,
     funder?: string,
+    includeArchived = false,
   ): Promise<ResearchOpportunity[]> {
     try {
       const qb = this.oppRepo
@@ -266,6 +275,9 @@ export class HybridSearchService {
         .addOrderBy('opp.createdAt', 'DESC')
         .take(limit);
 
+      if (!includeArchived) {
+        qb.andWhere('opp.isArchived = :isArchived', { isArchived: false });
+      }
       if (type) {
         qb.andWhere('opp.type = :type', { type });
       }

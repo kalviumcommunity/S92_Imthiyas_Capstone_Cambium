@@ -22,6 +22,36 @@ export interface CrawlExecutionResult {
   items: Array<{ title: string; organization: string; id: string; status: 'created' | 'duplicate' }>;
 }
 
+const DOI_EXTRACT_REGEX = /\b(10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+)\b/i;
+const ARXIV_EXTRACT_REGEX = /arxiv\.org\/(?:abs|pdf)\/([0-9]{4}\.[0-9]{4,5}(?:v\d+)?)/i;
+
+export function extractCanonicalIdentifier(item: {
+  doi?: string;
+  externalId?: string;
+  link?: string;
+}): string | null {
+  if (item.doi) {
+    const m = item.doi.match(DOI_EXTRACT_REGEX);
+    if (m) return `doi:${m[1].toLowerCase().replace(/[.,;)]+$/, '')}`;
+  }
+  if (item.link) {
+    const doiMatch = item.link.match(DOI_EXTRACT_REGEX);
+    if (doiMatch) return `doi:${doiMatch[1].toLowerCase().replace(/[.,;)]+$/, '')}`;
+    const arxivMatch = item.link.match(ARXIV_EXTRACT_REGEX);
+    if (arxivMatch) return `arxiv:${arxivMatch[1].toLowerCase()}`;
+    try {
+      const parsed = new URL(item.link);
+      return `url:${parsed.hostname.toLowerCase()}${parsed.pathname.replace(/\/+$/, '')}`;
+    } catch {
+      // non-URL link
+    }
+  }
+  if (item.externalId) {
+    return `ext:${item.externalId.trim().toLowerCase()}`;
+  }
+  return null;
+}
+
 @Injectable()
 export class IngestionService implements OnModuleInit {
   private readonly logger = new Logger(IngestionService.name);
@@ -101,12 +131,22 @@ export class IngestionService implements OnModuleInit {
     const itemsReport: Array<{ title: string; organization: string; id: string; status: 'created' | 'duplicate' }> = [];
 
     for (const item of candidates) {
-      // Duplicate detection by title or link
+      const canonicalIdentifier = extractCanonicalIdentifier(item as any);
+      const whereClauses: any[] = [{ title: item.title }];
+      if (item.link) whereClauses.push({ link: item.link });
+      if (canonicalIdentifier) whereClauses.unshift({ canonicalIdentifier });
+
+      // Canonical duplicate detection by DOI/URL identifier, link, or title
       const existing = await this.oppRepo.findOne({
-        where: [{ title: item.title }, { link: item.link }],
+        where: whereClauses,
       });
 
       if (existing) {
+        existing.lastVerifiedAt = new Date();
+        if (canonicalIdentifier && !existing.canonicalIdentifier) {
+          existing.canonicalIdentifier = canonicalIdentifier;
+        }
+        await this.oppRepo.save(existing).catch(() => {});
         skippedDuplicates++;
         itemsReport.push({
           title: item.title,
@@ -134,7 +174,7 @@ export class IngestionService implements OnModuleInit {
       const embeddingText = `${item.title}. ${item.organization}. ${item.description}`;
       const embeddingResult = await this.geminiEmbeddingService.generateEmbedding(embeddingText);
 
-      // Persist to PostgreSQL 3NF table
+      // Persist to PostgreSQL 3NF table with canonical provenance & verification timestamp
       const newOpp = this.oppRepo.create({
         title: item.title,
         organization: item.organization,
@@ -142,6 +182,10 @@ export class IngestionService implements OnModuleInit {
         deadline: item.deadline,
         description: item.description,
         link: item.link,
+        canonicalIdentifier,
+        provenance: source === 'all' ? 'MULTI_SOURCE_INGESTION' : source.toUpperCase(),
+        isArchived: false,
+        lastVerifiedAt: new Date(),
         tags: tagEntities,
         embedding: embeddingResult.embedding,
       });

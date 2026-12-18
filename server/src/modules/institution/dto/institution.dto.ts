@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsUUID,
   IsArray,
+  IsBoolean,
   IsInt,
   Min,
   Max,
@@ -12,6 +13,24 @@ import {
   IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+
+export class OffboardMemberDto {
+  @IsUUID()
+  userId: string;
+
+  @IsOptional()
+  @IsUUID()
+  organizationId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  revokeWorkspaces?: boolean;
+}
 
 export class CreateDepartmentDto {
   @IsUUID()

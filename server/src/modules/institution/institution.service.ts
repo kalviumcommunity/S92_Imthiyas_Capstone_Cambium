@@ -1,16 +1,28 @@
-import { Injectable, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  ForbiddenException,
+  BadRequestException,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { Organization } from './entities/organization.entity';
 import { Department } from './entities/department.entity';
 import { Proposal } from './entities/proposal.entity';
 import { FundingAccount } from './entities/funding-account.entity';
 import { ProjectMilestone } from './entities/project-milestone.entity';
 import { ComplianceProtocol } from './entities/compliance-protocol.entity';
+import {
+  InstitutionMembership,
+  InstitutionMembershipStatus,
+} from './entities/institution-membership.entity';
 import { GroupProject } from '../projects/entities/group-project.entity';
+import { ProjectMember } from '../projects/entities/project-member.entity';
 import { User, UserRole } from '../users/entities/user.entity';
-import { CreateDepartmentDto } from './dto/institution.dto';
+import { CreateDepartmentDto, OffboardMemberDto } from './dto/institution.dto';
 import { isInstitutionWideRole } from './institution-access.util';
+import { ChatGateway } from '../chat/chat.gateway';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 
 @Injectable()
@@ -32,6 +44,16 @@ export class InstitutionService {
     private readonly projectRepo: Repository<GroupProject>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @Optional()
+    @InjectRepository(InstitutionMembership)
+    private readonly membershipRepo?: Repository<InstitutionMembership>,
+    @Optional()
+    @InjectRepository(ProjectMember)
+    private readonly projectMemberRepo?: Repository<ProjectMember>,
+    @Optional()
+    private readonly chatGateway?: ChatGateway,
+    @Optional()
+    private readonly dataSource?: DataSource,
   ) {}
 
   async listDepartments(user: AuthenticatedUser) {
@@ -232,6 +254,114 @@ export class InstitutionService {
         availableAmount: 'SUM(MAX(0, sanctionedAmount - committedAmount - spentAmount))',
         utilizationPercent: 'spentAmount / sanctionedAmount * 100',
       },
+    };
+  }
+
+  /**
+   * Institutional Member Offboarding Cascade:
+   * - Enforces tenant isolation (caller can only offboard within their own organization unless SUPER_ADMIN)
+   * - Revokes InstitutionMembership, clears User.organizationId/departmentId, bumps tokenVersion
+   * - Removes organization-scoped workspace memberships and disconnects active WebSocket sessions
+   */
+  async offboardMember(caller: AuthenticatedUser, dto: OffboardMemberDto) {
+    if (
+      ![UserRole.SUPER_ADMIN, UserRole.UNIVERSITY_LEADERSHIP, UserRole.RD_DIRECTOR].includes(
+        caller.role as UserRole,
+      )
+    ) {
+      throw new ForbiddenException('Only University Leadership or R&D Directors may offboard members.');
+    }
+
+    if (dto.userId === caller.id) {
+      throw new BadRequestException('Cannot offboard your own active administrator account.');
+    }
+
+    const targetOrgId =
+      caller.role === UserRole.SUPER_ADMIN
+        ? dto.organizationId || caller.organizationId
+        : caller.organizationId;
+
+    if (!targetOrgId) {
+      throw new ForbiddenException('Institutional offboarding requires an active organization scope.');
+    }
+
+    if (
+      dto.organizationId &&
+      caller.role !== UserRole.SUPER_ADMIN &&
+      dto.organizationId !== caller.organizationId
+    ) {
+      throw new ForbiddenException('Cross-organization offboarding is strictly prohibited.');
+    }
+
+    let revokedWorkspacesCount = 0;
+
+    const runOffboard = async (manager?: any) => {
+      const uRepo = manager ? manager.getRepository(User) : this.userRepo;
+      const mRepo = manager ? manager.getRepository(InstitutionMembership) : this.membershipRepo;
+      const pRepo = manager ? manager.getRepository(GroupProject) : this.projectRepo;
+      const pmRepo = manager ? manager.getRepository(ProjectMember) : this.projectMemberRepo;
+
+      const targetUser = await uRepo.findOne({ where: { id: dto.userId } });
+      if (!targetUser) {
+        throw new NotFoundException(`User ${dto.userId} not found.`);
+      }
+      if (targetUser.organizationId !== targetOrgId) {
+        throw new ForbiddenException('Target user does not belong to your organization.');
+      }
+
+      targetUser.organizationId = null;
+      targetUser.departmentId = null;
+      targetUser.tokenVersion = (targetUser.tokenVersion || 1) + 1;
+      await uRepo.save(targetUser);
+
+      if (mRepo) {
+        const membership = await mRepo.findOne({
+          where: { userId: dto.userId, organizationId: targetOrgId },
+        });
+        if (membership) {
+          membership.status = InstitutionMembershipStatus.REVOKED;
+          membership.revokedAt = new Date();
+          await mRepo.save(membership);
+        }
+      }
+
+      if (dto.revokeWorkspaces !== false && pmRepo && pRepo) {
+        const orgUsers = await uRepo.find({
+          where: { organizationId: targetOrgId },
+          select: ['id'],
+        });
+        const orgOwnerIds = Array.from(new Set([...orgUsers.map((u: any) => u.id), caller.id]));
+        const orgProjects = await pRepo.find({
+          where: { ownerId: In(orgOwnerIds) },
+          select: ['id'],
+        });
+        const orgProjectIds = orgProjects.map((p: any) => p.id);
+        if (orgProjectIds.length > 0) {
+          const delRes = await pmRepo.delete({
+            userId: dto.userId,
+            projectId: In(orgProjectIds),
+          });
+          revokedWorkspacesCount = delRes?.affected || 0;
+        }
+      }
+    };
+
+    if (this.dataSource?.isInitialized) {
+      await this.dataSource.transaction(runOffboard);
+    } else {
+      await runOffboard();
+    }
+
+    await this.chatGateway?.disconnectUserSessions?.(dto.userId, 'institutional_offboarding');
+
+    return {
+      success: true,
+      userId: dto.userId,
+      organizationId: targetOrgId,
+      revokedWorkspacesCount,
+      sessionRevoked: true,
+      reason: dto.reason?.trim() || 'Institutional offboarding',
+      offboardedAt: new Date().toISOString(),
     };
   }
 }

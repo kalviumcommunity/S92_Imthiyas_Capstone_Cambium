@@ -954,6 +954,8 @@ export class ProjectsService {
       });
     });
 
+    await this.chatGateway?.revokeWorkspaceAccess?.(projectId, memberUserId);
+
     return {
       success: true,
       message: 'Collaborator removed from workspace successfully.',
