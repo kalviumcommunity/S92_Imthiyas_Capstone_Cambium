@@ -19,9 +19,16 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
-import { UpdateMemberRoleDto, LinkDoiDto } from './dto/projects-actions.dto';
+import {
+  UpdateMemberRoleDto,
+  LinkDoiDto,
+  CreateWorkspaceDocumentDto,
+  UpdateWorkspaceDocumentDto,
+  TransferOwnershipDto,
+} from './dto/projects-actions.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Idempotent } from '../../common/decorators/idempotent.decorator';
 
 @ApiTags('Collaborative Project Workspaces')
 @ApiBearerAuth()
@@ -157,6 +164,60 @@ export class ProjectsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.projectsService.resolveComment(projectId, commentId, user.id);
+  }
+
+  @Get(':id/documents')
+  @ApiOperation({ summary: 'List collaborative documents inside a research workspace' })
+  async listDocuments(
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.projectsService.listWorkspaceDocuments(projectId, user.id);
+  }
+
+  @Post(':id/documents')
+  @ApiOperation({ summary: 'Create a versioned collaborative document in workspace' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  async createDocument(
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @Body() dto: CreateWorkspaceDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.projectsService.createWorkspaceDocument(projectId, user.id, dto);
+  }
+
+  @Put(':id/documents/:docId')
+  @ApiOperation({ summary: 'Update a workspace document with expectedVersion optimistic concurrency' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  async updateDocument(
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @Param('docId', ParseUUIDPipe) docId: string,
+    @Body() dto: UpdateWorkspaceDocumentDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.projectsService.updateWorkspaceDocument(projectId, docId, user.id, dto);
+  }
+
+  @Get(':id/documents/:docId/revisions')
+  @ApiOperation({ summary: 'List immutable revision history for a workspace document' })
+  async listDocumentRevisions(
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @Param('docId', ParseUUIDPipe) docId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.projectsService.getWorkspaceDocumentRevisions(projectId, docId, user.id);
+  }
+
+  @Post(':id/transfer-ownership')
+  @Idempotent({ required: false, ttlSeconds: 86400 })
+  @ApiOperation({ summary: 'Transfer workspace ownership atomically to an accepted collaborator' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  async transferOwnership(
+    @Param('id', ParseUUIDPipe) projectId: string,
+    @Body() dto: TransferOwnershipDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.projectsService.transferOwnership(projectId, user.id, dto.newOwnerId);
   }
 
   @Delete(':id')

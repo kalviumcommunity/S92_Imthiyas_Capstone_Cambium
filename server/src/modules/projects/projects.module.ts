@@ -4,6 +4,8 @@ import { GroupProject } from './entities/group-project.entity';
 import { ProjectMember } from './entities/project-member.entity';
 import { ProjectActivityLog } from './entities/project-activity-log.entity';
 import { WorkspaceComment } from './entities/workspace-comment.entity';
+import { WorkspaceDocument } from './entities/workspace-document.entity';
+import { WorkspaceDocumentRevision } from './entities/workspace-document-revision.entity';
 import { User } from '../users/entities/user.entity';
 import { ProjectsService } from './projects.service';
 import { ProjectsController } from './projects.controller';
@@ -18,6 +20,8 @@ import { ChatModule } from '../chat/chat.module';
       ProjectMember,
       ProjectActivityLog,
       WorkspaceComment,
+      WorkspaceDocument,
+      WorkspaceDocumentRevision,
       User,
     ]),
     NotificationsModule,

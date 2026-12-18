@@ -13,12 +13,18 @@ import { GroupProject } from './entities/group-project.entity';
 import { ProjectMember, CRediTRole } from './entities/project-member.entity';
 import { ProjectActivityLog } from './entities/project-activity-log.entity';
 import { WorkspaceComment } from './entities/workspace-comment.entity';
+import { WorkspaceDocument } from './entities/workspace-document.entity';
+import { WorkspaceDocumentRevision } from './entities/workspace-document-revision.entity';
 import { User } from '../users/entities/user.entity';
 import { Notification } from '../notifications/entities/notification.entity';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { InviteMemberDto } from './dto/invite-member.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
+import {
+  CreateWorkspaceDocumentDto,
+  UpdateWorkspaceDocumentDto,
+} from './dto/projects-actions.dto';
 import { OutboxService } from '../../common/outbox/outbox.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EventsService } from '../events/events.service';
@@ -50,6 +56,12 @@ export class ProjectsService {
     private readonly chatGateway?: ChatGateway,
     @Optional()
     private readonly dataSource?: DataSource,
+    @Optional()
+    @InjectRepository(WorkspaceDocument)
+    private readonly docRepo?: Repository<WorkspaceDocument>,
+    @Optional()
+    @InjectRepository(WorkspaceDocumentRevision)
+    private readonly revisionRepo?: Repository<WorkspaceDocumentRevision>,
   ) {}
 
   private async runInTransaction<T>(
@@ -750,6 +762,41 @@ export class ProjectsService {
         );
       }
 
+      // Resolve @username mentions strictly among accepted workspace collaborators
+      const mentionMatches = Array.from(
+        new Set(
+          Array.from((dto.content || '').matchAll(/@([a-zA-Z0-9._-]{2,64})/g)).map((m) =>
+            m[1].toLowerCase(),
+          ),
+        ),
+      );
+      if (mentionMatches.length > 0 && ctx.notifRepo) {
+        const members = await ctx.memberRepo.find({
+          where: { projectId, status: 'ACCEPTED' },
+          relations: { user: true },
+        });
+        for (const m of members) {
+          const uname = m.user?.username?.toLowerCase();
+          if (
+            uname &&
+            mentionMatches.includes(uname) &&
+            m.userId !== authorId &&
+            m.userId !== project.ownerId
+          ) {
+            await ctx.notifRepo.save(
+              ctx.notifRepo.create({
+                userId: m.userId,
+                message: `${author?.fullName || 'A collaborator'} mentioned you in "${project.title}"`,
+                type: 'MENTION',
+                title: 'Workspace Mention',
+                projectId,
+                link: `/workspace?projectId=${projectId}`,
+              } as any),
+            );
+          }
+        }
+      }
+
       await ctx.emitOutbox('workspace_comments', saved.id, 'COMMENT_CREATED', {
         projectId,
         room: `workspace:${projectId}`,
@@ -975,5 +1022,209 @@ export class ProjectsService {
       details,
     });
     return this.logRepo.save(entry);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Wave 4: Collaborative Workspace Documents, Revisions & Ownership Transfer
+  // ---------------------------------------------------------------------------
+
+  async listWorkspaceDocuments(projectId: string, userId: string) {
+    await this.assertMemberOrOwner(projectId, userId);
+    if (!this.docRepo) {
+      return { success: true, count: 0, data: [] };
+    }
+    const docs = await this.docRepo.find({
+      where: { projectId },
+      order: { updatedAt: 'DESC' },
+    });
+    return { success: true, count: docs.length, data: docs };
+  }
+
+  async createWorkspaceDocument(
+    projectId: string,
+    userId: string,
+    dto: CreateWorkspaceDocumentDto,
+  ) {
+    await this.assertMemberOrOwner(projectId, userId);
+    if (!this.docRepo) {
+      throw new NotFoundException('Workspace document storage is not initialized.');
+    }
+
+    const doc = this.docRepo.create({
+      projectId,
+      title: dto.title.trim(),
+      docType: dto.docType || 'MANUSCRIPT',
+      content: dto.content || '',
+      version: 1,
+      lastEditedBy: userId,
+    });
+    const saved = await this.docRepo.save(doc);
+
+    if (this.revisionRepo) {
+      await this.revisionRepo.save(
+        this.revisionRepo.create({
+          documentId: saved.id,
+          projectId,
+          version: 1,
+          title: saved.title,
+          content: saved.content,
+          editedBy: userId,
+          changeSummary: 'Initial document created',
+        }),
+      );
+    }
+
+    await this.logActivity(
+      projectId,
+      userId,
+      'DOCUMENT_CREATED',
+      `Created workspace document "${saved.title}" (v1).`,
+    );
+
+    return { success: true, data: saved };
+  }
+
+  async updateWorkspaceDocument(
+    projectId: string,
+    docId: string,
+    userId: string,
+    dto: UpdateWorkspaceDocumentDto,
+  ) {
+    await this.assertMemberOrOwner(projectId, userId);
+    if (!this.docRepo) {
+      throw new NotFoundException('Workspace document storage is not initialized.');
+    }
+
+    const doc = await this.docRepo.findOne({ where: { id: docId, projectId } });
+    if (!doc) {
+      throw new NotFoundException(`Workspace document ${docId} not found.`);
+    }
+
+    if (dto.expectedVersion !== doc.version) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'VERSION_CONFLICT',
+        message: `Document has been updated to version ${doc.version} by another collaborator.`,
+        currentVersion: doc.version,
+        serverTitle: doc.title,
+        serverContent: doc.content,
+      });
+    }
+
+    const nextVersion = doc.version + 1;
+    doc.title = dto.title ? dto.title.trim() : doc.title;
+    doc.content = dto.content;
+    doc.version = nextVersion;
+    doc.lastEditedBy = userId;
+
+    const saved = await this.docRepo.save(doc);
+
+    if (this.revisionRepo) {
+      await this.revisionRepo.save(
+        this.revisionRepo.create({
+          documentId: saved.id,
+          projectId,
+          version: nextVersion,
+          title: saved.title,
+          content: saved.content,
+          editedBy: userId,
+          changeSummary: dto.changeSummary?.trim() || `Updated to v${nextVersion}`,
+        }),
+      );
+    }
+
+    await this.logActivity(
+      projectId,
+      userId,
+      'DOCUMENT_UPDATED',
+      `Updated "${saved.title}" to v${nextVersion}.`,
+    );
+
+    this.chatGateway?.broadcastWorkspaceUpdated?.(projectId, {
+      projectId,
+      documentId: saved.id,
+      title: saved.title,
+      version: saved.version,
+      updatedBy: userId,
+    });
+
+    return { success: true, data: saved };
+  }
+
+  async getWorkspaceDocumentRevisions(projectId: string, docId: string, userId: string) {
+    await this.assertMemberOrOwner(projectId, userId);
+    if (!this.revisionRepo) {
+      return { success: true, count: 0, data: [] };
+    }
+    const revisions = await this.revisionRepo.find({
+      where: { documentId: docId, projectId },
+      order: { version: 'DESC' },
+      take: 50,
+    });
+    return { success: true, count: revisions.length, data: revisions };
+  }
+
+  async transferOwnership(projectId: string, currentOwnerId: string, newOwnerId: string) {
+    if (currentOwnerId === newOwnerId) {
+      throw new BadRequestException('New owner must be a different workspace collaborator.');
+    }
+
+    const project = await this.projectRepo.findOne({ where: { id: projectId } });
+    if (!project) {
+      throw new NotFoundException(`Project ${projectId} not found.`);
+    }
+    if (project.ownerId !== currentOwnerId) {
+      throw new ForbiddenException('Only the current workspace owner may transfer ownership.');
+    }
+
+    const targetMembership = await this.memberRepo.findOne({
+      where: { projectId, userId: newOwnerId, status: 'ACCEPTED' },
+    });
+    if (!targetMembership) {
+      throw new BadRequestException(
+        'Ownership can only be transferred to an accepted workspace collaborator.',
+      );
+    }
+
+    await this.runInTransaction(async (ctx) => {
+      project.ownerId = newOwnerId;
+      await ctx.projectRepo.save(project);
+
+      await ctx.logRepo.save(
+        ctx.logRepo.create({
+          projectId,
+          actorId: currentOwnerId,
+          action: 'OWNERSHIP_TRANSFERRED',
+          details: `Transferred workspace ownership from ${currentOwnerId} to ${newOwnerId}.`,
+        }),
+      );
+
+      if (ctx.notifRepo) {
+        await ctx.notifRepo.save(
+          ctx.notifRepo.create({
+            userId: newOwnerId,
+            message: `You are now the owner of workspace "${project.title}".`,
+            type: 'OWNERSHIP_TRANSFER',
+            title: 'Workspace Ownership Transferred',
+            projectId,
+            link: `/workspace?projectId=${projectId}`,
+          } as any),
+        );
+      }
+
+      await ctx.emitOutbox('group_projects', projectId, 'OWNERSHIP_TRANSFERRED', {
+        projectId,
+        previousOwnerId: currentOwnerId,
+        newOwnerId,
+        timestamp: new Date().toISOString(),
+      });
+    });
+
+    return {
+      success: true,
+      projectId,
+      previousOwnerId: currentOwnerId,
+      newOwnerId,
+    };
   }
 }
