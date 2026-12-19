@@ -1072,9 +1072,26 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
     showToast("Preview only — single-session revocation requires server session registry.");
   };
 
-  const revokeAllOtherSessions = () => {
-    setSessionList((prev) => prev.filter((s) => s.current));
-    showToast("Preview only — use password change or account sign-out to revoke active tokens.");
+  const revokeAllOtherSessions = async () => {
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/auth/revoke-sessions`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        showToast(`Failed to revoke other sessions: ${msg}`);
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      const currentUser = useAuthStore.getState().user;
+      if (data?.token && currentUser) {
+        useAuthStore.getState().setAuth(currentUser, data.token);
+      }
+      setSessionList((prev) => prev.filter((s) => s.current));
+      showToast("All other active sessions have been revoked.");
+    } catch {
+      showToast("Server unreachable — active sessions were not revoked.");
+    }
   };
   return (
     <div className="animate-fade-in">

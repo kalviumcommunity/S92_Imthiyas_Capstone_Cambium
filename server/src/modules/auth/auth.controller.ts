@@ -201,4 +201,24 @@ export class AuthController {
   ) {
     return this.authService.changePassword(user.id, dto);
   }
+
+  @Post('revoke-sessions')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Revoke all other active sessions by incrementing tokenVersion' })
+  @ApiResponse({ status: 200, description: 'Other sessions revoked and current session refreshed' })
+  async revokeSessions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.authService.revokeAllSessions(user.id);
+    this.setAuthCookies(res, result.token, result.refreshToken);
+    return {
+      success: result.success,
+      message: result.message,
+      tokenVersion: result.tokenVersion,
+      token: result.token,
+    };
+  }
 }

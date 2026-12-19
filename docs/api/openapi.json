@@ -1154,6 +1154,46 @@
         ]
       }
     },
+    "/api/auth/revoke-sessions": {
+      "post": {
+        "operationId": "AuthController_revokeSessions[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Other sessions revoked and current session refreshed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke all other active sessions by incrementing tokenVersion",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
+    "/api/v1/auth/revoke-sessions": {
+      "post": {
+        "operationId": "AuthController_revokeSessions[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Other sessions revoked and current session refreshed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke all other active sessions by incrementing tokenVersion",
+        "tags": [
+          "Authentication"
+        ]
+      }
+    },
     "/api/v1/email/digest/run": {
       "post": {
         "operationId": "EmailController_runDeadlineDigest",

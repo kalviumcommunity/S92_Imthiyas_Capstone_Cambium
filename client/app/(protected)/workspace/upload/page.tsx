@@ -103,6 +103,7 @@ export default function UploadPage() {
   }, [historyFallback, storedHistory]);
   const [historySearch, setHistorySearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "pdf" | "data" | "bib">("all");
+  const [confirmClearHistoryOpen, setConfirmClearHistoryOpen] = useState(false);
 
   const persistHistory = useCallback((artifacts: UploadedArtifact[]) => {
     try {
@@ -194,9 +195,12 @@ export default function UploadPage() {
   };
 
   const clearHistoricalArtifacts = () => {
-    if (confirm("Clear local upload history? Original workspace pages remain untouched.")) {
-      persistHistory([]);
-    }
+    setConfirmClearHistoryOpen(true);
+  };
+
+  const confirmClearHistory = () => {
+    persistHistory([]);
+    setConfirmClearHistoryOpen(false);
   };
 
   const getFileIcon = (fileName: string) => {
@@ -685,6 +689,40 @@ export default function UploadPage() {
           )}
         </div>
       </div>
+
+      {confirmClearHistoryOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="clear-upload-history-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] p-6 shadow-xl space-y-4">
+            <h2 id="clear-upload-history-title" className="font-serif text-lg font-medium text-[#202920] dark:text-[#EDEAE2] m-0">
+              Clear local upload history?
+            </h2>
+            <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] m-0">
+              Original workspace pages remain untouched. Only the local history list in this browser is cleared.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClearHistoryOpen(false)}
+                className="px-4 py-2 rounded-full border border-[#E4DCCB] dark:border-[#233327] text-xs font-mono text-[#202920] dark:text-[#EDEAE2] bg-transparent cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmClearHistory}
+                className="px-4 py-2 rounded-full bg-[#B33D35] hover:bg-[#96312A] text-white text-xs font-mono font-semibold border-0 cursor-pointer"
+              >
+                Clear History
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1283,4 +1283,38 @@ export class AuthService {
     }
     return resolved;
   }
+
+  /**
+   * Immediately invalidates all existing JWT sessions for a user by incrementing tokenVersion,
+   * and returns a fresh access/refresh token pair for the caller's active device.
+   */
+  async revokeAllSessions(userId: string) {
+    const user = await this.userRepo.findOne({
+      where: { id: userId },
+      relations: { researchInterests: true },
+    });
+    if (!user) {
+      throw new NotFoundException('Authenticated user account not found.');
+    }
+
+    user.tokenVersion = (user.tokenVersion || 1) + 1;
+    await this.userRepo.save(user);
+
+    const tokens = this.generateTokenPair(
+      user.id,
+      user.email,
+      user.username,
+      user.role,
+      user.organizationId,
+      user.departmentId,
+      user.tokenVersion,
+    );
+    return {
+      success: true,
+      message: 'All other active sessions have been revoked.',
+      tokenVersion: user.tokenVersion,
+      token: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
+    };
+  }
 }

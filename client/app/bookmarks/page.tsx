@@ -47,6 +47,7 @@ export default function BookmarksPage() {
   const [activeFilter, setActiveFilter] = useState<"all" | "opportunity" | "paper" | "other">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -152,19 +153,22 @@ export default function BookmarksPage() {
   };
 
   const handleClearAll = () => {
-    if (confirm("Are you sure you want to clear your local bookmark ledger?")) {
-      setLocalBookmarks([]);
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem("cambium_bookmarks", "[]");
-          localStorage.setItem("cambium_opportunities_saved", "[]");
-          localStorage.setItem("cambium_discover_saved", "[]");
-        } catch (e) {
-          console.error(e);
-        }
+    setConfirmClearOpen(true);
+  };
+
+  const confirmClearBookmarks = () => {
+    setLocalBookmarks([]);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem("cambium_bookmarks", "[]");
+        localStorage.setItem("cambium_opportunities_saved", "[]");
+        localStorage.setItem("cambium_discover_saved", "[]");
+      } catch (e) {
+        console.error(e);
       }
-      showToast("Ledger cleared");
     }
+    setConfirmClearOpen(false);
+    showToast("Ledger cleared");
   };
 
   // Export BibTeX
@@ -471,6 +475,40 @@ export default function BookmarksPage() {
           )}
         </main>
       </div>
+
+      {confirmClearOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="clear-bookmarks-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] p-6 shadow-xl space-y-4">
+            <h2 id="clear-bookmarks-title" className="font-serif text-lg font-medium text-[#202920] dark:text-[#EDEAE2] m-0">
+              Clear local bookmark ledger?
+            </h2>
+            <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] m-0">
+              This removes all locally stored bookmarks from this browser. Synced server bookmarks remain intact until removed individually.
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClearOpen(false)}
+                className="px-4 py-2 rounded-full border border-[#E4DCCB] dark:border-[#233327] text-xs font-mono text-[#202920] dark:text-[#EDEAE2] bg-transparent cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmClearBookmarks}
+                className="px-4 py-2 rounded-full bg-[#B33D35] hover:bg-[#96312A] text-white text-xs font-mono font-semibold border-0 cursor-pointer"
+              >
+                Clear Ledger
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toastMessage && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#202920] text-[#FAF7F0] text-xs font-mono shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-150">
