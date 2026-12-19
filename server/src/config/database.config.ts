@@ -99,14 +99,23 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
   const replicaHost = process.env.POSTGRES_REPLICA_HOST;
   const replicaPort = parseInt(process.env.POSTGRES_REPLICA_PORT || String(port), 10);
 
-  // SSL Configuration for Managed Production Databases
+  // SSL Configuration for Managed Production Databases (supports custom CA pinning)
   const isSsl =
     process.env.DB_SSL === 'true' ||
     (isProd &&
       process.env.DB_SSL !== 'false' &&
       masterHost !== 'localhost' &&
       masterHost !== '127.0.0.1');
-  const sslOption = isSsl ? { rejectUnauthorized: false } : false;
+  const sslCa = process.env.DB_SSL_CA?.trim()
+    ? process.env.DB_SSL_CA.replace(/\\n/g, '\n')
+    : undefined;
+  const rejectUnauthorized =
+    process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true'
+      ? true
+      : process.env.DB_SSL_REJECT_UNAUTHORIZED === 'false'
+        ? false
+        : Boolean(sslCa);
+  const sslOption = isSsl ? { rejectUnauthorized, ...(sslCa ? { ca: sslCa } : {}) } : false;
 
   const entities = [
     User,

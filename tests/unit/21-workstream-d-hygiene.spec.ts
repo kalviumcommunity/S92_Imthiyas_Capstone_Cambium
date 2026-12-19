@@ -4,8 +4,8 @@ import * as path from 'path';
 describe('Suite 21: Workstream D — Frontend Routing, State Hygiene & Honest API Wiring', () => {
   const clientRoot = path.resolve(__dirname, '../../client');
 
-  it('middleware.ts protects /observability, /changelog, and /help alongside core protected routes', () => {
-    const mw = fs.readFileSync(path.join(clientRoot, 'middleware.ts'), 'utf8');
+  it('proxy.ts protects /observability, /changelog, and /help alongside core protected routes', () => {
+    const mw = fs.readFileSync(path.join(clientRoot, 'proxy.ts'), 'utf8');
     expect(mw).toContain('"/observability"');
     expect(mw).toContain('"/changelog"');
     expect(mw).toContain('"/help"');

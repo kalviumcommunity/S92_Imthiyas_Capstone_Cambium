@@ -4,7 +4,7 @@ import { Client } from 'pg';
 const hasPgUrl = Boolean(process.env.DATABASE_URL);
 
 describe.runIf(hasPgUrl)('Workstream F: Real PostgreSQL 16 + pgvector Runtime Integration', () => {
-  it('verifies schema parity across 001..008 migrations and FTS plainto_tsquery execution', async () => {
+  it('verifies schema parity across 001..014 migrations, RLS policies, and FTS plainto_tsquery execution', async () => {
     const client = new Client({ connectionString: process.env.DATABASE_URL });
     await client.connect();
     try {
@@ -13,11 +13,32 @@ describe.runIf(hasPgUrl)('Workstream F: Real PostgreSQL 16 + pgvector Runtime In
         WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
       `);
       const tables = new Set(tablesRes.rows.map((r) => r.table_name));
-      expect(tables.has('users')).toBe(true);
-      expect(tables.has('research_opportunities')).toBe(true);
-      expect(tables.has('subscriptions')).toBe(true);
-      expect(tables.has('invoices')).toBe(true);
-      expect(tables.has('upload_artifacts')).toBe(true);
+      for (const tbl of [
+        'users',
+        'research_opportunities',
+        'subscriptions',
+        'invoices',
+        'upload_artifacts',
+        'saved_searches',
+        'workspace_documents',
+        'workspace_document_revisions',
+        'community_reports',
+        'notification_preferences',
+      ]) {
+        expect(tables.has(tbl), `missing table ${tbl}`).toBe(true);
+      }
+
+      const orcidCol = await client.query(`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'orcid_id'
+      `);
+      expect(orcidCol.rows.length).toBe(1);
+
+      const policyRes = await client.query(`
+        SELECT qual FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'community_reports' AND policyname = 'community_reports_reporter_or_mod'
+      `);
+      expect(policyRes.rows[0]?.qual || '').toContain('SuperAdmin');
 
       const ftsRes = await client.query(
         `SELECT COUNT(*)::int AS cnt FROM research_opportunities WHERE to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, '')) @@ plainto_tsquery('english', $1)`,

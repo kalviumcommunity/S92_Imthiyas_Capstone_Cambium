@@ -35,8 +35,8 @@ describe('Suite 20: Cambium Search Identity, Indexing Policy & Favicon Architect
     expect(layout).toContain('/apple-icon.png');
   });
 
-  it('enforces X-Robots-Tag noindex on Vercel previews and non-homepage routes via middleware and route layouts', () => {
-    const middleware = read('client/middleware.ts');
+  it('enforces X-Robots-Tag noindex on Vercel previews and non-homepage routes via proxy and route layouts', () => {
+    const middleware = read('client/proxy.ts');
     const protectedLayout = read('client/app/(protected)/layout.tsx');
     const authLayout = read('client/app/(auth)/layout.tsx');
 

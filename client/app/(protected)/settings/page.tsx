@@ -523,7 +523,7 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
       </div>
       <div className="flex justify-end mt-4">
         <Button
-          onClick={() => showToast("Research identity updated.")}
+          onClick={() => showToast("Preview only — research identity tags are stored locally until synced.")}
           className="bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider rounded-full px-5 h-9 border-none shadow-sm"
         >
           Save changes →
@@ -976,7 +976,7 @@ function AISection({ showToast }: { showToast: (m: string) => void }) {
       </div>
       <div className="flex justify-end mt-4">
         <Button
-          onClick={() => showToast("AI preferences saved.")}
+          onClick={() => showToast("Preview only — AI preference persistence is not enabled in this build.")}
           className="bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider rounded-full px-5 h-9 border-none shadow-sm"
         >
           Save changes →
@@ -1069,12 +1069,12 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
 
   const revokeSession = (index: number) => {
     setSessionList((prev) => prev.filter((_, i) => i !== index));
-    showToast("Session revoked.");
+    showToast("Preview only — single-session revocation requires server session registry.");
   };
 
   const revokeAllOtherSessions = () => {
     setSessionList((prev) => prev.filter((s) => s.current));
-    showToast("All other active research sessions have been terminated.");
+    showToast("Preview only — use password change or account sign-out to revoke active tokens.");
   };
   return (
     <div className="animate-fade-in">
@@ -1229,7 +1229,7 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
         checked={twoFa}
         onChange={(v) => {
           setTwoFa(v);
-          showToast(v ? "2FA enabled." : "2FA disabled.");
+          showToast("Preview only — TOTP 2FA enrollment is not enabled in this build.");
         }}
       />
       <Divider />
@@ -1485,7 +1485,7 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
       },
     ]);
 
-    showToast(`Invitation dispatched to ${inviteEmail} (${inviteRole}).`);
+    showToast(`Preview only — backend invitation dispatch for ${inviteEmail} (${inviteRole}) is not enabled in this build.`);
     setInviteEmail("");
   };
 
@@ -1519,7 +1519,7 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
           <div className="flex items-center gap-2 shrink-0">
             <Button
               variant="outline"
-              onClick={() => showToast("Seat allocation request routed to university administrator.")}
+              onClick={() => showToast("Preview only — seat allocation billing requests are handled manually.")}
               className="border-[#E4DCCB] text-[#202920] hover:bg-[#FAF7F0] rounded-full text-xs font-mono uppercase tracking-wider h-8"
             >
               Request Additional Seats
@@ -1833,7 +1833,7 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
               <div className="flex items-center gap-2">
                 <Button
                   onClick={() => {
-                    showToast("Workspace successfully restored to Snapshot v2.3.");
+                    showToast("Preview only — workspace snapshot rollback is not enabled in this build.");
                     setSelectedDiff(false);
                   }}
                   className="bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider rounded-full px-4 h-8 border-none shadow-xs"

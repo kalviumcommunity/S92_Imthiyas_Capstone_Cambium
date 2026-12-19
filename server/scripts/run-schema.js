@@ -41,7 +41,16 @@ async function runSchema() {
       process.env.DB_SSL !== 'false' &&
       host !== 'localhost' &&
       host !== '127.0.0.1');
-  const sslOption = isSsl ? { rejectUnauthorized: false } : undefined;
+  const sslCa = process.env.DB_SSL_CA?.trim()
+    ? process.env.DB_SSL_CA.replace(/\\n/g, '\n')
+    : undefined;
+  const rejectUnauthorized =
+    process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true'
+      ? true
+      : process.env.DB_SSL_REJECT_UNAUTHORIZED === 'false'
+        ? false
+        : Boolean(sslCa);
+  const sslOption = isSsl ? { rejectUnauthorized, ...(sslCa ? { ca: sslCa } : {}) } : undefined;
 
   console.log(`Connecting to '${database}' at ${host}:${port} as '${user}'...`);
 

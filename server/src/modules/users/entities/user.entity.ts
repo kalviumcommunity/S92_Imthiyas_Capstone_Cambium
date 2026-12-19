@@ -72,6 +72,10 @@ export class User {
   @Column({ type: 'varchar', length: 255, nullable: true })
   institution?: string;
 
+  @Index({ unique: true, where: '"orcid_id" IS NOT NULL' })
+  @Column({ name: 'orcid_id', type: 'varchar', length: 32, nullable: true })
+  orcidId?: string | null;
+
   @Index()
   @Column({ name: 'organization_id', type: 'uuid', nullable: true })
   organizationId?: string | null;
