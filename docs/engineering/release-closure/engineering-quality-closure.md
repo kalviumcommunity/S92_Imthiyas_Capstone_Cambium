@@ -2,6 +2,7 @@
 
 **Sprint Branch:** `engineering/cambium-quality-closure` (merged/synced to `main` on `origin` and `personal`)  
 **Baseline Commit:** `3e6aada`  
+**Latest Verified Commit:** `76deb2b` (plus this closure-doc sync)  
 **Date:** 2026-12-19
 
 ---
@@ -14,7 +15,7 @@ This release-closure sprint repaired verified **P0/P1/P2 security, data-integrit
 
 - **Frontend (`client/`)**: Next.js 16.4.6 (App Router, Turbopack), React 19, Tailwind CSS, Zustand, TanStack Query. 59 routes compiled.
 - **Backend (`server/`)**: NestJS 12.0.1 modular monolith, TypeORM, PostgreSQL 16 (`pgvector`), Socket.IO + Redis adapter (with resilient in-memory fallback).
-- **Migrations**: `001`–`013` under `server/src/database/migrations/` (additive, idempotent SQL).
+- **Migrations**: `001`–`014` under `server/src/database/migrations/` (additive, idempotent SQL; verified live on local PostgreSQL 16).
 - **Baseline Prod Vulnerabilities (pre-sprint)**:
   - `server`: 3 high, 2 moderate (`ws`, `engine.io`, `socket.io-adapter`, `bullmq`, `semver`)
   - `client`: 2 high (`ws`, `engine.io-client`)
@@ -47,6 +48,9 @@ This release-closure sprint repaired verified **P0/P1/P2 security, data-integrit
 | OPS-01 | P1 | Dependencies | Non-breaking `npm audit fix --omit=dev` reduced prod advisories to `0` (`server` & `client`). | `FIXED AND VERIFIED` |
 | OPS-02 | P2 | OCR Worker | Added `fs.existsSync(workerScript)` check in `PdfOcrService` to eliminate missing `.js` worker warning noise under Vitest/tsx. | `FIXED AND VERIFIED` |
 | OPS-03 | P2 | Google OAuth | Removed `"dummy-client-id"` fallback from `GoogleOAuthProvider` in `client/app/layout.tsx`. | `FIXED AND VERIFIED` |
+| OPS-04 | P2 | Next.js 16 Proxy | Renamed `client/middleware.ts` → `client/proxy.ts` (`export function proxy`), updated unit test refs (`20`, `21`), eliminated build deprecation warning. | `FIXED AND VERIFIED` |
+| OPS-05 | P2 | DB TLS / ORCID | Added `DB_SSL_CA` + `DB_SSL_REJECT_UNAUTHORIZED` in `database.config.ts`, `run-migrations.js`, `run-schema.js`; added `014_user_orcid_id.sql` and `User.orcidId`. | `FIXED AND VERIFIED` |
+| FE-10 | P2 | Settings Honesty | Updated 8 unbacked secondary button toasts in `settings/page.tsx` to explicit `"Preview only — ..."` notices. | `FIXED AND VERIFIED` |
 
 ## 4. Verification Results
 
@@ -62,8 +66,9 @@ This release-closure sprint repaired verified **P0/P1/P2 security, data-integrit
 
 ## 5. Remaining Risks & Unverified Items
 
-- **`NOT VERIFIED` — Live PostgreSQL 16 Runtime & Migration `013`**: `src/qa/pg-runtime.pg.spec.ts` is skipped locally because no live Postgres 16 instance is attached. Verify Render deploy logs confirm migration `013_release_closure_rls_fix.sql` applies cleanly.
-- **`NOT VERIFIED` — Full Playwright E2E Suite**: Browser E2E (`tests/e2e/01`–`12`) was not executed locally in this sprint due to quota limits; verify live smoke checks post-deploy.
-- **`MOCKED` / Incomplete Surfaces**: Unbacked buttons inside `settings/page.tsx` (2FA toggle, session revoke, org invite, snapshot restore) and `peer-review/page.tsx` remain non-persisted; `User` entity does not yet store an `orcid_id` column, so `trustSignals.orcidVerified` evaluates `false`.
-- **Production Env Checklist**: Ensure `AUDIT_HMAC_SECRET`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, and real `STRIPE_SECRET_KEY` (+ webhook verification code) are configured in Render/Vercel before enabling paid checkout in production.
-- **Deferred P2/P3**: Next.js 16 `middleware.ts` → `proxy.ts` deprecation rename; `database.config.ts` / `run-migrations.js` TLS cert verification (`rejectUnauthorized: false`).
+- **Live Render Deploy Lag (`VERIFIED`)**: `GET https://cambium-api-ufj3.onrender.com/health` returned `HTTP 200` (`database: "connected"`, `redis: "degraded"` — in-memory fallback), **still reporting `gitSha: "643769a34d57"`** (Dec 14 build). Trigger **Manual Deploy → Deploy latest commit** on Render (`main`) and verify `Start Command` is `npm run schema:apply && npm run start:prod`.
+- **Live Local PostgreSQL 16 (`FIXED AND VERIFIED`)**: `schema:apply`, `migrate:up` (reconciled `008` drift and applied `009`–`014`), and `src/qa/pg-runtime.pg.spec.ts` (`1/1 PASSED`) all succeeded against `localhost:5432`.
+- **`NOT VERIFIED` — Full Playwright E2E Suite**: Browser E2E (`tests/e2e/01`–`12`) has not been executed against the latest `main` build; run `npm run test:e2e` after Render finishes deploying. `scripts/smoke-test.mjs` passed `8/8` live Vercel + Render probes.
+- **Unbacked Preview Controls (honestly labeled)**: Secondary controls in `settings/page.tsx` (research identity tags, AI prefs, single-session revoke, sign-out-others, 2FA toggle, org invite, seat request, snapshot rollback) and `peer-review/page.tsx` (submit/ethics buttons) do not have backend endpoints yet; `bookmarks/page.tsx` and `workspace/upload/page.tsx` retain 2 minor native `confirm()` dialogs.
+- **Production Env Checklist (Owner Dashboard Actions)**: Set `AUDIT_HMAC_SECRET` (Render), `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (Vercel), optional `DB_SSL_CA` (Render managed PG cert pinning), optional `REDIS_URL` (to upgrade from `"redis": "degraded"` fallback), and real Stripe keys + webhook handler before enabling paid checkout in production.
+- **Dev-Only Dependency Advisories**: Production `npm audit --omit=dev` is `0` in both `server` and `client`; dev-only tooling (`eslint@9`, etc.) still reports 2 moderate (`server`) and 8 moderate / 1 critical (`client`).
