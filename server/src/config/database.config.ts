@@ -19,11 +19,14 @@ import { ResearchInterest } from '../modules/users/entities/research-interest.en
 import { ResearchOpportunity } from '../modules/opportunities/entities/research-opportunity.entity';
 import { Tag } from '../modules/opportunities/entities/tag.entity';
 import { Bookmark } from '../modules/bookmarks/entities/bookmark.entity';
+import { SavedSearch } from '../modules/bookmarks/entities/saved-search.entity';
 import { Notification } from '../modules/notifications/entities/notification.entity';
+import { NotificationPreference } from '../modules/notifications/entities/notification-preference.entity';
 import { OutboxEvent } from '../database/entities/outbox-event.entity';
 import { AuditLog } from '../database/entities/audit-log.entity';
 import { AcademicPost } from '../modules/community/entities/academic-post.entity';
 import { Comment } from '../modules/community/entities/comment.entity';
+import { CommunityReport } from '../modules/community/entities/community-report.entity';
 import { PostReaction } from '../modules/community/entities/post-reaction.entity';
 import { ScholarConnection } from '../modules/connections/entities/scholar-connection.entity';
 import { ScholarFollow } from '../modules/connections/entities/scholar-follow.entity';
@@ -31,6 +34,9 @@ import { GroupProject } from '../modules/projects/entities/group-project.entity'
 import { ProjectMember } from '../modules/projects/entities/project-member.entity';
 import { ProjectActivityLog } from '../modules/projects/entities/project-activity-log.entity';
 import { WorkspaceComment } from '../modules/projects/entities/workspace-comment.entity';
+import { WorkspaceDocument } from '../modules/projects/entities/workspace-document.entity';
+import { WorkspaceDocumentRevision } from '../modules/projects/entities/workspace-document-revision.entity';
+import { UploadArtifact } from '../modules/upload/entities/upload-artifact.entity';
 import { ResearchContribution } from '../modules/contributions/entities/research-contribution.entity';
 import { ChatMessage } from '../modules/chat/entities/chat-message.entity';
 import { BackgroundJob } from '../database/entities/background-job.entity';
@@ -109,11 +115,14 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
     ResearchOpportunity,
     Tag,
     Bookmark,
+    SavedSearch,
     Notification,
+    NotificationPreference,
     OutboxEvent,
     AuditLog,
     AcademicPost,
     Comment,
+    CommunityReport,
     PostReaction,
     ScholarConnection,
     ScholarFollow,
@@ -121,6 +130,9 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
     ProjectMember,
     ProjectActivityLog,
     WorkspaceComment,
+    WorkspaceDocument,
+    WorkspaceDocumentRevision,
+    UploadArtifact,
     ResearchContribution,
     ChatMessage,
     BackgroundJob,

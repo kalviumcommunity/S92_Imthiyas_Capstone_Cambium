@@ -37,6 +37,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         connectTimeout: 2000,
         retryStrategy: () => null,
         reconnectOnError: () => false,
+        ...(redisUrl?.startsWith('rediss://')
+          ? { tls: { rejectUnauthorized: false } }
+          : {}),
       };
 
       this.client = redisUrl

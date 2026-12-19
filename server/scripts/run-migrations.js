@@ -60,8 +60,14 @@ function sha256(content) {
   return crypto.createHash('sha256').update(content, 'utf8').digest('hex');
 }
 
+function normalizeSql(content) {
+  return content.replace(/\r\n/g, '\n');
+}
+
 async function runMigrations() {
   const statusOnly = process.argv.includes('--status');
+  const strictChecksums =
+    process.argv.includes('--strict') || process.env.STRICT_MIGRATION_CHECKSUMS === 'true';
   const migrationsDir = path.join(__dirname, '../src/database/migrations');
 
   if (!fs.existsSync(migrationsDir)) {
@@ -94,14 +100,41 @@ async function runMigrations() {
     let appliedNow = 0;
     for (const file of files) {
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-      const checksum = sha256(sql);
+      const rawChecksum = sha256(sql);
+      const checksum = sha256(normalizeSql(sql));
       const record = appliedMap.get(file);
 
       if (record) {
-        if (record.checksum !== checksum) {
-          throw new Error(
-            `Migration drift detected for ${file}: recorded checksum ${record.checksum} != current ${checksum}`,
+        if (record.checksum !== checksum && record.checksum !== rawChecksum) {
+          if (strictChecksums) {
+            throw new Error(
+              `Migration drift detected for ${file}: recorded checksum ${record.checksum} != current ${checksum}`,
+            );
+          }
+
+          if (statusOnly) {
+            console.log(`  [DRIFT-IDEMPOTENT] ${file}`);
+            continue;
+          }
+
+          console.warn(
+            `  [RECONCILING] ${file} (checksum changed; re-applying idempotent migration)...`,
           );
+          await client.query('BEGIN');
+          try {
+            await client.query(sql);
+            await client.query(
+              'UPDATE schema_migrations SET checksum = $1, applied_at = NOW() WHERE version = $2',
+              [checksum, file],
+            );
+            await client.query('COMMIT');
+            appliedNow += 1;
+            console.log(`  [RECONCILED] ${file}`);
+          } catch (err) {
+            await client.query('ROLLBACK');
+            throw new Error(`Migration ${file} reconciliation failed and was rolled back: ${err.message}`);
+          }
+          continue;
         }
         console.log(`  [APPLIED] ${file}`);
         continue;

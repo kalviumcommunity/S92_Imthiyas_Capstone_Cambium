@@ -29,6 +29,9 @@ export class RedisIoAdapter extends IoAdapter {
         retryStrategy: () => null,
         reconnectOnError: () => false,
         enableOfflineQueue: false,
+        ...(redisUrl?.startsWith('rediss://')
+          ? { tls: { rejectUnauthorized: false } }
+          : {}),
       };
 
       pubClient = redisUrl

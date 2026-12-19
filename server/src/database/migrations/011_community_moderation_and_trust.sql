@@ -2,7 +2,7 @@
 -- Additive, idempotent migration: adds moderation_status to academic_posts
 -- and creates community_reports with Row-Level Security.
 
-ALTER TABLE academic_posts
+ALTER TABLE IF EXISTS public.academic_posts
   ADD COLUMN IF NOT EXISTS moderation_status VARCHAR(30) NOT NULL DEFAULT 'ACTIVE';
 
 CREATE INDEX IF NOT EXISTS idx_academic_posts_moderation_status

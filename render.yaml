@@ -13,7 +13,7 @@ services:
     plan: starter
     rootDir: server
     buildCommand: npm ci && npm run build
-    startCommand: npm run schema:apply && npm run migrate:up && npm run start:prod
+    startCommand: npm run schema:apply && npm run start:prod
     healthCheckPath: /health
     autoDeploy: true
     envVars:

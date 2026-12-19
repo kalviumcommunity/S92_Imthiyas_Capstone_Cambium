@@ -60,6 +60,9 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         connectTimeout: 2000,
         lazyConnect: true,
         retryStrategy: () => null,
+        ...(redisUrl?.startsWith('rediss://')
+          ? { tls: { rejectUnauthorized: false } }
+          : {}),
       };
 
       this.redisClient = redisUrl
