@@ -227,8 +227,13 @@ export default function PeerReviewAdminPage() {
                   </div>
                 </div>
 
-                <button className="w-full py-3 rounded-full bg-[#3E6248] hover:bg-[#293E30] text-[#FAF7F0] font-sans text-xs font-semibold uppercase tracking-wider transition-all border border-[#66866A]/30 shadow-xs cursor-pointer">
-                  Submit Encrypted Evaluation
+                <button
+                  type="button"
+                  disabled
+                  title="Blind peer-review persistence endpoint is not enabled in this release."
+                  className="w-full py-3 rounded-full bg-[#3E6248]/50 text-[#FAF7F0] font-sans text-xs font-semibold uppercase tracking-wider border border-[#66866A]/20 cursor-not-allowed"
+                >
+                  Submit Evaluation (Read-Only Preview)
                 </button>
               </div>
             </div>
@@ -352,8 +357,13 @@ export default function PeerReviewAdminPage() {
                 <span className="font-mono text-xs text-[#202920]">
                   COPE Flowchart 04: "Suspected fabricated data in a submitted manuscript"
                 </span>
-                <button className="px-4 py-2 rounded-full border border-[#B33D35] text-[#B33D35] text-xs font-mono uppercase font-semibold hover:bg-[#FBF2F0] cursor-pointer">
-                  Initiate Formal Ethics Inquiry
+                <button
+                  type="button"
+                  disabled
+                  title="Formal ethics escalation workflow is not enabled in this release."
+                  className="px-4 py-2 rounded-full border border-[#B33D35]/40 text-[#B33D35]/60 text-xs font-mono uppercase font-semibold cursor-not-allowed"
+                >
+                  Ethics Inquiry (Unavailable)
                 </button>
               </div>
             </div>

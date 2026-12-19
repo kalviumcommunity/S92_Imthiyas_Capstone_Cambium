@@ -212,6 +212,7 @@ export default function ProfileCalibrationPage() {
   const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set([0, 1, 2, 3, 4, 5]));
   const [isSaving, setIsSaving] = useState(false);
   const [isPhotoDragging, setIsPhotoDragging] = useState(false);
+  const authUser = useAuthStore((state) => state.user);
   const [lastSaved, setLastSaved] = useState("Synchronized to ledger");
   const [isSyncingOrcid, setIsSyncingOrcid] = useState(false);
   const [syncedOrcidData, setSyncedOrcidData] = useState<OrcidScholarData | null>(null);
@@ -228,25 +229,35 @@ export default function ProfileCalibrationPage() {
       }
       return next;
     });
+
+    const payload: Record<string, string> = {};
+    if (patch.name !== undefined && patch.name.trim()) payload.fullName = patch.name.trim();
+    if (patch.institution !== undefined) payload.institution = patch.institution.trim();
+
+    if (!authUser?.id || Object.keys(payload).length === 0) {
+      setLastSaved("Saved in browser draft (sign in to sync name/institution)");
+      return;
+    }
+
     setIsSaving(true);
-    apiFetch(`${resolveApiBase()}/users/me`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        ...(patch.name ? { fullName: patch.name } : {}),
-        ...(patch.institution ? { institution: patch.institution } : {}),
-        ...(patch.headline ? { headline: patch.headline } : {}),
-        ...(patch.bio ? { bio: patch.bio } : {}),
-      }),
+    apiFetch(`${resolveApiV1Base()}/users/${encodeURIComponent(authUser.id)}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
     })
-      .then((res) => {
+      .then(async (res) => {
         setIsSaving(false);
-        setLastSaved(res.ok ? "Synchronized with server" : "Saved locally (server offline)");
+        if (res.ok) {
+          setLastSaved("Synchronized with server");
+        } else {
+          const errMsg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+          setLastSaved(`Sync failed (${errMsg})`);
+        }
       })
       .catch(() => {
         setIsSaving(false);
-        setLastSaved("Saved locally (server offline)");
+        setLastSaved("Server unreachable — changes kept in local draft");
       });
-  }, []);
+  }, [authUser]);
 
   const handleGenerateOrcid = () => {
     const freshId = generateScholarOrcid();

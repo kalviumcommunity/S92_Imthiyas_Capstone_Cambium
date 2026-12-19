@@ -2,7 +2,12 @@
 
 import React, { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import { apiFetch, extractApiErrorMessage, resolveApiV1Base } from "@/lib/http-client";
-import { changePassword } from "@/lib/api";
+import {
+  changePassword,
+  executeAccountErasure,
+  getPrivacyPreferences,
+  updatePrivacyPreferences,
+} from "@/lib/api";
 import { evaluatePasswordCriteria, formatAuthError } from "@/lib/auth-helpers";
 import {
   User,
@@ -533,11 +538,60 @@ function NotificationsSection({ showToast }: { showToast: (m: string) => void })
   const [s, setS] = useState({
     digest: true,
     collab: true,
-    mentions: false,
+    mentions: true,
     paperUpdates: true,
     systemAlerts: false,
   });
   const [freq, setFreq] = useState("daily");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    apiFetch(`${resolveApiV1Base()}/notifications/preferences`)
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const json = await res.json();
+        const data = json?.data;
+        if (data) {
+          setS((prev) => ({
+            ...prev,
+            mentions: Boolean(data.mentions),
+            digest: Boolean(data.emailDigest),
+            collab: Boolean(data.inApp),
+          }));
+          if (!data.emailDigest) setFreq("off");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/notifications/preferences`, {
+        method: "PUT",
+        body: JSON.stringify({
+          inApp: s.collab,
+          emailDigest: s.digest && freq !== "off",
+          mentions: s.mentions,
+        }),
+      });
+      if (!res.ok) {
+        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        showToast(`Failed to save notification preferences: ${msg}`);
+        return;
+      }
+      showToast("Notification preferences saved.");
+    } catch {
+      showToast("Unable to reach server to save notification preferences.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const set = (k: keyof typeof s) => (v: boolean) =>
     setS((p) => ({ ...p, [k]: v }));
   return (
@@ -599,10 +653,11 @@ function NotificationsSection({ showToast }: { showToast: (m: string) => void })
       </FieldRow>
       <div className="flex justify-end mt-4">
         <Button
-          onClick={() => showToast("Notification preferences saved.")}
+          disabled={saving}
+          onClick={handleSave}
           className="bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider rounded-full px-5 h-9 border-none shadow-sm"
         >
-          Save changes →
+          {saving ? "Saving..." : "Save changes →"}
         </Button>
       </div>
     </div>
@@ -621,6 +676,38 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
   });
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [deleteInput, setDeleteInput] = useState("");
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getPrivacyPreferences()
+      .then((res) => {
+        if (!active || !res) return;
+        setS({
+          profilePublic: res.profilePublic ?? true,
+          showInstitution: res.showInstitution ?? true,
+          showPublications: res.showPublications ?? false,
+          allowSearch: res.allowSearch ?? true,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSavePrivacy = async () => {
+    setSavingPrivacy(true);
+    try {
+      await updatePrivacyPreferences(s);
+      showToast("Privacy settings saved.");
+    } catch (err: any) {
+      showToast(`Failed to save privacy settings: ${err?.message || "Server error"}`);
+    } finally {
+      setSavingPrivacy(false);
+    }
+  };
 
   const set = (k: keyof typeof s) => (v: boolean) =>
     setS((p) => ({ ...p, [k]: v }));
@@ -635,16 +722,20 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
     showToast("Scholarly archive exported (GDPR Article 20 compliant).");
   };
 
-  const handleDecommissionAccount = () => {
+  const handleDecommissionAccount = async () => {
     if (deleteInput.trim().toUpperCase() !== "DELETE") {
       showToast("Type DELETE to confirm account decommission.");
       return;
     }
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("cambium_token");
-      localStorage.removeItem("cambium_bookmarks");
-      localStorage.removeItem("cambium_workspace_artifacts");
+    setIsDeleting(true);
+    try {
+      await executeAccountErasure("DELETE");
+      useAuthStore.getState().logout();
       router.replace("/sign-in?decommissioned=true");
+    } catch (err: any) {
+      showToast(`Account erasure failed: ${err?.message || "Unable to reach server"}`);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -680,10 +771,11 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
       />
       <div className="flex justify-end mb-7 mt-4">
         <Button
-          onClick={() => showToast("Privacy settings saved.")}
+          disabled={savingPrivacy}
+          onClick={handleSavePrivacy}
           className="bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider rounded-full px-5 h-9 border-none shadow-sm cursor-pointer"
         >
-          Save changes →
+          {savingPrivacy ? "Saving..." : "Save changes →"}
         </Button>
       </div>
       <Divider />
@@ -737,10 +829,11 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
                 />
                 <Button
                   size="sm"
+                  disabled={isDeleting}
                   onClick={handleDecommissionAccount}
                   className="bg-red-600 hover:bg-red-700 text-white text-xs font-mono uppercase tracking-wider h-8 rounded cursor-pointer"
                 >
-                  Confirm Purge
+                  {isDeleting ? "Purging..." : "Confirm Purge"}
                 </Button>
                 <Button
                   size="sm"

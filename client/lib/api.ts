@@ -93,7 +93,7 @@ export async function chatWithAssistant(payload: {
   messages: Array<{ role: string; content: string }>;
   context?: any;
 }): Promise<any> {
-  const res = await apiFetch(`${API_BASE}/v1/assistant/chat`, {
+  const res = await apiFetch(`${resolveApiV1Base()}/assistant/chat`, {
     method: "POST",
     body: JSON.stringify(payload),
   });

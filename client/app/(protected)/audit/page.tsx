@@ -4,11 +4,11 @@ import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import VirtualizedAuditLedger, { generate10kAuditEvents, VirtualAuditEvent } from "@/components/ui/VirtualizedAuditLedger";
 import {
+  getAuditLogs,
   verifyAuditLedger,
   exportSignedLedgerProof,
   AuditVerificationResult,
 } from "@/lib/api";
-import { apiFetch, resolveApiBase } from "@/lib/http-client";
 import {
   ShieldAlert,
   ShieldCheck,
@@ -203,40 +203,37 @@ export default function EnterpriseAuditRbacPage() {
   const [verificationReport, setVerificationReport] = useState<AuditVerificationResult | null>(null);
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
   const [isVirtualized, setIsVirtualized] = useState(false);
-  const [liveLogs, setLiveLogs] = useState<AuditEvent[]>(AUDIT_LOGS);
+  const [liveLogs, setLiveLogs] = useState<AuditEvent[]>([]);
   const [tenThousandEvents] = useState<VirtualAuditEvent[]>(() => generate10kAuditEvents());
 
   useEffect(() => {
     let active = true;
-    apiFetch(`${resolveApiBase()}/audit`)
-      .then(async (res) => {
+    getAuditLogs({ limit: 50 })
+      .then((res) => {
         if (!active) return;
-        if (res.ok) {
-          const json = await res.json();
-          const rows = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
-          if (rows.length > 0) {
-            setLiveLogs(
-              rows.map((r: any, idx: number) => ({
-                id: String(r.id || `evt-live-${idx}`),
-                timestamp: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
-                actor: {
-                  name: r.actorEmail || r.actorId || "System Actor",
-                  email: r.actorEmail || "audit@cambium.research",
-                  role: r.actorRole || "Authenticated",
-                  institution: r.organizationId || "Cambium",
-                },
-                action: String(r.action || "AUDIT_EVENT"),
-                target: String(r.resourceType ? `${r.resourceType}:${r.resourceId || ""}` : r.path || "Platform"),
-                ipAddress: String(r.ipAddress || "Private"),
-                sha256: String(r.hash || r.entryHash || ""),
-                status: "Audited",
-                severity: "Low",
-              })),
-            );
-          }
-        }
+        const rows = Array.isArray(res?.logs) ? res.logs : [];
+        setLiveLogs(
+          rows.map((r: any, idx: number) => ({
+            id: String(r.id || `evt-live-${idx}`),
+            timestamp: r.createdAt ? new Date(r.createdAt).toISOString() : new Date().toISOString(),
+            actor: {
+              name: r.userId || "System Actor",
+              email: r.userId ? `uid:${String(r.userId).slice(0, 8)}` : "system@cambium.research",
+              role: "Authenticated",
+              institution: r.entityName || "Cambium",
+            },
+            action: String(r.action || "AUDIT_EVENT"),
+            target: String(r.entityName ? `${r.entityName}:${r.entityId || ""}` : "Platform"),
+            ipAddress: "Server-verified",
+            sha256: String(r.currentHash || ""),
+            status: "Audited",
+            severity: "Low",
+          })),
+        );
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setLiveLogs([]);
+      });
     return () => {
       active = false;
     };

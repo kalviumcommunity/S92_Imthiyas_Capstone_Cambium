@@ -235,7 +235,7 @@ export default function CommunityPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showToast, setShowToast] = useState<string | null>(null);
 
-  // Restore persisted community mesh state
+  // Restore persisted community mesh state and hydrate from live Community API
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
@@ -258,6 +258,69 @@ export default function CommunityPage() {
         console.error("Failed to restore persisted community state", e);
       }
     }
+
+    let active = true;
+    apiFetch(`${resolveApiV1Base()}/community/feed?limit=30`)
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const json = await res.json().catch(() => null);
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        if (rows.length > 0) {
+          setPosts(
+            rows.map((r: any) => {
+              const name = r.author?.fullName || r.author?.username || "Scholar";
+              const initials =
+                name
+                  .split(" ")
+                  .map((n: string) => n[0])
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .join("")
+                  .toUpperCase() || "SC";
+              return {
+                id: String(r.id),
+                author: {
+                  name,
+                  role: r.author?.role || "Researcher",
+                  institution: r.trustSignals?.selfClaimedInstitution || r.author?.institution || "Cambium",
+                  initials,
+                  avatarColor: "#3E6248",
+                  orcidVerified: Boolean(r.trustSignals?.orcidVerified),
+                },
+                type: (r.type || "scientific_inquiry") as AcademicPostType,
+                title: String(r.title || ""),
+                content: String(r.content || ""),
+                tags: Array.isArray(r.tags) ? r.tags : [],
+                doiReference: r.doiReference || undefined,
+                timeAgo: r.createdAt ? new Date(r.createdAt).toLocaleDateString() : "Recent",
+                metrics: r.metrics || { comments: 0, saves: 0, shares: 0, likes: 0 },
+                comments: Array.isArray(r.comments)
+                  ? r.comments.map((c: any) => {
+                      const cn = c.author?.fullName || c.author?.username || "Scholar";
+                      return {
+                        id: String(c.id),
+                        author: {
+                          name: cn,
+                          role: c.author?.role || "Researcher",
+                          institution: c.author?.institution || "Cambium",
+                          initials: cn.slice(0, 2).toUpperCase(),
+                          avatarColor: "#202920",
+                        },
+                        timeAgo: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "Recent",
+                        content: String(c.content || ""),
+                        endorsements: 0,
+                      };
+                    })
+                  : [],
+              };
+            }),
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
   const postsForFeed = useMemo(() => {
     const knownIds = new Set(posts.map((post) => post.id));
@@ -467,7 +530,25 @@ export default function CommunityPage() {
     );
 
     setNewCommentText("");
-    triggerToast("Comment added to scholarly discourse ✓");
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      activeCommentPost.id,
+    );
+    if (isUuid) {
+      apiFetch(`${resolveApiV1Base()}/community/posts/${activeCommentPost.id}/comments`, {
+        method: "POST",
+        body: JSON.stringify({ content: newComment.content }),
+      })
+        .then((res) =>
+          triggerToast(
+            res.ok
+              ? "Comment added to scholarly discourse ✓"
+              : `Comment shown locally — sync returned HTTP ${res.status}`,
+          ),
+        )
+        .catch(() => triggerToast("Comment shown locally — backend offline"));
+    } else {
+      triggerToast("Comment added to local view (demo post)");
+    }
   };
 
   const handleCreateAcademicPost = async (e: React.FormEvent) => {
@@ -574,6 +655,13 @@ export default function CommunityPage() {
       if (!res.ok) {
         triggerToast(`Published in local view — server sync returned HTTP ${res.status}`);
         return;
+      }
+      const createdJson = await res.json().catch(() => null);
+      const serverPostId = createdJson?.data?.id;
+      if (serverPostId) {
+        setPosts((prev) =>
+          prev.map((p) => (p.id === newPost.id ? { ...p, id: String(serverPostId) } : p)),
+        );
       }
       triggerToast("Your academic post has been published & synchronized ✓");
     } catch {

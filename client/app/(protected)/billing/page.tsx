@@ -26,6 +26,7 @@ import {
   type InvoiceItem,
 } from "@/lib/store/useSubscriptionStore";
 import { PaymentCheckoutModal } from "@/components/billing/PaymentCheckoutModal";
+import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 
 const DownloadIcon = () => (
   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -62,6 +63,66 @@ function BillingPageContent() {
   const [showTopupModal, setShowTopupModal] = useState(false);
   const [topupSuccessMessage, setTopupSuccessMessage] = useState("");
   const [barWidth, setBarWidth] = useState(0);
+  const [isCancelling, setIsCancelling] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      apiFetch(`${resolveApiV1Base()}/billing/subscription`).catch(() => null),
+      apiFetch(`${resolveApiV1Base()}/billing/invoices`).catch(() => null),
+    ]).then(async ([subRes, invRes]) => {
+      if (!active) return;
+      if (subRes?.ok) {
+        const subJson = await subRes.json().catch(() => null);
+        const sub = subJson?.data || subJson;
+        if (sub?.tier && ["free", "pro", "team", "enterprise"].includes(sub.tier)) {
+          useSubscriptionStore.setState({
+            currentPlan: sub.tier as SubscriptionTier,
+            billingCycle: (sub.cycle === "annual" ? "annual" : "monthly") as BillingCycle,
+          });
+        }
+      }
+      if (invRes?.ok) {
+        const invJson = await invRes.json().catch(() => null);
+        const invRows = Array.isArray(invJson?.data) ? invJson.data : Array.isArray(invJson) ? invJson : [];
+        if (invRows.length > 0) {
+          useSubscriptionStore.setState({
+            invoices: invRows.map((inv: any) => ({
+              id: String(inv.id || inv.invoiceNumber),
+              invoiceNumber: String(inv.invoiceNumber || inv.id),
+              date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : "—",
+              amount: `${inv.currency === "INR" ? "₹" : "$"}${Number(inv.amount || 0).toFixed(2)}`,
+              plan: String(inv.planName || "Cambium Subscription"),
+              status: (inv.status === "Refunded" || inv.status === "Processing" ? inv.status : "Paid") as InvoiceItem["status"],
+              method: String(inv.paymentMethod || "Card"),
+            })),
+          });
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleDowngradeFree = async () => {
+    setIsCancelling(true);
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/billing/cancel`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        setTopupSuccessMessage(`Unable to cancel subscription (HTTP ${res.status}).`);
+        return;
+      }
+      downgradePlan("free");
+      setTopupSuccessMessage("Subscription cancelled and reverted to Free tier.");
+    } catch {
+      setTopupSuccessMessage("Server unreachable — subscription was not changed.");
+    } finally {
+      setIsCancelling(false);
+    }
+  };
 
   useEffect(() => {
     if (requestedTier === "pro" || requestedTier === "team" || requestedTier === "enterprise") {
@@ -443,15 +504,15 @@ function BillingPageContent() {
               </div>
 
               <button
-                disabled={currentPlan === "free"}
-                onClick={() => downgradePlan("free")}
+                disabled={currentPlan === "free" || isCancelling}
+                onClick={handleDowngradeFree}
                 className={`w-full text-xs font-mono font-semibold uppercase tracking-wider py-2.5 rounded-xl transition-all ${
                   currentPlan === "free"
                     ? "bg-[#F2EBDD] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#85877B] cursor-default"
                     : "bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] hover:bg-[#FAF7F0] cursor-pointer"
                 }`}
               >
-                {currentPlan === "free" ? "Current Tier" : "Downgrade to Free"}
+                {currentPlan === "free" ? "Current Tier" : isCancelling ? "Cancelling..." : "Downgrade to Free"}
               </button>
             </div>
 

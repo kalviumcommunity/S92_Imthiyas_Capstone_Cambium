@@ -2772,7 +2772,7 @@ function CollaborationSection() {
                     {isConnected ? 'Connection Sent ✓' : '+ Connect'}
                   </button>
                   <Link
-                    href="/network"
+                    href="/community"
                     className="text-xs font-medium px-3 py-2 rounded border border-[#E4DCCB] text-[#202920] bg-white hover:bg-[#EAE5D9] no-underline transition-colors"
                   >
                     Profile ↗
