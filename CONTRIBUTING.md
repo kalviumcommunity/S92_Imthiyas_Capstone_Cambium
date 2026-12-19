@@ -17,4 +17,8 @@ Thank you for contributing to Cambium. Follow the standards in [`AGENTS.md`](AGE
    npm --prefix server run build && npm test
    npm --prefix client run lint && npm --prefix client run build
    ```
-5. **Documentation Synchronization:** Update the corresponding document under `docs/` whenever you modify endpoints, entities, env variables, or deployment behavior. See [`docs/audit/DOCUMENTATION_AUDIT_AND_REMEDIATION.md`](docs/audit/DOCUMENTATION_AUDIT_AND_REMEDIATION.md) for change triggers.
+5. **Documentation & OpenAPI Synchronization:** Update the corresponding document under `docs/` whenever you modify endpoints, entities, env variables, or deployment behavior, and regenerate [`docs/api/openapi.json`](docs/api/openapi.json) via:
+   ```bash
+   npm --prefix server run openapi:export
+   ```
+   See [`docs/audit/DOCUMENTATION_AUDIT_AND_REMEDIATION.md`](docs/audit/DOCUMENTATION_AUDIT_AND_REMEDIATION.md) for change triggers.

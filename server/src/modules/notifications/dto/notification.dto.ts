@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateNotificationDto {
   @ApiProperty({ description: 'Target user UUID' })
@@ -45,4 +45,21 @@ export class CreateNotificationDto {
   @IsString()
   @IsNotEmpty()
   message: string;
+}
+
+export class UpdateNotificationPreferencesDto {
+  @ApiPropertyOptional({ description: 'Deliver in-app and WebSocket notifications' })
+  @IsOptional()
+  @IsBoolean()
+  inApp?: boolean;
+
+  @ApiPropertyOptional({ description: 'Deliver email digest notifications' })
+  @IsOptional()
+  @IsBoolean()
+  emailDigest?: boolean;
+
+  @ApiPropertyOptional({ description: 'Deliver @mention notifications' })
+  @IsOptional()
+  @IsBoolean()
+  mentions?: boolean;
 }

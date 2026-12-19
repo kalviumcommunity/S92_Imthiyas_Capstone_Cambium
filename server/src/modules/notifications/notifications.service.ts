@@ -7,7 +7,11 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Notification } from './entities/notification.entity';
-import { CreateNotificationDto } from './dto/notification.dto';
+import { NotificationPreference } from './entities/notification-preference.entity';
+import {
+  CreateNotificationDto,
+  UpdateNotificationPreferencesDto,
+} from './dto/notification.dto';
 import { EventsService } from '../events/events.service';
 import { ChatGateway } from '../chat/chat.gateway';
 
@@ -25,7 +29,67 @@ export class NotificationsService {
     private readonly notifRepo: Repository<Notification>,
     @Optional() private readonly eventsService?: EventsService,
     @Optional() private readonly chatGateway?: ChatGateway,
+    @Optional()
+    @InjectRepository(NotificationPreference)
+    private readonly prefRepo?: Repository<NotificationPreference>,
   ) {}
+
+  async getPreferences(userId: string) {
+    if (!this.prefRepo) {
+      return {
+        success: true,
+        data: { userId, inApp: true, emailDigest: true, mentions: true },
+      };
+    }
+
+    const existing = await this.prefRepo.findOne({ where: { userId } });
+    return {
+      success: true,
+      data: existing ?? {
+        userId,
+        inApp: true,
+        emailDigest: true,
+        mentions: true,
+      },
+    };
+  }
+
+  async updatePreferences(
+    userId: string,
+    dto: UpdateNotificationPreferencesDto,
+  ) {
+    if (!this.prefRepo) {
+      return {
+        success: true,
+        data: {
+          userId,
+          inApp: dto.inApp ?? true,
+          emailDigest: dto.emailDigest ?? true,
+          mentions: dto.mentions ?? true,
+        },
+      };
+    }
+
+    let pref = await this.prefRepo.findOne({ where: { userId } });
+    if (!pref) {
+      pref = this.prefRepo.create({
+        userId,
+        inApp: dto.inApp ?? true,
+        emailDigest: dto.emailDigest ?? true,
+        mentions: dto.mentions ?? true,
+      });
+    } else {
+      if (dto.inApp !== undefined) pref.inApp = dto.inApp;
+      if (dto.emailDigest !== undefined) pref.emailDigest = dto.emailDigest;
+      if (dto.mentions !== undefined) pref.mentions = dto.mentions;
+    }
+
+    const saved = await this.prefRepo.save(pref);
+    return {
+      success: true,
+      data: saved,
+    };
+  }
 
   async findByUserId(userId: string, options: NotificationQueryOptions = {}) {
     const limit = Math.min(Math.max(Number(options.limit) || 25, 1), 100);
@@ -72,6 +136,26 @@ export class NotificationsService {
   }
 
   async create(dto: CreateNotificationDto) {
+    if (this.prefRepo) {
+      const prefs = await this.prefRepo.findOne({ where: { userId: dto.user } });
+      if (prefs) {
+        if ((dto.type || 'SYSTEM').toUpperCase() === 'MENTION' && !prefs.mentions) {
+          return {
+            success: true,
+            suppressed: true,
+            reason: 'mentions_disabled',
+          };
+        }
+        if (!prefs.inApp) {
+          return {
+            success: true,
+            suppressed: true,
+            reason: 'in_app_disabled',
+          };
+        }
+      }
+    }
+
     if (dto.dedupKey) {
       const existing = await this.notifRepo.findOne({
         where: { dedupKey: dto.dedupKey },

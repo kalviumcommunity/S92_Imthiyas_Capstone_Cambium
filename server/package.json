@@ -19,6 +19,7 @@
     "migrate:up": "node scripts/run-migrations.js",
     "migrate:status": "node scripts/run-migrations.js --status",
     "seed": "tsx src/database/seeds/seed.ts",
+    "openapi:export": "npm run build && node dist/scripts/export-openapi.js",
     "test": "vitest run --pool=threads",
     "test:watch": "vitest"
   },

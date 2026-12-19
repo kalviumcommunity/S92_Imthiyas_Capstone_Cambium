@@ -15,7 +15,10 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
-import { CreateNotificationDto } from './dto/notification.dto';
+import {
+  CreateNotificationDto,
+  UpdateNotificationPreferencesDto,
+} from './dto/notification.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -48,6 +51,21 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Get unread notification badge count for authenticated scholar' })
   async getUnreadCount(@CurrentUser() user: AuthenticatedUser) {
     return this.notifService.getUnreadCount(user.id);
+  }
+
+  @Get('preferences')
+  @ApiOperation({ summary: 'Get notification delivery preferences for authenticated scholar' })
+  async getPreferences(@CurrentUser() user: AuthenticatedUser) {
+    return this.notifService.getPreferences(user.id);
+  }
+
+  @Put('preferences')
+  @ApiOperation({ summary: 'Update notification delivery preferences for authenticated scholar' })
+  async updatePreferences(
+    @Body() dto: UpdateNotificationPreferencesDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.notifService.updatePreferences(user.id, dto);
   }
 
   @Get('user/:userId')
