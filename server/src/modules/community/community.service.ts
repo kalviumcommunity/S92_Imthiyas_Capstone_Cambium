@@ -3,15 +3,23 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AcademicPost, AcademicPostType } from './entities/academic-post.entity';
 import { Comment } from './entities/comment.entity';
 import { PostReaction } from './entities/post-reaction.entity';
+import { CommunityReport, ReportStatus } from './entities/community-report.entity';
 import { User } from '../users/entities/user.entity';
 import { CreatePostDto } from './dto/create-post.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
+import {
+  CreateCommunityReportDto,
+  ResolveCommunityReportDto,
+} from './dto/community-report.dto';
+
+const AUTO_QUARANTINE_THRESHOLD = 3;
 
 @Injectable()
 export class CommunityService {
@@ -24,10 +32,26 @@ export class CommunityService {
     private readonly reactionRepo: Repository<PostReaction>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @Optional()
+    @InjectRepository(CommunityReport)
+    private readonly reportRepo?: Repository<CommunityReport>,
   ) {}
 
   /**
-   * Retrieve community feed with optional filtering by post primitive or tag
+   * Separate self-claimed profile attributes from ORCID/institution-verified trust signals.
+   */
+  buildTrustSignals(author?: Partial<User> | null) {
+    return {
+      orcidVerified: Boolean(
+        (author as { orcidId?: string | null } | null)?.orcidId,
+      ),
+      institutionalVerified: Boolean(author?.organizationId),
+      selfClaimedInstitution: author?.institution ?? null,
+    };
+  }
+
+  /**
+   * Retrieve community feed with optional filtering by post primitive or tag (excludes HIDDEN posts)
    */
   async getFeed(params?: { type?: string; tag?: string; limit?: number }) {
     const limit = Math.min(Math.max(Number(params?.limit) || 20, 1), 100);
@@ -36,6 +60,9 @@ export class CommunityService {
       .leftJoinAndSelect('post.author', 'author')
       .leftJoinAndSelect('post.comments', 'comments')
       .leftJoinAndSelect('comments.author', 'commentAuthor')
+      .andWhere('post.moderationStatus != :hiddenStatus', {
+        hiddenStatus: 'HIDDEN',
+      })
       .orderBy('post.createdAt', 'DESC')
       .take(limit);
 
@@ -52,7 +79,10 @@ export class CommunityService {
     return {
       success: true,
       count: posts.length,
-      data: posts,
+      data: posts.map((post) => ({
+        ...post,
+        trustSignals: this.buildTrustSignals(post.author),
+      })),
     };
   }
 
@@ -76,13 +106,16 @@ export class CommunityService {
       },
     });
 
-    if (!post) {
+    if (!post || post.moderationStatus === 'HIDDEN') {
       throw new NotFoundException(`Academic post with ID ${id} not found.`);
     }
 
     return {
       success: true,
-      data: post,
+      data: {
+        ...post,
+        trustSignals: this.buildTrustSignals(post.author),
+      },
     };
   }
 
@@ -256,6 +289,137 @@ export class CommunityService {
       message: 'Comment deleted successfully.',
       postId,
       commentId,
+    };
+  }
+
+  /**
+   * Submit an abuse or factual dispute report for an academic post.
+   * Automatically moves the post to UNDER_REVIEW once threshold reports are reached.
+   */
+  async createReport(
+    postId: string,
+    reporterId: string,
+    dto: CreateCommunityReportDto,
+  ) {
+    if (!this.reportRepo) {
+      throw new BadRequestException('Community reporting repository unavailable.');
+    }
+
+    const post = await this.postRepo.findOne({ where: { id: postId } });
+    if (!post) {
+      throw new NotFoundException(`Academic post with ID ${postId} not found.`);
+    }
+
+    const existing = await this.reportRepo.findOne({
+      where: { postId, reporterId, status: 'OPEN' },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        'You already have an open report for this post.',
+      );
+    }
+
+    const report = this.reportRepo.create({
+      postId,
+      reporterId,
+      reason: dto.reason,
+      details: dto.details ?? null,
+      status: 'OPEN',
+    });
+    const saved = await this.reportRepo.save(report);
+
+    const openReportsCount = await this.reportRepo.count({
+      where: { postId, status: 'OPEN' },
+    });
+
+    if (
+      openReportsCount >= AUTO_QUARANTINE_THRESHOLD &&
+      post.moderationStatus === 'ACTIVE'
+    ) {
+      post.moderationStatus = 'UNDER_REVIEW';
+      await this.postRepo.save(post);
+    }
+
+    return {
+      success: true,
+      data: saved,
+      postModerationStatus: post.moderationStatus,
+    };
+  }
+
+  /**
+   * List community moderation reports (Moderator / Admin only)
+   */
+  async listReports(status?: ReportStatus) {
+    if (!this.reportRepo) {
+      return { success: true, count: 0, data: [] };
+    }
+
+    const where = status ? { status } : {};
+    const reports = await this.reportRepo.find({
+      where,
+      relations: { post: true, reporter: true },
+      order: { createdAt: 'DESC' },
+      take: 100,
+    });
+
+    return {
+      success: true,
+      count: reports.length,
+      data: reports,
+    };
+  }
+
+  /**
+   * Resolve a community report (Quarantine/hide post, dismiss report, or restore appealed post)
+   */
+  async resolveReport(
+    reportId: string,
+    moderatorId: string,
+    dto: ResolveCommunityReportDto,
+  ) {
+    if (!this.reportRepo) {
+      throw new BadRequestException('Community reporting repository unavailable.');
+    }
+
+    const report = await this.reportRepo.findOne({
+      where: { id: reportId },
+      relations: { post: true },
+    });
+    if (!report) {
+      throw new NotFoundException(`Community report ${reportId} not found.`);
+    }
+
+    const post =
+      report.post ?? (await this.postRepo.findOne({ where: { id: report.postId } }));
+    if (!post) {
+      throw new NotFoundException(`Academic post ${report.postId} not found.`);
+    }
+
+    if (dto.decision === 'QUARANTINE') {
+      report.status = 'QUARANTINED';
+      post.moderationStatus = 'HIDDEN';
+    } else if (dto.decision === 'RESTORE') {
+      report.status = 'RESTORED';
+      post.moderationStatus = 'ACTIVE';
+    } else {
+      report.status = 'DISMISSED';
+      if (post.moderationStatus === 'UNDER_REVIEW') {
+        post.moderationStatus = 'ACTIVE';
+      }
+    }
+
+    report.resolvedById = moderatorId;
+    report.resolvedAt = new Date();
+    report.resolutionNote = dto.resolutionNote ?? null;
+
+    await this.postRepo.save(post);
+    const savedReport = await this.reportRepo.save(report);
+
+    return {
+      success: true,
+      data: savedReport,
+      postModerationStatus: post.moderationStatus,
     };
   }
 }

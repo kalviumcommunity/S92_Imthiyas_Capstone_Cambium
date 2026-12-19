@@ -71,6 +71,14 @@ export class AcademicPost {
     likes: number;
   };
 
+  @Column({
+    name: 'moderation_status',
+    type: 'varchar',
+    length: 30,
+    default: 'ACTIVE',
+  })
+  moderationStatus: 'ACTIVE' | 'UNDER_REVIEW' | 'HIDDEN';
+
   @OneToMany(() => Comment, (comment) => comment.post)
   comments: Comment[];
 

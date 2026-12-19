@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Patch,
   Delete,
   Body,
   Param,
@@ -18,8 +19,16 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { ToggleReactionDto } from './dto/toggle-reaction.dto';
+import {
+  CreateCommunityReportDto,
+  ResolveCommunityReportDto,
+} from './dto/community-report.dto';
+import type { ReportStatus } from './entities/community-report.entity';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { UserRole } from '../users/entities/user.entity';
 
 @ApiTags('Academic Community')
 @Controller(['community', 'api/community', 'api/v1/community'])
@@ -112,5 +121,51 @@ export class CommunityController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.communityService.deleteComment(postId, commentId, user.id);
+  }
+
+  @Post('posts/:id/reports')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Report an academic post for moderation review' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  async createReport(
+    @Param('id', ParseUUIDPipe) postId: string,
+    @Body() dto: CreateCommunityReportDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.communityService.createReport(postId, user.id, dto);
+  }
+
+  @Get('reports')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.COMPLIANCE_OFFICER,
+    UserRole.RD_DIRECTOR,
+    UserRole.UNIVERSITY_LEADERSHIP,
+  )
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List community moderation reports (Moderator only)' })
+  async listReports(@Query('status') status?: ReportStatus) {
+    return this.communityService.listReports(status);
+  }
+
+  @Patch('reports/:id/resolve')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.COMPLIANCE_OFFICER,
+    UserRole.RD_DIRECTOR,
+    UserRole.UNIVERSITY_LEADERSHIP,
+  )
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Resolve a community moderation report (Moderator only)' })
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  async resolveReport(
+    @Param('id', ParseUUIDPipe) reportId: string,
+    @Body() dto: ResolveCommunityReportDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.communityService.resolveReport(reportId, user.id, dto);
   }
 }
