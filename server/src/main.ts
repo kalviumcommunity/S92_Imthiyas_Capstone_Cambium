@@ -81,6 +81,40 @@ async function bootstrap() {
 
   const isProd = process.env.NODE_ENV === 'production';
 
+  // CSRF defense-in-depth for cross-site cookie-authenticated state-changing requests
+  const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+  app.use((req: any, res: any, next: any) => {
+    if (!STATE_CHANGING_METHODS.has(String(req.method || '').toUpperCase())) {
+      return next();
+    }
+    const authHeader = String(req.headers?.authorization || '');
+    const hasCookieAuth = Boolean(
+      req.cookies?.cambium_access_token || req.cookies?.cambium_token || req.cookies?.cambium_refresh_token,
+    );
+    if (!authHeader.startsWith('Bearer ') && hasCookieAuth) {
+      const originHeader = String(req.headers?.origin || '');
+      const refererHeader = String(req.headers?.referer || '');
+      let requestOrigin = originHeader;
+      if (!requestOrigin && refererHeader) {
+        try {
+          requestOrigin = new URL(refererHeader).origin;
+        } catch {
+          requestOrigin = '';
+        }
+      }
+      const allowedLocal =
+        !isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(requestOrigin);
+      if (requestOrigin && !configuredOrigins.includes(requestOrigin) && !allowedLocal) {
+        res.status(403).json({
+          statusCode: 403,
+          message: 'Cross-site cookie mutation blocked by origin policy.',
+        });
+        return;
+      }
+    }
+    next();
+  });
+
   app.enableCors({
     origin: (origin, callback) => {
       if (!origin) {

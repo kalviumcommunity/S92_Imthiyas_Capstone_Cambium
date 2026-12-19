@@ -143,8 +143,9 @@ describe('ContributionsService (Evidence-Based Research Contributions)', () => {
       const summary = await service.getSummary(scholarId, {});
 
       expect(summary.impact).toBeDefined();
-      expect(summary.impact.totalCitations).toBe(420);
-      expect(summary.impact.hIndex).toBe(11);
+      expect(summary.impact.totalCitations).toBe(0);
+      expect(summary.impact.hIndex).toBe(0);
+      expect(summary.impact.source).toContain('Unlinked');
       expect(summary.impact.statement).toContain('deliberately evaluated separately');
       // Metric count does not add citations to total contributions
       expect(summary.metrics.totalContributions).toBe(0);

@@ -57,6 +57,9 @@ export class InstitutionService {
   ) {}
 
   async listDepartments(user: AuthenticatedUser) {
+    if (user.role !== UserRole.SUPER_ADMIN && !user.organizationId) {
+      return { success: true, count: 0, data: [] };
+    }
     const where: any = {};
     if (user.organizationId) {
       where.organizationId = user.organizationId;

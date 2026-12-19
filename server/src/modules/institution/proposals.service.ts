@@ -32,10 +32,13 @@ export class ProposalsService {
   async listProposals(user: AuthenticatedUser) {
     const qb = this.proposalRepo.createQueryBuilder('p').orderBy('p.updatedAt', 'DESC');
 
-    if (user.organizationId) {
-      qb.andWhere('(p.organization_id = :orgId OR p.organization_id IS NULL)', {
-        orgId: user.organizationId,
-      });
+    if (user.role !== UserRole.SUPER_ADMIN) {
+      if (!user.organizationId) {
+        return { success: true, count: 0, data: [] };
+      }
+      qb.andWhere('p.organization_id = :orgId', { orgId: user.organizationId });
+    } else if (user.organizationId) {
+      qb.andWhere('p.organization_id = :orgId', { orgId: user.organizationId });
     }
 
     if (!isInstitutionWideRole(user.role)) {

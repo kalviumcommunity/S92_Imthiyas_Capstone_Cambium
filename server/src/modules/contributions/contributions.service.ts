@@ -370,8 +370,6 @@ export class ContributionsService {
     query: GetContributionsQueryDto = {},
     viewerId?: string,
   ): Promise<ResearchContribution[]> {
-    await this.seedInitialContributionsIfEmpty(actorId);
-
     const qb = this.contribRepo
       .createQueryBuilder('c')
       .where('c.actor_id = :actorId', { actorId });
@@ -419,8 +417,6 @@ export class ContributionsService {
     query: GetContributionsQueryDto = {},
     viewerId?: string,
   ): Promise<ContributionSummaryResponse> {
-    await this.seedInitialContributionsIfEmpty(actorId);
-
     const items = await this.getContributions(actorId, query, viewerId);
     const timezone = query.timezone || 'UTC';
 
@@ -570,11 +566,11 @@ export class ContributionsService {
         currentActiveStreakDays,
       },
       impact: {
-        // Pillar 4: Scholarly Citation & Impact (never blended into contribution velocity)
-        totalCitations: 420,
-        hIndex: 11,
-        i10Index: 12,
-        source: 'Google Scholar & OpenAlex Academic Graph',
+        // Pillar 4: Scholarly Citation & Impact (never fabricated; populated only from verified external sync)
+        totalCitations: 0,
+        hIndex: 0,
+        i10Index: 0,
+        source: 'Unlinked (connect ORCID/OpenAlex to sync verified citation metrics)',
         statement:
           'Impact metrics represent cumulative academic citation influence and community adoption, deliberately evaluated separately from temporal activity cadences.',
       },

@@ -213,25 +213,32 @@ export class SamlService {
       throw new UnauthorizedException('Malformed XML digital signature structure in SAML assertion.');
     }
 
-    const isSha1Sig = /rsa-sha1/i.test(signedInfoMatch[0]);
-    const verifyAlg = isSha1Sig ? 'RSA-SHA1' : 'RSA-SHA256';
-    const digestAlg = /sha1/i.test(sigBlockMatch[0]) && !/sha256/i.test(sigBlockMatch[0]) ? 'sha1' : 'sha256';
+    // Require a single matching Reference URI targeting an element inside the assertion
+    const refUriMatches = Array.from(
+      signedInfoMatch[0].matchAll(/<(?:ds:)?Reference[^>]*URI="#([^"]+)"/gi),
+    );
+    if (refUriMatches.length !== 1) {
+      throw new UnauthorizedException('SAML XML signature must contain exactly one Reference URI.');
+    }
 
-    // Validate Reference DigestValue if URI targets an ID within the document
-    const refUriMatch = signedInfoMatch[0].match(/<(?:ds:)?Reference[^>]*URI="#([^"]+)"/i);
-    if (refUriMatch) {
-      const targetId = refUriMatch[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const targetRegex = new RegExp(`<(?:saml2?p?:)?[A-Za-z]+\\b[^>]*\\bID="${targetId}"[^>]*>[\\s\\S]*?<\\/(?:saml2?p?:)?[A-Za-z]+>`, 'i');
-      const targetMatch = samlXml.match(targetRegex);
-      if (!targetMatch) {
-        throw new UnauthorizedException('SAML XML signature reference target could not be resolved.');
-      }
-      const strippedTarget = targetMatch[0].replace(sigBlockMatch[0], '');
-      const computedDigest = crypto.createHash(digestAlg).update(strippedTarget, 'utf8').digest('base64');
-      const expectedDigest = digestValMatch[1].replace(/\s+/g, '');
-      if (computedDigest !== expectedDigest) {
-        throw new UnauthorizedException('SAML XML reference digest mismatch.');
-      }
+    const isSha1Sig = /rsa-sha1|sha1\b/i.test(signedInfoMatch[0]);
+    if (isSha1Sig) {
+      throw new UnauthorizedException('Insecure SHA-1 SAML signatures are rejected; SHA-256 or stronger is required.');
+    }
+    const verifyAlg = 'RSA-SHA256';
+    const digestAlg = 'sha256';
+
+    const targetId = refUriMatches[0][1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const targetRegex = new RegExp(`<(?:saml2?p?:)?Assertion\\b[^>]*\\bID="${targetId}"[^>]*>[\\s\\S]*?<\\/(?:saml2?p?:)?Assertion>`, 'i');
+    const targetMatch = samlXml.match(targetRegex);
+    if (!targetMatch) {
+      throw new UnauthorizedException('SAML XML signature reference must target a valid <Assertion> element ID.');
+    }
+    const strippedTarget = targetMatch[0].replace(sigBlockMatch[0], '');
+    const computedDigest = crypto.createHash(digestAlg).update(strippedTarget, 'utf8').digest('base64');
+    const expectedDigest = digestValMatch[1].replace(/\s+/g, '');
+    if (computedDigest !== expectedDigest) {
+      throw new UnauthorizedException('SAML XML reference digest mismatch.');
     }
 
     try {

@@ -183,9 +183,9 @@ export class UploadService {
       );
     }
 
-    if (file.mimetype && !ALLOWED_MIME_TYPES.has(file.mimetype.toLowerCase())) {
+    if (!file.mimetype || !ALLOWED_MIME_TYPES.has(file.mimetype.toLowerCase())) {
       throw new BadRequestException(
-        `MIME type "${file.mimetype}" is not permitted for research artifacts`,
+        `MIME type "${file.mimetype || 'missing'}" is not permitted for research artifacts`,
       );
     }
   }
@@ -253,6 +253,15 @@ export class UploadService {
     governance: ArtifactGovernanceOptions = {},
   ): Promise<UploadedArtifactMetadata> {
     this.validateFile(file);
+
+    if (governance.workspaceId && uploaderId) {
+      const allowed = await this.isWorkspaceCollaborator(governance.workspaceId, uploaderId);
+      if (!allowed) {
+        throw new ForbiddenException(
+          'Access denied: you must be an accepted member of the target workspace to upload artifacts.',
+        );
+      }
+    }
 
     const ext = path.extname(file.originalname).toLowerCase();
     this.validateMagicBytes(ext, file.buffer);
@@ -437,9 +446,21 @@ export class UploadService {
     requesterId?: string,
     isAdmin = false,
   ): Promise<{ success: boolean; id: string }> {
-    const meta = this.artifactRepo
-      ? await this.getArtifactMetadataAsync(id, requesterId, isAdmin)
-      : this.getArtifactMetadata(id, requesterId, isAdmin);
+    let meta = this.metadataStore.get(id);
+    if (!meta && this.artifactRepo) {
+      const entity = await this.artifactRepo.findOne({ where: { id } });
+      if (entity) {
+        meta = this.toMetadata(entity);
+      }
+    }
+    if (!meta) {
+      throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
+    }
+    if (requesterId !== undefined && !isAdmin && meta.uploaderId !== requesterId) {
+      throw new ForbiddenException(
+        'Access denied: only the artifact owner or a SuperAdmin may delete this artifact',
+      );
+    }
 
     try {
       if (fs.existsSync(meta.filePath)) {

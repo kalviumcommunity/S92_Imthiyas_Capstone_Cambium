@@ -193,14 +193,12 @@ export class AuthorizationPolicyService {
       );
     }
 
-    if (
-      typeof tokenVersion === 'number' &&
-      typeof user.tokenVersion === 'number' &&
-      tokenVersion !== user.tokenVersion
-    ) {
-      throw new UnauthorizedException(
-        'Session invalidated after security credential update. Please sign in again.',
-      );
+    if (typeof user.tokenVersion === 'number') {
+      if (typeof tokenVersion !== 'number' || tokenVersion !== user.tokenVersion) {
+        throw new UnauthorizedException(
+          'Session invalidated after security credential update. Please sign in again.',
+        );
+      }
     }
   }
 

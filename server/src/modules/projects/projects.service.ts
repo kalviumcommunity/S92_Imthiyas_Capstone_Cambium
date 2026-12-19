@@ -245,8 +245,12 @@ export class ProjectsService {
       }
 
       const isOwner = project.ownerId === requesterId;
+      const nowMs = Date.now();
       const isAcceptedMember = project.members?.some(
-        (m) => m.userId === requesterId && m.status === 'ACCEPTED',
+        (m) =>
+          m.userId === requesterId &&
+          m.status === 'ACCEPTED' &&
+          (!m.expiresAt || new Date(m.expiresAt).getTime() >= nowMs),
       );
 
       if (!isOwner && !isAcceptedMember) {
@@ -325,8 +329,12 @@ export class ProjectsService {
       throw new NotFoundException(`Project ${projectId} not found.`);
     }
 
+    const nowMs = Date.now();
     const isAcceptedMember = project.members.some(
-      (m) => m.userId === requesterId && m.status === 'ACCEPTED',
+      (m) =>
+        m.userId === requesterId &&
+        m.status === 'ACCEPTED' &&
+        (!m.expiresAt || new Date(m.expiresAt).getTime() >= nowMs),
     );
     if (!isAcceptedMember && project.ownerId !== requesterId) {
       throw new ForbiddenException('Only active project members can invite new collaborators.');
@@ -657,8 +665,12 @@ export class ProjectsService {
     }
 
     const isOwner = project.ownerId === requesterId;
+    const nowMs = Date.now();
     const isAcceptedMember = project.members?.some(
-      (m) => m.userId === requesterId && m.status === 'ACCEPTED',
+      (m) =>
+        m.userId === requesterId &&
+        m.status === 'ACCEPTED' &&
+        (!m.expiresAt || new Date(m.expiresAt).getTime() >= nowMs),
     );
 
     if (!isOwner && !isAcceptedMember) {

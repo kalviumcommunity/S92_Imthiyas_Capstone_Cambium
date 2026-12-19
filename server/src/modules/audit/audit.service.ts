@@ -137,15 +137,23 @@ export class AuditService {
           .take(limit)
           .getManyAndCount();
 
-        if (total > 0) {
+        if (total > 0 || process.env.NODE_ENV === 'production') {
           return { logs: items, total };
         }
       } catch (err: any) {
+        if (process.env.NODE_ENV === 'production') {
+          this.logger.error(`Failed to query audit ledger: ${err.message}`);
+          return { logs: [], total: 0 };
+        }
         this.logger.warn(`Could not query database audit repo: ${err.message}. Using resilient fallback.`);
       }
     }
 
-    // In-memory or initial demo fallback
+    if (process.env.NODE_ENV === 'production') {
+      return { logs: [], total: 0 };
+    }
+
+    // In-memory or initial demo fallback (non-production only)
     let items = [...FALLBACK_AUDIT_EVENTS];
     if (params.action) {
       items = items.filter((e) => e.action === params.action);
@@ -252,6 +260,9 @@ export class AuditService {
     };
 
     const hmacSecret = process.env.AUDIT_HMAC_SECRET?.trim();
+    if (!hmacSecret && process.env.NODE_ENV === 'production') {
+      throw new Error('AUDIT_HMAC_SECRET is required in production to sign audit ledger proofs.');
+    }
     const signature = hmacSecret
       ? createHmac('sha256', hmacSecret).update(JSON.stringify(proofPayload)).digest('hex')
       : createHash('sha256').update(JSON.stringify(proofPayload)).digest('hex');

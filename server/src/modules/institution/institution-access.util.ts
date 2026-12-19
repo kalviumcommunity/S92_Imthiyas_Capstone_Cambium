@@ -33,9 +33,11 @@ export function assertTenantRecordAccess(
     throw new ForbiddenException('Authenticated institutional identity required.');
   }
 
-  // Organization isolation check when both user and record are tenant-scoped
-  if (user.organizationId && record.organizationId && user.organizationId !== record.organizationId) {
-    throw new ForbiddenException(`Cross-organization access denied for ${actionLabel}.`);
+  // Fail-closed organization isolation for all non-SuperAdmin actors
+  if (user.role !== UserRole.SUPER_ADMIN) {
+    if (!user.organizationId || !record.organizationId || user.organizationId !== record.organizationId) {
+      throw new ForbiddenException(`Cross-organization access denied for ${actionLabel}.`);
+    }
   }
 
   if (isInstitutionWideRole(user.role)) {

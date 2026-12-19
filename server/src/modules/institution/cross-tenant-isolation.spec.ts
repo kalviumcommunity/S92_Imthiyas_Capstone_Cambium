@@ -158,7 +158,7 @@ describe('Institutional Tenant Isolation, Funding Invariants & Review Workflows'
       const service = new ProposalsService(proposalRepo, {} as any, {} as any);
 
       await expect(
-        service.updateProposal('prop-1', { id: 'pi-1', role: UserRole.PI }, {
+        service.updateProposal('prop-1', { id: 'pi-1', role: UserRole.PI, organizationId: orgId }, {
           title: 'Stale Write',
           version: 2,
         }),

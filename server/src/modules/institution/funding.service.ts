@@ -41,10 +41,13 @@ export class FundingService {
   async listAccounts(user: AuthenticatedUser) {
     const qb = this.accountRepo.createQueryBuilder('fa').orderBy('fa.createdAt', 'DESC');
 
-    if (user.organizationId) {
-      qb.andWhere('(fa.organization_id = :orgId OR fa.organization_id IS NULL)', {
-        orgId: user.organizationId,
-      });
+    if (user.role !== UserRole.SUPER_ADMIN) {
+      if (!user.organizationId) {
+        return { success: true, count: 0, data: [] };
+      }
+      qb.andWhere('fa.organization_id = :orgId', { orgId: user.organizationId });
+    } else if (user.organizationId) {
+      qb.andWhere('fa.organization_id = :orgId', { orgId: user.organizationId });
     }
 
     if (!isInstitutionWideRole(user.role)) {

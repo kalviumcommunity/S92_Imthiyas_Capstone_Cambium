@@ -187,8 +187,8 @@ describe('Workstream C: Durable Uploads, SubscriptionGuard, AI/RAG Hardening & C
     } as any;
     const projectMemberRepo = {
       findOne: vi.fn(async ({ where }: any) =>
-        where.projectId === 'ws-1' && where.userId === 'collab-2'
-          ? { projectId: 'ws-1', userId: 'collab-2', expiresAt: null }
+        where.projectId === 'ws-1' && (where.userId === 'collab-2' || where.userId === 'owner-1')
+          ? { projectId: 'ws-1', userId: where.userId, expiresAt: null }
           : null,
       ),
       find: vi.fn(async () => [{ projectId: 'ws-1', userId: 'collab-2', expiresAt: null }]),

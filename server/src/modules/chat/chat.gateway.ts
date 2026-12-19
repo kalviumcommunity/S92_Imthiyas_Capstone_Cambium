@@ -550,7 +550,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       const decoded = jwt.verify(token, getJwtSecret(), {
         algorithms: ['HS256'],
       }) as AuthenticatedUser & { type?: string };
-      if (!decoded?.id || (decoded.type && decoded.type !== 'access')) {
+      if (!decoded?.id || decoded.type !== 'access') {
         return null;
       }
       if (decoded.jti && this.redisService) {

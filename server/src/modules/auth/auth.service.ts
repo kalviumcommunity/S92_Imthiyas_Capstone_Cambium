@@ -967,7 +967,7 @@ export class AuthService {
         deliveryMode = 'outbox_console';
       }
 
-      if (deliveryMode === 'outbox_console') {
+      if (deliveryMode === 'outbox_console' && process.env.NODE_ENV !== 'production') {
         this.logger.warn(`[DEV/PILOT OTP OUTBOX] Password reset code for ${normalizedEmail}: ${otp}`);
       }
     }
@@ -1024,6 +1024,7 @@ export class AuthService {
         {
           id: record.userId,
           email: normalizedEmail,
+          type: 'password_reset',
           purpose: 'password_reset',
           jti: resetJti,
         },
@@ -1067,6 +1068,7 @@ export class AuthService {
       {
         id: parsed.userId,
         email: normalizedEmail,
+        type: 'password_reset',
         purpose: 'password_reset',
         jti: randomUUID(),
       },

@@ -43,7 +43,7 @@ export class JwtAuthGuard implements CanActivate {
       const decoded = jwt.verify(token, secret, {
         algorithms: ['HS256'],
       }) as AuthenticatedUser & { type?: string };
-      if (decoded.type && decoded.type !== 'access') {
+      if (decoded.type !== 'access') {
         throw new UnauthorizedException('Invalid token type: access token required');
       }
 

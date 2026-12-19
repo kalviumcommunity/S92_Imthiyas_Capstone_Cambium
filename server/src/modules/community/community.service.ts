@@ -154,7 +154,7 @@ export class CommunityService {
    */
   async addComment(postId: string, userId: string, dto: CreateCommentDto) {
     const post = await this.postRepo.findOne({ where: { id: postId } });
-    if (!post) {
+    if (!post || post.moderationStatus === 'HIDDEN') {
       throw new NotFoundException(`Post ${postId} not found.`);
     }
 

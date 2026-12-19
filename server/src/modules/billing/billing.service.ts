@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Injectable, Logger, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
@@ -28,6 +28,19 @@ export class BillingService {
     expiresAt.setMonth(expiresAt.getMonth() + (dto.cycle === 'annual' ? 12 : 1));
 
     const isStripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_SECRET_KEY !== 'mock');
+    const isProd = process.env.NODE_ENV === 'production';
+
+    if (isProd && !isStripeConfigured) {
+      throw new ServiceUnavailableException(
+        'Billing checkout is unavailable in production until Stripe payment processing is configured.',
+      );
+    }
+    if (isProd && isStripeConfigured) {
+      throw new ServiceUnavailableException(
+        'Verified Stripe Checkout webhook integration is required before activating paid plans in production.',
+      );
+    }
+
     const stripeSubId = `sub_test_mock_${randomUUID().slice(0, 12)}`;
     const stripeCustId = `cus_test_mock_${randomUUID().slice(0, 12)}`;
 
