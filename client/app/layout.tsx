@@ -183,12 +183,21 @@ export default function RootLayout({
         <QueryProvider>
           <LanguageProvider>
             <ThemeProvider>
-              <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "dummy-client-id"}>
-                {children}
-                <OfflineSyncBanner />
-                <CookieConsent />
-                <WebVitalsReporter />
-              </GoogleOAuthProvider>
+              {process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ? (
+                <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}>
+                  {children}
+                  <OfflineSyncBanner />
+                  <CookieConsent />
+                  <WebVitalsReporter />
+                </GoogleOAuthProvider>
+              ) : (
+                <>
+                  {children}
+                  <OfflineSyncBanner />
+                  <CookieConsent />
+                  <WebVitalsReporter />
+                </>
+              )}
             </ThemeProvider>
           </LanguageProvider>
         </QueryProvider>

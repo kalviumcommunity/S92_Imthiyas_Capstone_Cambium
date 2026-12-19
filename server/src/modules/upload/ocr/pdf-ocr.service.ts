@@ -1,5 +1,6 @@
 import { Injectable, Logger, InternalServerErrorException } from '@nestjs/common';
 import { Worker } from 'worker_threads';
+import * as fs from 'fs';
 import * as path from 'path';
 import { OcrExtractionResult, processDocument } from './pdf-ocr.worker';
 
@@ -14,6 +15,14 @@ export class PdfOcrService {
    */
   async extractPdfTablesAndText(buffer: Buffer): Promise<OcrExtractionResult> {
     const workerScript = path.resolve(__dirname, 'pdf-ocr.worker.js');
+
+    if (!fs.existsSync(workerScript)) {
+      try {
+        return processDocument(buffer);
+      } catch (err: any) {
+        throw new InternalServerErrorException(`Failed to extract PDF tables: ${err.message}`);
+      }
+    }
 
     return new Promise((resolve, reject) => {
       // In development / tsx / vitest environments, worker_threads might need compiled JS or direct execution
