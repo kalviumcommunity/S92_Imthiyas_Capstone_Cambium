@@ -81,7 +81,7 @@ const MAX_MESSAGE_LENGTH = 4000;
   cors: {
     origin: process.env.CORS_ORIGIN
       ? process.env.CORS_ORIGIN.split(',').map((o) => o.trim())
-      : ['http://localhost:3000', 'http://127.0.0.1:3000'],
+      : ['http://localhost:3000', 'http://127.0.0.1:3000', 'https://cambium-research.vercel.app'],
     credentials: true,
   },
   namespace: '/chat',
@@ -223,8 +223,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
 
     const verifiedMember = {
       id: authUser.id,
-      name: payload?.user?.name || authUser.username || authUser.email || 'Scholar',
-      avatar: payload?.user?.avatar,
+      name: authUser.username || authUser.email || 'Scholar',
     };
 
     if (!this.roomPresence.has(room)) {
@@ -353,7 +352,16 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     };
 
     const messageId = randomUUID();
-    const attachments = Array.isArray(payload.attachments) ? payload.attachments.slice(0, 10) : [];
+    const attachments = Array.isArray(payload.attachments)
+      ? payload.attachments
+          .filter(
+            (item): item is string =>
+              typeof item === 'string' &&
+              item.length <= 1000 &&
+              (/^https?:\/\//i.test(item.trim()) || item.trim().startsWith('/api/')),
+          )
+          .slice(0, 10)
+      : [];
     const enrichedMessage = {
       id: messageId,
       room,

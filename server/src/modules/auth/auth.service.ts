@@ -44,6 +44,7 @@ export interface JwtTokenPayload {
   role?: string;
   organizationId?: string | null;
   departmentId?: string | null;
+  tokenVersion?: number;
   jti: string;
   type: 'access' | 'refresh';
   iat?: number;
@@ -564,6 +565,7 @@ export class AuthService {
           fullName: resolvedName,
           passwordHash,
           institution: resolvedInstitution,
+          orcidId: cleanOrcid,
           role: UserRole.RESEARCHER,
           researchInterests: resolvedInterests,
         });
@@ -575,13 +577,24 @@ export class AuthService {
           fullName: resolvedName,
           passwordHash,
           institution: resolvedInstitution,
+          orcidId: cleanOrcid,
           role: UserRole.RESEARCHER,
         });
         user = await this.userRepo.save(newUser);
       }
-    } else if (resolvedName && resolvedName !== 'ORCID Research Scholar' && user.fullName !== resolvedName) {
-      user.fullName = resolvedName;
-      await this.userRepo.save(user);
+    } else {
+      let dirty = false;
+      if (resolvedName && resolvedName !== 'ORCID Research Scholar' && user.fullName !== resolvedName) {
+        user.fullName = resolvedName;
+        dirty = true;
+      }
+      if (!user.orcidId && cleanOrcid) {
+        user.orcidId = cleanOrcid;
+        dirty = true;
+      }
+      if (dirty) {
+        await this.userRepo.save(user);
+      }
     }
 
     if (user.status && user.status !== UserAccountStatus.ACTIVE) {
@@ -669,6 +682,14 @@ export class AuthService {
       throw new UnauthorizedException(
         `Account access is ${user.status.toLowerCase()}. Please contact your institutional administrator.`,
       );
+    }
+
+    if (typeof user.tokenVersion === 'number') {
+      if (typeof decoded.tokenVersion !== 'number' || decoded.tokenVersion !== user.tokenVersion) {
+        throw new UnauthorizedException(
+          'Refresh token invalidated after session revocation or security update. Please sign in again.',
+        );
+      }
     }
 
     // Issue brand new token pair preserving current tokenVersion
@@ -1044,7 +1065,12 @@ export class AuthService {
     if (!raw) {
       throw new UnauthorizedException('Invalid or expired verification code.');
     }
-    const parsed = JSON.parse(raw);
+    let parsed: { userId?: string; otpHash?: string; attempts?: number; expiresAt?: string };
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired verification code.');
+    }
     if (new Date(parsed.expiresAt).getTime() < Date.now()) {
       throw new UnauthorizedException('Verification code has expired. Please request a new code.');
     }
@@ -1216,7 +1242,7 @@ export class AuthService {
         username = `${baseUsername}_${randomBytes(2).toString('hex')}`;
       }
 
-      const placeholderHash = await bcrypt.hash(randomBytes(24).toString('hex'), 10);
+      const placeholderHash = await bcrypt.hash(randomBytes(24).toString('hex'), 12);
       user = this.userRepo.create({
         username,
         email: normalizedEmail,

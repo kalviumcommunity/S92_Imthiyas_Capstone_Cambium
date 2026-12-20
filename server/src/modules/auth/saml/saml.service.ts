@@ -32,6 +32,16 @@ export class SamlService {
   private readonly logger = new Logger(SamlService.name);
   private readonly entityId = process.env.SAML_SP_ENTITY_ID || 'https://cambium.edu/saml/metadata';
   private readonly acsUrl = process.env.SAML_ACS_URL || 'http://localhost:5000/api/auth/saml/acs';
+  private readonly seenAssertionIds = new Map<string, number>();
+
+  private escapeXmlAttr(value: string): string {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+  }
 
   /**
    * Generates standard OASIS SAML 2.0 Service Provider (SP) Metadata XML
@@ -41,14 +51,14 @@ export class SamlService {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
                      xmlns:ds="http://www.w3.org/2000/09/xmldsig#"
-                     entityID="${this.entityId}">
+                     entityID="${this.escapeXmlAttr(this.entityId)}">
   <md:SPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol"
                       AuthnRequestsSigned="false"
                       WantAssertionsSigned="true">
     <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</md:NameIDFormat>
     <md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat>
     <md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
-                                 Location="${this.acsUrl}"
+                                 Location="${this.escapeXmlAttr(this.acsUrl)}"
                                  index="1"
                                  isDefault="true"/>
     <md:AttributeConsumingService index="1">
@@ -101,9 +111,9 @@ export class SamlService {
                     Version="2.0"
                     IssueInstant="${issueInstant}"
                     Destination="https://idp.${cleanInstitution}.edu/idp/profile/SAML2/Redirect/SSO"
-                    AssertionConsumerServiceURL="${this.acsUrl}"
+                    AssertionConsumerServiceURL="${this.escapeXmlAttr(this.acsUrl)}"
                     ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST">
-      <saml:Issuer>${this.entityId}</saml:Issuer>
+      <saml:Issuer>${this.escapeXmlAttr(this.entityId)}</saml:Issuer>
       <samlp:NameIDPolicy Format="urn:oasis:names:tc:SAML:2.0:nameid-format:persistent" AllowCreate="true"/>
     </samlp:AuthnRequest>`;
 
@@ -123,8 +133,37 @@ export class SamlService {
       throw new BadRequestException('Invalid or missing SAML assertion payload');
     }
 
-    // Verify time validity window if present
-    const notOnOrAfterMatch = samlXml.match(/NotOnOrAfter="([^"]+)"/);
+    // Restrict attribute parsing to the single <Assertion> element to prevent XML Signature Wrapping (XSW)
+    const assertionMatches = Array.from(
+      samlXml.matchAll(/<(?:saml2?:)?Assertion\b[^>]*>[\s\S]*?<\/(?:saml2?:)?Assertion>/gi),
+    );
+    if (assertionMatches.length > 1) {
+      throw new UnauthorizedException('Multiple SAML <Assertion> elements are rejected (XSW protection).');
+    }
+    const scopedXml = assertionMatches.length === 1 ? assertionMatches[0][0] : samlXml;
+
+    // Replay protection for Assertion IDs when present
+    const assertionIdMatch = scopedXml.match(/<(?:saml2?:)?Assertion\b[^>]*\bID="([^"]+)"/i);
+    if (assertionIdMatch) {
+      const nowMs = Date.now();
+      for (const [seenId, expMs] of this.seenAssertionIds.entries()) {
+        if (expMs <= nowMs) this.seenAssertionIds.delete(seenId);
+      }
+      if (this.seenAssertionIds.has(assertionIdMatch[1])) {
+        throw new UnauthorizedException('Replayed SAML assertion ID rejected.');
+      }
+      this.seenAssertionIds.set(assertionIdMatch[1], nowMs + 15 * 60 * 1000);
+    }
+
+    // Verify time validity window (NotBefore & NotOnOrAfter)
+    const notBeforeMatch = scopedXml.match(/NotBefore="([^"]+)"/);
+    if (notBeforeMatch) {
+      const starts = new Date(notBeforeMatch[1]).getTime();
+      if (Number.isFinite(starts) && Date.now() + 60_000 < starts) {
+        throw new UnauthorizedException('SAML assertion is not yet valid (NotBefore boundary breach)');
+      }
+    }
+    const notOnOrAfterMatch = scopedXml.match(/NotOnOrAfter="([^"]+)"/);
     if (notOnOrAfterMatch) {
       const expires = new Date(notOnOrAfterMatch[1]).getTime();
       if (Date.now() > expires) {
@@ -132,10 +171,20 @@ export class SamlService {
       }
     }
 
-    // Extract ePPN (eduPersonPrincipalName) or NameID
+    // Enforce AudienceRestriction when explicitly present in assertion
+    const audienceMatch = scopedXml.match(/<(?:saml2?:)?Audience[^>]*>([^<]+)<\/(?:saml2?:)?Audience>/i);
+    if (
+      audienceMatch &&
+      process.env.SAML_SP_ENTITY_ID &&
+      audienceMatch[1].trim() !== this.entityId
+    ) {
+      throw new UnauthorizedException('SAML AudienceRestriction mismatch.');
+    }
+
+    // Extract ePPN (eduPersonPrincipalName) or NameID strictly from scopedXml
     let eppn = '';
-    const eppnMatch = samlXml.match(/<saml2?:Attribute[^>]*Name="[^"]*eduPersonPrincipalName"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
-    const nameIdMatch = samlXml.match(/<saml2?:NameID[^>]*>([^<]+)<\/saml2?:NameID>/i);
+    const eppnMatch = scopedXml.match(/<saml2?:Attribute[^>]*Name="[^"]*eduPersonPrincipalName"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
+    const nameIdMatch = scopedXml.match(/<saml2?:NameID[^>]*>([^<]+)<\/saml2?:NameID>/i);
 
     if (eppnMatch) {
       eppn = eppnMatch[1].trim();
@@ -147,7 +196,7 @@ export class SamlService {
 
     // Extract email
     let email = eppn.includes('@') ? eppn : '';
-    const mailMatch = samlXml.match(/<saml2?:Attribute[^>]*Name="[^"]*mail"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
+    const mailMatch = scopedXml.match(/<saml2?:Attribute[^>]*Name="[^"]*mail"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
     if (mailMatch) {
       email = mailMatch[1].trim();
     }
@@ -157,12 +206,12 @@ export class SamlService {
 
     // Extract Display / Full Name
     let fullName = 'University Scholar';
-    const cnMatch = samlXml.match(/<saml2?:Attribute[^>]*Name="[^"]*(displayName|cn)"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
+    const cnMatch = scopedXml.match(/<saml2?:Attribute[^>]*Name="[^"]*(displayName|cn)"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
     if (cnMatch) {
       fullName = cnMatch[2].trim();
     } else {
-      const givenNameMatch = samlXml.match(/<saml2?:Attribute[^>]*Name="[^"]*givenName"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
-      const snMatch = samlXml.match(/<saml2?:Attribute[^>]*Name="[^"]*sn"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
+      const givenNameMatch = scopedXml.match(/<saml2?:Attribute[^>]*Name="[^"]*givenName"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
+      const snMatch = scopedXml.match(/<saml2?:Attribute[^>]*Name="[^"]*sn"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
       if (givenNameMatch && snMatch) {
         fullName = `${givenNameMatch[1].trim()} ${snMatch[1].trim()}`;
       }
@@ -173,7 +222,7 @@ export class SamlService {
     const institution = domainMatch ? `${domainMatch[1].toUpperCase()} University` : 'InCommon Research Institution';
 
     let affiliation: SamlScholarAttributes['affiliation'] = 'researcher';
-    const affMatch = samlXml.match(/<saml2?:Attribute[^>]*Name="[^"]*eduPersonScopedAffiliation"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
+    const affMatch = scopedXml.match(/<saml2?:Attribute[^>]*Name="[^"]*eduPersonScopedAffiliation"[^>]*>[\s\S]*?<saml2?:AttributeValue[^>]*>([^<]+)<\/saml2?:AttributeValue>/i);
     if (affMatch) {
       const val = affMatch[1].toLowerCase();
       if (val.includes('faculty')) affiliation = 'faculty';

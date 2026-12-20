@@ -348,11 +348,11 @@ export class PrivacyService {
         ? this.notificationRepo.find({ where: { userId }, take: 200 })
         : Promise.resolve([]),
       this.safeQueryRows(
-        `SELECT id, requester_id, addressee_id, status, created_at FROM connections WHERE requester_id = $1 OR addressee_id = $1 LIMIT 200`,
+        `SELECT id, requester_id, addressee_id, status, created_at FROM scholar_connections WHERE requester_id = $1 OR addressee_id = $1 LIMIT 200`,
         [userId],
       ),
       this.safeQueryRows(
-        `SELECT id, title, contribution_type, doi, created_at FROM contributions WHERE user_id = $1 ORDER BY created_at DESC LIMIT 200`,
+        `SELECT id, title, event_type, external_id, occurred_at FROM research_contributions WHERE actor_id = $1 ORDER BY occurred_at DESC LIMIT 200`,
         [userId],
       ),
       this.safeQueryRows(
@@ -423,23 +423,47 @@ export class PrivacyService {
 
     const executeDbErasure = async (manager?: any) => {
       if (manager) {
-        const safeExec = async (sql: string, params: any[]) => {
-          try {
+        const execIfTableExists = async (tableName: string, sql: string, params: any[]) => {
+          const check = await manager.query(`SELECT to_regclass($1) AS reg`, [`public.${tableName}`]);
+          if (check?.[0]?.reg) {
             await manager.query(sql, params);
-          } catch {
-            // Optional table may not be initialized in unit test schemas
           }
         };
-        await safeExec(
+        await execIfTableExists(
+          'ai_messages',
           `DELETE FROM ai_messages WHERE conversation_id IN (SELECT id FROM ai_conversations WHERE user_id = $1)`,
           [userId],
         );
-        await safeExec(`DELETE FROM ai_conversations WHERE user_id = $1`, [userId]);
-        await safeExec(`DELETE FROM document_chunks WHERE owner_id = $1`, [userId]);
-        await safeExec(`DELETE FROM connections WHERE requester_id = $1 OR addressee_id = $1`, [userId]);
-        await safeExec(`DELETE FROM contributions WHERE user_id = $1`, [userId]);
-        await safeExec(`DELETE FROM chat_messages WHERE sender_id = $1`, [userId]);
-        await safeExec(`DELETE FROM upload_artifacts WHERE uploader_id = $1`, [userId]);
+        await execIfTableExists(
+          'ai_conversations',
+          `DELETE FROM ai_conversations WHERE user_id = $1`,
+          [userId],
+        );
+        await execIfTableExists(
+          'document_chunks',
+          `DELETE FROM document_chunks WHERE owner_id = $1`,
+          [userId],
+        );
+        await execIfTableExists(
+          'scholar_connections',
+          `DELETE FROM scholar_connections WHERE requester_id = $1 OR addressee_id = $1`,
+          [userId],
+        );
+        await execIfTableExists(
+          'research_contributions',
+          `DELETE FROM research_contributions WHERE actor_id = $1`,
+          [userId],
+        );
+        await execIfTableExists(
+          'chat_messages',
+          `DELETE FROM chat_messages WHERE sender_id = $1`,
+          [userId],
+        );
+        await execIfTableExists(
+          'upload_artifacts',
+          `DELETE FROM upload_artifacts WHERE uploader_id = $1`,
+          [userId],
+        );
       }
 
       const bmRepo = manager ? manager.getRepository(Bookmark) : this.bookmarkRepo;

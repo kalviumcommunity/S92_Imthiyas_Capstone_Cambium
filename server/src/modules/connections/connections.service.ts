@@ -115,6 +115,12 @@ export class ConnectionsService {
       throw new NotFoundException('Connection request not found or unauthorized.');
     }
 
+    if (connection.status !== ConnectionStatus.PENDING) {
+      throw new BadRequestException(
+        `Connection request is already ${connection.status.toLowerCase()} and cannot be modified.`,
+      );
+    }
+
     connection.status = accept ? ConnectionStatus.ACCEPTED : ConnectionStatus.DECLINED;
     await this.connRepo.save(connection);
 
@@ -172,6 +178,11 @@ export class ConnectionsService {
   async toggleFollow(followerId: string, followingId: string) {
     if (followerId === followingId) {
       throw new BadRequestException('Scholars cannot follow themselves.');
+    }
+
+    const targetExists = await this.userRepo.findOne({ where: { id: followingId } });
+    if (!targetExists) {
+      throw new NotFoundException('Target scholar profile not found.');
     }
 
     const existing = await this.followRepo.findOne({

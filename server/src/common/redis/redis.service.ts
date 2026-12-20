@@ -38,7 +38,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         retryStrategy: () => null,
         reconnectOnError: () => false,
         ...(redisUrl?.startsWith('rediss://')
-          ? { tls: { rejectUnauthorized: false } }
+          ? {
+              tls: {
+                rejectUnauthorized:
+                  process.env.REDIS_TLS_REJECT_UNAUTHORIZED === 'true'
+                    ? true
+                    : Boolean(process.env.REDIS_TLS_CA),
+                ...(process.env.REDIS_TLS_CA
+                  ? { ca: process.env.REDIS_TLS_CA.replace(/\\n/g, '\n') }
+                  : {}),
+              },
+            }
           : {}),
       };
 

@@ -44,7 +44,7 @@ import {
   isPrivateOrReservedIp,
   validateSafeExternalUrl,
 } from '../common/security/ssrf-validator';
-import { sanitizeInternalRedirect } from '../../../client/middleware';
+import { sanitizeInternalRedirect } from '../../../client/proxy';
 
 const ACTORS = {
   userA: {

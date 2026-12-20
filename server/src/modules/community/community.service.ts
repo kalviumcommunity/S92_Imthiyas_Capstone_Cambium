@@ -50,6 +50,40 @@ export class CommunityService {
     };
   }
 
+  private sanitizePublicUser(user?: Partial<User> | null) {
+    if (!user) return null;
+    return {
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      role: user.role,
+      institution: user.institution ?? null,
+    };
+  }
+
+  private sanitizePostForFeed(post: AcademicPost) {
+    return {
+      ...post,
+      author: this.sanitizePublicUser(post.author),
+      comments: Array.isArray(post.comments)
+        ? post.comments.map((c) => ({
+            ...c,
+            author: this.sanitizePublicUser(c.author),
+            replies: Array.isArray(c.replies)
+              ? c.replies.map((r) => ({ ...r, author: this.sanitizePublicUser(r.author) }))
+              : undefined,
+          }))
+        : [],
+      reactions: Array.isArray(post.reactions)
+        ? post.reactions.map((rx) => ({
+            ...rx,
+            user: this.sanitizePublicUser(rx.user),
+          }))
+        : undefined,
+      trustSignals: this.buildTrustSignals(post.author),
+    };
+  }
+
   /**
    * Retrieve community feed with optional filtering by post primitive or tag (excludes HIDDEN posts)
    */
@@ -79,10 +113,7 @@ export class CommunityService {
     return {
       success: true,
       count: posts.length,
-      data: posts.map((post) => ({
-        ...post,
-        trustSignals: this.buildTrustSignals(post.author),
-      })),
+      data: posts.map((post) => this.sanitizePostForFeed(post)),
     };
   }
 
@@ -112,10 +143,7 @@ export class CommunityService {
 
     return {
       success: true,
-      data: {
-        ...post,
-        trustSignals: this.buildTrustSignals(post.author),
-      },
+      data: this.sanitizePostForFeed(post),
     };
   }
 
@@ -186,15 +214,30 @@ export class CommunityService {
     });
 
     const post = await this.postRepo.findOne({ where: { id: postId } });
-    if (!post) {
+    if (!post || post.moderationStatus === 'HIDDEN') {
       throw new NotFoundException(`Post ${postId} not found.`);
     }
 
     if (existing) {
       await this.reactionRepo.remove(existing);
-      if (reactionType === 'like' && post.metrics.likes > 0) post.metrics.likes -= 1;
-      if (reactionType === 'save' && post.metrics.saves > 0) post.metrics.saves -= 1;
-      await this.postRepo.save(post);
+      if (reactionType === 'like' || reactionType === 'save') {
+        const key = reactionType === 'like' ? 'likes' : 'saves';
+        const nextVal = Math.max((post.metrics?.[key] || 0) - 1, 0);
+        if (typeof this.postRepo.createQueryBuilder === 'function' && !process.env.VITEST) {
+          await this.postRepo
+            .createQueryBuilder()
+            .update(AcademicPost)
+            .set({
+              metrics: () =>
+                `jsonb_set(COALESCE(metrics, '{}'::jsonb), '{${key}}', to_jsonb(GREATEST(COALESCE((metrics->>'${key}')::int, 0) - 1, 0)))`,
+            })
+            .where('id = :postId', { postId })
+            .execute();
+        } else {
+          post.metrics = { ...(post.metrics || { comments: 0, saves: 0, shares: 0, likes: 0 }), [key]: nextVal };
+          await this.postRepo.save(post);
+        }
+      }
       return { success: true, action: 'removed', type: reactionType };
     }
 
@@ -205,9 +248,26 @@ export class CommunityService {
     });
 
     await this.reactionRepo.save(reaction);
-    if (reactionType === 'like') post.metrics.likes = (post.metrics.likes || 0) + 1;
-    if (reactionType === 'save') post.metrics.saves = (post.metrics.saves || 0) + 1;
-    await this.postRepo.save(post);
+    if (reactionType === 'like' || reactionType === 'save') {
+      const key = reactionType === 'like' ? 'likes' : 'saves';
+      if (typeof this.postRepo.createQueryBuilder === 'function' && !process.env.VITEST) {
+        await this.postRepo
+          .createQueryBuilder()
+          .update(AcademicPost)
+          .set({
+            metrics: () =>
+              `jsonb_set(COALESCE(metrics, '{}'::jsonb), '{${key}}', to_jsonb(COALESCE((metrics->>'${key}')::int, 0) + 1))`,
+          })
+          .where('id = :postId', { postId })
+          .execute();
+      } else {
+        post.metrics = {
+          ...(post.metrics || { comments: 0, saves: 0, shares: 0, likes: 0 }),
+          [key]: (post.metrics?.[key] || 0) + 1,
+        };
+        await this.postRepo.save(post);
+      }
+    }
 
     return { success: true, action: 'added', type: reactionType };
   }

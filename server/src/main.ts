@@ -104,7 +104,7 @@ async function bootstrap() {
       }
       const allowedLocal =
         !isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(requestOrigin);
-      if (requestOrigin && !configuredOrigins.includes(requestOrigin) && !allowedLocal) {
+      if ((!requestOrigin && isProd) || (requestOrigin && !configuredOrigins.includes(requestOrigin) && !allowedLocal)) {
         res.status(403).json({
           statusCode: 403,
           message: 'Cross-site cookie mutation blocked by origin policy.',
