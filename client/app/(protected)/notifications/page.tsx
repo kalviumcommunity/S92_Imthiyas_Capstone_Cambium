@@ -189,7 +189,15 @@ export default function NotificationsPage() {
   );
 
   const handleRefreshInbox = async () => {
-    await refreshAlerts();
+    const result = await refreshAlerts();
+    if (!result.ok) {
+      toast({
+        title: "Inbox sync failed",
+        description: result.error || "Could not fetch persisted notifications from Cambium API.",
+        variant: "error",
+      });
+      return;
+    }
     toast({
       title: "Inbox synchronized",
       description: "Fetched latest persisted notifications from Cambium API.",

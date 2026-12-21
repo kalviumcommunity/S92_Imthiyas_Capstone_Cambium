@@ -337,9 +337,9 @@ export default function GrantManagementPage() {
               <div className="bg-white border border-[#E4DCCB] rounded-3xl p-6 space-y-5 shadow-2xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DCCB] pb-4">
                   <div>
-                    <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                    <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
                       Institutional Research Funding Governance (Live PostgreSQL Ledger)
-                    </h3>
+                    </h2>
                     <p className="text-xs text-[#62685E] m-0 mt-1">
                       Separates Requested, Approved, Sanctioned, Received, Committed, Spent, and Available balances.
                     </p>
@@ -454,9 +454,9 @@ export default function GrantManagementPage() {
             {/* Detailed Award Table */}
             <div className="bg-white border border-[#E4DCCB] rounded-3xl overflow-hidden shadow-2xs">
               <div className="p-5 border-b border-[#E4DCCB] flex items-center justify-between">
-                <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
                   Active Sponsored Awards Ledger
-                </h3>
+                </h2>
                 <span className="font-mono text-xs text-[#85877B]">
                   Compliance Standard: Uniform Guidance 2 CFR 200
                 </span>
@@ -475,9 +475,9 @@ export default function GrantManagementPage() {
                             </span>
                             <span className="text-xs font-mono text-[#85877B]">{grant.funder}</span>
                           </div>
-                          <h4 className="font-serif text-lg font-normal text-[#202920] m-0">
+                          <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
                             {grant.title}
-                          </h4>
+                          </h3>
                           <span className="text-xs font-sans text-[#62685E]">
                             {grant.pi} · Duration: {grant.startDate} – {grant.endDate}
                           </span>
@@ -537,9 +537,9 @@ export default function GrantManagementPage() {
                   <span className="font-mono text-xs uppercase tracking-wider text-[#3E6248] font-bold block mb-1">
                     Grant Commission Studio // Call for Proposal Designer
                   </span>
-                  <h3 className="font-serif text-xl font-normal text-[#202920] m-0">
+                  <h2 className="font-serif text-xl font-normal text-[#202920] m-0">
                     Application Rubric Schema: "Frontier Scientific ML 2027"
-                  </h3>
+                  </h2>
                 </div>
                 <button
                   type="button"
@@ -635,9 +635,9 @@ export default function GrantManagementPage() {
         {activeTab === "proposals" && (
           <div className="space-y-6 animate-in fade-in duration-150">
             <div className="p-6 rounded-3xl bg-white border border-[#E4DCCB] shadow-2xs space-y-4">
-              <h3 className="font-serif text-xl font-normal text-[#202920] m-0">
+              <h2 className="font-serif text-xl font-normal text-[#202920] m-0">
                 Grant Commission Peer Review Scorecard
-              </h3>
+              </h2>
               <p className="text-xs text-[#62685E] font-sans leading-relaxed">
                 Applications are graded on a 1 (Exceptional) to 9 (Poor) NIH/NSF scale across three core criteria.
               </p>

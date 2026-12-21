@@ -338,7 +338,7 @@ export default function ScholarMessagesPage() {
                     isSocketConnected ? "bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" : "bg-[#85877B] dark:text-[#7A8C78]"
                   }`}
                 />
-                {isSocketConnected ? "Encrypted WebSocket Mesh Active" : "In-Memory Session"}
+                {isSocketConnected ? "Live WebSocket Connected" : "Local Preview Session"}
               </span>
             </div>
             <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] font-sans mt-0.5">
@@ -542,9 +542,9 @@ export default function ScholarMessagesPage() {
                         </span>
                       </div>
 
-                      <h4 className="text-xs font-bold mb-1 leading-snug">
+                      <h3 className="text-xs font-bold mb-1 leading-snug">
                         {msg.attachment.title}
-                      </h4>
+                      </h3>
                       <p className="text-[11px] opacity-80 mb-2 leading-relaxed">
                         {msg.attachment.subtitle}
                       </p>
@@ -690,7 +690,7 @@ export default function ScholarMessagesPage() {
             >
               {activeScholar.initials}
             </div>
-            <h3 className="font-bold text-sm text-[#202920] dark:text-[#EDEAE2]">{activeScholar.name}</h3>
+            <h2 className="font-bold text-sm text-[#202920] dark:text-[#EDEAE2]">{activeScholar.name}</h2>
             <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] mt-0.5">{activeScholar.role}</p>
             <p className="text-xs font-semibold text-[#3E6248] dark:text-[#4ADE80] mt-0.5">
               {activeScholar.institution}
@@ -720,10 +720,10 @@ export default function ScholarMessagesPage() {
           </div>
 
           <div>
-            <h4 className="text-xs font-bold text-[#202920] dark:text-[#EDEAE2] mb-2 flex items-center gap-1.5">
+            <h3 className="text-xs font-bold text-[#202920] dark:text-[#EDEAE2] mb-2 flex items-center gap-1.5">
               <GraduationCap size={14} className="text-[#3E6248] dark:text-[#4ADE80]" />
               Shared Research Domains
-            </h4>
+            </h3>
             <div className="flex flex-wrap gap-1.5">
               {activeScholar.sharedInterests.map((interest) => (
                 <span

@@ -153,7 +153,7 @@ export default function FairDataManagementPage() {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/60 border border-[#66866A]/30 mb-3">
               <Database size={13} className="text-[#3E6248]" />
               <span className="font-mono text-xs uppercase tracking-widest text-[#3E6248] font-semibold">
-                Research Data Management // FAIR & COAR Notify
+                Research Data Management // FAIR & COAR Notify · Local Browser Preview
               </span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] tracking-tight m-0">

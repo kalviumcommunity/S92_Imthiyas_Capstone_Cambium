@@ -16,6 +16,7 @@ import {
   FileText,
   TrendingUp,
 } from "lucide-react";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface TargetVenue {
   id: string;
@@ -122,6 +123,7 @@ export function JournalScopeMatcherModal({
   const [keywords, setKeywords] = useState("Medical Imaging, Foundation Models, Self-Supervised Learning, Cross-Center Shift");
   const [filterMode, setFilterMode] = useState<"all" | "diamond" | "fast">("all");
   const [copiedVenueId, setCopiedVenueId] = useState<string | null>(null);
+  const dialogRef = useAccessibleModal(isOpen, onClose);
 
   const filteredVenues = useMemo(() => {
     let list = [...VENUES_DATABASE];
@@ -162,6 +164,11 @@ export function JournalScopeMatcherModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="journal-scope-matcher-title"
+        tabIndex={-1}
         className="relative w-full max-w-3xl bg-surface-raised border border-edge-default rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -172,7 +179,7 @@ export function JournalScopeMatcherModal({
               <Sparkles size={13} className="text-moss-700" />
               <span>AI JOURNAL SCOPE MATCHER</span>
             </div>
-            <h2 className="text-lg sm:text-xl font-serif font-bold text-ink-primary">
+            <h2 id="journal-scope-matcher-title" className="text-lg sm:text-xl font-serif font-bold text-ink-primary">
               Target Publication Venue & Scope Recommender
             </h2>
             <p className="text-xs text-ink-secondary leading-relaxed max-w-xl">

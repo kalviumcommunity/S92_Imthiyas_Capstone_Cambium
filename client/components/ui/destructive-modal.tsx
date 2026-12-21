@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AlertTriangle, X, ShieldAlert } from "lucide-react";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface DestructiveModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ function DestructiveModalDialog({
   cancelButtonText = "Cancel",
 }: Omit<DestructiveModalProps, "isOpen">) {
   const [confirmText, setConfirmText] = useState("");
+  const dialogRef = useAccessibleModal(true, onClose);
 
   const isConfirmed = confirmTextTarget
     ? confirmText.trim() === confirmTextTarget.trim()
@@ -42,6 +44,8 @@ function DestructiveModalDialog({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-lg bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl p-6 sm:p-8 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
       >

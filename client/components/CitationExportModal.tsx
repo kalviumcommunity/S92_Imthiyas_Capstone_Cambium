@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Copy, Check, Download, X, BookOpen, Quote } from "lucide-react";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface CitationItem {
   id: string;
@@ -29,6 +30,7 @@ export default function CitationExportModal({
 }: CitationExportModalProps) {
   const [activeFormat, setActiveFormat] = useState<CitationFormat>("bibtex");
   const [copied, setCopied] = useState(false);
+  const dialogRef = useAccessibleModal(isOpen && Boolean(item), onClose);
 
   if (!isOpen || !item) return null;
 
@@ -93,6 +95,8 @@ ER  - `;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150">
       <div 
+        ref={dialogRef}
+        tabIndex={-1}
         className="w-full max-w-2xl bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
         role="dialog"
         aria-modal="true"

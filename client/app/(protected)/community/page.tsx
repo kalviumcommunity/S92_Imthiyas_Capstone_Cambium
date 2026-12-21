@@ -4,6 +4,14 @@ import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
+import {
+  reportCommunityPost,
+  getCommunityReports,
+  resolveCommunityReport,
+  CommunityReportItem,
+  CommunityReportReason,
+} from "@/lib/api";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
 import { useRealtimeEvents } from "@/lib/realtime/useRealtimeEvents";
 import {
@@ -36,6 +44,8 @@ import {
   Award,
   Globe,
   SlidersHorizontal,
+  Flag,
+  ShieldCheck,
 } from "lucide-react";
 
 export type AcademicPostType =
@@ -234,6 +244,45 @@ export default function CommunityPage() {
   const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [showToast, setShowToast] = useState<string | null>(null);
+  const [reportModalPost, setReportModalPost] = useState<AcademicPost | null>(null);
+  const [reportReason, setReportReason] = useState<CommunityReportReason>("MISINFORMATION");
+  const [reportDetails, setReportDetails] = useState("");
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [modReports, setModReports] = useState<CommunityReportItem[]>([]);
+  const [modLoading, setModLoading] = useState(false);
+  const [modError, setModError] = useState<string | null>(null);
+
+  const normalizedRole = String(user?.role || "").toUpperCase().replace(/\s+/g, "_");
+  const isModerator = [
+    "SUPER_ADMIN",
+    "COMPLIANCE_OFFICER",
+    "RD_DIRECTOR",
+    "UNIVERSITY_LEADERSHIP",
+  ].includes(normalizedRole);
+
+  const reportDialogRef = useAccessibleModal(Boolean(reportModalPost), () =>
+    setReportModalPost(null)
+  );
+
+  useEffect(() => {
+    if (!isModerator) return;
+    let active = true;
+    setModLoading(true);
+    setModError(null);
+    getCommunityReports("OPEN")
+      .then((list) => {
+        if (active) setModReports(list);
+      })
+      .catch((err) => {
+        if (active) setModError(err instanceof Error ? err.message : "Unable to load reports.");
+      })
+      .finally(() => {
+        if (active) setModLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isModerator]);
 
   // Restore persisted community mesh state and hydrate from live Community API
   useEffect(() => {
@@ -548,6 +597,50 @@ export default function CommunityPage() {
         .catch(() => triggerToast("Comment shown locally — backend offline"));
     } else {
       triggerToast("Comment added to local view (demo post)");
+    }
+  };
+
+  const handleSubmitReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportModalPost || isSubmittingReport) return;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      reportModalPost.id
+    );
+    if (!isUuid) {
+      triggerToast("Showcase sample posts cannot be reported to the server ledger.");
+      setReportModalPost(null);
+      return;
+    }
+    setIsSubmittingReport(true);
+    try {
+      await reportCommunityPost(reportModalPost.id, {
+        reason: reportReason,
+        details: reportDetails.trim() || undefined,
+      });
+      triggerToast("Post reported for moderator review");
+      setReportModalPost(null);
+      setReportDetails("");
+      setReportReason("MISINFORMATION");
+      if (isModerator) {
+        getCommunityReports("OPEN").then(setModReports).catch(() => {});
+      }
+    } catch (err) {
+      triggerToast(err instanceof Error ? err.message : "Failed to submit report");
+    } finally {
+      setIsSubmittingReport(false);
+    }
+  };
+
+  const handleResolveReport = async (
+    reportId: string,
+    decision: "QUARANTINE" | "DISMISS" | "RESTORE"
+  ) => {
+    try {
+      await resolveCommunityReport(reportId, { decision });
+      setModReports((prev) => prev.filter((r) => r.id !== reportId));
+      triggerToast(`Report resolved (${decision})`);
+    } catch (err) {
+      triggerToast(err instanceof Error ? err.message : "Failed to resolve report");
     }
   };
 
@@ -1092,6 +1185,15 @@ export default function CommunityPage() {
 
                     <div className="flex items-center gap-2">
                       <button
+                        type="button"
+                        onClick={() => setReportModalPost(post)}
+                        className="p-1.5 rounded-lg border border-[#E4DCCB] hover:bg-[#FBF2F0] hover:text-[#B33D35] hover:border-[#B33D35]/40 text-[#62685E] transition-colors cursor-pointer"
+                        title="Report post for moderation"
+                        aria-label={`Report post ${post.title}`}
+                      >
+                        <Flag size={14} />
+                      </button>
+                      <button
                         onClick={() => toggleSave(post.id)}
                         className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                           isSaved
@@ -1112,12 +1214,78 @@ export default function CommunityPage() {
 
         {/* Right Sidebar: Active Communities & Scholar Radar */}
         <div className="min-w-0 w-full space-y-6">
+          {/* Role-Gated Moderator Reports Queue (EW-304) */}
+          {isModerator && (
+            <div className="bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl p-5 shadow-xs space-y-3 w-full max-w-full overflow-hidden">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-bold font-mono uppercase tracking-wider text-[#202920] dark:text-[#EDEAE2] flex items-center gap-1.5 m-0">
+                  <ShieldCheck size={14} className="text-[#3E6248] dark:text-[#4ADE80]" />
+                  Moderation Queue
+                </h2>
+                <span className="text-[10px] font-mono text-[#805B43] font-semibold">
+                  {modReports.length} Open
+                </span>
+              </div>
+              {modLoading ? (
+                <p className="text-xs text-[#62685E] m-0">Loading open reports...</p>
+              ) : modError ? (
+                <p role="alert" className="text-xs text-[#B33D35] m-0">{modError}</p>
+              ) : modReports.length === 0 ? (
+                <p className="text-xs text-[#62685E] m-0">No open community reports.</p>
+              ) : (
+                <div className="space-y-3">
+                  {modReports.slice(0, 5).map((rep) => (
+                    <div key={rep.id} className="rounded-xl border border-[#E4DCCB] bg-[#FAF7F0] p-3 space-y-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] uppercase font-bold text-[#B33D35]">
+                          {rep.reason}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#85877B]">
+                          {rep.status}
+                        </span>
+                      </div>
+                      {rep.post?.title && (
+                        <p className="font-serif text-xs text-[#202920] m-0 line-clamp-2">{rep.post.title}</p>
+                      )}
+                      {rep.details && (
+                        <p className="text-[11px] text-[#62685E] m-0">{rep.details}</p>
+                      )}
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleResolveReport(rep.id, "QUARANTINE")}
+                          className="px-2 py-1 rounded bg-[#B33D35] text-white text-[10px] font-mono border-0 cursor-pointer"
+                        >
+                          Quarantine
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleResolveReport(rep.id, "DISMISS")}
+                          className="px-2 py-1 rounded bg-white border border-[#E4DCCB] text-[#202920] text-[10px] font-mono cursor-pointer"
+                        >
+                          Dismiss
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleResolveReport(rep.id, "RESTORE")}
+                          className="px-2 py-1 rounded bg-[#3E6248] text-white text-[10px] font-mono border-0 cursor-pointer"
+                        >
+                          Restore
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Active Scholar Radar */}
           <div className="bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl p-5 shadow-xs space-y-4 w-full max-w-full overflow-hidden">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold font-mono uppercase tracking-wider text-[#202920]">
+              <h2 className="text-xs font-bold font-mono uppercase tracking-wider text-[#202920] dark:text-[#EDEAE2] m-0">
                 Co-Author Radar
-              </h3>
+              </h2>
               <span className="text-[10px] font-mono text-[#3E6248] font-semibold">
                 High Vector Match
               </span>
@@ -1564,6 +1732,89 @@ export default function CommunityPage() {
               >
                 Reply
               </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Report Post Modal (EW-304) */}
+      {reportModalPost && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div
+            ref={reportDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="report-post-title"
+            tabIndex={-1}
+            className="w-full max-w-md rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] p-6 shadow-xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="report-post-title" className="font-serif text-lg font-medium text-[#202920] dark:text-[#EDEAE2] m-0">
+                  Report Community Post
+                </h2>
+                <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] mt-1 mb-0 line-clamp-1">
+                  {reportModalPost.title}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportModalPost(null)}
+                aria-label="Close report dialog"
+                className="text-[#85877B] hover:text-[#202920] bg-transparent border-0 cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitReport} className="space-y-3">
+              <div>
+                <label htmlFor="report-reason" className="block text-[11px] font-mono uppercase text-[#62685E] mb-1">
+                  Reason
+                </label>
+                <select
+                  id="report-reason"
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value as CommunityReportReason)}
+                  className="w-full px-3 py-2 rounded-lg border border-[#E4DCCB] bg-[#FAF7F0] text-xs text-[#202920]"
+                >
+                  <option value="MISINFORMATION">Misinformation</option>
+                  <option value="PLAGIARISM">Plagiarism</option>
+                  <option value="FABRICATED_CITATION">Fabricated Citation</option>
+                  <option value="HARASSMENT">Harassment</option>
+                  <option value="SPAM">Spam</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="report-details" className="block text-[11px] font-mono uppercase text-[#62685E] mb-1">
+                  Evidence / Details (optional)
+                </label>
+                <textarea
+                  id="report-details"
+                  rows={3}
+                  maxLength={2000}
+                  value={reportDetails}
+                  onChange={(e) => setReportDetails(e.target.value)}
+                  placeholder="Provide specific context or DOI evidence for moderators..."
+                  className="w-full px-3 py-2 rounded-lg border border-[#E4DCCB] bg-[#FAF7F0] text-xs text-[#202920]"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setReportModalPost(null)}
+                  className="px-4 py-2 rounded-full border border-[#E4DCCB] text-xs font-mono text-[#202920] bg-transparent cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmittingReport}
+                  className="px-4 py-2 rounded-full bg-[#B33D35] hover:bg-[#96312A] disabled:opacity-60 text-white text-xs font-mono font-semibold border-0 cursor-pointer"
+                >
+                  {isSubmittingReport ? "Submitting..." : "Submit Report"}
+                </button>
+              </div>
             </form>
           </div>
         </div>

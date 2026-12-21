@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AlertTriangle, GitMerge, Laptop, Cloud, ArrowRight, Check, X, ShieldAlert } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface ConflictModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export function ConflictModal({
 }: ConflictModalProps) {
   const [selectedStrategy, setSelectedStrategy] = useState<"merge" | "local" | "remote">("merge");
   const { toast } = useToast();
+  const dialogRef = useAccessibleModal(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -39,7 +41,14 @@ export function ConflictModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141A14]/75 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-3xl bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl shadow-2xl overflow-hidden font-sans">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="conflict-modal-title"
+        tabIndex={-1}
+        className="w-full max-w-3xl bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl shadow-2xl overflow-hidden font-sans"
+      >
         {/* Header */}
         <div className="px-6 py-5 border-b border-[#E4DCCB] bg-[#F2EBDD]/40 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -53,13 +62,15 @@ export function ConflictModal({
                 </span>
                 <span className="text-[12px] text-[#62685E] font-mono">Snapshot #8492</span>
               </div>
-              <h2 className="font-serif text-[19px] font-semibold text-[#202920] m-0 mt-0.5">
+              <h2 id="conflict-modal-title" className="font-serif text-[19px] font-semibold text-[#202920] m-0 mt-0.5">
                 Version Synchronization Conflict
               </h2>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close conflict resolution dialog"
             className="w-8 h-8 rounded-lg border border-[#E4DCCB] bg-white text-[#62685E] hover:text-[#202920] flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />

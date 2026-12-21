@@ -1062,8 +1062,8 @@ function PaperExplorer({
               <span>Match Journal Scope</span>
             </button>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FAF7F0] border border-[#3E6248]/30 text-[#3E6248] dark:text-[#4ADE80] font-mono text-[10px] font-bold shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" />
-              Live OpenAlex & Europe PMC Sync
+              <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80]" />
+              Live OpenAlex Sync · Curated Sample Matrix
             </span>
           </div>
         </div>

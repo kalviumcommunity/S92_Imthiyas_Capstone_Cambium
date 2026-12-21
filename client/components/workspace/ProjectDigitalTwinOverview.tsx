@@ -236,12 +236,11 @@ export function ProjectDigitalTwinOverview() {
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-moss-50 border border-moss-200/80 text-moss-800 text-xs font-mono font-semibold tracking-wide">
               <ShieldCheck size={14} className="text-moss-700" />
-              <span>PROJECT DIGITAL TWIN · LIVING STATUS</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-moss-600 animate-pulse" />
+              <span>PROJECT DIGITAL TWIN · LOCAL PREVIEW CHECKLIST</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-serif font-bold text-ink-primary tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-serif font-bold text-ink-primary tracking-tight">
               Multimodal Foundation Models for Low-Resource Clinical Imaging
-            </h1>
+            </h2>
             <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed max-w-3xl">
               Real-time mirror of project readiness, cryptographically vaulted datasets, grant burn rate, and institutional compliance milestones.
             </p>

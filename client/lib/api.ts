@@ -1417,3 +1417,127 @@ export async function getInstitutionUsageDashboard(windowDays = 30) {
   if (!res.ok) throw new Error(`Institution telemetry HTTP ${res.status}`);
   return res.json();
 }
+
+// ====================================================================
+// Saved Searches (EW-304)
+// ====================================================================
+
+export interface SavedSearchItem {
+  id: string;
+  userId?: string;
+  name: string;
+  query: string;
+  filters?: Record<string, any> | null;
+  alertFrequency?: "NONE" | "DAILY" | "WEEKLY";
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export async function getSavedSearches(): Promise<SavedSearchItem[]> {
+  const res = await apiFetch(`${resolveApiV1Base()}/bookmarks/saved-searches`);
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(extractApiErrorMessage(json, `Failed to load saved searches (HTTP ${res.status})`));
+  }
+  const json = await res.json();
+  return Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+}
+
+export async function createSavedSearch(payload: {
+  name: string;
+  query: string;
+  filters?: Record<string, any>;
+  alertFrequency?: "NONE" | "DAILY" | "WEEKLY";
+}): Promise<SavedSearchItem> {
+  const res = await apiFetch(`${resolveApiV1Base()}/bookmarks/saved-searches`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Failed to save search (HTTP ${res.status})`));
+  }
+  return json?.data ?? json;
+}
+
+export async function deleteSavedSearch(id: string): Promise<void> {
+  const res = await apiFetch(`${resolveApiV1Base()}/bookmarks/saved-searches/${id}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(extractApiErrorMessage(json, `Failed to delete saved search (HTTP ${res.status})`));
+  }
+}
+
+// ====================================================================
+// Community Moderation Reports (EW-304)
+// ====================================================================
+
+export type CommunityReportReason =
+  | "MISINFORMATION"
+  | "PLAGIARISM"
+  | "HARASSMENT"
+  | "SPAM"
+  | "FABRICATED_CITATION"
+  | "OTHER";
+
+export type CommunityReportStatus =
+  | "OPEN"
+  | "QUARANTINED"
+  | "DISMISSED"
+  | "APPEALED"
+  | "RESTORED";
+
+export interface CommunityReportItem {
+  id: string;
+  postId: string;
+  reporterId: string;
+  reason: CommunityReportReason;
+  details?: string | null;
+  status: CommunityReportStatus;
+  resolutionNote?: string | null;
+  createdAt?: string;
+  post?: { id: string; title?: string; moderationStatus?: string } | null;
+  reporter?: { id?: string; username?: string; fullName?: string } | null;
+}
+
+export async function reportCommunityPost(
+  postId: string,
+  payload: { reason: CommunityReportReason; details?: string }
+): Promise<any> {
+  const res = await apiFetch(`${resolveApiV1Base()}/community/posts/${postId}/reports`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Failed to submit report (HTTP ${res.status})`));
+  }
+  return json;
+}
+
+export async function getCommunityReports(status?: CommunityReportStatus): Promise<CommunityReportItem[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  const res = await apiFetch(`${resolveApiV1Base()}/community/reports${query}`);
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Failed to load moderation reports (HTTP ${res.status})`));
+  }
+  return Array.isArray(json?.data) ? json.data : [];
+}
+
+export async function resolveCommunityReport(
+  reportId: string,
+  payload: { decision: "QUARANTINE" | "DISMISS" | "RESTORE"; resolutionNote?: string }
+): Promise<any> {
+  const res = await apiFetch(`${resolveApiV1Base()}/community/reports/${reportId}/resolve`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(extractApiErrorMessage(json, `Failed to resolve report (HTTP ${res.status})`));
+  }
+  return json;
+}

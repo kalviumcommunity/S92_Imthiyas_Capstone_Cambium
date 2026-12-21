@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Cpu, CheckCircle2, Loader2, X, AlertTriangle, ArrowRight, Database, GitBranch, Layers } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface AiProgressModalProps {
   isOpen: boolean;
@@ -53,6 +54,7 @@ function AiProgressModalContent({
   const [isAborted, setIsAborted] = useState(false);
 
   const { toast } = useToast();
+  const dialogRef = useAccessibleModal(true, onClose);
 
   useEffect(() => {
     const t1 = setTimeout(() => {
@@ -108,6 +110,8 @@ function AiProgressModalContent({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-lg bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl shadow-2xl overflow-hidden p-6 sm:p-8 animate-in zoom-in-95 duration-150 font-sans"
       >

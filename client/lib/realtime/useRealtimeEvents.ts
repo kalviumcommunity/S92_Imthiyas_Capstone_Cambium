@@ -37,7 +37,7 @@ export interface RealtimeState {
   joinRoom: (room: string) => void;
   markAlertRead: (id: string) => void;
   clearAlerts: () => void;
-  refreshAlerts: () => Promise<void>;
+  refreshAlerts: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 function resolveRealtimeUrls() {
@@ -73,11 +73,11 @@ export function useRealtimeEvents(initialRoom: string = "general"): RealtimeStat
   const socketRef = useRef<Socket | null>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
 
-  const refreshAlerts = useCallback(async () => {
-    if (typeof window === "undefined") return;
+  const refreshAlerts = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    if (typeof window === "undefined") return { ok: false, error: "Client environment unavailable." };
     const token =
       localStorage.getItem("cambium_token") || localStorage.getItem("cambium_access_token");
-    if (!token) return;
+    if (!token) return { ok: false, error: "Sign in to synchronize notifications." };
 
     try {
       const res = await getMyNotifications({ limit: 30, offset: 0 });
@@ -97,8 +97,12 @@ export function useRealtimeEvents(initialRoom: string = "general"): RealtimeStat
       }));
       setAlerts(mapped);
       setUnreadCount(res.unreadCount);
-    } catch {
-      // Backend unreachable; keep current state cleanly without synthetic errors
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Unable to reach Cambium notifications API.",
+      };
     }
   }, []);
 

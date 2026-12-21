@@ -143,9 +143,9 @@ export default function PeerReviewAdminPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="font-serif text-xl sm:text-2xl font-normal text-[#202920] m-0">
+                  <h2 className="font-serif text-xl sm:text-2xl font-normal text-[#202920] m-0">
                     Emergent Topological Invariants in Deep RNA Folding Landscapes
-                  </h3>
+                  </h2>
                   <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E4DCCB] font-mono text-xs text-[#62685E]">
                     <span>Authors: [BLINDED FOR PEER REVIEW · INSTITUTIONAL AFFILIATION SALTED]</span>
                   </div>
@@ -180,9 +180,9 @@ export default function PeerReviewAdminPage() {
                   <span className="font-mono text-xs uppercase tracking-wider text-[#3E6248] font-bold block mb-1">
                     Confidential Referee Scorecard
                   </span>
-                  <h4 className="font-serif text-lg font-normal text-[#202920] m-0">
+                  <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
                     Evaluation & Editorial Recommendation
-                  </h4>
+                  </h3>
                 </div>
 
                 {/* Criteria Sliders */}
@@ -249,9 +249,9 @@ export default function PeerReviewAdminPage() {
                   <span className="font-mono text-xs uppercase tracking-wider text-[#3E6248] font-bold block mb-1">
                     CRediT (Contributor Roles Taxonomy) NISO Z39.104 Standard
                   </span>
-                  <h3 className="font-serif text-xl font-normal text-[#202920] m-0">
+                  <h2 className="font-serif text-xl font-normal text-[#202920] m-0">
                     Author Contribution Calibration Matrix
-                  </h3>
+                  </h2>
                 </div>
                 <div className="flex items-center gap-3 text-xs font-mono">
                   <span className="inline-flex items-center gap-1.5">
@@ -347,9 +347,9 @@ export default function PeerReviewAdminPage() {
             </div>
 
             <div className="p-6 rounded-3xl bg-white border border-[#E4DCCB] shadow-2xs space-y-4">
-              <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+              <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
                 Committee on Publication Ethics (COPE) Protocol Escalation Flow
-              </h3>
+              </h2>
               <p className="text-xs text-[#62685E] font-sans leading-relaxed">
                 If suspicion of undisclosed duplicate submission, fabricated telemetry, or authorship disputes arises, initiate the formal protocol below.
               </p>

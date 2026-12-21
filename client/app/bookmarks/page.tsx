@@ -2,8 +2,15 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { getMyBookmarks, removeBookmark } from "@/lib/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getMyBookmarks,
+  removeBookmark,
+  getSavedSearches,
+  createSavedSearch,
+  deleteSavedSearch,
+  SavedSearchItem,
+} from "@/lib/api";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import OpportunityCard from "@/components/OpportunityCard";
 import {
@@ -25,6 +32,7 @@ import {
 } from "lucide-react";
 import { PublicHeader } from "@/components/PublicHeader";
 import Footer from "@/components/Footer";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface UnifiedBookmark {
   id: string;
@@ -43,11 +51,17 @@ export interface UnifiedBookmark {
 
 export default function BookmarksPage() {
   const { isAuthenticated } = useAuthStore();
+  const queryClient = useQueryClient();
   const [localBookmarks, setLocalBookmarks] = useState<UnifiedBookmark[]>([]);
   const [activeFilter, setActiveFilter] = useState<"all" | "opportunity" | "paper" | "other">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const clearDialogRef = useAccessibleModal(confirmClearOpen, () => setConfirmClearOpen(false));
+  const [newSearchName, setNewSearchName] = useState("");
+  const [newSearchQuery, setNewSearchQuery] = useState("");
+  const [newSearchFreq, setNewSearchFreq] = useState<"NONE" | "DAILY" | "WEEKLY">("NONE");
+  const [savingSearch, setSavingSearch] = useState(false);
 
   // Load from localStorage on mount
   useEffect(() => {
@@ -75,6 +89,17 @@ export default function BookmarksPage() {
   } = useQuery({
     queryKey: ["my-bookmarks"],
     queryFn: getMyBookmarks,
+    enabled: isAuthenticated,
+  });
+
+  const {
+    data: savedSearches = [],
+    isLoading: isLoadingSavedSearches,
+    isError: isSavedSearchesError,
+    refetch: refetchSavedSearches,
+  } = useQuery<SavedSearchItem[]>({
+    queryKey: ["saved-searches"],
+    queryFn: getSavedSearches,
     enabled: isAuthenticated,
   });
 
@@ -122,7 +147,28 @@ export default function BookmarksPage() {
     });
   }, [mergedBookmarks, activeFilter, searchQuery]);
 
-  const handleRemoveLocal = (id: string) => {
+  const handleRemoveLocal = async (id: string) => {
+    const apiMatch = Array.isArray(apiBookmarks)
+      ? apiBookmarks.find((b) => b.opportunityId === id || b.opportunity?.id === id || b.id === id)
+      : undefined;
+
+    if (isAuthenticated && apiMatch) {
+      try {
+        await removeBookmark(apiMatch.id);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["my-bookmarks"] }),
+          queryClient.invalidateQueries({ queryKey: ["bookmarks"] }),
+        ]);
+      } catch (err) {
+        showToast(
+          err instanceof Error
+            ? `Failed to remove server bookmark: ${err.message}`
+            : "Failed to remove server bookmark"
+        );
+        return;
+      }
+    }
+
     const next = localBookmarks.filter((b) => b.id !== id);
     setLocalBookmarks(next);
     if (typeof window !== "undefined") {
@@ -149,14 +195,26 @@ export default function BookmarksPage() {
         console.error(e);
       }
     }
-    showToast("Bookmark removed from ledger");
+    showToast(apiMatch ? "Bookmark removed from server & ledger" : "Bookmark removed from local ledger");
   };
 
   const handleClearAll = () => {
     setConfirmClearOpen(true);
   };
 
-  const confirmClearBookmarks = () => {
+  const confirmClearBookmarks = async () => {
+    let failedCount = 0;
+    if (isAuthenticated && Array.isArray(apiBookmarks) && apiBookmarks.length > 0) {
+      const results = await Promise.allSettled(
+        apiBookmarks.map((b) => removeBookmark(b.id))
+      );
+      failedCount = results.filter((r) => r.status === "rejected").length;
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["my-bookmarks"] }),
+        queryClient.invalidateQueries({ queryKey: ["bookmarks"] }),
+      ]);
+    }
+
     setLocalBookmarks([]);
     if (typeof window !== "undefined") {
       try {
@@ -168,7 +226,41 @@ export default function BookmarksPage() {
       }
     }
     setConfirmClearOpen(false);
-    showToast("Ledger cleared");
+    showToast(
+      failedCount > 0
+        ? `Local ledger cleared; ${failedCount} server bookmark(s) failed to delete`
+        : "Bookmark ledger cleared"
+    );
+  };
+
+  const handleCreateSavedSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const name = newSearchName.trim();
+    const query = newSearchQuery.trim();
+    if (!name || !query || savingSearch) return;
+    setSavingSearch(true);
+    try {
+      await createSavedSearch({ name, query, alertFrequency: newSearchFreq });
+      setNewSearchName("");
+      setNewSearchQuery("");
+      setNewSearchFreq("NONE");
+      await refetchSavedSearches();
+      showToast("Saved discovery search");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to save search");
+    } finally {
+      setSavingSearch(false);
+    }
+  };
+
+  const handleDeleteSavedSearch = async (id: string) => {
+    try {
+      await deleteSavedSearch(id);
+      await refetchSavedSearches();
+      showToast("Saved search removed");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to delete saved search");
+    }
   };
 
   // Export BibTeX
@@ -473,11 +565,150 @@ export default function BookmarksPage() {
               </div>
             </div>
           )}
+
+          {/* Saved Discovery Searches (EW-304) */}
+          <section className="rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] p-6 space-y-5 shadow-xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E4DCCB] dark:border-[#233327] pb-4">
+              <div>
+                <h2 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
+                  Saved Discovery Searches
+                </h2>
+                <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] mt-1 mb-0">
+                  Re-run recurring opportunity and literature queries synced to your account.
+                </p>
+              </div>
+              {isAuthenticated && (
+                <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-[#F2EBDD] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2]">
+                  {savedSearches.length} Active
+                </span>
+              )}
+            </div>
+
+            {!isAuthenticated ? (
+              <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] m-0">
+                <Link href="/sign-in?next=/bookmarks" className="text-[#3E6248] dark:text-[#4ADE80] font-semibold hover:underline">
+                  Sign in
+                </Link>{" "}
+                to save and sync discovery searches across sessions.
+              </p>
+            ) : (
+              <>
+                <form onSubmit={handleCreateSavedSearch} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                  <div className="md:col-span-4">
+                    <label htmlFor="saved-search-name" className="block text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A4B3A2] mb-1">
+                      Label
+                    </label>
+                    <input
+                      id="saved-search-name"
+                      type="text"
+                      value={newSearchName}
+                      onChange={(e) => setNewSearchName(e.target.value)}
+                      placeholder="e.g. NSF Quantum Grants"
+                      required
+                      maxLength={160}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] text-xs text-[#202920] dark:text-[#EDEAE2]"
+                    />
+                  </div>
+                  <div className="md:col-span-4">
+                    <label htmlFor="saved-search-query" className="block text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A4B3A2] mb-1">
+                      Query
+                    </label>
+                    <input
+                      id="saved-search-query"
+                      type="text"
+                      value={newSearchQuery}
+                      onChange={(e) => setNewSearchQuery(e.target.value)}
+                      placeholder="e.g. quantum machine learning"
+                      required
+                      maxLength={500}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] text-xs text-[#202920] dark:text-[#EDEAE2]"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label htmlFor="saved-search-freq" className="block text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A4B3A2] mb-1">
+                      Alerts
+                    </label>
+                    <select
+                      id="saved-search-freq"
+                      value={newSearchFreq}
+                      onChange={(e) => setNewSearchFreq(e.target.value as "NONE" | "DAILY" | "WEEKLY")}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] text-xs text-[#202920] dark:text-[#EDEAE2]"
+                    >
+                      <option value="NONE">None</option>
+                      <option value="DAILY">Daily</option>
+                      <option value="WEEKLY">Weekly</option>
+                    </select>
+                  </div>
+                  <div className="md:col-span-2">
+                    <button
+                      type="submit"
+                      disabled={savingSearch}
+                      className="w-full px-4 py-2 rounded-xl bg-[#3E6248] hover:bg-[#293E30] disabled:opacity-60 text-[#FAF7F0] text-xs font-mono font-semibold border-0 cursor-pointer"
+                    >
+                      {savingSearch ? "Saving..." : "Save Search"}
+                    </button>
+                  </div>
+                </form>
+
+                {isLoadingSavedSearches ? (
+                  <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] m-0">Loading saved searches...</p>
+                ) : isSavedSearchesError ? (
+                  <p role="alert" className="text-xs text-[#B33D35] dark:text-red-400 m-0">
+                    Unable to load saved searches from the server.
+                  </p>
+                ) : savedSearches.length === 0 ? (
+                  <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] m-0">
+                    No saved searches yet. Add a recurring query above to track new grants and papers.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {savedSearches.map((s) => (
+                      <div
+                        key={s.id}
+                        className="rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] p-4 flex items-start justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <h3 className="text-sm font-serif font-semibold text-[#202920] dark:text-[#EDEAE2] m-0 truncate">
+                            {s.name}
+                          </h3>
+                          <p className="text-xs font-mono text-[#62685E] dark:text-[#A4B3A2] m-0 truncate">
+                            {s.query}
+                          </p>
+                          <div className="flex items-center gap-2 pt-1">
+                            <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80]">
+                              {s.alertFrequency || "NONE"}
+                            </span>
+                            <Link
+                              href={`/opportunities?q=${encodeURIComponent(s.query)}`}
+                              className="text-[11px] font-mono font-semibold text-[#3E6248] dark:text-[#4ADE80] hover:underline no-underline"
+                            >
+                              Run search →
+                            </Link>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSavedSearch(s.id)}
+                          className="p-1.5 rounded-lg text-[#85877B] hover:text-[#B33D35] bg-transparent border-0 cursor-pointer"
+                          title={`Delete saved search ${s.name}`}
+                          aria-label={`Delete saved search ${s.name}`}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </section>
         </main>
       </div>
 
       {confirmClearOpen && (
         <div
+          ref={clearDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="clear-bookmarks-title"
@@ -485,10 +716,12 @@ export default function BookmarksPage() {
         >
           <div className="w-full max-w-sm rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] p-6 shadow-xl space-y-4">
             <h2 id="clear-bookmarks-title" className="font-serif text-lg font-medium text-[#202920] dark:text-[#EDEAE2] m-0">
-              Clear local bookmark ledger?
+              Clear bookmark ledger?
             </h2>
             <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] m-0">
-              This removes all locally stored bookmarks from this browser. Synced server bookmarks remain intact until removed individually.
+              {isAuthenticated
+                ? "This removes locally stored bookmarks and attempts to delete your synced server bookmarks."
+                : "This removes all locally stored bookmarks from this browser."}
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button

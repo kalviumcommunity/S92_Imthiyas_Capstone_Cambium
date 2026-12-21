@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Quote, Copy, Check, Download, RefreshCw, X, BookOpen, ExternalLink } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface CitationItem {
   title: string;
@@ -43,6 +44,7 @@ export function CitationModal({
   const [style, setStyle] = useState<CitationStyle>("apa");
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const [isResolving, setIsResolving] = useState(false);
+  const dialogRef = useAccessibleModal(isOpen, onClose);
   const [verifiedCrossref, setVerifiedCrossref] = useState(true);
 
   const { toast } = useToast();
@@ -134,6 +136,8 @@ export function CitationModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-2xl bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150"
       >

@@ -318,8 +318,8 @@ function AgenticReaderContent() {
       };
 
       setMessages((prev) => [...prev, agentMsg]);
-    } catch {
-      // High-fidelity fallback to client-side Grounded RAG Engine
+    } catch (err) {
+      const errDetail = err instanceof Error ? err.message : "Assistant service unavailable.";
       const ragRes = await queryRagEngine({
         query,
         persona: selectedAgent,
@@ -330,7 +330,7 @@ function AgenticReaderContent() {
         id: `agent-${Date.now()}`,
         sender: "agent",
         agentRole: selectedAgent,
-        content: ragRes.answer,
+        content: `⚠️ Live AI API unavailable (${errDetail}). Showing local client-side RAG preview below:\n\n${ragRes.answer}`,
         citations: ragRes.citations.map((c) => ({
           page: c.page,
           section: c.section,

@@ -12,6 +12,7 @@ import {
   Sparkles,
   ExternalLink,
 } from "lucide-react";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface StructuredPeerReviewSubmission {
   postId: string;
@@ -59,6 +60,7 @@ export function StructuredReviewModal({
   const [noConflictOfInterest, setNoConflictOfInterest] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const dialogRef = useAccessibleModal(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -139,7 +141,14 @@ export function StructuredReviewModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-[#202920]/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-[#FFFFFF] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 my-8">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="structured-review-title"
+        tabIndex={-1}
+        className="bg-[#FFFFFF] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-5 my-8"
+      >
         {/* Header */}
         <div className="flex items-start justify-between border-b border-[#E4DCCB] dark:border-[#233327] pb-4">
           <div>
@@ -147,7 +156,7 @@ export function StructuredReviewModal({
               <ShieldCheck size={12} />
               COPE Compliant Open Peer Review Desk
             </div>
-            <h2 className="font-serif text-xl text-[#202920] dark:text-[#FAF7F0] m-0">
+            <h2 id="structured-review-title" className="font-serif text-xl text-[#202920] dark:text-[#FAF7F0] m-0">
               Structured Manuscript Evaluation
             </h2>
             <p className="text-xs text-[#62685E] dark:text-[#8D9B8F] font-sans mt-0.5 line-clamp-1">
@@ -155,7 +164,9 @@ export function StructuredReviewModal({
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close peer review dialog"
             className="p-1.5 rounded-lg text-[#62685E] hover:text-[#202920] dark:hover:text-white hover:bg-[#FAF7F0] dark:hover:bg-[#203324] transition-colors cursor-pointer"
           >
             <X size={18} />

@@ -7,6 +7,7 @@ import {
   type SubscriptionTier,
 } from "@/lib/store/useSubscriptionStore";
 import { PaymentCheckoutModal } from "@/components/billing/PaymentCheckoutModal";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 interface FeatureGateModalProps {
   isOpen: boolean;
@@ -25,6 +26,7 @@ export function FeatureGateModal({
 }: FeatureGateModalProps) {
   const { currentPlan, currency } = useSubscriptionStore();
   const [showCheckout, setShowCheckout] = useState(false);
+  const dialogRef = useAccessibleModal(isOpen && !showCheckout, onClose);
 
   if (!isOpen) return null;
 
@@ -57,7 +59,14 @@ export function FeatureGateModal({
   return (
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-        <div className="bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col">
+        <div
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="feature-gate-title"
+          tabIndex={-1}
+          className="bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl max-w-lg w-full shadow-2xl overflow-hidden flex flex-col"
+        >
           {/* Header */}
           <div className="p-6 pb-4 border-b border-[#E4DCCB] dark:border-[#233327] flex items-start justify-between bg-white/60 dark:bg-[#18231B]/60">
             <div className="flex items-center gap-3">
@@ -68,14 +77,16 @@ export function FeatureGateModal({
                 <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[#3E6248] dark:text-[#4ADE80]">
                   {planName} Feature Gate
                 </span>
-                <h3 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0 leading-tight">
+                <h2 id="feature-gate-title" className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0 leading-tight">
                   {featureTitle}
-                </h3>
+                </h2>
               </div>
             </div>
 
             <button
+              type="button"
               onClick={onClose}
+              aria-label="Close upgrade dialog"
               className="p-1 rounded-xl text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] transition-colors border-0 bg-transparent cursor-pointer"
             >
               <X size={18} />

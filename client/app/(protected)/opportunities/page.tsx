@@ -15,6 +15,7 @@ import {
   getMyBookmarks,
   removeBookmarkByOpportunity,
   toggleBookmark,
+  createSavedSearch,
 } from "@/lib/api";
 import { m } from "framer-motion";
 import { panelVariants } from "@/lib/motion/variants";
@@ -1407,6 +1408,11 @@ function OpportunityHubContent() {
 
   const totalFilters = Object.values(activeFilters).reduce((sum, s) => sum + s.size, 0);
 
+  const handleToast = useCallback((msg: string) => {
+    toastKey.current += 1;
+    setToast({ msg, key: toastKey.current });
+  }, []);
+
   const handleSave = useCallback((id: string) => {
     setSavedIds((prev) => {
       const next = new Set(prev);
@@ -1448,13 +1454,35 @@ function OpportunityHubContent() {
       }
 
       if (isSaving && oppObj) {
-        toggleBookmark(id).catch(() => {});
+        toggleBookmark(id).catch((err) => {
+          setSavedIds((curr) => {
+            const reverted = new Set(curr);
+            reverted.delete(id);
+            return reverted;
+          });
+          handleToast(
+            err instanceof Error
+              ? `Could not sync bookmark: ${err.message}`
+              : "Could not sync bookmark with server"
+          );
+        });
       } else if (!isSaving) {
-        removeBookmarkByOpportunity(id).catch(() => {});
+        removeBookmarkByOpportunity(id).catch((err) => {
+          setSavedIds((curr) => {
+            const reverted = new Set(curr);
+            reverted.add(id);
+            return reverted;
+          });
+          handleToast(
+            err instanceof Error
+              ? `Could not remove server bookmark: ${err.message}`
+              : "Could not remove bookmark from server"
+          );
+        });
       }
       return next;
     });
-  }, [serverOpps]);
+  }, [serverOpps, handleToast]);
 
   useEffect(() => {
     getMyBookmarks()
@@ -1475,11 +1503,6 @@ function OpportunityHubContent() {
 
   const handleTrack = useCallback((id: string, status: TrackStatus) => {
     setTrackedIds((prev) => new Map(prev).set(id, status));
-  }, []);
-
-  const handleToast = useCallback((msg: string) => {
-    toastKey.current += 1;
-    setToast({ msg, key: toastKey.current });
   }, []);
 
   // ─── High-Performance DSA Inverted Indexes ──────────────────────────────────
@@ -1777,14 +1800,39 @@ function OpportunityHubContent() {
                 aria-label="Search opportunities"
               />
               {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery("")}
-                  className="p-1 rounded-full text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] cursor-pointer border-0 bg-transparent transition-colors"
-                  aria-label="Clear search"
-                >
-                  <IconX size={14} />
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const q = searchQuery.trim();
+                      if (!q) return;
+                      createSavedSearch({
+                        name: q.slice(0, 80),
+                        query: q,
+                        filters: { tab: activeTab },
+                        alertFrequency: "NONE",
+                      })
+                        .then(() => handleToast(`Saved search "${q.slice(0, 40)}"`))
+                        .catch((err) =>
+                          handleToast(
+                            err instanceof Error ? `Save search failed: ${err.message}` : "Sign in to save searches"
+                          )
+                        );
+                    }}
+                    className="mr-2 px-3 py-1 rounded-full border border-[#3E6248]/30 dark:border-[#4ADE80]/30 bg-[#DCE6D7]/70 dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] text-[11px] font-mono font-semibold hover:bg-[#3E6248] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                    aria-label="Save current search"
+                  >
+                    Save search
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="p-1 rounded-full text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] cursor-pointer border-0 bg-transparent transition-colors"
+                    aria-label="Clear search"
+                  >
+                    <IconX size={14} />
+                  </button>
+                </>
               )}
             </div>
           </div>

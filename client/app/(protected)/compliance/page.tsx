@@ -25,8 +25,19 @@ import { uploadArtifact } from "@/lib/api";
 
 export default function ComplianceWorkspacePage() {
   const [activeTab, setActiveTab] = useState<"protocols" | "icf-diff" | "reliance">("protocols");
-  const { protocols, updateProtocolStatus, isUpdating } = useOptimisticCompliance();
-  const [selectedProtocol, setSelectedProtocol] = useState<ProtocolEntity>(protocols[0] || {} as any);
+  const {
+    protocols,
+    isLoading: isLoadingProtocols,
+    isError: isProtocolsError,
+    error: protocolsError,
+    refetch: refetchProtocols,
+    updateProtocolStatus,
+    updateError,
+    resetUpdateError,
+    isUpdating,
+  } = useOptimisticCompliance();
+  const [selectedProtocol, setSelectedProtocol] = useState<ProtocolEntity | null>(null);
+  const activeProtocol = selectedProtocol || protocols[0] || null;
   const [isUploading, setIsUploading] = useState(false);
   const [uploadedProtocolNames, setUploadedProtocolNames] = useState<string[]>([]);
   const [amendmentNotice, setAmendmentNotice] = useState<string | null>(null);
@@ -85,7 +96,7 @@ export default function ComplianceWorkspacePage() {
 
   const handleSubmitAmendment = () => {
     setActiveTab("icf-diff");
-    const targetTitle = selectedProtocol?.title || "IRB-2026-0819";
+    const targetTitle = activeProtocol?.title || "IRB Protocol";
     setAmendmentNotice(
       `Amendment workflow initiated for ${targetTitle}. Reviewing ICF v2.2 side-by-side diff below.`,
     );
@@ -94,6 +105,35 @@ export default function ComplianceWorkspacePage() {
   return (
     <div className="flex-1 min-w-0 h-screen overflow-y-auto bg-[#FAF7F0] text-[#202920] font-sans p-6 sm:p-10 selection:bg-[#3E6248]/20 selection:text-[#173F35]">
       <div className="max-w-7xl mx-auto space-y-8">
+        {(isProtocolsError || updateError) && (
+          <div role="alert" className="rounded-xl border border-[#B33D35]/40 bg-[#FBF2F0] px-4 py-3 text-xs font-sans text-[#B33D35] flex items-center justify-between gap-3">
+            <span>
+              {updateError
+                ? `Failed to update protocol status: ${updateError instanceof Error ? updateError.message : "Server rejected update."}`
+                : `Failed to load compliance protocols: ${protocolsError instanceof Error ? protocolsError.message : "Unable to reach Cambium API."}`}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              {isProtocolsError && (
+                <button
+                  type="button"
+                  onClick={() => refetchProtocols()}
+                  className="text-[11px] font-mono font-semibold text-[#B33D35] hover:underline bg-transparent border-0 cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
+              {updateError && (
+                <button
+                  type="button"
+                  onClick={() => resetUpdateError()}
+                  className="text-[11px] font-mono font-semibold text-[#B33D35] hover:underline bg-transparent border-0 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {/* Header Breadcrumb */}
         {uploadError && (
           <div role="alert" className="rounded-xl border border-[#B33D35]/40 bg-[#FBF2F0] px-4 py-3 text-xs font-sans text-[#B33D35]">
@@ -164,7 +204,7 @@ export default function ComplianceWorkspacePage() {
         {/* Tab Controls */}
         <div className="flex items-center gap-2 border-b border-[#E4DCCB] pb-3">
           {[
-            { id: "protocols", label: "Active Protocols (3)", icon: FileCheck },
+            { id: "protocols", label: `Active Protocols (${protocols.length})`, icon: FileCheck },
             { id: "icf-diff", label: "Informed Consent Diff (ICF v2.2)", icon: GitCompare },
             { id: "reliance", label: "Multi-Site Reliance Agreements", icon: Building },
           ].map((t) => {
@@ -195,7 +235,9 @@ export default function ComplianceWorkspacePage() {
                 <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#85877B] font-bold block mb-1">
                   Active Human Subject Protocols
                 </span>
-                <span className="text-3xl font-serif text-[#202920] font-normal">3 Active</span>
+                <span className="text-3xl font-serif text-[#202920] font-normal">
+                  {protocols.length} Active
+                </span>
                 <p className="text-xs text-[#62685E] mt-2 mb-0">
                   All protocols verified under Common Rule (45 CFR 46) & HIPAA Safe Harbor.
                 </p>
@@ -205,19 +247,23 @@ export default function ComplianceWorkspacePage() {
                 <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#85877B] font-bold block mb-1">
                   SMART IRB Participating Sites
                 </span>
-                <span className="text-3xl font-serif text-[#3E6248] font-normal">18 Hospital Nodes</span>
+                <span className="text-3xl font-serif text-[#3E6248] font-normal">
+                  {protocols.reduce((sum, p) => sum + (p.participatingSitesCount || 0), 0)} Hospital Nodes
+                </span>
                 <p className="text-xs text-[#62685E] mt-2 mb-0">
-                  Ceded review across 4 national consortium centers and 2 clinical hospitals.
+                  Aggregated across loaded institutional reliance protocols.
                 </p>
               </div>
 
               <div className="p-5 rounded-2xl bg-white border border-[#E4DCCB] shadow-2xs">
                 <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#85877B] font-bold block mb-1">
-                  Next Annual Continuing Review
+                  Protocols Pending Review
                 </span>
-                <span className="text-3xl font-serif text-[#805B43] font-normal">152 Days</span>
+                <span className="text-3xl font-serif text-[#805B43] font-normal">
+                  {protocols.filter((p) => p.status !== "Approved").length}
+                </span>
                 <p className="text-xs text-[#62685E] mt-2 mb-0">
-                  Protocol IRB-2025-1108 scheduled for Mass General review board in March 2027.
+                  Count of loaded protocols requiring amendment or continuing review.
                 </p>
               </div>
             </div>
@@ -225,16 +271,32 @@ export default function ComplianceWorkspacePage() {
             {/* Protocol List Table */}
             <div className="bg-white border border-[#E4DCCB] rounded-3xl overflow-hidden shadow-2xs">
               <div className="p-5 border-b border-[#E4DCCB] flex items-center justify-between">
-                <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
                   Approved Research Protocols & Delegations
-                </h3>
+                </h2>
                 <span className="font-mono text-xs text-[#85877B]">
                   Regulatory Authority: OHRP & FDA 21 CFR Part 50
                 </span>
               </div>
 
               <div className="divide-y divide-[#E4DCCB]">
-                {protocols.map((p) => (
+                {isLoadingProtocols ? (
+                  <div className="p-8 text-center text-xs font-mono text-[#62685E]">
+                    Loading compliance protocols from server...
+                  </div>
+                ) : protocols.length === 0 ? (
+                  <div className="p-8 text-center space-y-2">
+                    <p className="font-serif text-base text-[#202920] m-0">
+                      No IRB compliance protocols recorded yet.
+                    </p>
+                    <p className="text-xs text-[#62685E] m-0">
+                      {isProtocolsError
+                        ? "Unable to fetch protocols from the API. Retry once connected."
+                        : "Upload a protocol document above or register a protocol through your institutional office."}
+                    </p>
+                  </div>
+                ) : (
+                protocols.map((p) => (
                   <div
                     key={p.id}
                     onClick={() => setSelectedProtocol(p)}
@@ -256,9 +318,9 @@ export default function ComplianceWorkspacePage() {
                           </span>
                         )}
                       </div>
-                      <h4 className="font-serif text-base sm:text-lg font-normal text-[#202920] m-0">
+                      <h3 className="font-serif text-base sm:text-lg font-normal text-[#202920] m-0">
                         {p.title}
-                      </h4>
+                      </h3>
                       <p className="text-xs text-[#62685E] m-0 font-sans">
                         Principal Investigator: {p.pi}
                       </p>
@@ -334,7 +396,8 @@ export default function ComplianceWorkspacePage() {
                       </div>
                     </div>
                   </div>
-                ))}
+                ))
+                )}
               </div>
             </div>
           </div>
@@ -421,9 +484,9 @@ export default function ComplianceWorkspacePage() {
                 <span className="font-mono text-xs uppercase tracking-wider text-[#3E6248] font-bold block mb-1">
                   SMART IRB Master Reliance Agreement Matrix
                 </span>
-                <h3 className="font-serif text-xl font-normal text-[#202920] m-0">
+                <h2 className="font-serif text-xl font-normal text-[#202920] m-0">
                   Participating Consortia & Reliance Determinations
-                </h3>
+                </h2>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -463,9 +526,9 @@ export default function ComplianceWorkspacePage() {
                 ].map((site, i) => (
                   <div key={i} className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E4DCCB] space-y-2">
                     <div className="flex items-center justify-between">
-                      <h4 className="font-serif text-base font-medium text-[#202920] m-0">
+                      <h3 className="font-serif text-base font-medium text-[#202920] m-0">
                         {site.institution}
-                      </h4>
+                      </h3>
                       <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#DCE6D7] text-[#3E6248] font-bold">
                         {site.status}
                       </span>

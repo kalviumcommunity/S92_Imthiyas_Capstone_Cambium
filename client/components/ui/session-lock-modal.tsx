@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, Lock, KeyRound, ArrowRight, LogOut, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface SessionLockModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ function SessionLockModalDialog({
   const [error, setError] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const { toast } = useToast();
+  const dialogRef = useAccessibleModal(true);
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +52,14 @@ function SessionLockModalDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141A14]/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-[420px] bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl shadow-2xl overflow-hidden font-sans">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="session-lock-title"
+        tabIndex={-1}
+        className="w-full max-w-[420px] bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl shadow-2xl overflow-hidden font-sans"
+      >
         {/* Top security header badge */}
         <div className="px-6 pt-7 pb-4 text-center border-b border-[#E4DCCB]/60 bg-[#F2EBDD]/40">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#DCE6D7] text-[#3E6248] mb-3 shadow-inner">
@@ -60,7 +69,7 @@ function SessionLockModalDialog({
             <ShieldCheck className="w-3.5 h-3.5" />
             ENTERPRISE AIR-GAP LOCK
           </div>
-          <h2 className="font-serif text-[22px] font-semibold text-[#202920] tracking-tight m-0">
+          <h2 id="session-lock-title" className="font-serif text-[22px] font-semibold text-[#202920] tracking-tight m-0">
             Research Session Suspended
           </h2>
           <p className="text-[12.5px] text-[#62685E] mt-1 m-0">

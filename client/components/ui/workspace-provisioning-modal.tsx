@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Sparkles } from "lucide-react";
 import { CambiumMark } from "@/components/CambiumLogo";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface WorkspaceProvisioningModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ function WorkspaceProvisioningContent({
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(1);
   const [percent, setPercent] = useState(20);
+  const dialogRef = useAccessibleModal(true);
 
   useEffect(() => {
     const t1 = setTimeout(() => {
@@ -61,14 +63,21 @@ function WorkspaceProvisioningContent({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#202920]/65 dark:bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl shadow-2xl p-7 sm:p-8 font-sans text-[#202920] dark:text-[#EDEAE2] animate-in zoom-in-[0.98] duration-200 space-y-6">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="workspace-provisioning-title"
+        tabIndex={-1}
+        className="w-full max-w-md bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl shadow-2xl p-7 sm:p-8 font-sans text-[#202920] dark:text-[#EDEAE2] animate-in zoom-in-[0.98] duration-200 space-y-6"
+      >
         {/* Brand Icon & Heading */}
         <div className="text-center space-y-3">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-[#DCE6D7] dark:bg-[#1F2E23] border border-[#66866A]/30 dark:border-[#4ADE80]/30 flex items-center justify-center shadow-xs">
             <CambiumMark size={28} />
           </div>
           <div>
-            <h2 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
+            <h2 id="workspace-provisioning-title" className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
               Setting up your workspace
             </h2>
             <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-1 m-0 leading-relaxed font-sans">

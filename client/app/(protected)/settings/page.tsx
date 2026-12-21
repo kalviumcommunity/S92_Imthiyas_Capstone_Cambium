@@ -416,9 +416,9 @@ function AccountSection({ showToast }: { showToast: (m: string) => void }) {
       <Divider />
 
       <div className="mb-7">
-        <h3 className="font-serif text-lg font-normal text-[#202920] m-0 mb-1.5">
+        <h2 className="font-serif text-lg font-normal text-[#202920] m-0 mb-1.5">
           Billing & Subscriptions
-        </h3>
+        </h2>
         <p className="font-sans text-xs text-[#62685E] leading-relaxed mb-4">
           Manage your subscription plan, view institutional grants, and monitor synthetic cognition usage.
         </p>
@@ -1525,9 +1525,9 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
                 EduGAIN / InCommon SSO
               </span>
             </div>
-            <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+            <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
               Living Architecture Lab & Consortium
-            </h3>
+            </h2>
             <p className="font-sans text-xs text-[#62685E] mt-1 m-0">
               14 of 25 active scholar seats utilized · Annual institutional renewal due August 2027
             </p>
@@ -1546,9 +1546,9 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
 
         {/* Invite Member Box */}
         <div className="p-6 rounded-2xl bg-[#FAF7F0] border border-[#E4DCCB] mb-8">
-          <h4 className="font-serif text-base font-normal text-[#202920] mb-2">
+          <h3 className="font-serif text-base font-normal text-[#202920] mb-2">
             Invite Scholar or Lab Collaborator
-          </h4>
+          </h3>
           <p className="font-sans text-xs text-[#62685E] mb-4">
             Invited members gain access to shared literature repositories, synthesis graphs, and collaborative notebook drafts.
           </p>
@@ -1648,9 +1648,9 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
 
         {/* Granular Permission Matrix Reference */}
         <div className="p-6 rounded-2xl bg-white border border-[#E4DCCB]">
-          <h4 className="font-serif text-base font-normal text-[#202920] mb-2">
+          <h3 className="font-serif text-base font-normal text-[#202920] mb-2">
             Institutional RBAC Permission Matrix
-          </h4>
+          </h3>
           <p className="font-sans text-xs text-[#62685E] mb-4">
             Roles dictate write capabilities, publication signing authority, and billing access across the platform.
           </p>
@@ -1842,9 +1842,9 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
                 <span className="font-mono text-[10px] font-bold text-[#3E6248] uppercase tracking-widest block">
                   Side-by-Side Version Diff
                 </span>
-                <h4 className="font-serif text-lg font-normal text-[#202920] m-0">
+                <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
                   RNA_Folding_Landscape.nb (v2.4 vs v2.3 Snapshot)
-                </h4>
+                </h3>
               </div>
 
               <div className="flex items-center gap-2">
@@ -1943,9 +1943,9 @@ function DataPortabilitySection({ showToast }: { showToast: (m: string) => void 
         {/* Clean Export Actions (No Clunky Boxes) */}
         <div className="pt-6 border-t border-[#E4DCCB] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h4 className="font-serif text-base font-normal text-[#202920] m-0">
+            <h3 className="font-serif text-base font-normal text-[#202920] m-0">
               Export Complete Scholar Corpus
-            </h4>
+            </h3>
             <p className="font-sans text-xs text-[#62685E] mt-1 m-0">
               Download your full workspace, citation graphs, and drafted notes in standard open formats.
             </p>

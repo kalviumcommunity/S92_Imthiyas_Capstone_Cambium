@@ -248,7 +248,7 @@ export default function UniversityLabWorkspacePage() {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/60 border border-[#66866A]/30 mb-3">
               <Building2 size={13} className="text-[#3E6248]" />
               <span className="font-mono text-xs uppercase tracking-widest text-[#3E6248] font-semibold">
-                Institutional Hub // {currentDept.campusName}
+                Institutional Hub // {currentDept.campusName} · Preview Workspace
               </span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] tracking-tight m-0">
@@ -440,9 +440,9 @@ export default function UniversityLabWorkspacePage() {
                       </span>
                     )}
                   </div>
-                  <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                  <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
                     {proj.title}
-                  </h3>
+                  </h2>
                   <div className="text-xs font-mono text-[#62685E] flex items-center gap-3">
                     <span>Lead: {proj.lead}</span>
                     <span>·</span>
@@ -494,9 +494,9 @@ export default function UniversityLabWorkspacePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="p-6 rounded-2xl bg-white border border-[#E4DCCB] shadow-xs space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                  <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
                     {currentDept.slurmPartition}
-                  </h3>
+                  </h2>
                   <span className="px-2 py-0.5 rounded-full bg-[#DCE6D7] text-[#3E6248] font-mono text-[10px] font-semibold">
                     Healthy · Active
                   </span>
@@ -530,9 +530,9 @@ export default function UniversityLabWorkspacePage() {
 
               <div className="p-6 rounded-2xl bg-white border border-[#E4DCCB] shadow-xs space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                  <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
                     Active Queued SLURM Jobs
-                  </h3>
+                  </h2>
                   <span className="text-xs font-mono text-[#62685E]">3 Running</span>
                 </div>
 
@@ -563,9 +563,9 @@ export default function UniversityLabWorkspacePage() {
           <div className="space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h3 className="font-serif text-lg font-bold text-[#202920] m-0">
+                <h2 className="font-serif text-lg font-bold text-[#202920] m-0">
                   Active Institutional Investigators ({members.length})
-                </h3>
+                </h2>
                 <p className="text-xs text-[#62685E] mt-0.5">
                   CRediT-verified research personnel, doctoral fellows, and visiting scientists with active cluster credentials.
                 </p>
@@ -627,9 +627,9 @@ export default function UniversityLabWorkspacePage() {
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
                 <div className="bg-white border border-[#E4DCCB] rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-[#E4DCCB]">
-                    <h3 className="font-serif text-lg font-bold text-[#202920] m-0">
+                    <h2 className="font-serif text-lg font-bold text-[#202920] m-0">
                       Invite Research Colleague
-                    </h3>
+                    </h2>
                     <button
                       type="button"
                       onClick={() => setIsInviteOpen(false)}

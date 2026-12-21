@@ -359,9 +359,9 @@ export default function EnterpriseAuditRbacPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldCheck size={20} className="text-[#3E6248]" />
-                <h3 className="font-serif text-lg font-medium text-[#202920] m-0">
+                <h2 className="font-serif text-lg font-medium text-[#202920] m-0">
                   Cryptographic Audit Ledger Verification Report
-                </h3>
+                </h2>
               </div>
               <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-[#DCE6D7] text-[#3E6248] font-bold">
                 {verificationReport.status} · 0 TAMPERED BLOCKS
@@ -549,9 +549,9 @@ export default function EnterpriseAuditRbacPage() {
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                        <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
                           {role.role}
-                        </h3>
+                        </h2>
                         <span className="px-2 py-0.5 rounded-full bg-[#FAF7F0] border border-[#E4DCCB] text-[10px] font-mono text-[#62685E]">
                           {role.memberCount} Active Members
                         </span>

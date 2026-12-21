@@ -1031,7 +1031,7 @@ function SemanticGraphContent() {
                   Immediate Graph Neighbors
                 </h3>
                 <div className="space-y-2">
-                  {INITIAL_LINKS.filter(
+                  {links.filter(
                     (l) => l.source === selectedNode.id || l.target === selectedNode.id
                   ).map((link, idx) => {
                     const otherId =

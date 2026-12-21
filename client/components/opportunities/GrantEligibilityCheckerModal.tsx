@@ -15,6 +15,7 @@ import {
   ArrowRight,
   Sparkles,
 } from "lucide-react";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface GrantOpportunitySummary {
   id: string;
@@ -46,6 +47,7 @@ export function GrantEligibilityCheckerModal({
   >("us_academic");
   const [costShareAccepted, setCostShareAccepted] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
+  const dialogRef = useAccessibleModal(isOpen && Boolean(opportunity), onClose);
 
   // Compute eligibility verdict
   const verdict = useMemo(() => {
@@ -152,6 +154,11 @@ export function GrantEligibilityCheckerModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="grant-eligibility-title"
+        tabIndex={-1}
         className="relative w-full max-w-2xl bg-surface-raised border border-edge-default rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -162,7 +169,7 @@ export function GrantEligibilityCheckerModal({
               <ShieldCheck size={13} className="text-moss-700" />
               <span>GRANT ELIGIBILITY CHECKER</span>
             </div>
-            <h2 className="text-lg font-serif font-bold text-ink-primary line-clamp-1">
+            <h2 id="grant-eligibility-title" className="text-lg font-serif font-bold text-ink-primary line-clamp-1">
               {opportunity.title}
             </h2>
             <div className="text-xs text-ink-secondary flex items-center gap-2 flex-wrap">

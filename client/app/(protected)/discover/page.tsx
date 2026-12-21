@@ -41,6 +41,7 @@ import {
   ResearchArtifact,
 } from "@/lib/scholarly-api";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { toggleBookmark, removeBookmarkByOpportunity } from "@/lib/api";
 
 // ─── Design tokens (SSOT: Cambium Master Living Materials System) ─────────────
 const C = {
@@ -1977,6 +1978,18 @@ function DiscoverContent() {
           } catch (e) {
             console.error(e);
           }
+        }
+
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+        if (isUuid) {
+          const req = isSaving ? toggleBookmark(id) : removeBookmarkByOpportunity(id);
+          req.catch((err) => {
+            showToast(
+              err instanceof Error
+                ? `Bookmark sync failed: ${err.message}`
+                : "Could not sync bookmark with server"
+            );
+          });
         }
         return next;
       });

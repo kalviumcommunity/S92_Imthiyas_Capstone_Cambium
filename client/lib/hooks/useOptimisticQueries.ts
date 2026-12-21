@@ -180,11 +180,17 @@ export const INITIAL_COMPLIANCE_PROTOCOLS: ProtocolEntity[] = [
 export function useOptimisticCompliance() {
   const queryClient = useQueryClient();
 
-  const { data: protocols = INITIAL_COMPLIANCE_PROTOCOLS } = useQuery<ProtocolEntity[]>({
+  const {
+    data: protocols = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery<ProtocolEntity[]>({
     queryKey: ["compliance-protocols"],
     queryFn: async () => {
       const live = await getComplianceProtocols();
-      if (!live || live.length === 0) return INITIAL_COMPLIANCE_PROTOCOLS;
+      if (!Array.isArray(live) || live.length === 0) return [];
       return live.map((p: any) => ({
         id: p.id,
         protocolNumber: p.protocolNumber,
@@ -205,7 +211,6 @@ export function useOptimisticCompliance() {
         participatingSitesCount: p.participatingSitesCount || 1,
       }));
     },
-    initialData: INITIAL_COMPLIANCE_PROTOCOLS,
     staleTime: 1000 * 60 * 5,
   });
 
@@ -223,11 +228,7 @@ export function useOptimisticCompliance() {
           : status === "Under Amendment Review"
           ? "AMENDMENT_REQUIRED"
           : "UNDER_REVIEW";
-      try {
-        await reviewComplianceProtocol(id, { status: backendStatus });
-      } catch {
-        // Non-blocking fallback when viewing static showcase IDs offline
-      }
+      await reviewComplianceProtocol(id, { status: backendStatus });
       return { id, status };
     },
     onMutate: async ({ id, status }) => {
@@ -249,12 +250,13 @@ export function useOptimisticCompliance() {
       queryClient.setQueryData(["compliance-protocols"], updated);
       return { previous };
     },
-    onError: (err, vars, context) => {
+    onError: (_err, _vars, context) => {
       if (context?.previous) {
         queryClient.setQueryData(["compliance-protocols"], context.previous);
       }
     },
     onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["compliance-protocols"] });
       // Clear optimistic badge after settle
       setTimeout(() => {
         const current = queryClient.getQueryData<ProtocolEntity[]>(["compliance-protocols"]) || [];
@@ -268,7 +270,13 @@ export function useOptimisticCompliance() {
 
   return {
     protocols,
+    isLoading,
+    isError,
+    error,
+    refetch,
     updateProtocolStatus: updateProtocolMutation.mutate,
+    updateError: updateProtocolMutation.error,
+    resetUpdateError: updateProtocolMutation.reset,
     isUpdating: updateProtocolMutation.isPending,
   };
 }

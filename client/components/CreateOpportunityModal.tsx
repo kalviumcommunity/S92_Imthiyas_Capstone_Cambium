@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { opportunitySchema, OpportunityFormValues } from "@/lib/schemas/opportunity";
 import { createOpportunity } from "@/lib/api";
 import { X, Sparkles, AlertCircle } from "lucide-react";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 interface CreateOpportunityModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ export default function CreateOpportunityModal({
 }: CreateOpportunityModalProps) {
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
+  const dialogRef = useAccessibleModal(isOpen, onClose);
 
   const {
     register,
@@ -65,7 +67,14 @@ export default function CreateOpportunityModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="glass-panel w-full max-w-xl rounded-2xl p-6 border border-slate-700 shadow-2xl relative">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-opportunity-title"
+        tabIndex={-1}
+        className="glass-panel w-full max-w-xl rounded-2xl p-6 border border-slate-700 shadow-2xl relative"
+      >
         {/* Modal Header */}
         <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-5">
           <div className="flex items-center gap-2.5">
@@ -73,14 +82,16 @@ export default function CreateOpportunityModal({
               <Sparkles className="w-4 h-4 text-blue-400" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Post Research Opportunity</h2>
+              <h2 id="create-opportunity-title" className="text-lg font-bold text-white">Post Research Opportunity</h2>
               <p className="text-xs text-slate-400">
                 Publish a grant, Call for Papers, journal, or fellowship to the PostgreSQL registry.
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close post opportunity dialog"
             className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
