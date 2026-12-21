@@ -93,7 +93,16 @@ async function runMigrations() {
   const { client, database } = buildPgClient();
   await client.connect();
 
+  // Stable 64-bit advisory lock key preventing concurrent replica migration races
+  const MIGRATION_LOCK_KEY = '92847102938471';
+  let lockAcquired = false;
+
   try {
+    if (!statusOnly) {
+      await client.query('SELECT pg_advisory_lock($1::bigint)', [MIGRATION_LOCK_KEY]);
+      lockAcquired = true;
+    }
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         version TEXT PRIMARY KEY,
@@ -178,6 +187,9 @@ async function runMigrations() {
       );
     }
   } finally {
+    if (lockAcquired) {
+      await client.query('SELECT pg_advisory_unlock($1::bigint)', [MIGRATION_LOCK_KEY]).catch(() => {});
+    }
     await client.end();
   }
 }

@@ -61,6 +61,12 @@ export class OpportunitiesService {
         qb.andWhere('tag.name ILIKE :tag', { tag: `%${filters.tag}%` });
       }
 
+      if (filters.category) {
+        qb.andWhere('(tag.name ILIKE :category OR opp.title ILIKE :category)', {
+          category: `%${filters.category}%`,
+        });
+      }
+
       if (filters.search) {
         qb.andWhere(
           '(opp.title ILIKE :search OR opp.organization ILIKE :search OR opp.description ILIKE :search)',

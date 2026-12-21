@@ -118,7 +118,9 @@ export class MultiTierCacheService {
     if (this.redisService) {
       try {
         await this.redisService.del(key);
-      } catch {}
+      } catch (err: any) {
+        this.logger.warn(`L2 cache invalidation failed for key ${key}: ${err?.message || err}`);
+      }
     }
   }
 
@@ -135,17 +137,29 @@ export class MultiTierCacheService {
       }
     }
 
-    // Invalidate L2
+    // Invalidate L2 using non-blocking cursor SCAN instead of KEYS
     if (this.redisService) {
       try {
         const client = (this.redisService as any).client;
-        if (client && client.keys) {
-          const keys: string[] = await client.keys(`${prefix}*`);
-          if (keys.length > 0) {
-            await Promise.all(keys.map((k) => this.redisService!.del(k)));
-          }
+        if (client && typeof client.scan === 'function') {
+          let cursor = '0';
+          do {
+            const [nextCursor, keys]: [string, string[]] = await client.scan(
+              cursor,
+              'MATCH',
+              `${prefix}*`,
+              'COUNT',
+              100,
+            );
+            cursor = nextCursor;
+            if (keys.length > 0) {
+              await Promise.all(keys.map((k) => this.redisService!.del(k)));
+            }
+          } while (cursor !== '0');
         }
-      } catch {}
+      } catch (err: any) {
+        this.logger.warn(`L2 prefix invalidation failed for ${prefix}: ${err?.message || err}`);
+      }
     }
 
     return count;

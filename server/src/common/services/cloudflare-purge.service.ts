@@ -26,6 +26,7 @@ export class CloudflarePurgeService {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ tags }),
+        signal: AbortSignal.timeout(8000),
       });
 
       if (!response.ok) {
@@ -62,6 +63,7 @@ export class CloudflarePurgeService {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ files: urls }),
+        signal: AbortSignal.timeout(8000),
       });
 
       return response.ok;

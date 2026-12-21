@@ -111,15 +111,29 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
 
           event.status = 'PUBLISHED';
           event.processedAt = new Date();
+          event.lockedAt = null;
+          event.nextAttemptAt = null;
           await this.outboxRepo.save(event);
         } catch (err: any) {
           event.retryCount += 1;
           event.errorMessage = err?.message || String(err);
-          event.status = event.retryCount >= 5 ? 'FAILED' : 'PENDING';
+          event.lockedAt = null;
+          if (event.retryCount >= 5) {
+            event.status = 'FAILED';
+            event.nextAttemptAt = null;
+            this.logger.error(
+              `[DEAD_LETTER] Outbox event [${event.id}] (${event.eventType}) moved to FAILED after ${event.retryCount} attempts: ${event.errorMessage}`,
+            );
+          } else {
+            event.status = 'PENDING';
+            const baseDelayMs = Math.min(60_000, 2_000 * Math.pow(2, event.retryCount - 1));
+            const jitterMs = Math.floor(Math.random() * 500);
+            event.nextAttemptAt = new Date(Date.now() + baseDelayMs + jitterMs);
+            this.logger.warn(
+              `Outbox event [${event.id}] dispatch failed (attempt ${event.retryCount}): ${err?.message}`,
+            );
+          }
           await this.outboxRepo.save(event);
-          this.logger.warn(
-            `Outbox event [${event.id}] dispatch failed (attempt ${event.retryCount}): ${err?.message}`,
-          );
         }
       }
 
@@ -130,14 +144,29 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async claimPendingEvents(batchSize: number): Promise<OutboxEvent[]> {
+    const now = new Date();
+    const staleLockCutoff = new Date(now.getTime() - 5 * 60_000);
+
     if (this.dataSource && this.dataSource.isInitialized) {
       return this.dataSource.transaction(async (manager) => {
         const repo = manager.getRepository(OutboxEvent);
+        // Reclaim events stuck in PROCESSING beyond 5 minutes after a worker crash
+        await repo
+          .createQueryBuilder()
+          .update(OutboxEvent)
+          .set({ status: 'PENDING', lockedAt: null })
+          .where('status = :proc AND locked_at IS NOT NULL AND locked_at < :cutoff', {
+            proc: 'PROCESSING',
+            cutoff: staleLockCutoff,
+          })
+          .execute();
+
         const events = await repo
           .createQueryBuilder('evt')
           .setLock('pessimistic_write')
           .setOnLocked('skip_locked')
           .where('evt.status = :status', { status: 'PENDING' })
+          .andWhere('(evt.next_attempt_at IS NULL OR evt.next_attempt_at <= :now)', { now })
           .orderBy('evt.createdAt', 'ASC')
           .take(batchSize)
           .getMany();
@@ -145,6 +174,7 @@ export class OutboxRelayService implements OnModuleInit, OnModuleDestroy {
         if (events.length > 0) {
           for (const evt of events) {
             evt.status = 'PROCESSING';
+            evt.lockedAt = now;
           }
           await repo.save(events);
         }

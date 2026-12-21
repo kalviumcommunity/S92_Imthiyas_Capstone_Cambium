@@ -157,16 +157,31 @@ export class IngestionService implements OnModuleInit {
         continue;
       }
 
-      // Resolve or create tags
+      // Resolve or create tags in batch (avoid per-tag N+1 lookups)
       const tagEntities: Tag[] = [];
       if (item.tags && item.tags.length > 0) {
-        for (const tagName of item.tags) {
-          let tag = await this.tagRepo.findOne({ where: { name: tagName } });
-          if (!tag) {
-            tag = this.tagRepo.create({ name: tagName });
-            tag = await this.tagRepo.save(tag);
+        const uniqueTagNames = Array.from(
+          new Set(item.tags.map((t) => t.trim()).filter(Boolean)),
+        );
+        if (uniqueTagNames.length > 0) {
+          const existingTags =
+            typeof this.tagRepo.find === 'function'
+              ? await this.tagRepo.find({ where: { name: In(uniqueTagNames) } })
+              : (
+                  await Promise.all(
+                    uniqueTagNames.map((name) => this.tagRepo.findOne({ where: { name } })),
+                  )
+                ).filter((t): t is Tag => Boolean(t));
+          const tagMap = new Map(existingTags.map((t) => [t.name, t]));
+          for (const tagName of uniqueTagNames) {
+            let tag = tagMap.get(tagName);
+            if (!tag) {
+              tag = this.tagRepo.create({ name: tagName });
+              tag = await this.tagRepo.save(tag);
+              tagMap.set(tagName, tag);
+            }
+            tagEntities.push(tag);
           }
-          tagEntities.push(tag);
         }
       }
 

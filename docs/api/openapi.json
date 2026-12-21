@@ -1310,32 +1310,43 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Free-text semantic & keyword query",
             "schema": {
+              "default": "",
               "type": "string"
             }
           },
           {
             "name": "limit",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Max ranked results (1-100)",
             "schema": {
+              "default": 20,
               "type": "number"
             }
           },
           {
             "name": "type",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "Grant",
+                "CFP",
+                "Journal",
+                "Paper"
+              ]
             }
           },
           {
             "name": "funder",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Filter by funder or organization name",
             "schema": {
               "type": "string"
             }
@@ -1358,32 +1369,43 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Free-text semantic & keyword query",
             "schema": {
+              "default": "",
               "type": "string"
             }
           },
           {
             "name": "limit",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Max ranked results (1-100)",
             "schema": {
+              "default": 20,
               "type": "number"
             }
           },
           {
             "name": "type",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "Grant",
+                "CFP",
+                "Journal",
+                "Paper"
+              ]
             }
           },
           {
             "name": "funder",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Filter by funder or organization name",
             "schema": {
               "type": "string"
             }
@@ -1406,32 +1428,43 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Free-text semantic & keyword query",
             "schema": {
+              "default": "",
               "type": "string"
             }
           },
           {
             "name": "limit",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Max ranked results (1-100)",
             "schema": {
+              "default": 20,
               "type": "number"
             }
           },
           {
             "name": "type",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "Grant",
+                "CFP",
+                "Journal",
+                "Paper"
+              ]
             }
           },
           {
             "name": "funder",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Filter by funder or organization name",
             "schema": {
               "type": "string"
             }
@@ -1454,32 +1487,43 @@
         "parameters": [
           {
             "name": "q",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Free-text semantic & keyword query",
             "schema": {
+              "default": "",
               "type": "string"
             }
           },
           {
             "name": "limit",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Max ranked results (1-100)",
             "schema": {
+              "default": 20,
               "type": "number"
             }
           },
           {
             "name": "type",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "Grant",
+                "CFP",
+                "Journal",
+                "Paper"
+              ]
             }
           },
           {
             "name": "funder",
-            "required": true,
+            "required": false,
             "in": "query",
+            "description": "Filter by funder or organization name",
             "schema": {
               "type": "string"
             }

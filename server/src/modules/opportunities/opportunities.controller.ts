@@ -17,6 +17,7 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBearerAuth } from '@nestjs/swagger';
 import { OpportunitiesService } from './opportunities.service';
 import { HybridSearchService } from './hybrid-search.service';
+import { FilterHybridOpportunityDto } from './dto/filter-hybrid-opportunity.dto';
 import {
   CreateOpportunityDto,
   UpdateOpportunityDto,
@@ -52,17 +53,12 @@ export class OpportunitiesController {
     summary: 'Hybrid Search: Fuses pgvector 768-dim HNSW cosine similarity & GIN text search via Reciprocal Rank Fusion (k=60)',
   })
   @ApiResponse({ status: 200, description: 'Ranked list of opportunities scored by RRF' })
-  async hybridSearch(
-    @Query('q') q: string = '',
-    @Query('limit') limit?: number,
-    @Query('type') type?: OpportunityType,
-    @Query('funder') funder?: string,
-  ) {
+  async hybridSearch(@Query() query: FilterHybridOpportunityDto) {
     return this.hybridSearchService.search({
-      query: q,
-      limit: limit ? Number(limit) : 20,
-      type,
-      funder,
+      query: query.q || '',
+      limit: query.limit ?? 20,
+      type: query.type,
+      funder: query.funder,
     });
   }
 

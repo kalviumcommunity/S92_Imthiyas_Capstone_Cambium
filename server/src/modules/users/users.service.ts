@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 import { User } from './entities/user.entity';
@@ -166,19 +166,29 @@ export class UsersService {
       return [];
     }
 
-    const resolved: ResearchInterest[] = [];
+    const normalized = new Map<string, string>();
     for (const item of rawList) {
       const trimmed = item.trim();
       if (!trimmed) continue;
       const slug = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
-      let interest = await this.interestRepo.findOne({ where: { slug } });
-      if (!interest) {
-        interest = this.interestRepo.create({ name: trimmed, slug });
-        interest = await this.interestRepo.save(interest);
-      }
-      resolved.push(interest);
+      if (!normalized.has(slug)) normalized.set(slug, trimmed);
     }
-    return resolved;
+    if (normalized.size === 0) return [];
+
+    const slugs = Array.from(normalized.keys());
+    const existing = await this.interestRepo.find({ where: { slug: In(slugs) } });
+    const bySlug = new Map(existing.map((i) => [i.slug, i]));
+
+    const missing = slugs
+      .filter((s) => !bySlug.has(s))
+      .map((s) => this.interestRepo.create({ name: normalized.get(s)!, slug: s }));
+    if (missing.length > 0) {
+      const saved = await this.interestRepo.save(missing);
+      for (const item of saved) {
+        bySlug.set(item.slug, item);
+      }
+    }
+
+    return slugs.map((s) => bySlug.get(s)!).filter(Boolean);
   }
 }

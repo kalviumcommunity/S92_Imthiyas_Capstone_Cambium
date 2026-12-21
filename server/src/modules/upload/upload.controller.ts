@@ -185,7 +185,12 @@ export class UploadController {
     const stream = fs.createReadStream(meta.filePath);
     stream.on('error', () => {
       if (!res.headersSent) {
-        res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ message: 'Failed to stream artifact' });
+        res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+          success: false,
+          statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+          message: 'Failed to stream artifact',
+          timestamp: new Date().toISOString(),
+        });
       } else {
         res.end();
       }

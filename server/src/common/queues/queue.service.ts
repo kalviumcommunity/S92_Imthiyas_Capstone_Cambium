@@ -190,8 +190,20 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         maxAttempts: params.maxAttempts ?? 3,
         runAt: new Date(),
       });
-      const saved = await this.jobRepo.save(job);
-      return { id: saved.id, isQueued: true };
+      try {
+        const saved = await this.jobRepo.save(job);
+        return { id: saved.id, isQueued: true };
+      } catch (err: any) {
+        if (err?.code === '23505' && params.idempotencyKey) {
+          const existing = await this.jobRepo.findOne({
+            where: { idempotencyKey: params.idempotencyKey },
+          });
+          if (existing) {
+            return { id: existing.id, isQueued: true, deduplicated: true };
+          }
+        }
+        throw err;
+      }
     }
 
     // Pure in-memory unit-test fallback when repository is unattached
@@ -221,8 +233,20 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
       const now = new Date();
 
       if (this.dataSource && this.dataSource.isInitialized) {
+        const staleRunningCutoff = new Date(now.getTime() - 10 * 60_000);
         claimed = await this.dataSource.transaction(async (manager) => {
           const repo = manager.getRepository(BackgroundJob);
+          // Reclaim jobs stranded in RUNNING after a worker crash
+          await repo
+            .createQueryBuilder()
+            .update(BackgroundJob)
+            .set({ status: 'QUEUED', startedAt: null })
+            .where('status = :running AND started_at IS NOT NULL AND started_at < :cutoff', {
+              running: 'RUNNING',
+              cutoff: staleRunningCutoff,
+            })
+            .execute();
+
           const due = await repo
             .createQueryBuilder('job')
             .setLock('pessimistic_write')

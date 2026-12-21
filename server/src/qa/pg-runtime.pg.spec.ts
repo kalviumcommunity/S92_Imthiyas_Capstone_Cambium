@@ -40,6 +40,26 @@ describe.runIf(hasPgUrl)('Workstream F: Real PostgreSQL 16 + pgvector Runtime In
       `);
       expect(policyRes.rows[0]?.qual || '').toContain('SuperAdmin');
 
+      // WS2 migration 015 parity checks
+      const outboxCols = await client.query(`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'outbox_events'
+          AND column_name IN ('next_attempt_at', 'locked_at')
+      `);
+      expect(outboxCols.rows.length).toBe(2);
+
+      const wsIdx = await client.query(`
+        SELECT indexname FROM pg_indexes
+        WHERE schemaname = 'public' AND indexname IN ('uq_workspace_doc_revisions_doc_ver', 'uq_community_reports_open_reporter')
+      `);
+      expect(wsIdx.rows.length).toBe(2);
+
+      const docPolicy = await client.query(`
+        SELECT qual FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'workspace_documents' AND policyname = 'workspace_documents_member_isolation'
+      `);
+      expect(docPolicy.rows[0]?.qual || '').toContain('expires_at');
+
       const ftsRes = await client.query(
         `SELECT COUNT(*)::int AS cnt FROM research_opportunities WHERE to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, '')) @@ plainto_tsquery('english', $1)`,
         ['quantum'],
