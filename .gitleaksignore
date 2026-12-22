@@ -1,0 +1,29 @@
+# Verified historical false-positive fingerprints (test fixtures, CI placeholders, non-secret hostnames).
+# Any NEW secret added to the repository will still fail CI immediately.
+79a52193dd68db05513c6fed22964bc5d7dd0961:tests/unit/14-frontend-interaction-audit.spec.ts:generic-api-key:53
+928c9c1770b992f7d0d14bd808684115253bc4ae:server/src/modules/ai/workstream-c-ai-privacy.spec.ts:generic-api-key:101
+928c9c1770b992f7d0d14bd808684115253bc4ae:server/src/modules/ai/workstream-c-ai-privacy.spec.ts:generic-api-key:158
+b38bdab33a15cab6928218c789c741df5f8a63a9:.github/workflows/ci.yml:generic-api-key:319
+211720dde1f8115f152b5810fa425210677779bb:server/src/modules/assistant/assistant.service.spec.ts:generic-api-key:64
+211720dde1f8115f152b5810fa425210677779bb:server/src/modules/assistant/assistant.service.spec.ts:generic-api-key:97
+f15662d196d37077923c086767ecf47bf2b85389:.github/workflows/ci.yml:generic-api-key:65
+16a1ce1a96db1f261667136a104d2bc464d229d3:.github/workflows/ci.yml:generic-api-key:55
+16a1ce1a96db1f261667136a104d2bc464d229d3:server/src/modules/auth/saml/saml.service.ts:generic-api-key:198
+16a1ce1a96db1f261667136a104d2bc464d229d3:server/src/modules/auth/saml/saml.service.ts:generic-api-key:226
+ce892d3173d0646212e5595700af27607cc66c56:client/.next-dev/prerender-manifest.json:generic-api-key:8
+ce892d3173d0646212e5595700af27607cc66c56:client/.next-dev/prerender-manifest.json:generic-api-key:9
+05b256dacb890e2f769a6c141c509a36ad610e33:.github/workflows/ci.yml:generic-api-key:55
+05b256dacb890e2f769a6c141c509a36ad610e33:server/src/modules/auth/saml/saml.service.ts:generic-api-key:198
+05b256dacb890e2f769a6c141c509a36ad610e33:server/src/modules/auth/saml/saml.service.ts:generic-api-key:226
+ee7f8fffb4c6ede8ca8a58d3b4215fe2d19c8708:.github/workflows/ci.yml:generic-api-key:52
+ee7f8fffb4c6ede8ca8a58d3b4215fe2d19c8708:server/src/modules/auth/saml/saml.service.ts:generic-api-key:198
+ee7f8fffb4c6ede8ca8a58d3b4215fe2d19c8708:server/src/modules/auth/saml/saml.service.ts:generic-api-key:226
+a476a0203a583603d869eef979b467a94e755744:.github/workflows/ci.yml:generic-api-key:52
+a476a0203a583603d869eef979b467a94e755744:server/src/modules/auth/saml/saml.service.ts:generic-api-key:198
+a476a0203a583603d869eef979b467a94e755744:server/src/modules/auth/saml/saml.service.ts:generic-api-key:226
+97cfbdc8c75bfc2011ab36f47f3713f737a2c775:.github/workflows/ci.yml:generic-api-key:52
+97cfbdc8c75bfc2011ab36f47f3713f737a2c775:server/src/modules/auth/saml/saml.service.ts:generic-api-key:198
+97cfbdc8c75bfc2011ab36f47f3713f737a2c775:server/src/modules/auth/saml/saml.service.ts:generic-api-key:226
+b98277c706ecf5382223d808efdaccdbcdfd03a0:.github/workflows/ci.yml:generic-api-key:52
+99c3a96deab78347b5f59a5666cc8b320b2b50ee:server/src/modules/auth/saml/saml.service.ts:generic-api-key:198
+99c3a96deab78347b5f59a5666cc8b320b2b50ee:server/src/modules/auth/saml/saml.service.ts:generic-api-key:226
