@@ -1453,7 +1453,8 @@ function OpportunityHubContent() {
         }
       }
 
-      if (isSaving && oppObj) {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+      if (isSaving && oppObj && isUuid) {
         toggleBookmark(id).catch((err) => {
           setSavedIds((curr) => {
             const reverted = new Set(curr);
@@ -1466,7 +1467,7 @@ function OpportunityHubContent() {
               : "Could not sync bookmark with server"
           );
         });
-      } else if (!isSaving) {
+      } else if (!isSaving && isUuid) {
         removeBookmarkByOpportunity(id).catch((err) => {
           setSavedIds((curr) => {
             const reverted = new Set(curr);

@@ -60,6 +60,16 @@ describe.runIf(hasPgUrl)('Workstream F: Real PostgreSQL 16 + pgvector Runtime In
       `);
       expect(docPolicy.rows[0]?.qual || '').toContain('expires_at');
 
+      // Hardening closure migration 016 parity checks
+      for (const tbl of ['idempotency_keys', 'rate_limit_buckets']) {
+        expect(tables.has(tbl), `missing migration 016 table ${tbl}`).toBe(true);
+      }
+      const embModelCol = await client.query(`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'research_opportunities' AND column_name = 'embedding_model'
+      `);
+      expect(embModelCol.rows.length).toBe(1);
+
       const ftsRes = await client.query(
         `SELECT COUNT(*)::int AS cnt FROM research_opportunities WHERE to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, '')) @@ plainto_tsquery('english', $1)`,
         ['quantum'],

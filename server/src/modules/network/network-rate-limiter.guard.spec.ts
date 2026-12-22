@@ -29,35 +29,35 @@ describe('NetworkRateLimiterGuard', () => {
     } as unknown as ExecutionContext;
   };
 
-  it('should allow requests within rate limit and set rate-limit headers', () => {
+  it('should allow requests within rate limit and set rate-limit headers', async () => {
     const context = createMockContext();
-    const canActivate = guard.canActivate(context);
+    const canActivate = await guard.canActivate(context);
     expect(canActivate).toBe(true);
   });
 
-  it('should prevent rate-limit bypass via spoofed x-user-id header', () => {
+  it('should prevent rate-limit bypass via spoofed x-user-id header', async () => {
     const ip = '203.0.113.99';
     for (let i = 0; i < 120; i++) {
-      guard.canActivate(createMockContext(ip, { 'x-user-id': `spoofed-${i}` }));
+      await guard.canActivate(createMockContext(ip, { 'x-user-id': `spoofed-${i}` }));
     }
 
-    expect(() =>
+    await expect(
       guard.canActivate(createMockContext(ip, { 'x-user-id': 'spoofed-new' })),
-    ).toThrowError(HttpException);
+    ).rejects.toThrowError(HttpException);
   });
 
-  it('should throw 429 Too Many Requests when request burst exceeds configured limit', () => {
+  it('should throw 429 Too Many Requests when request burst exceeds configured limit', async () => {
     const ip = '203.0.113.50';
     // Exhaust 120 default requests
     for (let i = 0; i < 120; i++) {
-      guard.canActivate(createMockContext(ip));
+      await guard.canActivate(createMockContext(ip));
     }
 
     // 121st request must trigger 429
-    expect(() => guard.canActivate(createMockContext(ip))).toThrowError(HttpException);
+    await expect(guard.canActivate(createMockContext(ip))).rejects.toThrowError(HttpException);
 
     try {
-      guard.canActivate(createMockContext(ip));
+      await guard.canActivate(createMockContext(ip));
     } catch (err: any) {
       expect(err.getStatus()).toBe(HttpStatus.TOO_MANY_REQUESTS);
       expect(err.getResponse().retryAfterSeconds).toBeDefined();

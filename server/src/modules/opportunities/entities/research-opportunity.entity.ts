@@ -100,6 +100,9 @@ export class ResearchOpportunity {
   })
   embedding?: number[];
 
+  @Column({ name: 'embedding_model', type: 'varchar', length: 120, nullable: true })
+  embeddingModel?: string | null;
+
   @OneToMany(() => Bookmark, (bookmark) => bookmark.opportunity)
   bookmarks: Bookmark[];
 

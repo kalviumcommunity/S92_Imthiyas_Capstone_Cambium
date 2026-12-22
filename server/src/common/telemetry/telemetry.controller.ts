@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Header, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { TelemetryService } from './telemetry.service';
 import { JwtAuthGuard } from '../../modules/auth/guards/jwt-auth.guard';
@@ -24,6 +24,38 @@ export class TelemetryController {
   @ApiResponse({ status: 200, description: 'Calculated distributed telemetry metrics' })
   getMetrics() {
     return this.telemetryService.getMetrics();
+  }
+
+  @Get('prometheus')
+  @Header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
+  @ApiOperation({ summary: 'RBAC-gated Prometheus exposition format telemetry scrape endpoint' })
+  @ApiResponse({ status: 200, description: 'Prometheus text metrics exposition payload' })
+  getPrometheusMetrics(): string {
+    const m = this.telemetryService.getMetrics();
+    return [
+      '# HELP cambium_http_requests_total Total recorded request spans.',
+      '# TYPE cambium_http_requests_total counter',
+      `cambium_http_requests_total ${m.totalRequests}`,
+      '# HELP cambium_http_errors_total Total recorded error spans.',
+      '# TYPE cambium_http_errors_total counter',
+      `cambium_http_errors_total ${m.totalErrors}`,
+      '# HELP cambium_http_error_rate_percent Current request error rate percentage.',
+      '# TYPE cambium_http_error_rate_percent gauge',
+      `cambium_http_error_rate_percent ${m.errorRatePercent}`,
+      '# HELP cambium_http_latency_ms HTTP latency percentile gauges in milliseconds.',
+      '# TYPE cambium_http_latency_ms gauge',
+      `cambium_http_latency_ms{quantile="0.5"} ${m.p50LatencyMs}`,
+      `cambium_http_latency_ms{quantile="0.9"} ${m.p90LatencyMs}`,
+      `cambium_http_latency_ms{quantile="0.95"} ${m.p95LatencyMs}`,
+      `cambium_http_latency_ms{quantile="0.99"} ${m.p99LatencyMs}`,
+      '# HELP cambium_active_spans Current active tracing spans.',
+      '# TYPE cambium_active_spans gauge',
+      `cambium_active_spans ${m.activeSpansCount}`,
+      '# HELP cambium_uptime_seconds Process uptime in seconds.',
+      '# TYPE cambium_uptime_seconds gauge',
+      `cambium_uptime_seconds ${m.uptimeSeconds}`,
+      '',
+    ].join('\n');
   }
 
   @Get('traces')

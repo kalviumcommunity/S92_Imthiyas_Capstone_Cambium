@@ -43,27 +43,14 @@ test.describe("03: Gemini Agentic RAG Assistant & Auditor Personas", () => {
   });
 
   test("should populate query using quick prompt pills and send message", async ({ page }) => {
-    // Click a quick prompt pill
     const pill = page.locator("button:has-text('Audit p-hacking risks')").first();
-    if (await pill.isVisible()) {
-      await pill.click();
-      await page.waitForTimeout(500);
+    await expect(pill).toBeVisible({ timeout: 10000 });
+    await pill.click();
 
-      // Verify text in textarea
-      const textarea = page.locator("textarea").first();
-      // If pill populated or fill directly
-      const val = await textarea.inputValue();
-      if (!val) {
-        await textarea.fill("Audit p-hacking risks");
-      }
-      await expect(textarea).toHaveValue("Audit p-hacking risks");
+    const textarea = page.locator("textarea").first();
+    await expect(textarea).toHaveValue("Audit p-hacking risks", { timeout: 5000 });
 
-      // Submit message
-      await page.keyboard.press("Enter");
-      await page.waitForTimeout(1000);
-
-      // Verify the user message appears in stream
-      await expect(page.getByText("Audit p-hacking risks").first()).toBeVisible({ timeout: 10000 });
-    }
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Audit p-hacking risks").first()).toBeVisible({ timeout: 10000 });
   });
 });

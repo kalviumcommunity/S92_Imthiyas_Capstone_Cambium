@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import Redis from 'ioredis';
+import { buildRedisTlsOptions } from './redis-tls.util';
 
 interface CacheEntry {
   value: string;
@@ -37,19 +38,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         connectTimeout: 2000,
         retryStrategy: () => null,
         reconnectOnError: () => false,
-        ...(redisUrl?.startsWith('rediss://')
-          ? {
-              tls: {
-                rejectUnauthorized:
-                  process.env.REDIS_TLS_REJECT_UNAUTHORIZED === 'true'
-                    ? true
-                    : Boolean(process.env.REDIS_TLS_CA),
-                ...(process.env.REDIS_TLS_CA
-                  ? { ca: process.env.REDIS_TLS_CA.replace(/\\n/g, '\n') }
-                  : {}),
-              },
-            }
-          : {}),
+        ...buildRedisTlsOptions(redisUrl),
       };
 
       this.client = redisUrl

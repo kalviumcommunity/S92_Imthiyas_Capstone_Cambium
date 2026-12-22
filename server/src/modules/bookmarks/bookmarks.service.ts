@@ -58,9 +58,17 @@ export class BookmarksService {
    * Creates a bookmark, relying on the database unique constraint to prevent duplicates.
    */
   async create(dto: CreateBookmarkDto) {
-    const existing = await this.bookmarkRepo.findOne({
-      where: { userId: dto.user, opportunityId: dto.opportunity },
-    });
+    let existing: Bookmark | null = null;
+    try {
+      existing = await this.bookmarkRepo.findOne({
+        where: { userId: dto.user, opportunityId: dto.opportunity },
+      });
+    } catch (err: any) {
+      if (err?.code === '22P02') {
+        throw new BadRequestException('Invalid opportunity ID format; expected UUID');
+      }
+      throw err;
+    }
 
     if (existing) {
       throw new BadRequestException('Opportunity already bookmarked by this user');
@@ -81,6 +89,9 @@ export class BookmarksService {
     } catch (err: any) {
       if (err?.code === '23505') {
         throw new BadRequestException('Opportunity already bookmarked by this user');
+      }
+      if (err?.code === '22P02' || err?.code === '23503') {
+        throw new BadRequestException('Referenced opportunity does not exist or has an invalid ID');
       }
       throw err;
     }

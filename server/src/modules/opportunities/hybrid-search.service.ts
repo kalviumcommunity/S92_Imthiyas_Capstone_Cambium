@@ -80,12 +80,13 @@ export class HybridSearchService {
     }
 
     // 1. Generate query embedding (768-dim)
-    const { embedding: queryEmbedding } = await this.embeddingService.generateEmbedding(cleanQuery);
+    const { embedding: queryEmbedding, model: embeddingModel } =
+      await this.embeddingService.generateEmbedding(cleanQuery);
     const vectorLiteral = `[${queryEmbedding.join(',')}]`;
 
     // 2. Parallel Search: Vector Semantic vs. Lexical FTS
     const [semanticCandidates, lexicalCandidates] = await Promise.all([
-      this.fetchSemanticCandidates(vectorLiteral, limit * 2, type, funder, includeArchived),
+      this.fetchSemanticCandidates(vectorLiteral, limit * 2, type, funder, includeArchived, embeddingModel),
       this.fetchLexicalCandidates(cleanQuery, limit * 2, type, funder, includeArchived),
     ]);
 
@@ -149,6 +150,7 @@ export class HybridSearchService {
     type?: OpportunityType,
     funder?: string,
     includeArchived = false,
+    embeddingModel?: string,
   ): Promise<(ResearchOpportunity & { rawDistance?: string })[]> {
     try {
       const qb = this.oppRepo
@@ -161,6 +163,11 @@ export class HybridSearchService {
         .orderBy('rawDistance', 'ASC')
         .take(limit);
 
+      if (embeddingModel) {
+        qb.andWhere('(opp.embedding_model IS NULL OR opp.embedding_model = :embeddingModel)', {
+          embeddingModel,
+        });
+      }
       if (!includeArchived) {
         qb.andWhere('opp.isArchived = :isArchived', { isArchived: false });
       }
@@ -178,7 +185,7 @@ export class HybridSearchService {
       });
     } catch (err: any) {
       this.logger.warn(`Semantic vector query falling back to in-memory cosine ranking: ${err.message}`);
-      return this.fallbackInMemorySemanticSearch(vectorLiteral, limit, type, funder, includeArchived);
+      return this.fallbackInMemorySemanticSearch(vectorLiteral, limit, type, funder, includeArchived, embeddingModel);
     }
   }
 
@@ -188,6 +195,7 @@ export class HybridSearchService {
     type?: OpportunityType,
     funder?: string,
     includeArchived = false,
+    embeddingModel?: string,
   ): Promise<(ResearchOpportunity & { rawDistance?: string })[]> {
     try {
       const queryVec: number[] = JSON.parse(vectorLiteral);
@@ -197,6 +205,11 @@ export class HybridSearchService {
         .leftJoinAndSelect('opp.createdBy', 'creator')
         .where('opp.embedding IS NOT NULL');
 
+      if (embeddingModel) {
+        qb.andWhere('(opp.embedding_model IS NULL OR opp.embedding_model = :embeddingModel)', {
+          embeddingModel,
+        });
+      }
       if (!includeArchived) qb.andWhere('opp.isArchived = :isArchived', { isArchived: false });
       if (type) qb.andWhere('opp.type = :type', { type });
       if (funder) qb.andWhere('opp.organization ILIKE :funder', { funder: `%${funder}%` });
