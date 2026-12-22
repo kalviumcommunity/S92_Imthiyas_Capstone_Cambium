@@ -7712,6 +7712,46 @@
         ]
       }
     },
+    "/api/telemetry/prometheus": {
+      "get": {
+        "operationId": "TelemetryController_getPrometheusMetrics[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Prometheus text metrics exposition payload"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "RBAC-gated Prometheus exposition format telemetry scrape endpoint",
+        "tags": [
+          "Telemetry & Observability"
+        ]
+      }
+    },
+    "/api/v1/telemetry/prometheus": {
+      "get": {
+        "operationId": "TelemetryController_getPrometheusMetrics[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Prometheus text metrics exposition payload"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "RBAC-gated Prometheus exposition format telemetry scrape endpoint",
+        "tags": [
+          "Telemetry & Observability"
+        ]
+      }
+    },
     "/api/telemetry/traces": {
       "get": {
         "operationId": "TelemetryController_getTraces[0]",

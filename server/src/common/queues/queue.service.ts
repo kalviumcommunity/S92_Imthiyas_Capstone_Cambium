@@ -12,6 +12,7 @@ import {
   DigestJobData,
 } from './queue.constants';
 import { BackgroundJob } from '../../database/entities/background-job.entity';
+import { buildRedisTlsOptions } from '../redis/redis-tls.util';
 
 @Injectable()
 export class QueueService implements OnModuleInit, OnModuleDestroy {
@@ -60,19 +61,7 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         connectTimeout: 2000,
         lazyConnect: true,
         retryStrategy: () => null,
-        ...(redisUrl?.startsWith('rediss://')
-          ? {
-              tls: {
-                rejectUnauthorized:
-                  process.env.REDIS_TLS_REJECT_UNAUTHORIZED === 'true'
-                    ? true
-                    : Boolean(process.env.REDIS_TLS_CA),
-                ...(process.env.REDIS_TLS_CA
-                  ? { ca: process.env.REDIS_TLS_CA.replace(/\\n/g, '\n') }
-                  : {}),
-              },
-            }
-          : {}),
+        ...buildRedisTlsOptions(redisUrl),
       };
 
       this.redisClient = redisUrl

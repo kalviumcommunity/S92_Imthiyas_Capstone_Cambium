@@ -2,6 +2,7 @@ import { IoAdapter } from '@nestjs/platform-socket.io';
 import { ServerOptions } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import Redis from 'ioredis';
+import { buildRedisTlsOptions } from '../redis/redis-tls.util';
 import { Logger, INestApplicationContext } from '@nestjs/common';
 
 export class RedisIoAdapter extends IoAdapter {
@@ -29,19 +30,7 @@ export class RedisIoAdapter extends IoAdapter {
         retryStrategy: () => null,
         reconnectOnError: () => false,
         enableOfflineQueue: false,
-        ...(redisUrl?.startsWith('rediss://')
-          ? {
-              tls: {
-                rejectUnauthorized:
-                  process.env.REDIS_TLS_REJECT_UNAUTHORIZED === 'true'
-                    ? true
-                    : Boolean(process.env.REDIS_TLS_CA),
-                ...(process.env.REDIS_TLS_CA
-                  ? { ca: process.env.REDIS_TLS_CA.replace(/\\n/g, '\n') }
-                  : {}),
-              },
-            }
-          : {}),
+        ...buildRedisTlsOptions(redisUrl),
       };
 
       pubClient = redisUrl

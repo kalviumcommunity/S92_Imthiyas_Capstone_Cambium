@@ -133,6 +133,11 @@ export class SamlService {
       throw new BadRequestException('Invalid or missing SAML assertion payload');
     }
 
+    // Reject XML comments to prevent comment-injection attacks (e.g. user@evil.com<!-- -->@uni.edu)
+    if (/<!--/.test(samlXml)) {
+      throw new UnauthorizedException('SAML assertion containing XML comments is rejected.');
+    }
+
     // Restrict attribute parsing to the single <Assertion> element to prevent XML Signature Wrapping (XSW)
     const assertionMatches = Array.from(
       samlXml.matchAll(/<(?:saml2?:)?Assertion\b[^>]*>[\s\S]*?<\/(?:saml2?:)?Assertion>/gi),
@@ -179,6 +184,17 @@ export class SamlService {
       audienceMatch[1].trim() !== this.entityId
     ) {
       throw new UnauthorizedException('SAML AudienceRestriction mismatch.');
+    }
+
+    // Enforce expected IdP Issuer when SAML_IDP_ENTITY_ID is configured
+    const expectedIdpIssuer = process.env.SAML_IDP_ENTITY_ID?.trim();
+    if (expectedIdpIssuer) {
+      const issuerMatch =
+        scopedXml.match(/<(?:saml2?:)?Issuer[^>]*>([^<]+)<\/(?:saml2?:)?Issuer>/i) ||
+        samlXml.match(/<(?:saml2?:)?Issuer[^>]*>([^<]+)<\/(?:saml2?:)?Issuer>/i);
+      if (!issuerMatch || issuerMatch[1].trim() !== expectedIdpIssuer) {
+        throw new UnauthorizedException('SAML Issuer mismatch.');
+      }
     }
 
     // Extract ePPN (eduPersonPrincipalName) or NameID strictly from scopedXml
@@ -245,6 +261,9 @@ export class SamlService {
    * against the configured IdP X.509 certificate. Rejects unsigned, wrapped, or forged XML.
    */
   verifyXmlSignature(samlXml: string, certInput: string): void {
+    if (/<!--/.test(samlXml)) {
+      throw new UnauthorizedException('SAML XML containing comments is rejected (comment-injection protection).');
+    }
     const normalizedCert = certInput.includes('BEGIN CERTIFICATE')
       ? certInput
       : `-----BEGIN CERTIFICATE-----\n${certInput.replace(/\s+/g, '')}\n-----END CERTIFICATE-----`;

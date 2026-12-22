@@ -224,6 +224,7 @@ export class IngestionService implements OnModuleInit {
         lastVerifiedAt: new Date(),
         tags: tagEntities,
         embedding: embeddingResult.embedding,
+        embeddingModel: embeddingResult.model,
       });
 
       const saved = (await this.oppRepo.save(newOpp)) as ResearchOpportunity;

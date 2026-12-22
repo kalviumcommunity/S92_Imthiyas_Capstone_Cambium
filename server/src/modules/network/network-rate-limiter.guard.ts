@@ -5,8 +5,12 @@ import {
   HttpException,
   HttpStatus,
   SetMetadata,
+  Optional,
+  Inject,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { DataSource } from 'typeorm';
+import { RedisService } from '../../common/redis/redis.service';
 
 export const RATE_LIMIT_KEY = 'cambium_rate_limit';
 export const SKIP_RATE_LIMIT_KEY = 'cambium_skip_rate_limit';
@@ -33,9 +37,13 @@ export class NetworkRateLimiterGuard implements CanActivate {
   private readonly defaultLimit = 120; // 120 req/min
   private readonly defaultWindowSeconds = 60;
 
-  constructor(private readonly reflector?: Reflector) {}
+  constructor(
+    private readonly reflector?: Reflector,
+    @Optional() @Inject(RedisService) private readonly redisService?: RedisService,
+    @Optional() @Inject(DataSource) private readonly dataSource?: DataSource,
+  ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     if (typeof context.getType === 'function' && context.getType() !== 'http') {
       return true;
     }
@@ -62,11 +70,11 @@ export class NetworkRateLimiterGuard implements CanActivate {
     ]);
 
     const limit = options?.limit ?? this.defaultLimit;
-    const windowMs = (options?.windowSeconds ?? this.defaultWindowSeconds) * 1000;
+    const windowSeconds = options?.windowSeconds ?? this.defaultWindowSeconds;
+    const windowMs = windowSeconds * 1000;
     const now = Date.now();
 
-    // Key ONLY by authenticated JWT user ID or verified IP (never trust client x-user-id header;
-    // prefer Express req.ip resolved under trust proxy = 1 over raw spoofable headers)
+    // Key ONLY by authenticated JWT user ID or verified IP (never trust client x-user-id header)
     const clientIp =
       req.ip ||
       req.socket?.remoteAddress ||
@@ -74,6 +82,82 @@ export class NetworkRateLimiterGuard implements CanActivate {
     const verifiedUserId = req.user?.id;
     const clientKey = verifiedUserId ? `user:${verifiedUserId}` : `ip:${clientIp}`;
 
+    // 1. Prefer distributed Redis counter when connected
+    if (this.redisService?.getClient?.()) {
+      const rl = await this.redisService.checkRateLimit(`rl:${clientKey}`, limit, windowSeconds);
+      const resetSeconds = Math.max(1, Math.ceil((rl.resetTime - now) / 1000));
+      if (res?.setHeader) {
+        res.setHeader('X-RateLimit-Limit', limit.toString());
+        res.setHeader('X-RateLimit-Remaining', rl.remaining.toString());
+        res.setHeader('X-RateLimit-Reset', rl.resetTime.toString());
+      }
+      if (!rl.allowed) {
+        if (res?.setHeader) res.setHeader('Retry-After', resetSeconds.toString());
+        throw new HttpException(
+          {
+            statusCode: HttpStatus.TOO_MANY_REQUESTS,
+            message: `Network rate limit exceeded. Maximum ${limit} requests per ${windowSeconds}s.`,
+            retryAfterSeconds: resetSeconds,
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+      return true;
+    }
+
+    // 2. Durable PostgreSQL fallback across restarts/replicas when Redis is absent
+    if (this.dataSource?.isInitialized) {
+      try {
+        const rows = await this.dataSource.query(
+          `INSERT INTO public.rate_limit_buckets (client_key, window_start, request_count, expires_at)
+           VALUES ($1, NOW(), 1, NOW() + ($2::text || ' seconds')::interval)
+           ON CONFLICT (client_key) DO UPDATE
+             SET request_count = CASE
+                   WHEN public.rate_limit_buckets.expires_at <= NOW() THEN 1
+                   ELSE public.rate_limit_buckets.request_count + 1
+                 END,
+                 window_start = CASE
+                   WHEN public.rate_limit_buckets.expires_at <= NOW() THEN NOW()
+                   ELSE public.rate_limit_buckets.window_start
+                 END,
+                 expires_at = CASE
+                   WHEN public.rate_limit_buckets.expires_at <= NOW()
+                     THEN NOW() + ($2::text || ' seconds')::interval
+                   ELSE public.rate_limit_buckets.expires_at
+                 END
+           RETURNING request_count, expires_at`,
+          [clientKey, String(windowSeconds)],
+        );
+        if (rows?.[0]) {
+          const count = Number(rows[0].request_count);
+          const resetTime = new Date(rows[0].expires_at).getTime();
+          const remaining = Math.max(0, limit - count);
+          const resetSeconds = Math.max(1, Math.ceil((resetTime - now) / 1000));
+          if (res?.setHeader) {
+            res.setHeader('X-RateLimit-Limit', limit.toString());
+            res.setHeader('X-RateLimit-Remaining', remaining.toString());
+            res.setHeader('X-RateLimit-Reset', resetTime.toString());
+          }
+          if (count > limit) {
+            if (res?.setHeader) res.setHeader('Retry-After', resetSeconds.toString());
+            throw new HttpException(
+              {
+                statusCode: HttpStatus.TOO_MANY_REQUESTS,
+                message: `Network rate limit exceeded. Maximum ${limit} requests per ${windowSeconds}s.`,
+                retryAfterSeconds: resetSeconds,
+              },
+              HttpStatus.TOO_MANY_REQUESTS,
+            );
+          }
+          return true;
+        }
+      } catch (err) {
+        if (err instanceof HttpException) throw err;
+        // Fall through to in-memory sliding window if PG table is unavailable
+      }
+    }
+
+    // 3. In-memory sliding window fallback
     if (NetworkRateLimiterGuard.buckets.size > NetworkRateLimiterGuard.MAX_TRACKED_BUCKETS) {
       for (const [k, b] of NetworkRateLimiterGuard.buckets.entries()) {
         if (now > b.resetTime) {
@@ -110,7 +194,7 @@ export class NetworkRateLimiterGuard implements CanActivate {
       throw new HttpException(
         {
           statusCode: HttpStatus.TOO_MANY_REQUESTS,
-          message: `Network rate limit exceeded. Maximum ${limit} requests per ${windowMs / 1000}s.`,
+          message: `Network rate limit exceeded. Maximum ${limit} requests per ${windowSeconds}s.`,
           retryAfterSeconds: resetSeconds,
         },
         HttpStatus.TOO_MANY_REQUESTS,

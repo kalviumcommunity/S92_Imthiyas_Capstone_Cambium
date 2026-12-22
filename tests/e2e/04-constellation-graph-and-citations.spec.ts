@@ -29,51 +29,53 @@ test.describe("04: Constellation Graph Physics & Academic Citation Export", () =
     await page.goto("/opportunities");
     await page.waitForLoadState("domcontentloaded");
 
-    // Click an opportunity card to open the detail panel
-    const firstOppCard = page.locator("article, div[class*='rounded-2xl']:has(h3), div[class*='rounded-2xl']:has(h2)").first();
-    if (await firstOppCard.isVisible()) {
-      await firstOppCard.click();
-      await page.waitForTimeout(500);
+    // Click "View opportunity" / "View details" inside the first opportunity card to open the detail panel
+    const firstOppCard = page.locator("article").first();
+    await expect(firstOppCard).toBeVisible({ timeout: 10000 });
 
-      // Locate Cite button in slide-over panel
-      const citeBtn = page.locator("button:has-text('Cite'), button[title*='Cite']").first();
-      if (await citeBtn.isVisible()) {
-        await citeBtn.click();
-        await page.waitForTimeout(500);
+    // Dismiss privacy banner once hydrated so fixed bottom bar does not intercept slide-over actions
+    const cookieReject = page.getByRole("button", { name: /Essential Only/i });
+    await cookieReject.click({ timeout: 3000 }).catch(() => {});
 
-        // Verify Citation Modal is visible
-        const modal = page.locator("div:has-text('Export Academic Citation')").first();
-        await expect(modal).toBeVisible();
+    const viewBtn = firstOppCard.getByRole("button", { name: /View opportunity|View details/i }).first();
+    await expect(viewBtn).toBeVisible({ timeout: 5000 });
+    await viewBtn.click();
 
-        // Verify BibTeX tab & snippet
-        const bibtexTab = page.locator("button:has-text('BibTeX')");
-        await expect(bibtexTab).toBeVisible();
-        await expect(page.getByText("@misc{").first()).toBeVisible();
+    // Locate Cite button in slide-over panel
+    const detailDialog = page.getByRole("dialog").first();
+    await expect(detailDialog).toBeVisible({ timeout: 5000 });
+    const citeBtn = detailDialog.getByRole("button", { name: /^Cite$/i });
+    await expect(citeBtn).toBeVisible({ timeout: 10000 });
+    await citeBtn.click();
 
-        // Switch to APA 7th tab
-        const apaTab = page.locator("button:has-text('APA 7th')");
-        if (await apaTab.isVisible()) {
-          await apaTab.click();
-          await page.waitForTimeout(200);
-        }
+    // Verify Citation Modal is visible with accessible dialog semantics
+    const modal = page.getByRole("dialog", { name: /Export Academic Citation/i });
+    await expect(modal).toBeVisible({ timeout: 5000 });
 
-        // Switch to IEEE tab
-        const ieeeTab = page.locator("button:has-text('IEEE')");
-        if (await ieeeTab.isVisible()) {
-          await ieeeTab.click();
-          await page.waitForTimeout(200);
-        }
+    // Verify BibTeX tab & snippet
+    const bibtexTab = modal.getByRole("button", { name: /BibTeX/i });
+    await expect(bibtexTab).toBeVisible();
+    await expect(modal.getByText("@misc{").first()).toBeVisible();
 
-        // Verify copy button exists
-        const copyBtn = page.locator("button:has-text('Copy Citation')");
-        await expect(copyBtn).toBeVisible();
+    // Switch to APA 7th tab
+    const apaTab = modal.getByRole("button", { name: /APA 7th/i });
+    await expect(apaTab).toBeVisible();
+    await apaTab.click();
+    await expect(modal.locator("pre code")).toContainText("Cambium Research Platform");
 
-        // Close modal
-        const closeBtn = page.locator("button:has(svg.lucide-x), button:has-text('Close')").first();
-        if (await closeBtn.isVisible()) {
-          await closeBtn.click();
-        }
-      }
-    }
+    // Switch to IEEE tab
+    const ieeeTab = modal.getByRole("button", { name: /IEEE/i });
+    await expect(ieeeTab).toBeVisible();
+    await ieeeTab.click();
+    await expect(modal.locator("pre code")).toContainText("[1]");
+
+    // Verify copy button exists
+    await expect(modal.getByRole("button", { name: /Copy Citation/i })).toBeVisible();
+
+    // Close modal
+    const closeBtn = modal.getByRole("button", { name: /Close modal/i });
+    await expect(closeBtn).toBeVisible();
+    await closeBtn.click();
+    await expect(modal).toBeHidden();
   });
 });

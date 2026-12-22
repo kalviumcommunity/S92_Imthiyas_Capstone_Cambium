@@ -32,28 +32,28 @@ test.describe("02: Semantic Hybrid Search & Opportunity Bookmarking", () => {
   });
 
   test("should switch category filter tabs smoothly", async ({ page }) => {
-    // Locate category filter buttons
-    const grantsTab = page.locator("button:has-text('Grants')").first();
-    if (await grantsTab.isVisible()) {
-      await grantsTab.click();
-      await page.waitForTimeout(300);
-    }
+    const grantsTab = page.getByRole("tab", { name: /^Grants$/i }).or(page.locator("button:has-text('Grants')")).first();
+    await expect(grantsTab).toBeVisible({ timeout: 10000 });
+    await grantsTab.click();
+    await expect(grantsTab).toHaveAttribute("aria-selected", "true");
 
-    const allTab = page.locator("button:has-text('All')").first();
-    if (await allTab.isVisible()) {
-      await allTab.click();
-      await page.waitForTimeout(300);
-    }
+    const allTab = page.getByRole("tab", { name: /All Opportunities/i }).or(page.locator("button:has-text('All Opportunities')")).first();
+    await expect(allTab).toBeVisible({ timeout: 10000 });
+    await allTab.click();
+    await expect(allTab).toHaveAttribute("aria-selected", "true");
   });
 
   test("should toggle bookmark on an opportunity card", async ({ page }) => {
-    // Locate the first bookmark button
-    const bookmarkBtn = page.locator("button[aria-label*='Bookmark'], button[title*='Bookmark'], button:has(svg path[d*='M2 2a1 1 0 011-1h8'])").first();
-    if (await bookmarkBtn.isVisible()) {
-      await bookmarkBtn.click();
-      await page.waitForTimeout(400);
-      // Click again to toggle back
-      await bookmarkBtn.click();
-    }
+    const saveBtn = page.locator("button[aria-label='Save opportunity'], button[aria-label='Unsave opportunity']").first();
+    const row = saveBtn.locator("..");
+    await row.hover();
+    await expect(saveBtn).toBeVisible({ timeout: 10000 });
+    const initialLabel = await saveBtn.getAttribute("aria-label");
+    await saveBtn.click();
+    const expectedAfter = initialLabel === "Save opportunity" ? "Unsave opportunity" : "Save opportunity";
+    await expect(saveBtn).toHaveAttribute("aria-label", expectedAfter, { timeout: 5000 });
+    // Toggle back to leave clean state
+    await saveBtn.click();
+    await expect(saveBtn).toHaveAttribute("aria-label", initialLabel!, { timeout: 5000 });
   });
 });
