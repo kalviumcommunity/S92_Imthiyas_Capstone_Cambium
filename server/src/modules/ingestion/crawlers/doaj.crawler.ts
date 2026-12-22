@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OpportunityType } from '../../opportunities/entities/research-opportunity.entity';
 import { CrawledOpportunity } from './grants-gov.crawler';
+import { fetchWithRetry, sanitizeHttpUrl } from './crawler-http.util';
 
 /**
  * DOAJ (Directory of Open Access Journals) Public Crawler
@@ -41,12 +42,15 @@ export class DoajCrawler {
       const query = encodeURIComponent('artificial intelligence OR genomics OR climate science');
       const url = `https://doaj.org/api/search/articles/${query}?pageSize=${limit}`;
 
-      const res = await fetch(url, {
-        headers: { 'User-Agent': 'CambiumResearch/2.0 (mailto:team@cambium.research)' },
-        signal: AbortSignal.timeout(6000),
-      });
+      const res = await fetchWithRetry(
+        url,
+        {
+          headers: { 'User-Agent': 'CambiumResearch/2.0 (mailto:team@cambium.research)' },
+        },
+        { timeoutMs: 6000, maxRetries: 2, logger: this.logger, source: 'doaj' },
+      );
 
-      if (res.ok) {
+      if (res && res.ok) {
         const data = await res.json();
         const results = data.results;
 
@@ -58,7 +62,8 @@ export class DoajCrawler {
             const authors = Array.isArray(b.author)
               ? b.author.map((a: any) => a.name).filter(Boolean).slice(0, 3).join(', ')
               : 'Scholarly Authors';
-            const fullTextLink = b.link?.find((l: any) => l.type === 'fulltext')?.url || b.link?.[0]?.url || 'https://doaj.org';
+            const rawLink = b.link?.find((l: any) => l.type === 'fulltext')?.url || b.link?.[0]?.url || '';
+            const fullTextLink = sanitizeHttpUrl(rawLink, 'https://doaj.org');
 
             const description = b.abstract
               ? b.abstract.slice(0, 500)
@@ -73,6 +78,7 @@ export class DoajCrawler {
               link: fullTextLink,
               tags: ['Open Access', 'Peer-Reviewed', journal.split(' ')[0] || 'Science'],
               externalId: `doaj-${r.id || Date.now()}`,
+              isFallback: false,
             };
           });
 
@@ -81,9 +87,13 @@ export class DoajCrawler {
         }
       }
     } catch (err: any) {
-      this.logger.warn(`DOAJ live API query skipped (${err.message}). Using resilient verified cache.`);
+      this.logger.warn(`DOAJ live API query skipped (${err.message}). Returning synthetic fallback tagged isFallback=true.`);
     }
 
-    return this.fallbackArticles;
+    return this.fallbackArticles.slice(0, limit).map((item) => ({
+      ...item,
+      link: sanitizeHttpUrl(item.link, 'https://doaj.org'),
+      isFallback: true,
+    }));
   }
 }

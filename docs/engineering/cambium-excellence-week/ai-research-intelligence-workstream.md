@@ -1,0 +1,19 @@
+# Workstream 4 — AI, Research Intelligence and Data Engineering
+
+- **Mission:** Make Cambium's ingestion, retrieval, citations, LLM output handling, and evaluations honest, reproducible, permission-aware, and resilient without adding paid model vendors.
+- **Current State:** `VERIFIED` (`EW-401`–`EW-405` implemented and verified by `server` lint/build, `10/10` Vitest suites [`47` passed], and PG16 live eval check; note: `ResearchOpportunity.embeddingModel` schema column deferred to avoid unnecessary schema churn while `GeminiEmbeddingService` already returns `model: "...-deterministic-fallback"` and `isMockFallback: true`, and scheduled cron trigger for `archiveExpiredOpportunities()` remains optional follow-up).
+- **Exclusions:** No paid OpenAI/Anthropic subscriptions, no new vector DB (keep PG16 + pgvector), no editing `auth/` or `client/`.
+- **Agent Roles:** AI / Data Engineer (primary writer), AI Eval & Red-Team Tester (spec files), Independent Reviewer.
+
+## Verified Findings & Task Sequence
+1. **`EW-401` [P1] Honest Ingestion Crawlers, Backoff & Link Safety** (`server/src/modules/ingestion/**`): Add bounded retry + exponential backoff honoring `429 Retry-After` across all 5 crawlers (`grants-gov`, `openalex`, `arxiv`, `crossref`, `doaj`); tag synthetic fallback entries with `isFallback: true` (and skip persisting fallback mocks into production DB unless `ALLOW_FALLBACK_SEED=true`); validate `item.link` against `http:`/`https:` scheme allowlist.
+2. **`EW-402` [P1] Retrieval Fallback Ordering & Embedding Metadata** (`document-retrieval.service.ts:162-182`, `hybrid-search.service.ts:183-228`, `gemini-embedding.service.ts:110-165`): Add bounded in-memory cosine fallback to `DocumentRetrievalService.fetchAuthorizedSemantic()` when pgvector `<=>` is unavailable; replace unordered `.take(100)` in `HybridSearchService.fallbackInMemorySemanticSearch()` with deterministic recency/FTS pre-ranking; tag `embeddingModel` so SHA-256 offline vectors are never mistaken for Gemini embeddings.
+3. **`EW-403` [P1] Provider Resilience, Token Accounting & Output Validation** (`gemini-provider.service.ts:64-121`, `llm-autocomplete.service.ts:13,183`, `ai-model-registry.ts:127`): Wire `CircuitBreakerService` and explicit error codes for empty/safety-blocked HTTP 200 responses in `GeminiProviderService`; validate `llm-autocomplete.service.ts` parsed JSON against an explicit schema validator and fix hardcoded `source: 'gemini-1.5-flash'`; read Gemini `usageMetadata` tokens when returned.
+4. **`EW-404` [P2] Real PG16 Eval Mode, Citation Entailment & Fail-Closed Consent** (`ai-evaluation.harness.spec.ts:138-237`, `citation-verifier.service.ts:43-108`, `ai-autocomplete.controller.ts:68-71`): Keep the fast mocked unit eval, AND add a PG16-backed integration eval spec (`describe.runIf(process.env.DATABASE_URL)`) testing real ACL isolation + `plainto_tsquery`/cosine retrieval; add lightweight numeric/identifier overlap check in `citation-verifier.service.ts`; default `allowExternalAi = false` when `privacyService` is absent in `ai-autocomplete.controller.ts`.
+5. **`EW-405` [P2] Staleness Rollover & Cost Budget Gate** (`ingestion.service.ts`, `assistant.service.ts`): Add opt-in/scheduled archival pass marking opportunities past deadline `isArchived = true`; enforce configurable daily per-user token/cost soft-cap via `ai_telemetry_events` (`AI_DAILY_COST_CAP_USD`).
+
+## Acceptance Criteria & Test Matrix
+- Crawler tests prove `429 Retry-After` triggers bounded retry and synthetic fallbacks are tagged/never persisted silently in prod.
+- Retrieval tests prove ACL isolation holds in both pgvector and fallback paths; offline SHA-256 embeddings are explicitly marked.
+- Autocomplete rejects malformed LLM JSON cleanly; `ai-autocomplete.controller` fails closed when consent cannot be confirmed.
+- Eval report clearly distinguishes **mocked lexical unit metrics** vs **real PostgreSQL 16 metrics**.

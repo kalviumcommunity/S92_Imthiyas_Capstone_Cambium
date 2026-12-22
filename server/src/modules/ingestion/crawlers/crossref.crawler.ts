@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OpportunityType } from '../../opportunities/entities/research-opportunity.entity';
 import { CrawledOpportunity } from './grants-gov.crawler';
+import { fetchWithRetry, sanitizeHttpUrl } from './crawler-http.util';
 
 @Injectable()
 export class CrossrefCrawler {
@@ -36,20 +37,18 @@ export class CrossrefCrawler {
     this.logger.log(` Ingesting peer-reviewed journal records from Crossref API (Target: ${limit})...`);
 
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4500);
-
       const url = `https://api.crossref.org/works?query=computational+biology+artificial+intelligence&rows=${limit}&mailto=crawler@cambium.research`;
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'Cambium-Academic-Engine/2.0 (mailto:scholar@cambium.research)',
+      const response = await fetchWithRetry(
+        url,
+        {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            'User-Agent': 'Cambium-Academic-Engine/2.0 (mailto:scholar@cambium.research)',
+          },
         },
-        signal: controller.signal,
-      }).catch(() => null);
-
-      clearTimeout(timeout);
+        { timeoutMs: 4500, maxRetries: 2, logger: this.logger, source: 'crossref' },
+      );
 
       if (response && response.ok) {
         const json = await response.json();
@@ -71,18 +70,23 @@ export class CrossrefCrawler {
               description: item.abstract
                 ? item.abstract.replace(/<[^>]*>/g, '').slice(0, 320) + '...'
                 : `Peer-reviewed scientific publication verified across Crossref DOI registry with ${item['is-referenced-by-count'] || 0} citations.`,
-              link: doi ? `https://doi.org/${doi}` : 'https://crossref.org',
+              link: sanitizeHttpUrl(doi ? `https://doi.org/${doi}` : '', 'https://crossref.org'),
               tags: ['Peer-Reviewed', 'Crossref', 'Scientific Record', 'DOI Verified'],
               externalId: `crossref-${doi.replace(/[^a-zA-Z0-9]/g, '-')}`,
+              isFallback: false,
             };
           });
         }
       }
     } catch (err: any) {
-      this.logger.warn(` Crossref API query timeout or network restriction: ${err?.message}. Engaging verified fallback.`);
+      this.logger.warn(` Crossref API query timeout or network restriction: ${err?.message}. Returning synthetic fallback tagged isFallback=true.`);
     }
 
-    return this.fallbackCrossrefWorks.slice(0, limit);
+    return this.fallbackCrossrefWorks.slice(0, limit).map((item) => ({
+      ...item,
+      link: sanitizeHttpUrl(item.link, 'https://crossref.org'),
+      isFallback: true,
+    }));
   }
 }
 

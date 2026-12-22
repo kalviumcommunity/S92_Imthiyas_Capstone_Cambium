@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OpportunityType } from '../../opportunities/entities/research-opportunity.entity';
+import { fetchWithRetry, sanitizeHttpUrl } from './crawler-http.util';
 
 export interface CrawledOpportunity {
   title: string;
@@ -11,6 +12,7 @@ export interface CrawledOpportunity {
   tags: string[];
   externalId?: string;
   fundingAmount?: string;
+  isFallback?: boolean;
 }
 
 @Injectable()
@@ -84,16 +86,14 @@ export class GrantsGovCrawler {
 
     try {
       // Optional real Grants.gov public search API endpoint (read-only query)
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
-
-      const response = await fetch('https://api.grants.gov/v1/api/opportunities?keyword=research', {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal: controller.signal,
-      }).catch(() => null);
-
-      clearTimeout(timeout);
+      const response = await fetchWithRetry(
+        'https://api.grants.gov/v1/api/opportunities?keyword=research',
+        {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+        },
+        { timeoutMs: 4000, maxRetries: 2, logger: this.logger, source: 'grants_gov' },
+      );
 
       if (response && response.ok) {
         const json = await response.json();
@@ -106,18 +106,26 @@ export class GrantsGovCrawler {
             type: OpportunityType.GRANT,
             deadline: r.closeDate ? new Date(r.closeDate) : new Date(Date.now() + 1000 * 60 * 60 * 24 * 14),
             description: r.synopsis || r.description || 'Federal research award announcement.',
-            link: r.viewDetailsUrl || `https://www.grants.gov/search-results-detail/${r.id || '2026'}`,
+            link: sanitizeHttpUrl(
+              r.viewDetailsUrl,
+              `https://www.grants.gov/search-results-detail/${encodeURIComponent(String(r.id || '2026'))}`,
+            ),
             tags: ['Federal Grant', r.agencyCode || 'Research'],
             externalId: r.id,
             fundingAmount: r.awardCeiling ? `$${Number(r.awardCeiling).toLocaleString()}` : undefined,
+            isFallback: false,
           }));
         }
       }
     } catch {
-      // Fallback seamlessly
+      // Fallback tagged explicitly below
     }
 
-    this.logger.log(` Returning ${Math.min(limit, this.fallbackFederalOpportunities.length)} curated federal opportunities from Grants.gov feed cache`);
-    return this.fallbackFederalOpportunities.slice(0, limit);
+    this.logger.warn(` Returning ${Math.min(limit, this.fallbackFederalOpportunities.length)} synthetic fallback opportunities for Grants.gov`);
+    return this.fallbackFederalOpportunities.slice(0, limit).map((item) => ({
+      ...item,
+      link: sanitizeHttpUrl(item.link, 'https://www.grants.gov'),
+      isFallback: true,
+    }));
   }
 }

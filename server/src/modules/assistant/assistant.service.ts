@@ -564,10 +564,38 @@ export class AssistantService {
         return { allowExternalDispatch: false };
       }
       const hasConsent = await this.privacyService.hasAiProcessingConsent(caller.id);
-      return { allowExternalDispatch: hasConsent };
+      if (!hasConsent) {
+        return { allowExternalDispatch: false };
+      }
     }
 
-    // Standalone unit callers without PrivacyService DI
+    const rawCap = process.env.AI_DAILY_COST_CAP_USD;
+    const dailyCap = rawCap !== undefined && rawCap !== '' ? Number(rawCap) : NaN;
+    if (
+      Number.isFinite(dailyCap) &&
+      dailyCap > 0 &&
+      caller?.id &&
+      this.telemetryRepo &&
+      typeof this.telemetryRepo.createQueryBuilder === 'function'
+    ) {
+      try {
+        const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const row = await this.telemetryRepo
+          .createQueryBuilder('t')
+          .select('COALESCE(SUM(t.estimatedCostUsd), 0)', 'totalUsd')
+          .where('t.userId = :uid AND t.createdAt >= :since', { uid: caller.id, since })
+          .getRawOne();
+        if (Number(row?.totalUsd || 0) >= dailyCap) {
+          this.logger.warn(
+            `Daily AI cost cap ($${dailyCap}) reached for user ${caller.id}; routing to local synthesis.`,
+          );
+          return { allowExternalDispatch: false };
+        }
+      } catch (err: any) {
+        this.logger.warn(`Unable to verify daily AI cost cap: ${err?.message}`);
+      }
+    }
+
     return { allowExternalDispatch: true };
   }
 

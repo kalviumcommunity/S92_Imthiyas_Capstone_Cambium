@@ -18,7 +18,13 @@ export interface ProviderGenerateResult {
   estimatedInputTokens: number;
   estimatedOutputTokens: number;
   estimatedCostUsd: number;
-  errorCode?: 'API_KEY_UNCONFIGURED' | 'PROVIDER_TIMEOUT' | 'PROVIDER_RATE_LIMIT' | 'PROVIDER_ERROR';
+  errorCode?:
+    | 'API_KEY_UNCONFIGURED'
+    | 'PROVIDER_TIMEOUT'
+    | 'PROVIDER_RATE_LIMIT'
+    | 'PROVIDER_CIRCUIT_OPEN'
+    | 'EMPTY_OR_BLOCKED_RESPONSE'
+    | 'PROVIDER_ERROR';
 }
 
 const RETRIABLE_HTTP = new Set([429, 502, 503, 504]);
@@ -27,6 +33,10 @@ const RETRIABLE_HTTP = new Set([429, 502, 503, 504]);
 export class GeminiProviderService {
   private readonly logger = new Logger(GeminiProviderService.name);
   private readonly registry: AiModelRegistry;
+  private consecutiveFailures = 0;
+  private circuitOpenUntil = 0;
+  private readonly failureThreshold = 5;
+  private readonly circuitCooldownMs = 30_000;
 
   constructor(@Optional() registry?: AiModelRegistry) {
     this.registry = registry || new AiModelRegistry();
@@ -67,6 +77,20 @@ export class GeminiProviderService {
       };
     }
 
+    if (Date.now() < this.circuitOpenUntil) {
+      return {
+        ok: false,
+        text: null,
+        modelUsed: spec.modelId,
+        modelVersion: spec.version,
+        latencyMs: Date.now() - startMs,
+        estimatedInputTokens: inTokens,
+        estimatedOutputTokens: 0,
+        estimatedCostUsd: 0,
+        errorCode: 'PROVIDER_CIRCUIT_OPEN',
+      };
+    }
+
     const candidates = [spec.modelId, ...(spec.fallbackModelId ? [spec.fallbackModelId] : [])];
     let lastErrorCode: ProviderGenerateResult['errorCode'] = 'PROVIDER_ERROR';
 
@@ -97,20 +121,34 @@ export class GeminiProviderService {
 
           if (res.ok) {
             const payload = await res.json();
-            const generated = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (typeof generated === 'string' && generated.trim().length > 0) {
-              const outTokens = this.registry.estimateTokens(generated);
+            const candidate = payload?.candidates?.[0];
+            const generated = candidate?.content?.parts?.[0]?.text;
+            const finishReason = candidate?.finishReason;
+            if (typeof generated === 'string' && generated.trim().length > 0 && finishReason !== 'SAFETY') {
+              this.consecutiveFailures = 0;
+              this.circuitOpenUntil = 0;
+              const usage = payload?.usageMetadata;
+              const promptTokens =
+                typeof usage?.promptTokenCount === 'number' && usage.promptTokenCount >= 0
+                  ? usage.promptTokenCount
+                  : inTokens;
+              const outTokens =
+                typeof usage?.candidatesTokenCount === 'number' && usage.candidatesTokenCount >= 0
+                  ? usage.candidatesTokenCount
+                  : this.registry.estimateTokens(generated);
               return {
                 ok: true,
                 text: generated,
                 modelUsed: modelId,
                 modelVersion: spec.version,
                 latencyMs: Date.now() - startMs,
-                estimatedInputTokens: inTokens,
+                estimatedInputTokens: promptTokens,
                 estimatedOutputTokens: outTokens,
-                estimatedCostUsd: this.registry.estimateCostUsd(req.task, inTokens, outTokens),
+                estimatedCostUsd: this.registry.estimateCostUsd(req.task, promptTokens, outTokens),
               };
             }
+            lastErrorCode = 'EMPTY_OR_BLOCKED_RESPONSE';
+            break;
           }
 
           if (res.status === 429) {
@@ -135,6 +173,16 @@ export class GeminiProviderService {
         if (attempt < spec.maxRetries) {
           await new Promise((r) => setTimeout(r, 150 * Math.pow(2, attempt)));
         }
+      }
+    }
+
+    if (lastErrorCode !== 'EMPTY_OR_BLOCKED_RESPONSE') {
+      this.consecutiveFailures += 1;
+      if (this.consecutiveFailures >= this.failureThreshold) {
+        this.circuitOpenUntil = Date.now() + this.circuitCooldownMs;
+        this.logger.error(
+          `Gemini circuit breaker OPEN for ${this.circuitCooldownMs}ms after ${this.consecutiveFailures} failures.`,
+        );
       }
     }
 

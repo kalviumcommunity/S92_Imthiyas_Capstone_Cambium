@@ -89,9 +89,43 @@ describe('LlmAutocompleteService', () => {
         limit: 2,
       });
 
-      expect(res.source).toBe('gemini-1.5-flash');
+      expect(res.source).toBe(res.model);
+      expect(res.source).not.toBe('cambium-scholarly-rag');
       expect(res.completion).toBe(' in lattice cryptography');
       expect(res.suggestions).toHaveLength(2);
+    } finally {
+      process.env.GEMINI_API_KEY = prevKey;
+      global.fetch = prevFetch;
+    }
+  });
+
+  it('should reject malformed or schema-invalid LLM JSON and degrade cleanly to local corpus', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    const prevFetch = global.fetch;
+    process.env.GEMINI_API_KEY = 'valid-looking-gemini-test-key-12345';
+
+    try {
+      global.fetch = (async () => ({
+        ok: true,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: '{"suggestions":[123,null,""]}' }],
+              },
+            },
+          ],
+        }),
+      })) as any;
+
+      const res = await service.autocomplete({
+        prefix: 'quantum',
+        mode: 'search',
+        limit: 2,
+      });
+
+      expect(res.source).toBe('cambium-scholarly-rag');
+      expect(res.suggestions.length).toBeGreaterThan(0);
     } finally {
       process.env.GEMINI_API_KEY = prevKey;
       global.fetch = prevFetch;

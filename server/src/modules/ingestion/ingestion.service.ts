@@ -5,6 +5,7 @@ import { ResearchOpportunity } from '../opportunities/entities/research-opportun
 import { Tag } from '../opportunities/entities/tag.entity';
 import { GeminiEmbeddingService } from '../ai/gemini-embedding.service';
 import { GrantsGovCrawler, CrawledOpportunity } from './crawlers/grants-gov.crawler';
+import { sanitizeHttpUrl } from './crawlers/crawler-http.util';
 import { OpenAlexCrawler } from './crawlers/openalex.crawler';
 import { ArxivCrawler } from './crawlers/arxiv.crawler';
 import { CrossrefCrawler } from './crawlers/crossref.crawler';
@@ -17,9 +18,10 @@ export interface CrawlExecutionResult {
   totalDiscovered: number;
   newlyIngested: number;
   skippedDuplicates: number;
+  skippedFallbacks?: number;
   durationMs: number;
   timestamp: string;
-  items: Array<{ title: string; organization: string; id: string; status: 'created' | 'duplicate' }>;
+  items: Array<{ title: string; organization: string; id: string; status: 'created' | 'duplicate' | 'skipped_fallback' }>;
 }
 
 const DOI_EXTRACT_REGEX = /\b(10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+)\b/i;
@@ -128,12 +130,27 @@ export class IngestionService implements OnModuleInit {
 
     let newlyIngested = 0;
     let skippedDuplicates = 0;
-    const itemsReport: Array<{ title: string; organization: string; id: string; status: 'created' | 'duplicate' }> = [];
+    let skippedFallbacks = 0;
+    const isProd = process.env.NODE_ENV === 'production';
+    const allowFallbackSeed = process.env.ALLOW_FALLBACK_SEED === 'true';
+    const itemsReport: Array<{ title: string; organization: string; id: string; status: 'created' | 'duplicate' | 'skipped_fallback' }> = [];
 
     for (const item of candidates) {
-      const canonicalIdentifier = extractCanonicalIdentifier(item as any);
+      if (item.isFallback && isProd && !allowFallbackSeed) {
+        skippedFallbacks++;
+        itemsReport.push({
+          title: item.title,
+          organization: item.organization,
+          id: item.externalId || 'fallback-skipped',
+          status: 'skipped_fallback',
+        });
+        continue;
+      }
+
+      const safeLink = item.link ? sanitizeHttpUrl(item.link, '') || undefined : undefined;
+      const canonicalIdentifier = extractCanonicalIdentifier({ ...(item as any), link: safeLink });
       const whereClauses: any[] = [{ title: item.title }];
-      if (item.link) whereClauses.push({ link: item.link });
+      if (safeLink) whereClauses.push({ link: safeLink });
       if (canonicalIdentifier) whereClauses.unshift({ canonicalIdentifier });
 
       // Canonical duplicate detection by DOI/URL identifier, link, or title
@@ -196,9 +213,13 @@ export class IngestionService implements OnModuleInit {
         type: item.type,
         deadline: item.deadline,
         description: item.description,
-        link: item.link,
+        link: safeLink,
         canonicalIdentifier,
-        provenance: source === 'all' ? 'MULTI_SOURCE_INGESTION' : source.toUpperCase(),
+        provenance: item.isFallback
+          ? 'SYNTHETIC_FALLBACK_CACHE'
+          : source === 'all'
+            ? 'MULTI_SOURCE_INGESTION'
+            : source.toUpperCase(),
         isArchived: false,
         lastVerifiedAt: new Date(),
         tags: tagEntities,
@@ -223,6 +244,7 @@ export class IngestionService implements OnModuleInit {
       totalDiscovered: candidates.length,
       newlyIngested,
       skippedDuplicates,
+      skippedFallbacks,
       durationMs,
       timestamp: new Date().toISOString(),
       items: itemsReport,
@@ -230,10 +252,27 @@ export class IngestionService implements OnModuleInit {
 
     this.lastExecution = result;
     this.logger.log(
-      ` Crawler run finished in ${durationMs}ms: Discovered ${candidates.length}, Ingested ${newlyIngested}, Duplicates ${skippedDuplicates}`,
+      ` Crawler run finished in ${durationMs}ms: Discovered ${candidates.length}, Ingested ${newlyIngested}, Duplicates ${skippedDuplicates}, SkippedFallbacks ${skippedFallbacks}`,
     );
 
     return result;
+  }
+
+  /**
+   * Archive opportunities whose deadline has elapsed (EW-405 staleness rollover).
+   */
+  async archiveExpiredOpportunities(now: Date = new Date()): Promise<{ archivedCount: number }> {
+    const res = await this.oppRepo
+      .createQueryBuilder()
+      .update(ResearchOpportunity)
+      .set({ isArchived: true })
+      .where('is_archived = false AND deadline IS NOT NULL AND deadline < :now', { now })
+      .execute();
+    const archivedCount = typeof res?.affected === 'number' ? res.affected : 0;
+    if (archivedCount > 0) {
+      this.logger.log(`Archived ${archivedCount} expired research opportunities.`);
+    }
+    return { archivedCount };
   }
 
   /**

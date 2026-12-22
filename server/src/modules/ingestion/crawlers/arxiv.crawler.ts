@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OpportunityType } from '../../opportunities/entities/research-opportunity.entity';
 import { CrawledOpportunity } from './grants-gov.crawler';
+import { fetchWithRetry, sanitizeHttpUrl } from './crawler-http.util';
 
 @Injectable()
 export class ArxivCrawler {
@@ -46,20 +47,18 @@ export class ArxivCrawler {
     this.logger.log(` Ingesting frontier preprints from Cornell arXiv API (Target: ${limit})...`);
 
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4500);
-
       const url = `https://export.arxiv.org/api/query?search_query=cat:cs.AI+OR+cat:cs.LG+OR+cat:q-bio.QM&start=0&max_results=${limit}&sortBy=submittedDate&sortOrder=descending`;
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/atom+xml, text/xml',
-          'User-Agent': 'Cambium-Research-Crawler/2.0 (mailto:scholar@cambium.research)',
+      const response = await fetchWithRetry(
+        url,
+        {
+          method: 'GET',
+          headers: {
+            Accept: 'application/atom+xml, text/xml',
+            'User-Agent': 'Cambium-Research-Crawler/2.0 (mailto:scholar@cambium.research)',
+          },
         },
-        signal: controller.signal,
-      }).catch(() => null);
-
-      clearTimeout(timeout);
+        { timeoutMs: 4500, maxRetries: 2, logger: this.logger, source: 'arxiv' },
+      );
 
       if (response && response.ok) {
         const xmlText = await response.text();
@@ -70,10 +69,14 @@ export class ArxivCrawler {
         }
       }
     } catch (err: any) {
-      this.logger.warn(` arXiv API query timeout or network restriction: ${err?.message}. Engaging verified fallback.`);
+      this.logger.warn(` arXiv API query timeout or network restriction: ${err?.message}. Returning synthetic fallback tagged isFallback=true.`);
     }
 
-    return this.fallbackArxivPreprints.slice(0, limit);
+    return this.fallbackArxivPreprints.slice(0, limit).map((item) => ({
+      ...item,
+      link: sanitizeHttpUrl(item.link, 'https://arxiv.org'),
+      isFallback: true,
+    }));
   }
 
   private parseAtomFeed(xmlText: string): CrawledOpportunity[] {
@@ -102,9 +105,10 @@ export class ArxivCrawler {
         type: OpportunityType.PAPER,
         deadline: new Date(Date.now() + 1000 * 60 * 60 * 24 * 14),
         description,
-        link: `https://arxiv.org/abs/${cleanId}`,
+        link: sanitizeHttpUrl(`https://arxiv.org/abs/${cleanId}`, 'https://arxiv.org'),
         tags: [category, 'Preprint', 'arXiv', 'Open Access'],
         externalId: `arxiv-${cleanId}`,
+        isFallback: false,
       });
     }
 

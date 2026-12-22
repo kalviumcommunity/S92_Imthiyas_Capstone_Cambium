@@ -9,9 +9,26 @@ export interface AutocompleteResult {
   prefix: string;
   completion: string;
   suggestions: string[];
-  source: 'gemini-1.5-flash' | 'cambium-scholarly-rag';
+  source: string;
   latencyMs: number;
   model: string;
+}
+
+function validateAutocompletePayload(
+  raw: unknown,
+  limit: number,
+): { completion: string; suggestions: string[] } | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (!Array.isArray(obj.suggestions)) return null;
+  const suggestions = obj.suggestions
+    .filter((s): s is string => typeof s === 'string' && s.trim().length > 0 && s.length <= 300)
+    .map((s) => s.trim())
+    .slice(0, limit);
+  if (suggestions.length === 0) return null;
+  const completion =
+    typeof obj.completion === 'string' && obj.completion.length <= 300 ? obj.completion : '';
+  return { completion, suggestions };
 }
 
 // Authoritative Multidisciplinary Academic Knowledge Corpus (Zero-Crash Fallback)
@@ -186,19 +203,18 @@ export class LlmAutocompleteService {
             .replace(/```/g, '')
             .trim();
           const parsed = JSON.parse(cleanJsonText);
-          const suggestions = Array.isArray(parsed?.suggestions)
-            ? parsed.suggestions.filter((s: unknown) => typeof s === 'string').slice(0, limit)
-            : [];
-          if (suggestions.length > 0) {
+          const validated = validateAutocompletePayload(parsed, limit);
+          if (validated) {
             return {
               prefix,
-              completion: typeof parsed?.completion === 'string' ? parsed.completion : '',
-              suggestions,
-              source: 'gemini-1.5-flash',
+              completion: validated.completion,
+              suggestions: validated.suggestions,
+              source: providerRes.modelUsed,
               latencyMs: Date.now() - startTime,
               model: providerRes.modelUsed,
             };
           }
+          this.logger.warn('Gemini autocomplete payload failed strict schema validation; falling back cleanly.');
         }
       } catch (err: any) {
         this.logger.warn(`Gemini autocomplete query failed: ${err.message}. Engaging Cambium Scholarly RAG fallback.`);

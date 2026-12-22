@@ -29,10 +29,12 @@ export interface CitationVerificationResult {
   verifiedCitations: VerifiedCitation[];
   referencedSourceIds: string[];
   unverifiedClaimsRemoved: number;
+  ungroundedNumericClaims: string[];
 }
 
 const SRC_TAG_REGEX = /\[src:([a-zA-Z0-9_.:-]+)\]/g;
 const DOI_REGEX = /\b10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+\b/g;
+const NUMERIC_CLAIM_REGEX = /(?:\$\d[\d,.]*(?:\s?[kmbKMB])?|\b\d+(?:\.\d+)?%)/g;
 
 @Injectable()
 export class CitationVerifierService {
@@ -100,11 +102,22 @@ export class CitationVerifierService {
       verified: true,
     }));
 
+    const corpusNumbers = new Set(
+      (corpusText.match(NUMERIC_CLAIM_REGEX) || []).map((n) => n.toLowerCase().replace(/,/g, '')),
+    );
+    const replyNumbers = (cleanedText.match(NUMERIC_CLAIM_REGEX) || []).map((n) => n.trim());
+    const ungroundedNumericClaims = Array.from(
+      new Set(
+        replyNumbers.filter((n) => !corpusNumbers.has(n.toLowerCase().replace(/,/g, ''))),
+      ),
+    );
+
     return {
       cleanedText,
       verifiedCitations,
       referencedSourceIds: Array.from(referencedSet),
       unverifiedClaimsRemoved,
+      ungroundedNumericClaims,
     };
   }
 }

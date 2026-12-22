@@ -200,7 +200,7 @@ export class HybridSearchService {
       if (!includeArchived) qb.andWhere('opp.isArchived = :isArchived', { isArchived: false });
       if (type) qb.andWhere('opp.type = :type', { type });
       if (funder) qb.andWhere('opp.organization ILIKE :funder', { funder: `%${funder}%` });
-      qb.take(Math.max(limit * 5, 100));
+      qb.orderBy('opp.createdAt', 'DESC').take(Math.max(limit * 5, 100));
 
       const items = await qb.getMany();
       if (!items.length) return [];

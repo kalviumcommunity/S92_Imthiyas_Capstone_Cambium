@@ -170,9 +170,68 @@ export class DocumentRetrievalService {
         Object.assign(entity, { rawDistance: rawAndEntities.raw[idx]?.rawDistance }),
       );
     } catch (err: any) {
-      this.logger.warn(`Chunk vector retrieval degraded: ${err?.message}`);
+      this.logger.warn(`Chunk vector retrieval degraded; engaging ACL-scoped in-memory cosine fallback: ${err?.message}`);
+      return this.fallbackInMemorySemantic(vectorLiteral, limit, options);
+    }
+  }
+
+  private async fallbackInMemorySemantic(
+    vectorLiteral: string,
+    limit: number,
+    options: AuthorizedRetrievalQuery,
+  ): Promise<(DocumentChunk & { rawDistance?: string })[]> {
+    try {
+      const queryVec: number[] = JSON.parse(vectorLiteral);
+      if (!Array.isArray(queryVec) || queryVec.length === 0) return [];
+      const qb = this.chunkRepo!.createQueryBuilder('chunk');
+      this.applyAuthorizationScope(qb, options);
+      qb.andWhere('chunk.embedding IS NOT NULL')
+        .orderBy('chunk.createdAt', 'DESC')
+        .take(Math.max(limit * 5, 100));
+
+      const items = await qb.getMany();
+      if (!items.length) return [];
+
+      const scored = items.map((chunk) => {
+        let vec: number[] | null = null;
+        if (typeof chunk.embedding === 'string') {
+          try {
+            vec = JSON.parse(chunk.embedding);
+          } catch {
+            vec = null;
+          }
+        } else if (Array.isArray(chunk.embedding)) {
+          vec = chunk.embedding;
+        }
+        const distance = vec ? this.computeCosineDistance(queryVec, vec) : 1.0;
+        return Object.assign(chunk, { rawDistance: distance.toFixed(6) });
+      });
+
+      scored.sort((a, b) => parseFloat(a.rawDistance || '1') - parseFloat(b.rawDistance || '1'));
+      return scored.slice(0, limit);
+    } catch (fallbackErr: any) {
+      this.logger.warn(`Chunk in-memory cosine fallback failed: ${fallbackErr?.message}`);
       return [];
     }
+  }
+
+  private computeCosineDistance(vecA: number[], vecB: number[]): number {
+    if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecA.length !== vecB.length) {
+      return 1.0;
+    }
+    let dot = 0;
+    let normA = 0;
+    let normB = 0;
+    for (let i = 0; i < vecA.length; i++) {
+      const a = vecA[i];
+      const b = vecB[i];
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return 1.0;
+      dot += a * b;
+      normA += a * a;
+      normB += b * b;
+    }
+    if (normA === 0 || normB === 0) return 1.0;
+    return Math.max(0, 1 - dot / (Math.sqrt(normA) * Math.sqrt(normB)));
   }
 
   private async fetchAuthorizedLexical(

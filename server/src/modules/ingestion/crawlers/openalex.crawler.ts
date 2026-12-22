@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OpportunityType } from '../../opportunities/entities/research-opportunity.entity';
 import { CrawledOpportunity } from './grants-gov.crawler';
+import { fetchWithRetry, sanitizeHttpUrl } from './crawler-http.util';
 
 @Injectable()
 export class OpenAlexCrawler {
@@ -47,20 +48,18 @@ export class OpenAlexCrawler {
     this.logger.log(` Ingesting scholarly works from OpenAlex API (Target: ${limit})...`);
 
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
-
       const url = `https://api.openalex.org/works?per_page=${limit}&filter=has_doi:true,is_oa:true&sort=cited_by_count:desc`;
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': `mailto:${process.env.OPENALEX_POLITE_EMAIL || 'scholar@cambium.research'} (Cambium Academic Crawler)`,
+      const response = await fetchWithRetry(
+        url,
+        {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            'User-Agent': `mailto:${process.env.OPENALEX_POLITE_EMAIL || 'scholar@cambium.research'} (Cambium Academic Crawler)`,
+          },
         },
-        signal: controller.signal,
-      }).catch(() => null);
-
-      clearTimeout(timeout);
+        { timeoutMs: 4000, maxRetries: 2, logger: this.logger, source: 'openalex' },
+      );
 
       if (response && response.ok) {
         const json = await response.json();
@@ -75,17 +74,22 @@ export class OpenAlexCrawler {
             description: work.abstract_inverted_index
               ? 'Comprehensive open-access scholarly publication indexed in OpenAlex.'
               : 'Scholarly preprint and publication metadata extracted from global academic registry.',
-            link: work.doi || work.id || 'https://openalex.org',
+            link: sanitizeHttpUrl(work.doi || work.id, 'https://openalex.org'),
             tags: (work.concepts || []).slice(0, 4).map((c: any) => c.display_name),
             externalId: work.id,
+            isFallback: false,
           }));
         }
       }
     } catch {
-      // Fallback seamlessly
+      // Fallback tagged explicitly below
     }
 
-    this.logger.log(` Returning ${Math.min(limit, this.fallbackScholarlyOpportunities.length)} curated opportunities from OpenAlex cache`);
-    return this.fallbackScholarlyOpportunities.slice(0, limit);
+    this.logger.warn(` Returning ${Math.min(limit, this.fallbackScholarlyOpportunities.length)} synthetic fallback opportunities for OpenAlex`);
+    return this.fallbackScholarlyOpportunities.slice(0, limit).map((item) => ({
+      ...item,
+      link: sanitizeHttpUrl(item.link, 'https://openalex.org'),
+      isFallback: true,
+    }));
   }
 }
