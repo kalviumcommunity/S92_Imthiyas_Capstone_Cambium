@@ -1,6 +1,6 @@
 # ==============================================================================
 # CAMBIUM RESEARCH PLATFORM — SERVER DOCKERFILE
-# Multi-stage production container for NestJS 10 enterprise backend API
+# Multi-stage production container for NestJS 12 enterprise backend API
 # ==============================================================================
 
 # Stage 1: Build & Dependencies
@@ -47,6 +47,6 @@ COPY --chown=node:node --from=builder /app/src/database ./src/database
 EXPOSE 5000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:5000/ || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://localhost:5000/health || exit 1
 
 CMD ["node", "dist/src/main.js"]

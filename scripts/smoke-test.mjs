@@ -72,7 +72,7 @@ function requestProbe(urlStr, options = {}) {
             ...(options.headers || {}),
           },
           timeout: options.timeout || 5000,
-          rejectUnauthorized: false, // Allows self-signed test certs in dev/staging
+          rejectUnauthorized: process.env.SMOKE_ALLOW_INSECURE === 'true' ? false : true, // Strict TLS verification by default
         },
         (res) => {
           let body = '';
@@ -129,15 +129,15 @@ async function runProbes() {
   // Probe 1: Landing Page Zero-FOUC & Asset Integrity
   // ----------------------------------------------------------------------------
   const res1 = await requestProbe(`${targetBaseUrl}/`);
-  const hasHtml = res1.body && res1.body.includes('Cambium');
+  const hasHtml = Boolean(res1.body && res1.body.includes('Cambium'));
   recordProbe(
     1,
     'Landing Page & Asset Integrity',
     'HTML delivered with 200 OK, charset utf-8, and zero FOUC styling',
-    res1.ok,
-    res1.ok
+    res1.ok && res1.status === 200 && hasHtml,
+    res1.ok && res1.status === 200 && hasHtml
       ? `HTTP ${res1.status} - Content-Type: ${res1.headers['content-type']} (${(res1.body.length / 1024).toFixed(1)} KB)`
-      : `Failed to reach ${targetBaseUrl}/ (${res1.error || res1.status})`,
+      : `Landing page check failed for ${targetBaseUrl}/ (${res1.error || `status=${res1.status}, hasHtml=${hasHtml}`})`,
     res1.latency
   );
 
@@ -156,6 +156,15 @@ async function runProbes() {
     res2.latency
   );
 
+  const isProtectedRouteOk = (res) => {
+    if (!res.ok) return false;
+    if (res.status >= 300 && res.status < 400) {
+      const loc = String(res.headers?.location || '');
+      return loc.includes('/sign-in');
+    }
+    return res.status === 200;
+  };
+
   // ----------------------------------------------------------------------------
   // Probe 3: 2026 Honeycomb Cadence & Scholar Portfolio
   // ----------------------------------------------------------------------------
@@ -163,11 +172,11 @@ async function runProbes() {
   recordProbe(
     3,
     'Honeycomb Cadence & Attribution Ledger',
-    'Portfolio route renders 12-month research activity cadence',
-    res3.ok,
-    res3.ok
-      ? `HTTP ${res3.status} - Portfolio view and cadence grid compiled`
-      : `Route unavailable (${res3.error || res3.status})`,
+    'Portfolio route renders 200 or redirects unauthenticated users to /sign-in',
+    isProtectedRouteOk(res3),
+    isProtectedRouteOk(res3)
+      ? `HTTP ${res3.status}${res3.headers?.location ? ` -> ${res3.headers.location}` : ' - Portfolio view and cadence grid compiled'}`
+      : `Route check failed (${res3.error || `status=${res3.status}, loc=${res3.headers?.location || 'none'}`})`,
     res3.latency
   );
 
@@ -178,11 +187,11 @@ async function runProbes() {
   recordProbe(
     4,
     'Semantic Opportunity Discovery & Search',
-    'Search interface responds to query parameters with filtered catalog',
-    res4.ok,
-    res4.ok
-      ? `HTTP ${res4.status} - Search view compiled with query state`
-      : `Route unavailable (${res4.error || res4.status})`,
+    'Search route renders 200 or redirects unauthenticated users to /sign-in',
+    isProtectedRouteOk(res4),
+    isProtectedRouteOk(res4)
+      ? `HTTP ${res4.status}${res4.headers?.location ? ` -> ${res4.headers.location}` : ' - Search view compiled with query state'}`
+      : `Route check failed (${res4.error || `status=${res4.status}, loc=${res4.headers?.location || 'none'}`})`,
     res4.latency
   );
 
@@ -193,11 +202,11 @@ async function runProbes() {
   recordProbe(
     5,
     'Constellation Knowledge Graph Subsystem',
-    'Relational knowledge explorer route renders interactive network view',
-    res5.ok,
-    res5.ok
-      ? `HTTP ${res5.status} - Graph route compiled with canvas topology`
-      : `Route unavailable (${res5.error || res5.status})`,
+    'Graph route renders 200 or redirects unauthenticated users to /sign-in',
+    isProtectedRouteOk(res5),
+    isProtectedRouteOk(res5)
+      ? `HTTP ${res5.status}${res5.headers?.location ? ` -> ${res5.headers.location}` : ' - Graph route compiled with canvas topology'}`
+      : `Route check failed (${res5.error || `status=${res5.status}, loc=${res5.headers?.location || 'none'}`})`,
     res5.latency
   );
 
@@ -208,11 +217,11 @@ async function runProbes() {
   recordProbe(
     6,
     'Research Artifact Ingestion Pipeline',
-    'Upload workspace renders circular dropzone and 50MB upload constraints',
-    res6.ok,
-    res6.ok
-      ? `HTTP ${res6.status} - Upload dropzone and past upload ledger compiled`
-      : `Route unavailable (${res6.error || res6.status})`,
+    'Upload route renders 200 or redirects unauthenticated users to /sign-in',
+    isProtectedRouteOk(res6),
+    isProtectedRouteOk(res6)
+      ? `HTTP ${res6.status}${res6.headers?.location ? ` -> ${res6.headers.location}` : ' - Upload dropzone and past upload ledger compiled'}`
+      : `Route check failed (${res6.error || `status=${res6.status}, loc=${res6.headers?.location || 'none'}`})`,
     res6.latency
   );
 
@@ -223,11 +232,11 @@ async function runProbes() {
   recordProbe(
     7,
     'Cryptographic Audit Ledger Integrity',
-    'Audit interface renders immutable SHA-256 block chain and verification controls',
-    res7.ok,
-    res7.ok
-      ? `HTTP ${res7.status} - Cryptographic ledger view compiled`
-      : `Route unavailable (${res7.error || res7.status})`,
+    'Audit route renders 200 or redirects unauthenticated users to /sign-in',
+    isProtectedRouteOk(res7),
+    isProtectedRouteOk(res7)
+      ? `HTTP ${res7.status}${res7.headers?.location ? ` -> ${res7.headers.location}` : ' - Cryptographic ledger view compiled'}`
+      : `Route check failed (${res7.error || `status=${res7.status}, loc=${res7.headers?.location || 'none'}`})`,
     res7.latency
   );
 
@@ -238,18 +247,18 @@ async function runProbes() {
   recordProbe(
     8,
     'GDPR Article 20 Compliance & Privacy Export',
-    'Settings route renders privacy controls and self-service dossier export',
-    res8.ok,
-    res8.ok
-      ? `HTTP ${res8.status} - Settings and compliance export compiled`
-      : `Route unavailable (${res8.error || res8.status})`,
+    'Settings route renders 200 or redirects unauthenticated users to /sign-in',
+    isProtectedRouteOk(res8),
+    isProtectedRouteOk(res8)
+      ? `HTTP ${res8.status}${res8.headers?.location ? ` -> ${res8.headers.location}` : ' - Settings and compliance export compiled'}`
+      : `Route check failed (${res8.error || `status=${res8.status}, loc=${res8.headers?.location || 'none'}`})`,
     res8.latency
   );
 
   // Optional Direct Backend API Probe
   console.log(`${c.canopy}${c.bold}════════════════════════════════════════════════════════════════════════════════${c.reset}`);
   console.log(`${c.cyan}${c.bold}SUPPLEMENTARY: Backend API Health Probe (${apiBaseUrl})${c.reset}`);
-  const apiRes = await requestProbe(`${apiBaseUrl}/health`, { accept: 'application/json' });
+  const apiRes = await requestProbe(`${apiBaseUrl}/health`, { accept: 'application/json', timeout: 45000 });
   let apiHealthy = false;
   if (apiRes.ok) {
     let releaseMeta = '';

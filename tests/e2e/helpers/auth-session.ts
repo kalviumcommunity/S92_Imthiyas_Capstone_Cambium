@@ -62,9 +62,13 @@ export async function getOrProvisionE2eSession(): Promise<CachedSession> {
     // Reached when backend is absent
   }
 
-  if (process.env.E2E_STRICT_API === "1" || process.env.E2E_STRICT_API === "true") {
+  if (
+    process.env.E2E_STRICT_API === "1" ||
+    process.env.E2E_STRICT_API === "true" ||
+    process.env.E2E_ALLOW_MOCK_AUTH !== "1"
+  ) {
     throw new Error(
-      `E2E_STRICT_API is enabled, but backend auth provisioning failed against ${apiBase}. Refusing to forge ci_client_only JWT.`,
+      `Backend auth provisioning failed against ${apiBase}. Refusing to forge ci_client_only JWT (set E2E_ALLOW_MOCK_AUTH=1 only for offline client-only smoke fixtures).`,
     );
   }
 

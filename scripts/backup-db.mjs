@@ -172,6 +172,10 @@ async function runBackup() {
             if (v instanceof Date) return `'${v.toISOString()}'`;
             if (Array.isArray(v)) {
               if (v.length === 0) return `'{}'`;
+              const allNumeric = v.every((el) => typeof el === 'number' && Number.isFinite(el));
+              if (allNumeric) {
+                return `ARRAY[${v.join(', ')}]`;
+              }
               const items = v.map((el) => `'${String(el).replace(/'/g, "''")}'`).join(', ');
               return `ARRAY[${items}]`;
             }

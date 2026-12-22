@@ -50,9 +50,9 @@ describe('Suite 14: Transformation Day 2 Frontend Interaction & API Routing Guar
   it('Normalizes Render scheme-less host env and enforces deterministic deployment manifests', () => {
     const prevUrl = process.env.NEXT_PUBLIC_API_URL;
     try {
-      process.env.NEXT_PUBLIC_API_URL = 'cambium-api.onrender.com';
-      expect(resolveApiBase()).toBe('https://cambium-api.onrender.com');
-      expect(resolveApiV1Base()).toBe('https://cambium-api.onrender.com/api/v1');
+      process.env.NEXT_PUBLIC_API_URL = 'cambium-api-ufj3.onrender.com';
+      expect(resolveApiBase()).toBe('https://cambium-api-ufj3.onrender.com');
+      expect(resolveApiV1Base()).toBe('https://cambium-api-ufj3.onrender.com/api/v1');
 
       process.env.NEXT_PUBLIC_API_URL = 'localhost:5000';
       expect(resolveApiBase()).toBe('http://localhost:5000');

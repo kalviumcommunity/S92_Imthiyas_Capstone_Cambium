@@ -74,6 +74,7 @@ async function runRestore() {
   console.log(`\n${c.canopy}${c.bold}════════════════════════════════════════════════════════════════════════════════${c.reset}`);
   console.log(`${c.canopy}${c.bold}   CAMBIUM DISASTER RECOVERY & ARCHIVE RESTORATION CLI${c.reset}`);
   console.log(`${c.gray}   Cryptographic Integrity Validation & Deterministic Schema Rebuild${c.reset}`);
+  console.log(`${c.gray}   Note: On an empty database, run 'npm --prefix server run schema:apply && npm --prefix server run migrate:up' first.${c.reset}`);
   console.log(`${c.canopy}${c.bold}════════════════════════════════════════════════════════════════════════════════${c.reset}\n`);
 
   if (!fs.existsSync(backupDir)) {

@@ -26,7 +26,7 @@ S92_Imthiyas_Capstone_Cambium/
 ├── client/                     # Next.js 16.4.6 (App Router) + React 19 + TypeScript + Tailwind CSS
 │   ├── app/                    # Route handlers & layouts (public, auth, protected)
 │   │   ├── (auth)/             # Authentication views (/sign-in, /sign-up)
-│   │   ├── (protected)/        # 23 enterprise routes (/dashboard, /workspace, /graph, etc.)
+│   │   ├── (protected)/        # Protected enterprise routes (49 total app pages across public, auth & protected)
 │   │   ├── globals.css         # Master CSS variables, drift keyframes, and base typography
 │   │   └── page.tsx            # High-conversion Living Materials landing page
 │   ├── components/             # Reusable UI component inventory (GlobalSidebar, CambiumLogo, etc.)
@@ -53,7 +53,7 @@ S92_Imthiyas_Capstone_Cambium/
 │   ├── cron/                   # Automated cron backup jobs
 │   └── systemd/                # Linux systemd service definitions
 ├── backups/                    # Database dumps and metadata manifests (gitkeep only)
-├── bruno/                      # Declarative Bruno API collection (38 requests)
+├── bruno/                      # Declarative Bruno API collection (39 requests)
 ├── nginx/                      # Edge reverse proxy Dockerfile and configuration
 ├── SECURITY.md                 # Root security policy and vulnerability disclosure notice
 └── AGENTS.md                   # THIS FILE — Enforced AI Agent Rules & Verification Protocols
@@ -141,8 +141,8 @@ cd server && npm run build
 
 ### 6.2 Automated Unit & Integration Testing
 ```bash
-npm run test:jest            # 82 Jest unit tests across tokens, AST, RAG, citations
-npm --prefix server run test # 117 Vitest unit tests across NestJS API modules
+npm run test:jest            # 25 Jest suites (153 tests) across tokens, AST, RAG, citations & WS3
+npm --prefix server run test # 70 Vitest spec files (355+ tests) across NestJS API modules & security
 npm run test:e2e             # Playwright E2E browser smoke harness
 ```
 - **Requirement**: 100% test pass rate (199 passing unit tests).

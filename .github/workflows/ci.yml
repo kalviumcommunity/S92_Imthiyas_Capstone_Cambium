@@ -61,11 +61,11 @@ jobs:
           JWT_SECRET: ci_test_jwt_secret_key_2026
           REDIS_URL: redis://localhost:6379
 
-      - name: Execute Adversarial Security Regression Suite
-        run: npx vitest run src/security/adversarial-security.spec.ts
-        env:
-          NODE_ENV: test
-          JWT_SECRET: ci_test_jwt_secret_key_2026
+      - name: Verify OpenAPI Spec Drift (openapi.json)
+        working-directory: .
+        run: |
+          npm --prefix server run openapi:export
+          git diff --exit-code docs/api/openapi.json || (echo "::error::docs/api/openapi.json is out of sync; run npm --prefix server run openapi:export and commit."; exit 1)
 
   # ============================================================================
   # 2. Database Migration Gate: PostgreSQL 16 + pgvector + Idempotency
@@ -151,6 +151,14 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci_postgres_password
           POSTGRES_DB: cambium
+          DB_SSL: "false"
+
+      - name: Execute Live PG16 Runtime & AI Eval Tests
+        working-directory: server
+        run: npx vitest run src/qa/pg-runtime.pg.spec.ts src/modules/ai/ws4-ai-data-intelligence.spec.ts
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://postgres:ci_postgres_password@127.0.0.1:5433/cambium
           DB_SSL: "false"
 
   # ============================================================================

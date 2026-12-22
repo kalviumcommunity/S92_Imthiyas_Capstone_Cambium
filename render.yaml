@@ -48,7 +48,7 @@ services:
           property: connectionString
 
   # ----------------------------------------------------------------------------
-  # 2. Next.js 15 Presentation Client (Living Materials UI, App Router)
+  # 2. Next.js 16.4.6 Presentation Client (Living Materials UI, App Router)
   # ----------------------------------------------------------------------------
   - type: web
     name: cambium-client
@@ -63,6 +63,7 @@ services:
         value: production
       - key: PORT
         value: 3000
+      # Render `property: host` returns a bare hostname; client/lib/http-client.ts prepends https:// automatically.
       - key: NEXT_PUBLIC_API_URL
         fromService:
           type: web
