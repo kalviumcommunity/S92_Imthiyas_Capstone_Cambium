@@ -5021,6 +5021,194 @@
         ]
       }
     },
+    "/api/chat/conversations": {
+      "get": {
+        "operationId": "ChatController_listConversations[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List recent direct message conversations for the authenticated scholar",
+        "tags": [
+          "Direct Messaging & Persistent Chat"
+        ]
+      }
+    },
+    "/api/v1/chat/conversations": {
+      "get": {
+        "operationId": "ChatController_listConversations[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List recent direct message conversations for the authenticated scholar",
+        "tags": [
+          "Direct Messaging & Persistent Chat"
+        ]
+      }
+    },
+    "/api/chat/rooms/{roomId}/messages": {
+      "get": {
+        "operationId": "ChatController_getRoomMessages[0]",
+        "parameters": [
+          {
+            "name": "roomId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Retrieve persisted message history for an authorized chat room",
+        "tags": [
+          "Direct Messaging & Persistent Chat"
+        ]
+      },
+      "post": {
+        "operationId": "ChatController_createMessage[0]",
+        "parameters": [
+          {
+            "name": "roomId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChatMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Persist a direct message or project chat message to PostgreSQL",
+        "tags": [
+          "Direct Messaging & Persistent Chat"
+        ]
+      }
+    },
+    "/api/v1/chat/rooms/{roomId}/messages": {
+      "get": {
+        "operationId": "ChatController_getRoomMessages[1]",
+        "parameters": [
+          {
+            "name": "roomId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Retrieve persisted message history for an authorized chat room",
+        "tags": [
+          "Direct Messaging & Persistent Chat"
+        ]
+      },
+      "post": {
+        "operationId": "ChatController_createMessage[1]",
+        "parameters": [
+          {
+            "name": "roomId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChatMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Persist a direct message or project chat message to PostgreSQL",
+        "tags": [
+          "Direct Messaging & Persistent Chat"
+        ]
+      }
+    },
     "/api/relationships/user/{userId}": {
       "get": {
         "operationId": "RelationshipsController_getUserRelationships[0]",
@@ -7667,6 +7855,26 @@
           }
         ],
         "summary": "Get crawler metrics, queue status, and historical totals",
+        "tags": [
+          "Academic Crawlers & Ingestion (BullMQ)"
+        ]
+      }
+    },
+    "/api/v1/ingestion/archive-expired": {
+      "post": {
+        "operationId": "IngestionController_archiveExpired",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Count of newly archived expired opportunities"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Archive expired research opportunities past their deadline (EW-405)",
         "tags": [
           "Academic Crawlers & Ingestion (BullMQ)"
         ]
@@ -12041,6 +12249,256 @@
           "Product Analytics & Observability"
         ]
       }
+    },
+    "/api/peer-review/evaluations/{manuscriptRef}": {
+      "get": {
+        "operationId": "PeerReviewController_getMyEvaluation[0]",
+        "parameters": [
+          {
+            "name": "manuscriptRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Retrieve authenticated referee evaluation for a blinded manuscript",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      }
+    },
+    "/api/v1/peer-review/evaluations/{manuscriptRef}": {
+      "get": {
+        "operationId": "PeerReviewController_getMyEvaluation[1]",
+        "parameters": [
+          {
+            "name": "manuscriptRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Retrieve authenticated referee evaluation for a blinded manuscript",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      }
+    },
+    "/api/peer-review/evaluations": {
+      "post": {
+        "operationId": "PeerReviewController_submitEvaluation[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPeerEvaluationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Persist confidential double-blind referee evaluation to PostgreSQL",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      }
+    },
+    "/api/v1/peer-review/evaluations": {
+      "post": {
+        "operationId": "PeerReviewController_submitEvaluation[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitPeerEvaluationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Persist confidential double-blind referee evaluation to PostgreSQL",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      }
+    },
+    "/api/peer-review/credit-matrix/{manuscriptRef}": {
+      "get": {
+        "operationId": "PeerReviewController_getCreditMatrix[0]",
+        "parameters": [
+          {
+            "name": "manuscriptRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Retrieve persisted 14-role CRediT author contribution matrix",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      },
+      "put": {
+        "operationId": "PeerReviewController_saveCreditMatrix[0]",
+        "parameters": [
+          {
+            "name": "manuscriptRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCreditMatrixDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Persist 14-role CRediT author contribution matrix to PostgreSQL",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      }
+    },
+    "/api/v1/peer-review/credit-matrix/{manuscriptRef}": {
+      "get": {
+        "operationId": "PeerReviewController_getCreditMatrix[1]",
+        "parameters": [
+          {
+            "name": "manuscriptRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Retrieve persisted 14-role CRediT author contribution matrix",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      },
+      "put": {
+        "operationId": "PeerReviewController_saveCreditMatrix[1]",
+        "parameters": [
+          {
+            "name": "manuscriptRef",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCreditMatrixDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Persist 14-role CRediT author contribution matrix to PostgreSQL",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      }
     }
   },
   "info": {
@@ -12777,6 +13235,10 @@
           }
         }
       },
+      "CreateChatMessageDto": {
+        "type": "object",
+        "properties": {}
+      },
       "AssistantChatDto": {
         "type": "object",
         "properties": {}
@@ -13179,6 +13641,14 @@
         "properties": {}
       },
       "RecordClientErrorDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SubmitPeerEvaluationDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SaveCreditMatrixDto": {
         "type": "object",
         "properties": {}
       }

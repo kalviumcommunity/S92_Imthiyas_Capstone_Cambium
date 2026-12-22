@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { apiFetch } from "@/lib/http-client";
+import { API_BASE } from "@/lib/api";
 import {
   FileText,
   ShieldAlert,
@@ -44,6 +46,10 @@ const CO_AUTHORS = [
 export default function PeerReviewAdminPage() {
   const [activeTab, setActiveTab] = useState<"reviewer-desk" | "credit-matrix" | "cope-workflow">("reviewer-desk");
   const [reviewVerdict, setReviewVerdict] = useState<"accept" | "minor" | "major" | "reject" | null>("minor");
+  const [isSavingReview, setIsSavingReview] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
+  const [matrixFeedback, setMatrixFeedback] = useState<string | null>(null);
+  const manuscriptRef = "CAMBIUM-MS-9204";
   
   // Matrix state: authorIndex -> roleIndex -> "lead" | "supporting" | "none"
   const [matrixState, setMatrixState] = useState<Record<string, "lead" | "supporting" | "none">>({
@@ -69,6 +75,78 @@ export default function PeerReviewAdminPage() {
       const next = current === "none" ? "lead" : current === "lead" ? "supporting" : "none";
       return { ...prev, [key]: next };
     });
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch(`${API_BASE}/peer-review/evaluations/${manuscriptRef}`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && json?.data?.verdict) {
+          setReviewVerdict(json.data.verdict);
+          setReviewFeedback("Loaded saved evaluation from PostgreSQL.");
+        }
+      })
+      .catch(() => {});
+    apiFetch(`${API_BASE}/peer-review/credit-matrix/${manuscriptRef}`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && json?.data?.matrix_json && Object.keys(json.data.matrix_json).length > 0) {
+          setMatrixState(json.data.matrix_json);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSubmitEvaluation = async () => {
+    if (!reviewVerdict) return;
+    setIsSavingReview(true);
+    setReviewFeedback(null);
+    try {
+      const res = await apiFetch(`${API_BASE}/peer-review/evaluations`, {
+        method: "POST",
+        body: JSON.stringify({
+          manuscriptRef,
+          verdict: reviewVerdict,
+          originalityScore: 8.5,
+          rigorScore: 9.0,
+          reproducibilityScore: 9.5,
+          thoroughnessScore: 8.0,
+        }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setReviewFeedback(json?.message || "Failed to save evaluation.");
+        return;
+      }
+      setReviewFeedback(`Saved evaluation (${reviewVerdict}) to PostgreSQL.`);
+    } catch {
+      setReviewFeedback("Network error while saving evaluation.");
+    } finally {
+      setIsSavingReview(false);
+    }
+  };
+
+  const handleSaveMatrix = async () => {
+    setMatrixFeedback(null);
+    try {
+      const res = await apiFetch(`${API_BASE}/peer-review/credit-matrix/${manuscriptRef}`, {
+        method: "PUT",
+        body: JSON.stringify({ matrix: matrixState }),
+      });
+      if (!res.ok) {
+        setMatrixFeedback("Failed to save CRediT matrix.");
+        return;
+      }
+      setMatrixFeedback("CRediT matrix saved to PostgreSQL.");
+    } catch {
+      setMatrixFeedback("Network error while saving CRediT matrix.");
+    }
   };
 
   return (
@@ -229,12 +307,15 @@ export default function PeerReviewAdminPage() {
 
                 <button
                   type="button"
-                  disabled
-                  title="Blind peer-review persistence endpoint is not enabled in this release."
-                  className="w-full py-3 rounded-full bg-[#3E6248]/50 text-[#FAF7F0] font-sans text-xs font-semibold uppercase tracking-wider border border-[#66866A]/20 cursor-not-allowed"
+                  onClick={handleSubmitEvaluation}
+                  disabled={isSavingReview || !reviewVerdict}
+                  className="w-full py-3 rounded-full bg-[#3E6248] hover:bg-[#293E30] disabled:bg-[#3E6248]/50 text-[#FAF7F0] font-sans text-xs font-semibold uppercase tracking-wider border border-[#66866A]/20 cursor-pointer transition-colors"
                 >
-                  Submit Evaluation (Read-Only Preview)
+                  {isSavingReview ? "Saving Evaluation..." : "Submit Evaluation"}
                 </button>
+                {reviewFeedback && (
+                  <p className="text-xs font-mono text-[#3E6248] m-0">{reviewFeedback}</p>
+                )}
               </div>
             </div>
           </div>
@@ -260,8 +341,18 @@ export default function PeerReviewAdminPage() {
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-full bg-[#DCE6D7] border border-[#66866A]" /> Supporting
                   </span>
+                  <button
+                    type="button"
+                    onClick={handleSaveMatrix}
+                    className="ml-2 px-3 py-1.5 rounded-full bg-[#3E6248] hover:bg-[#293E30] text-[#FAF7F0] text-[11px] font-sans font-semibold cursor-pointer transition-colors"
+                  >
+                    Save Matrix
+                  </button>
                 </div>
               </div>
+              {matrixFeedback && (
+                <p className="text-xs font-mono text-[#3E6248] m-0">{matrixFeedback}</p>
+              )}
 
               {/* Responsive Table Grid */}
               <div className="overflow-x-auto">

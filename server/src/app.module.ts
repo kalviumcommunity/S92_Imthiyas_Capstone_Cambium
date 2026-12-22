@@ -31,6 +31,7 @@ import { PerformanceModule } from './modules/performance/performance.module';
 import { InstitutionModule } from './modules/institution/institution.module';
 import { PrivacyModule } from './modules/privacy/privacy.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
+import { PeerReviewModule } from './modules/peer-review/peer-review.module';
 import { TelemetryInterceptor } from './common/telemetry/telemetry.interceptor';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
@@ -75,6 +76,7 @@ import { DatabaseDiagnosticService } from './database/database-diagnostic.servic
     InstitutionModule,
     PrivacyModule,
     AnalyticsModule,
+    PeerReviewModule,
   ],
   controllers: [AppController],
   providers: [

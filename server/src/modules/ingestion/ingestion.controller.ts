@@ -47,4 +47,17 @@ export class IngestionController {
   async getStatus() {
     return this.ingestionService.getStatus();
   }
+
+  @Post('archive-expired')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Archive expired research opportunities past their deadline (EW-405)' })
+  @ApiResponse({ status: 200, description: 'Count of newly archived expired opportunities' })
+  async archiveExpired() {
+    const result = await this.ingestionService.archiveExpiredOpportunities();
+    return {
+      status: 'completed',
+      archivedCount: result.archivedCount,
+      executedAt: new Date().toISOString(),
+    };
+  }
 }

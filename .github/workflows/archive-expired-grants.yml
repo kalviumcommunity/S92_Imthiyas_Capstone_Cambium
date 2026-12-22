@@ -1,0 +1,40 @@
+name: Archive Expired Grants (Weekly)
+
+on:
+  schedule:
+    # Runs every Monday at 03:00 UTC (zero-cost GitHub Actions cron for EW-405)
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archive-expired-opportunities:
+    name: Call /api/v1/ingestion/archive-expired
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger expired grant archival endpoint
+        env:
+          CAMBIUM_API_URL: ${{ secrets.CAMBIUM_API_URL || 'https://cambium-api-ufj3.onrender.com' }}
+          CAMBIUM_ADMIN_TOKEN: ${{ secrets.CAMBIUM_ADMIN_TOKEN }}
+        run: |
+          if [ -z "$CAMBIUM_ADMIN_TOKEN" ]; then
+            echo "::notice::CAMBIUM_ADMIN_TOKEN secret is not configured. Skipping remote archival trigger (configure a SuperAdmin JWT secret in GitHub repo Settings → Secrets to enable automated runs)."
+            exit 0
+          fi
+
+          RESPONSE=$(curl -sS -w "\n%{http_code}" --max-time 60 -X POST \
+            -H "Authorization: Bearer ${CAMBIUM_ADMIN_TOKEN}" \
+            -H "Content-Type: application/json" \
+            "${CAMBIUM_API_URL}/api/v1/ingestion/archive-expired")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+          echo "HTTP ${HTTP_CODE}: ${BODY}"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "::error::Archive endpoint returned HTTP ${HTTP_CODE}"
+            exit 1
+          fi

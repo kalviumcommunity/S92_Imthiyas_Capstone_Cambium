@@ -25,6 +25,9 @@ import {
   Smile,
 } from "lucide-react";
 import { useRealtimeEvents } from "@/lib/realtime/useRealtimeEvents";
+import { useAuthStore } from "@/lib/store/useAuthStore";
+import { apiFetch } from "@/lib/http-client";
+import { API_BASE } from "@/lib/api";
 
 interface ScholarContact {
   id: string;
@@ -210,13 +213,50 @@ export default function ScholarMessagesPage() {
   const [inputContent, setInputContent] = useState("");
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isHistorySynced, setIsHistorySynced] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const currentUser = useAuthStore((state) => state.user);
 
   const activeScholar = scholars.find((s) => s.id === activeScholarId) || scholars[0];
   const activeConversation = messages[activeScholarId] || [];
 
+  const activeRoomId = currentUser?.id
+    ? `dm:${[currentUser.id, activeScholarId].sort().join("__")}`
+    : `dm:${activeScholarId}`;
+
   const { isSocketConnected, sendMessage } = useRealtimeEvents("direct_messages");
+
+  // Hydrate persisted PostgreSQL message history when authenticated
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    let cancelled = false;
+    apiFetch(`${API_BASE}/chat/rooms/${encodeURIComponent(activeRoomId)}/messages?limit=50`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (cancelled || !Array.isArray(json?.data)) return;
+        setIsHistorySynced(true);
+        if (json.data.length > 0) {
+          const persisted: ChatMessage[] = json.data.map((m: any) => ({
+            id: m.id,
+            senderId: m.senderId,
+            senderName: m.senderName,
+            content: m.content,
+            time: new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            isMe: m.senderId === currentUser.id,
+            status: "delivered",
+          }));
+          setMessages((prev) => ({ ...prev, [activeScholarId]: persisted }));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setIsHistorySynced(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id, activeRoomId, activeScholarId]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -269,8 +309,39 @@ export default function ScholarMessagesPage() {
     );
 
     // Send through WebSocket real-time mesh
-    sendMessage(newMsg.content, `dm:${activeScholarId}`);
-    triggerToast("Message dispatched to scholar ✓");
+    sendMessage(newMsg.content, activeRoomId);
+
+    // Persist to PostgreSQL when authenticated
+    if (currentUser?.id) {
+      apiFetch(`${API_BASE}/chat/rooms/${encodeURIComponent(activeRoomId)}/messages`, {
+        method: "POST",
+        body: JSON.stringify({
+          content: newMsg.content,
+          attachments: attachment ? [attachment.link] : [],
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) {
+            triggerToast("Delivered live, but failed to persist to database.");
+            return;
+          }
+          const json = await res.json();
+          if (json?.data?.id) {
+            setIsHistorySynced(true);
+            setMessages((prev) => ({
+              ...prev,
+              [activeScholarId]: (prev[activeScholarId] || []).map((m) =>
+                m.id === newMsg.id ? { ...m, id: json.data.id, status: "delivered" } : m
+              ),
+            }));
+          }
+        })
+        .catch(() => {
+          triggerToast("Delivered live, but database sync failed.");
+        });
+    } else {
+      triggerToast("Message dispatched in local preview session");
+    }
   };
 
   const handleAttachPaper = () => {
@@ -338,7 +409,13 @@ export default function ScholarMessagesPage() {
                     isSocketConnected ? "bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" : "bg-[#85877B] dark:text-[#7A8C78]"
                   }`}
                 />
-                {isSocketConnected ? "Live WebSocket Connected" : "Local Preview Session"}
+                {isSocketConnected && isHistorySynced
+                  ? "Live · PostgreSQL Synced"
+                  : isSocketConnected
+                  ? "Live WebSocket Connected"
+                  : isHistorySynced
+                  ? "PostgreSQL Synced"
+                  : "Local Preview Session"}
               </span>
             </div>
             <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] font-sans mt-0.5">
