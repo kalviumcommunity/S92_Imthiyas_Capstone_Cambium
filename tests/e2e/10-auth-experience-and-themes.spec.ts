@@ -110,7 +110,13 @@ test.describe("10: Authentication Experience, Redirect Context, Dark Mode & Vali
       return h1 ? getComputedStyle(h1).color : "";
     });
     expect(resetH1Color).toBe("rgb(237, 234, 226)");
-    await expect(page.getByRole("link", { name: /Open Security & Password Settings/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Reset token required/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Request new reset code/i })).toBeVisible();
+
+    await page.goto("/reset-password?token=e2e-check-token", { waitUntil: "load" });
+    await expect(page.getByRole("heading", { name: /Set a new password/i })).toBeVisible();
+    await expect(page.locator("#reset-new-password")).toBeVisible();
+    await expect(page.locator("#reset-confirm-password")).toBeVisible();
   });
 
   test("Settings Security & 2FA section validates real Change Password form inputs", async ({

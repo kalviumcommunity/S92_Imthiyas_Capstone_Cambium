@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("07: Mentor Pilot Journey & Failure-Honesty Acceptance", () => {
-  test("forgot-password displays honest coordinator reset notice instead of fake email dispatch", async ({
+  test("forgot-password transitions to 6-digit OTP verification flow", async ({
     page,
   }) => {
     await page.goto("/forgot-password");
@@ -10,10 +10,8 @@ test.describe("07: Mentor Pilot Journey & Failure-Honesty Acceptance", () => {
     await page.fill("input[type='email']", "mentor1@university.edu");
     await page.click("button[type='submit']");
 
-    await expect(
-      page.getByRole("heading", { name: /Coordinator-assisted password reset/i }),
-    ).toBeVisible();
-    await expect(page.locator("text=not enabled during the controlled mentor pilot")).toBeVisible();
+    await expect(page).toHaveURL(/\/verify-otp\?email=mentor1%40university\.edu/, { timeout: 10000 });
+    await expect(page.getByRole("textbox", { name: "Digit 1 of 6" })).toBeVisible();
   });
 
   test("sign-in surfaces an honest error rather than forging demo tokens when API fails", async ({
