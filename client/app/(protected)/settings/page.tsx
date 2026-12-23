@@ -1046,30 +1046,147 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
     }
   };
 
-  const [sessionList, setSessionList] = useState([
+  const [sessionList, setSessionList] = useState<
+    { id?: string; device: string; location: string; lastSeen: string; current: boolean }[]
+  >([
     {
-      device: "MacBook Pro — Chrome 130",
-      location: "Princeton, NJ",
+      device: "Current Browser Session",
+      location: "Active connection",
       lastSeen: "Active now",
       current: true,
     },
-    {
-      device: "iPhone 15 Pro — Safari",
-      location: "New York, NY",
-      lastSeen: "2 hours ago",
-      current: false,
-    },
-    {
-      device: "Linux Workstation — Firefox",
-      location: "Cambridge, MA",
-      lastSeen: "3 days ago",
-      current: false,
-    },
   ]);
+  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [totpLoading, setTotpLoading] = useState(false);
 
-  const revokeSession = (index: number) => {
-    setSessionList((prev) => prev.filter((_, i) => i !== index));
-    showToast("Preview only — single-session revocation requires server session registry.");
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch(`${resolveApiV1Base()}/auth/2fa/status`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && typeof json?.enabled === "boolean") {
+          setTwoFa(json.enabled);
+        }
+      })
+      .catch(() => {});
+    apiFetch(`${resolveApiV1Base()}/auth/sessions`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && Array.isArray(json?.data) && json.data.length > 0) {
+          setSessionList(
+            json.data.map((s: any, idx: number) => ({
+              id: s.id,
+              device: s.device_label || "Registered Browser",
+              location: s.ip_prefix || "Protected IP",
+              lastSeen: s.last_seen_at ? new Date(s.last_seen_at).toLocaleString() : "Active",
+              current: idx === 0,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleToggleTwoFa = async (next: boolean) => {
+    if (next) {
+      setTotpLoading(true);
+      try {
+        const res = await apiFetch(`${resolveApiV1Base()}/auth/2fa/setup`, { method: "POST" });
+        if (!res.ok) {
+          const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+          showToast(`Failed to start 2FA setup: ${msg}`);
+          return;
+        }
+        const json = await res.json();
+        setTotpSetup({ secret: json.secret, otpauthUri: json.otpauthUri });
+        showToast("Enter the 6-digit code from your authenticator app to finish enabling 2FA.");
+      } catch {
+        showToast("Network error while initializing 2FA.");
+      } finally {
+        setTotpLoading(false);
+      }
+      return;
+    }
+
+    if (!/^\d{6}$/.test(totpCode.trim())) {
+      showToast("Enter your current 6-digit authenticator code in the box below to disable 2FA.");
+      return;
+    }
+    setTotpLoading(true);
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/auth/2fa/disable`, {
+        method: "POST",
+        body: JSON.stringify({ code: totpCode.trim() }),
+      });
+      if (!res.ok) {
+        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        showToast(`Failed to disable 2FA: ${msg}`);
+        return;
+      }
+      setTwoFa(false);
+      setTotpSetup(null);
+      setTotpCode("");
+      showToast("Two-factor authentication disabled.");
+    } catch {
+      showToast("Network error while disabling 2FA.");
+    } finally {
+      setTotpLoading(false);
+    }
+  };
+
+  const handleVerifyTwoFa = async () => {
+    if (!/^\d{6}$/.test(totpCode.trim())) {
+      showToast("Please enter a valid 6-digit authenticator code.");
+      return;
+    }
+    setTotpLoading(true);
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/auth/2fa/verify`, {
+        method: "POST",
+        body: JSON.stringify({ code: totpCode.trim() }),
+      });
+      if (!res.ok) {
+        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        showToast(`Verification failed: ${msg}`);
+        return;
+      }
+      setTwoFa(true);
+      setTotpSetup(null);
+      setTotpCode("");
+      showToast("Two-factor authentication enabled.");
+    } catch {
+      showToast("Network error while verifying 2FA code.");
+    } finally {
+      setTotpLoading(false);
+    }
+  };
+
+  const revokeSession = async (index: number) => {
+    const target = sessionList[index];
+    if (!target?.id) {
+      showToast("Session cannot be revoked without a server session ID.");
+      return;
+    }
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/auth/sessions/${encodeURIComponent(target.id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        showToast(`Failed to revoke session: ${msg}`);
+        return;
+      }
+      setSessionList((prev) => prev.filter((_, i) => i !== index));
+      showToast("Session revoked.");
+    } catch {
+      showToast("Network error while revoking session.");
+    }
   };
 
   const revokeAllOtherSessions = async () => {
@@ -1242,13 +1359,40 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
       <Divider />
       <ToggleRow
         label="Two-factor authentication (2FA)"
-        description="Add a second verification step via authenticator app. Recommended for academic credentials."
+        description="Add a second verification step via RFC 6238 authenticator app. Recommended for academic credentials."
         checked={twoFa}
-        onChange={(v) => {
-          setTwoFa(v);
-          showToast("Preview only — TOTP 2FA enrollment is not enabled in this build.");
-        }}
+        onChange={handleToggleTwoFa}
       />
+      {(totpSetup || twoFa) && (
+        <div className="mt-3 p-4 rounded-xl border border-[#E4DCCB] bg-[#FAF7F0] space-y-2.5">
+          {totpSetup && (
+            <div className="text-xs font-mono text-[#202920] break-all">
+              Setup key: <strong>{totpSetup.secret}</strong>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={totpCode}
+              onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="6-digit code"
+              className="w-36 h-8 font-mono text-xs bg-white border-[#E4DCCB]"
+              maxLength={6}
+              inputMode="numeric"
+            />
+            {totpSetup && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={totpLoading}
+                onClick={handleVerifyTwoFa}
+                className="bg-[#3E6248] hover:bg-[#293E30] text-[#FAF7F0] text-xs font-mono uppercase rounded-full h-8 px-4"
+              >
+                {totpLoading ? "Verifying..." : "Verify & Enable"}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
       <Divider />
       <div>
         <div className="mb-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#62685E]">
@@ -1485,25 +1629,43 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
     },
   ]);
 
-  const handleInvite = (e: React.FormEvent) => {
+  const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inviteEmail.trim()) return;
+    const email = inviteEmail.trim();
+    if (!email) return;
 
-    setMembers((prev) => [
-      ...prev,
-      {
-        id: `m-${Date.now()}`,
-        name: inviteEmail.split("@")[0].replace(".", " "),
-        email: inviteEmail.trim(),
-        role: inviteRole,
-        status: "Invited",
-        tfa: false,
-        initials: inviteEmail.slice(0, 2).toUpperCase(),
-      },
-    ]);
-
-    showToast(`Preview only — backend invitation dispatch for ${inviteEmail} (${inviteRole}) is not enabled in this build.`);
-    setInviteEmail("");
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/auth/invites`, {
+        method: "POST",
+        body: JSON.stringify({ email, role: inviteRole }),
+      });
+      if (!res.ok) {
+        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        showToast(`Failed to send invite: ${msg}`);
+        return;
+      }
+      const json = await res.json();
+      setMembers((prev) => [
+        ...prev,
+        {
+          id: json?.data?.id || `m-${Date.now()}`,
+          name: email.split("@")[0].replace(".", " "),
+          email,
+          role: inviteRole,
+          status: "Invited",
+          tfa: false,
+          initials: email.slice(0, 2).toUpperCase(),
+        },
+      ]);
+      showToast(
+        json?.emailDispatched
+          ? `Invitation emailed and saved for ${email} (${inviteRole}).`
+          : `Invitation saved for ${email} (${inviteRole}).`
+      );
+      setInviteEmail("");
+    } catch {
+      showToast("Network error while creating organization invite.");
+    }
   };
 
   return (

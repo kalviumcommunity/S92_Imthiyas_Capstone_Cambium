@@ -10,6 +10,7 @@ import { ProjectMember } from '../projects/entities/project-member.entity';
 import { Subscription } from '../billing/entities/subscription.entity';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
+import { SettingsSecurityController } from './settings-security.controller';
 import { AuthorizationPolicyService } from './authorization-policy.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
@@ -33,7 +34,7 @@ import { SamlModule } from './saml/saml.module';
     EmailModule,
     SamlModule,
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, SettingsSecurityController],
   providers: [
     AuthService,
     AuthorizationPolicyService,

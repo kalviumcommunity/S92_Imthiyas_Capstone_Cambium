@@ -11,8 +11,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { DataSource } from 'typeorm';
-import { Observable, of, throwError } from 'rxjs';
-import { tap, catchError } from 'rxjs/operators';
+import { Observable, of, throwError, from } from 'rxjs';
+import { switchMap, map, catchError } from 'rxjs/operators';
 import { Request, Response } from 'express';
 import { RedisService } from '../redis/redis.service';
 import { IDEMPOTENT_METADATA_KEY, IdempotentOptions } from '../decorators/idempotent.decorator';
@@ -220,21 +220,27 @@ export class IdempotencyInterceptor implements NestInterceptor {
     }
 
     return next.handle().pipe(
-      tap(async (responseBody) => {
+      switchMap((responseBody) => {
         const completedRecord: CachedIdempotencyRecord = {
           state: 'COMPLETED',
           statusCode: res.statusCode,
           body: responseBody,
           createdAt: new Date().toISOString(),
         };
-        if (usePg) {
-          await this.pgComplete(redisKey, res.statusCode, responseBody, ttlSeconds);
-          res.setHeader('X-Cache', 'MISS-STORED-PG');
-        } else {
-          await this.redisService.set(redisKey, JSON.stringify(completedRecord), ttlSeconds);
-          res.setHeader('X-Cache', 'MISS-STORED');
-        }
-        res.setHeader('X-Idempotency-Key', idempotencyKey);
+        const persist = usePg
+          ? this.pgComplete(redisKey, res.statusCode, responseBody, ttlSeconds)
+          : this.redisService.set(redisKey, JSON.stringify(completedRecord), ttlSeconds);
+
+        return from(persist).pipe(
+          map(() => {
+            if (!res.headersSent) {
+              res.setHeader('X-Cache', usePg ? 'MISS-STORED-PG' : 'MISS-STORED');
+              res.setHeader('X-Idempotency-Key', idempotencyKey);
+            }
+            return responseBody;
+          }),
+          catchError(() => of(responseBody)),
+        );
       }),
       catchError((err) => {
         // Clear lock on server error to permit scholar to retry

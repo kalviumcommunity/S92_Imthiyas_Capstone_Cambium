@@ -1194,6 +1194,400 @@
         ]
       }
     },
+    "/api/auth/2fa/status": {
+      "get": {
+        "operationId": "SettingsSecurityController_getTwoFactorStatus[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check whether TOTP two-factor authentication is enabled for the caller",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/v1/auth/2fa/status": {
+      "get": {
+        "operationId": "SettingsSecurityController_getTwoFactorStatus[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check whether TOTP two-factor authentication is enabled for the caller",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/auth/2fa/setup": {
+      "post": {
+        "operationId": "SettingsSecurityController_setupTwoFactor[0]",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Generate a new RFC 6238 TOTP secret and otpauth:// enrollment URI",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/v1/auth/2fa/setup": {
+      "post": {
+        "operationId": "SettingsSecurityController_setupTwoFactor[1]",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Generate a new RFC 6238 TOTP secret and otpauth:// enrollment URI",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/auth/2fa/verify": {
+      "post": {
+        "operationId": "SettingsSecurityController_verifyTwoFactor[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyTotpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify a 6-digit TOTP code and activate 2FA on the account",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/v1/auth/2fa/verify": {
+      "post": {
+        "operationId": "SettingsSecurityController_verifyTwoFactor[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyTotpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify a 6-digit TOTP code and activate 2FA on the account",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/auth/2fa/disable": {
+      "post": {
+        "operationId": "SettingsSecurityController_disableTwoFactor[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyTotpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Disable TOTP 2FA after verifying a current 6-digit code",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/v1/auth/2fa/disable": {
+      "post": {
+        "operationId": "SettingsSecurityController_disableTwoFactor[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyTotpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Disable TOTP 2FA after verifying a current 6-digit code",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/auth/sessions": {
+      "get": {
+        "operationId": "SettingsSecurityController_listSessions[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active registered device sessions for the caller",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "operationId": "SettingsSecurityController_listSessions[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active registered device sessions for the caller",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/auth/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "SettingsSecurityController_revokeSession[0]",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a single caller-owned device session",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions/{sessionId}": {
+      "delete": {
+        "operationId": "SettingsSecurityController_revokeSession[1]",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a single caller-owned device session",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/auth/invites": {
+      "get": {
+        "operationId": "SettingsSecurityController_listInvites[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List organization invitations issued by the caller",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      },
+      "post": {
+        "operationId": "SettingsSecurityController_createInvite[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrgInviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a persistent organization invitation and send email when RESEND_API_KEY is configured",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
+    "/api/v1/auth/invites": {
+      "get": {
+        "operationId": "SettingsSecurityController_listInvites[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List organization invitations issued by the caller",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      },
+      "post": {
+        "operationId": "SettingsSecurityController_createInvite[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrgInviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a persistent organization invitation and send email when RESEND_API_KEY is configured",
+        "tags": [
+          "Settings Security (2FA, Sessions & Org Invites)"
+        ]
+      }
+    },
     "/api/v1/email/digest/run": {
       "post": {
         "operationId": "EmailController_runDeadlineDigest",
@@ -12805,6 +13199,14 @@
           "currentPassword",
           "newPassword"
         ]
+      },
+      "VerifyTotpDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateOrgInviteDto": {
+        "type": "object",
+        "properties": {}
       },
       "RunDigestDto": {
         "type": "object",

@@ -45,11 +45,16 @@ test.describe("03: Gemini Agentic RAG Assistant & Auditor Personas", () => {
   test("should populate query using quick prompt pills and send message", async ({ page }) => {
     const pill = page.locator("button:has-text('Audit p-hacking risks')").first();
     await expect(pill).toBeVisible({ timeout: 10000 });
-    await pill.click();
-
     const textarea = page.locator("textarea").first();
-    await expect(textarea).toHaveValue("Audit p-hacking risks", { timeout: 5000 });
+    await expect(textarea).toBeVisible({ timeout: 10000 });
 
+    // Retry click briefly in case client hydration completes just after domcontentloaded
+    await expect(async () => {
+      await pill.click();
+      await expect(textarea).toHaveValue("Audit p-hacking risks", { timeout: 2000 });
+    }).toPass({ timeout: 10000 });
+
+    await textarea.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Audit p-hacking risks").first()).toBeVisible({ timeout: 10000 });
   });

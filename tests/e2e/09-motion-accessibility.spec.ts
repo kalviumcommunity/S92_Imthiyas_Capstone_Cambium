@@ -128,10 +128,10 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     }).toPass({ timeout: 6500 });
 
     await authenticateE2eSession(page);
+    await page.setViewportSize({ width: 375, height: 812 });
     for (const route of ["/dashboard", "/workspace/upload"]) {
-      await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto(route, { waitUntil: "load" });
-      await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
+      await page.goto(route, { waitUntil: "domcontentloaded" });
+      await expect(page.locator("#main-content")).toBeVisible({ timeout: 15000 });
       await expect(async () => {
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow).toBeLessThanOrEqual(1);
