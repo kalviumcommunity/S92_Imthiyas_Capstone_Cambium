@@ -21,7 +21,9 @@ describe('SharingService (Secure Sharing, Expiry & Revocation)', () => {
       service.createShare(owner, { resourceType: 'workspace_document', resourceId: 'doc-1', scope: 'USER' }),
     ).rejects.toThrow(BadRequestException);
 
-    dataSource.query.mockResolvedValueOnce([{ id: 'share-1', scope: 'USER', permission: 'READ' }]);
+    dataSource.query
+      .mockResolvedValueOnce([{ '?column?': 1 }]) // ownership verified
+      .mockResolvedValueOnce([{ id: 'share-1', scope: 'USER', permission: 'READ' }]);
     const res = await service.createShare(owner, {
       resourceType: 'workspace_document',
       resourceId: 'doc-1',
@@ -30,10 +32,22 @@ describe('SharingService (Secure Sharing, Expiry & Revocation)', () => {
     });
     expect(res.success).toBe(true);
     expect(notifications.create).toHaveBeenCalledTimes(1);
+
+    // IDOR: non-owner cannot share another user's private document
+    dataSource.query.mockResolvedValueOnce([]);
+    await expect(
+      service.createShare(other, {
+        resourceType: 'workspace_document',
+        resourceId: 'doc-owned-by-owner-1',
+        scope: 'LINK',
+      }),
+    ).rejects.toThrow(ForbiddenException);
   });
 
   it('creates expiring LINK share storing only SHA-256 token_hash and rejects revoked links', async () => {
-    dataSource.query.mockResolvedValueOnce([{ id: 'share-link-1', scope: 'LINK' }]);
+    dataSource.query
+      .mockResolvedValueOnce([{ '?column?': 1 }]) // ownership verified
+      .mockResolvedValueOnce([{ id: 'share-link-1', scope: 'LINK' }]);
     const created = await service.createShare(owner, {
       resourceType: 'upload_artifact',
       resourceId: 'art-1',
@@ -41,7 +55,7 @@ describe('SharingService (Secure Sharing, Expiry & Revocation)', () => {
       expiresInHours: 24,
     });
     expect(created.shareToken).toBeTruthy();
-    const storedHash = dataSource.query.mock.calls[0][1][8];
+    const storedHash = dataSource.query.mock.calls[1][1][8];
     expect(storedHash).toBe(createHash('sha256').update(created.shareToken!).digest('hex'));
 
     // Revoked link must return NotFoundException

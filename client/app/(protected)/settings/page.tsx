@@ -434,10 +434,47 @@ function AccountSection({ showToast }: { showToast: (m: string) => void }) {
 
 // ─── Section: Research Identity ───────────────────────────────────────────────
 function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
-  const [orcid, setOrcid] = useState("0000-0002-1825-0097");
+  const user = useAuthStore((state) => state.user);
+  const [orcid, setOrcid] = useState(user?.orcid || "0000-0002-1825-0097");
   const [interests, setInterests] = useState(
-    "Computational genomics, RNA secondary structure, evolutionary biology"
+    Array.isArray(user?.researchInterests) && user.researchInterests.length > 0
+      ? user.researchInterests.join(", ")
+      : "Computational genomics, RNA secondary structure, evolutionary biology"
   );
+  const [savingIdentity, setSavingIdentity] = useState(false);
+
+  const handleSaveIdentity = async () => {
+    if (!user?.id) {
+      showToast("Please sign in to save your research identity.");
+      return;
+    }
+    const tags = interests
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+    if (tags.length === 0) {
+      showToast("Enter at least one research interest tag.");
+      return;
+    }
+    setSavingIdentity(true);
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/users/${encodeURIComponent(user.id)}/interests`, {
+        method: "POST",
+        body: JSON.stringify({ interests: tags }),
+      });
+      if (!res.ok) {
+        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        showToast(`Failed to save research interests: ${msg}`);
+        return;
+      }
+      showToast("Research identity interests saved to PostgreSQL.");
+    } catch {
+      showToast("Network error while saving research identity.");
+    } finally {
+      setSavingIdentity(false);
+    }
+  };
   const pubs = [
     {
       title: "Deep learning approaches for predicting RNA folding landscapes",
@@ -523,10 +560,11 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
       </div>
       <div className="flex justify-end mt-4">
         <Button
-          onClick={() => showToast("Preview only — research identity tags are stored locally until synced.")}
+          onClick={handleSaveIdentity}
+          disabled={savingIdentity}
           className="bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider rounded-full px-5 h-9 border-none shadow-sm"
         >
-          Save changes →
+          {savingIdentity ? "Saving..." : "Save changes →"}
         </Button>
       </div>
     </div>

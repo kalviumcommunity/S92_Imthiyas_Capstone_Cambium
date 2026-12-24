@@ -49,6 +49,36 @@ export class SharingService {
       throw new BadRequestException('recipientUserId is required for USER scope shares.');
     }
 
+    // Ownership verification: prevent IDOR sharing of another user's private resources
+    if (owner.role !== 'SuperAdmin' && input.resourceType !== 'research_opportunity') {
+      let ownRows: any[] = [];
+      if (input.resourceType === 'project') {
+        ownRows = await this.dataSource.query(
+          `SELECT 1 FROM public.group_projects WHERE id::text = $1 AND owner_id = $2 LIMIT 1`,
+          [input.resourceId.trim(), owner.id],
+        );
+      } else if (input.resourceType === 'workspace_document') {
+        ownRows = await this.dataSource.query(
+          `SELECT 1
+           FROM public.workspace_documents wd
+           INNER JOIN public.group_projects gp ON gp.id = wd.project_id
+           WHERE wd.id::text = $1 AND gp.owner_id = $2
+           LIMIT 1`,
+          [input.resourceId.trim(), owner.id],
+        );
+      } else if (input.resourceType === 'upload_artifact') {
+        ownRows = await this.dataSource.query(
+          `SELECT 1 FROM public.upload_artifacts WHERE id::text = $1 AND owner_id = $2 LIMIT 1`,
+          [input.resourceId.trim(), owner.id],
+        );
+      }
+      if (!Array.isArray(ownRows) || ownRows.length === 0) {
+        throw new ForbiddenException(
+          `Access denied: you do not own this ${input.resourceType.replace('_', ' ')}.`,
+        );
+      }
+    }
+
     const permission: SharePermission = input.permission || 'READ';
     const rawLinkToken = input.scope === 'LINK' ? randomBytes(24).toString('base64url') : null;
     const tokenHash = rawLinkToken ? this.hashToken(rawLinkToken) : null;

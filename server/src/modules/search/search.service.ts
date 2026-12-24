@@ -27,7 +27,7 @@ export class SearchService {
       };
     }
 
-    const pattern = `%${q.replace(/[%_]/g, '\\$&')}%`;
+    const pattern = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
     const limit = Math.min(Math.max(Math.round(limitRaw), 1), 25);
     const activeTypes = new Set<SearchEntityType>(
       types && types.length > 0
@@ -42,7 +42,7 @@ export class SearchService {
               `SELECT id, title, organization, category, deadline
                FROM public.research_opportunities
                WHERE COALESCE(is_archived, FALSE) = FALSE
-                 AND (title ILIKE $1 OR description ILIKE $1 OR organization ILIKE $1)
+                 AND (title ILIKE $1 ESCAPE '\\' OR description ILIKE $1 ESCAPE '\\' OR organization ILIKE $1 ESCAPE '\\')
                ORDER BY created_at DESC
                LIMIT $2`,
               [pattern, limit],
@@ -56,7 +56,7 @@ export class SearchService {
               `SELECT id, username, full_name, institution, role
                FROM public.users
                WHERE (status IS NULL OR status = 'ACTIVE')
-                 AND (full_name ILIKE $1 OR username ILIKE $1 OR institution ILIKE $1)
+                 AND (full_name ILIKE $1 ESCAPE '\\' OR username ILIKE $1 ESCAPE '\\' OR institution ILIKE $1 ESCAPE '\\')
                ORDER BY full_name ASC
                LIMIT $2`,
               [pattern, limit],
@@ -81,7 +81,7 @@ export class SearchService {
                  AND (rs.expires_at IS NULL OR rs.expires_at > NOW())
                  AND rs.recipient_user_id = $2
                WHERE (gp.owner_id = $2 OR pm.user_id IS NOT NULL OR rs.id IS NOT NULL)
-                 AND (gp.title ILIKE $1 OR gp.description ILIKE $1)
+                 AND (gp.title ILIKE $1 ESCAPE '\\' OR gp.description ILIKE $1 ESCAPE '\\')
                LIMIT $3`,
               [pattern, caller.id, limit],
             )
@@ -106,7 +106,7 @@ export class SearchService {
                  AND (rs.expires_at IS NULL OR rs.expires_at > NOW())
                  AND rs.recipient_user_id = $2
                WHERE (gp.owner_id = $2 OR pm.user_id IS NOT NULL OR rs.id IS NOT NULL)
-                 AND (wd.title ILIKE $1 OR wd.content ILIKE $1)
+                 AND (wd.title ILIKE $1 ESCAPE '\\' OR wd.content ILIKE $1 ESCAPE '\\')
                ORDER BY wd.updated_at DESC
                LIMIT $3`,
               [pattern, caller.id, limit],
@@ -125,7 +125,7 @@ export class SearchService {
                    OR room_id LIKE $3
                    OR room_id LIKE $4
                  )
-                 AND content ILIKE $1
+                 AND content ILIKE $1 ESCAPE '\\'
                ORDER BY created_at DESC
                LIMIT $5`,
               [pattern, `dm:${caller.id}__%`, `dm:%__${caller.id}`, `scholar:${caller.id}:%`, limit],
