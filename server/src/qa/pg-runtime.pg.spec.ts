@@ -86,6 +86,11 @@ describe.runIf(hasPgUrl)('Workstream F: Real PostgreSQL 16 + pgvector Runtime In
       `);
       expect(totpCols.rows.length).toBe(2);
 
+      // Migration 019 (Milestone 02 resource sharing & peer review assignments) parity checks
+      for (const tbl of ['resource_shares', 'peer_review_assignments']) {
+        expect(tables.has(tbl), `missing migration 019 table ${tbl}`).toBe(true);
+      }
+
       const ftsRes = await client.query(
         `SELECT COUNT(*)::int AS cnt FROM research_opportunities WHERE to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, '')) @@ plainto_tsquery('english', $1)`,
         ['quantum'],

@@ -1629,6 +1629,34 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
     },
   ]);
 
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch(`${resolveApiV1Base()}/auth/invites`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        if (cancelled || rows.length === 0) return;
+        const persisted = rows.map((inv: any) => ({
+          id: inv.id,
+          name: String(inv.email || "").split("@")[0].replace(".", " "),
+          email: String(inv.email || ""),
+          role: String(inv.role || "Researcher"),
+          status: inv.status === "ACCEPTED" ? "Active" : "Invited",
+          tfa: false,
+          initials: String(inv.email || "IN").slice(0, 2).toUpperCase(),
+        }));
+        setMembers((prev) => {
+          const emails = new Set(prev.map((m) => m.email.toLowerCase()));
+          return [...persisted.filter((p: any) => !emails.has(p.email.toLowerCase())), ...prev];
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     const email = inviteEmail.trim();

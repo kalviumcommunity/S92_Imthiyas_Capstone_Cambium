@@ -23,7 +23,37 @@ import {
   IsObject,
 } from 'class-validator';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { UserRole } from '../users/entities/user.entity';
+
+export class AssignReviewerDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(120)
+  manuscriptRef: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(500)
+  title: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  abstract?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  reviewerId: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  blindAlias?: string;
+}
 
 export class SubmitPeerEvaluationDto {
   @IsString()
@@ -200,6 +230,55 @@ export class PeerReviewController {
     return {
       success: true,
       message: 'CRediT matrix saved.',
+      data: rows[0],
+    };
+  }
+
+  @Get('assignments')
+  @ApiOperation({ summary: 'List blinded manuscript assignments for the authenticated referee (author_id always redacted)' })
+  async listAssignments(@CurrentUser() user: AuthenticatedUser) {
+    const rows = await this.dataSource.query(
+      `SELECT id, manuscript_ref, title, abstract, blind_alias, status, created_at, updated_at
+       FROM public.peer_review_assignments
+       WHERE reviewer_id = $1 AND status <> 'REVOKED'
+       ORDER BY created_at DESC
+       LIMIT 50`,
+      [user.id],
+    );
+    return {
+      success: true,
+      count: rows.length,
+      data: rows,
+    };
+  }
+
+  @Post('assignments')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN, UserRole.RD_DIRECTOR, UserRole.UNIVERSITY_LEADERSHIP)
+  @ApiOperation({ summary: 'Assign a double-blind referee to a manuscript (editorial roles only)' })
+  async assignReviewer(
+    @Body() dto: AssignReviewerDto,
+    @CurrentUser() editor: AuthenticatedUser,
+  ) {
+    const manuscriptRef = this.normalizeManuscriptRef(dto.manuscriptRef);
+    const rows = await this.dataSource.query(
+      `INSERT INTO public.peer_review_assignments (
+         manuscript_ref, title, abstract, reviewer_id, assigned_by, blind_alias, status, created_at, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, 'ASSIGNED', NOW(), NOW())
+       RETURNING id, manuscript_ref, title, abstract, blind_alias, status, created_at`,
+      [
+        manuscriptRef,
+        dto.title.trim(),
+        (dto.abstract || '').trim(),
+        dto.reviewerId.trim(),
+        editor.id,
+        (dto.blindAlias || 'Anonymous Reviewer').trim(),
+      ],
+    );
+    return {
+      success: true,
+      message: 'Blind reviewer assigned.',
       data: rows[0],
     };
   }

@@ -32,6 +32,8 @@ import { InstitutionModule } from './modules/institution/institution.module';
 import { PrivacyModule } from './modules/privacy/privacy.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { PeerReviewModule } from './modules/peer-review/peer-review.module';
+import { SharingModule } from './modules/sharing/sharing.module';
+import { SearchModule } from './modules/search/search.module';
 import { TelemetryInterceptor } from './common/telemetry/telemetry.interceptor';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
@@ -77,6 +79,8 @@ import { DatabaseDiagnosticService } from './database/database-diagnostic.servic
     PrivacyModule,
     AnalyticsModule,
     PeerReviewModule,
+    SharingModule,
+    SearchModule,
   ],
   controllers: [AppController],
   providers: [

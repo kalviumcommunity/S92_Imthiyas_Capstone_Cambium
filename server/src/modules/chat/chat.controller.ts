@@ -9,6 +9,8 @@ import {
   ForbiddenException,
   BadRequestException,
   Optional,
+  Inject,
+  forwardRef,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -17,6 +19,7 @@ import { IsString, IsNotEmpty, MaxLength, IsOptional, IsArray } from 'class-vali
 import { ChatMessage } from './entities/chat-message.entity';
 import { GroupProject } from '../projects/entities/group-project.entity';
 import { ProjectMember } from '../projects/entities/project-member.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
@@ -48,6 +51,9 @@ export class ChatController {
     @Optional()
     @InjectRepository(ProjectMember)
     private readonly memberRepo?: Repository<ProjectMember>,
+    @Optional()
+    @Inject(forwardRef(() => NotificationsService))
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   private normalizeRoomId(raw: string): string {
@@ -175,6 +181,24 @@ export class ChatController {
       attachments: safeAttachments,
     });
     const saved = await this.messageRepo.save(entity);
+
+    // Emit permission-aware notification to the other DM participant (only for valid UUID recipients)
+    if (this.notificationsService && roomId.startsWith('dm:')) {
+      const participants = roomId.slice(3).split('__').map((p) => p.trim()).filter(Boolean);
+      const recipientId = participants.find((p) => p !== user.id && UUID_REGEX.test(p));
+      if (recipientId) {
+        await this.notificationsService
+          .create({
+            user: recipientId,
+            type: 'DIRECT_MESSAGE',
+            title: 'New Direct Message',
+            message: `${entity.senderName}: ${entity.content.slice(0, 120)}`,
+            link: `/messages`,
+            dedupKey: `dm:${saved.id}:${recipientId}`,
+          } as any)
+          .catch(() => {});
+      }
+    }
 
     return {
       success: true,

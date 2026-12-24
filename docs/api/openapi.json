@@ -12893,6 +12893,446 @@
           "Blind Peer Review & CRediT Matrix"
         ]
       }
+    },
+    "/api/peer-review/assignments": {
+      "get": {
+        "operationId": "PeerReviewController_listAssignments[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List blinded manuscript assignments for the authenticated referee (author_id always redacted)",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      },
+      "post": {
+        "operationId": "PeerReviewController_assignReviewer[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignReviewerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assign a double-blind referee to a manuscript (editorial roles only)",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      }
+    },
+    "/api/v1/peer-review/assignments": {
+      "get": {
+        "operationId": "PeerReviewController_listAssignments[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List blinded manuscript assignments for the authenticated referee (author_id always redacted)",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      },
+      "post": {
+        "operationId": "PeerReviewController_assignReviewer[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignReviewerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assign a double-blind referee to a manuscript (editorial roles only)",
+        "tags": [
+          "Blind Peer Review & CRediT Matrix"
+        ]
+      }
+    },
+    "/api/shares": {
+      "post": {
+        "operationId": "SharingController_createShare[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShareDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an explicit, revocable resource share or expiring link",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/v1/shares": {
+      "post": {
+        "operationId": "SharingController_createShare[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShareDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an explicit, revocable resource share or expiring link",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/shares/mine": {
+      "get": {
+        "operationId": "SharingController_listMine[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List shares created by the authenticated owner",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/v1/shares/mine": {
+      "get": {
+        "operationId": "SharingController_listMine[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List shares created by the authenticated owner",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/shares/shared-with-me": {
+      "get": {
+        "operationId": "SharingController_listSharedWithMe[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active non-revoked resources shared with the caller",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/v1/shares/shared-with-me": {
+      "get": {
+        "operationId": "SharingController_listSharedWithMe[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active non-revoked resources shared with the caller",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/shares/link/{token}": {
+      "get": {
+        "operationId": "SharingController_resolveLink[0]",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Resolve an expiring, non-revoked share link token",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/v1/shares/link/{token}": {
+      "get": {
+        "operationId": "SharingController_resolveLink[1]",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Resolve an expiring, non-revoked share link token",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/shares/{id}": {
+      "delete": {
+        "operationId": "SharingController_revoke[0]",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a resource share immediately (owner or SuperAdmin only)",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/v1/shares/{id}": {
+      "delete": {
+        "operationId": "SharingController_revoke[1]",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a resource share immediately (owner or SuperAdmin only)",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "operationId": "SearchController_search[0]",
+        "parameters": [
+          {
+            "name": "types",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated list: opportunities,people,workspaces,documents,messages",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search opportunities, people, workspaces, documents, and DMs respecting ACLs",
+        "tags": [
+          "Unified Permission-Aware Search"
+        ]
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "operationId": "SearchController_search[1]",
+        "parameters": [
+          {
+            "name": "types",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated list: opportunities,people,workspaces,documents,messages",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Search opportunities, people, workspaces, documents, and DMs respecting ACLs",
+        "tags": [
+          "Unified Permission-Aware Search"
+        ]
+      }
     }
   },
   "info": {
@@ -14060,6 +14500,14 @@
         "properties": {}
       },
       "SaveCreditMatrixDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "AssignReviewerDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateShareDto": {
         "type": "object",
         "properties": {}
       }

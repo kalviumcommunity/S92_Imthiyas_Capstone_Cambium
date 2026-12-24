@@ -227,6 +227,57 @@ export default function ScholarMessagesPage() {
 
   const { isSocketConnected, sendMessage } = useRealtimeEvents("direct_messages");
 
+  // Hydrate connected scholars directory from live Connections API when authenticated
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    let cancelled = false;
+    apiFetch(`${API_BASE}/connections`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        if (cancelled || rows.length === 0) return;
+        const mapped: ScholarContact[] = rows
+          .map((c: any) => {
+            const peer = c.requester?.id === currentUser.id ? c.recipient : c.requester;
+            if (!peer?.id) return null;
+            const name = peer.fullName || peer.username || "Connected Scholar";
+            const initials = name
+              .split(/\s+/)
+              .map((w: string) => w[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase();
+            return {
+              id: peer.id,
+              name,
+              role: peer.role || "Researcher",
+              institution: peer.institution || "Cambium Research Network",
+              initials: initials || "SC",
+              avatarColor: "#3E6248",
+              isOnline: false,
+              orcid: peer.orcidId || "",
+              hIndex: 0,
+              sharedInterests: [],
+              lastMessage: "Start a persisted direct message",
+              lastMessageTime: "",
+              unreadCount: 0,
+            } satisfies ScholarContact;
+          })
+          .filter(Boolean) as ScholarContact[];
+        if (mapped.length > 0 && !cancelled) {
+          setScholars((prev) => {
+            const seen = new Set(mapped.map((m) => m.id));
+            return [...mapped, ...prev.filter((p) => !seen.has(p.id))];
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id]);
+
   // Hydrate persisted PostgreSQL message history when authenticated
   useEffect(() => {
     if (!currentUser?.id) return;
