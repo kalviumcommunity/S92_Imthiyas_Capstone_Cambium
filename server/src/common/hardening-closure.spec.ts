@@ -238,16 +238,17 @@ describe('Hardening Closure Regression Suite (EW-104, EW-106, EW-204, EW-205, EW
   });
 
   describe('TelemetryController Prometheus exposition (EW-506)', () => {
-    it('emits valid Prometheus text exposition metrics', () => {
+    it('emits valid Prometheus text exposition metrics', async () => {
       const telemetry = new TelemetryService();
       const span = telemetry.startSpan('GET /health', { kind: 'SERVER' });
       span.end('OK');
       const controller = new TelemetryController(telemetry);
-      const output = controller.getPrometheusMetrics();
+      const output = await controller.getPrometheusMetrics();
 
       expect(output).toContain('# TYPE cambium_http_requests_total counter');
       expect(output).toContain('cambium_http_requests_total 1');
       expect(output).toContain('cambium_http_latency_ms{quantile="0.95"}');
+      expect(output).toContain('cambium_db_up');
       expect(output).toContain('cambium_uptime_seconds');
       expect(output.endsWith('\n')).toBe(true);
     });
