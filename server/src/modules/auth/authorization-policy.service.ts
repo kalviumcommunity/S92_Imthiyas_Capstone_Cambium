@@ -323,4 +323,50 @@ export class AuthorizationPolicyService {
       throw new ForbiddenException('Workspace membership has expired.');
     }
   }
+
+  /**
+   * Unified resource-level authorization boundary check (Milestone 01).
+   * Distinguishes authentication from resource ownership/membership/admin scope.
+   */
+  async assertResourceAccess(
+    caller: AuthenticatedUser | undefined,
+    resource: {
+      type: 'user' | 'workspace' | 'document' | 'upload' | 'chat_room' | 'organization';
+      ownerId?: string | null;
+      organizationId?: string | null;
+      workspaceId?: string | null;
+      participants?: string[];
+      allowAdminBypass?: boolean;
+    },
+  ): Promise<void> {
+    if (!caller?.id) {
+      throw new UnauthorizedException('Authentication required.');
+    }
+    if (resource.allowAdminBypass !== false && caller.role === UserRole.SUPER_ADMIN) {
+      return;
+    }
+    if (resource.ownerId && resource.ownerId === caller.id) {
+      return;
+    }
+    if (resource.type === 'chat_room' && Array.isArray(resource.participants)) {
+      if (resource.participants.includes(caller.id)) {
+        return;
+      }
+      throw new ForbiddenException('Access denied: Caller is not a participant in this conversation.');
+    }
+    if ((resource.type === 'workspace' || resource.type === 'document') && resource.workspaceId) {
+      await this.assertWorkspaceAccess(caller, resource.workspaceId);
+      return;
+    }
+    if (resource.type === 'organization' && resource.organizationId) {
+      if (caller.organizationId && caller.organizationId === resource.organizationId) {
+        return;
+      }
+      const roles = await this.resolveEffectiveRoles(caller, resource.organizationId);
+      if (roles.length > 0) {
+        return;
+      }
+    }
+    throw new ForbiddenException(`Access denied for requested ${resource.type} resource.`);
+  }
 }

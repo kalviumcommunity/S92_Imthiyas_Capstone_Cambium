@@ -19,10 +19,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
-  webServer: {
-    command: process.env.CI ? "npm --prefix client run start" : "npm --prefix client run dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-  },
+  webServer:
+    process.env.PW_SKIP_WEBSERVER === "1"
+      ? undefined
+      : {
+          command: process.env.CI ? "npm --prefix client run start" : "npm --prefix client run dev",
+          url: process.env.BASE_URL || "http://localhost:3000",
+          reuseExistingServer: !process.env.CI,
+          timeout: 120 * 1000,
+        },
 });

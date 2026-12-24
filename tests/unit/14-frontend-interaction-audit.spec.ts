@@ -51,11 +51,11 @@ describe('Suite 14: Transformation Day 2 Frontend Interaction & API Routing Guar
     const prevUrl = process.env.NEXT_PUBLIC_API_URL;
     try {
       process.env.NEXT_PUBLIC_API_URL = 'cambium-api-ufj3.onrender.com';
-      expect(resolveApiBase()).toBe('https://cambium-api-ufj3.onrender.com');
+      expect(resolveApiBase()).toBe('https://cambium-api-ufj3.onrender.com/api');
       expect(resolveApiV1Base()).toBe('https://cambium-api-ufj3.onrender.com/api/v1');
 
       process.env.NEXT_PUBLIC_API_URL = 'localhost:5000';
-      expect(resolveApiBase()).toBe('http://localhost:5000');
+      expect(resolveApiBase()).toBe('http://localhost:5000/api');
       expect(resolveApiV1Base()).toBe('http://localhost:5000/api/v1');
     } finally {
       if (prevUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;

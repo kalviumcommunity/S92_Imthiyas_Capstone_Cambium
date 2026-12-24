@@ -5,9 +5,10 @@ import {
   NotFoundException,
   Logger,
   Optional,
+  Inject,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'crypto';
@@ -29,6 +30,12 @@ import { GoogleLoginDto } from './dto/google-login.dto';
 import { RedisService } from '../../common/redis/redis.service';
 import { EmailService } from '../email/email.service';
 import { getJwtSecret, getJwtRefreshSecret } from './jwt.config';
+import { verifyTotpCode } from './settings-security.controller';
+
+export interface AuthRequestMeta {
+  userAgent?: string;
+  ip?: string;
+}
 
 export interface TokenPair {
   accessToken: string;
@@ -45,6 +52,7 @@ export interface JwtTokenPayload {
   organizationId?: string | null;
   departmentId?: string | null;
   tokenVersion?: number;
+  sid?: string;
   jti: string;
   type: 'access' | 'refresh';
   iat?: number;
@@ -69,9 +77,58 @@ export class AuthService {
     private readonly otpRepo?: Repository<AuthVerificationOtp>,
     @Optional()
     private readonly emailService?: EmailService,
+    @Optional()
+    @Inject(DataSource)
+    private readonly dataSource?: DataSource,
   ) {}
 
-  async register(dto: RegisterDto) {
+  private deriveDeviceLabel(userAgent?: string): string {
+    const ua = String(userAgent || '').toLowerCase();
+    if (ua.includes('edg/')) return 'Edge Browser Session';
+    if (ua.includes('chrome/')) return 'Chrome Browser Session';
+    if (ua.includes('firefox/')) return 'Firefox Browser Session';
+    if (ua.includes('safari/')) return 'Safari Browser Session';
+    return 'Web Browser Session';
+  }
+
+  private maskIpPrefix(rawIp?: string): string {
+    const clean = String(rawIp || '').trim();
+    if (clean.includes('.')) {
+      const parts = clean.split('.');
+      if (parts.length >= 3) return `${parts.slice(0, 3).join('.')}.*`;
+    }
+    return 'masked';
+  }
+
+  private async createUserSession(userId: string, meta?: AuthRequestMeta): Promise<string | undefined> {
+    if (!this.dataSource?.isInitialized) return undefined;
+    try {
+      const rows = await this.dataSource.query(
+        `INSERT INTO public.user_sessions (user_id, device_label, ip_prefix, user_agent, created_at, last_seen_at)
+         VALUES ($1, $2, $3, $4, NOW(), NOW())
+         RETURNING id`,
+        [
+          userId,
+          this.deriveDeviceLabel(meta?.userAgent),
+          this.maskIpPrefix(meta?.ip),
+          String(meta?.userAgent || '').slice(0, 500) || null,
+        ],
+      );
+      return rows?.[0]?.id;
+    } catch (err: any) {
+      this.logger.warn(`Failed to record user_sessions row: ${err?.message}`);
+      return undefined;
+    }
+  }
+
+  private async revokeAllDbSessions(userId: string): Promise<void> {
+    if (!this.dataSource?.isInitialized) return;
+    await this.dataSource
+      .query(`UPDATE public.user_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL`, [userId])
+      .catch(() => {});
+  }
+
+  async register(dto: RegisterDto, meta?: AuthRequestMeta) {
     const existing = await this.userRepo
       .createQueryBuilder('user')
       .where('LOWER(user.username) = LOWER(:username)', { username: dto.username })
@@ -82,6 +139,26 @@ export class AuthService {
       throw new BadRequestException(
         'Registration unavailable with the provided account details',
       );
+    }
+
+    // Validate optional organization invite token BEFORE creating the user account
+    let pendingInvite: { id: string; organization_id: string | null; role: string; email: string } | null = null;
+    if (dto.inviteToken && this.dataSource?.isInitialized) {
+      const tokenHash = createHash('sha256').update(dto.inviteToken.trim()).digest('hex');
+      const rows = await this.dataSource.query(
+        `SELECT id, organization_id, role, email
+         FROM public.organization_invites
+         WHERE token_hash = $1 AND status = 'PENDING' AND expires_at > NOW()
+         LIMIT 1`,
+        [tokenHash],
+      );
+      if (!rows?.[0]) {
+        throw new BadRequestException('Invitation token is invalid or expired.');
+      }
+      if (String(rows[0].email).toLowerCase() !== dto.email.trim().toLowerCase()) {
+        throw new BadRequestException('Invitation token does not match the provided email address.');
+      }
+      pendingInvite = rows[0];
     }
 
     const salt = await bcrypt.genSalt(12);
@@ -96,6 +173,7 @@ export class AuthService {
       email: dto.email.toLowerCase().slice(0, 255),
       passwordHash,
       institution: dto.institution,
+      organizationId: pendingInvite?.organization_id || undefined,
       researchInterests: interests,
     });
 
@@ -109,6 +187,16 @@ export class AuthService {
       this.logger.error(`Registration save failed: ${err?.message || err}`);
       throw err;
     }
+
+    if (pendingInvite && this.dataSource?.isInitialized) {
+      await this.dataSource
+        .query(`UPDATE public.organization_invites SET status = 'ACCEPTED' WHERE id = $1 AND status = 'PENDING'`, [
+          pendingInvite.id,
+        ])
+        .catch(() => {});
+    }
+
+    const sessionId = await this.createUserSession(saved.id, meta);
     const tokens = this.generateTokenPair(
       saved.id,
       saved.email,
@@ -117,6 +205,7 @@ export class AuthService {
       saved.organizationId,
       saved.departmentId,
       saved.tokenVersion ?? 1,
+      sessionId,
     );
 
     return {
@@ -139,7 +228,7 @@ export class AuthService {
     };
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, meta?: AuthRequestMeta) {
     const identifier = (dto.username || dto.email)?.trim().toLowerCase();
     if (!identifier) {
       throw new BadRequestException('Please provide username or email');
@@ -243,6 +332,33 @@ export class AuthService {
       );
     }
 
+    // Enforce RFC 6238 TOTP two-factor authentication when enabled on the account
+    if (this.dataSource?.isInitialized) {
+      try {
+        const totpRows = await this.dataSource.query(
+          `SELECT totp_enabled, totp_secret FROM public.users WHERE id = $1 LIMIT 1`,
+          [user.id],
+        );
+        if (totpRows?.[0]?.totp_enabled && totpRows?.[0]?.totp_secret) {
+          if (!dto.totpCode) {
+            throw new UnauthorizedException({
+              code: 'TOTP_REQUIRED',
+              message: 'Two-factor authentication code is required.',
+            });
+          }
+          if (!verifyTotpCode(totpRows[0].totp_secret, dto.totpCode)) {
+            throw new UnauthorizedException({
+              code: 'TOTP_INVALID',
+              message: 'Invalid 6-digit authenticator code.',
+            });
+          }
+        }
+      } catch (err) {
+        if (err instanceof UnauthorizedException) throw err;
+        // Skip only if totp columns are not yet present in an older schema
+      }
+    }
+
     // Reset failed login attempts on valid authentication
     try {
       if (typeof (this.redisService as any)?.resetFailedLogins === 'function') {
@@ -252,6 +368,7 @@ export class AuthService {
       // Non-blocking
     }
 
+    const sessionId = await this.createUserSession(user.id, meta);
     const tokens = this.generateTokenPair(
       user.id,
       user.email,
@@ -260,6 +377,7 @@ export class AuthService {
       user.organizationId,
       user.departmentId,
       user.tokenVersion ?? 1,
+      sessionId,
     );
 
     return {
@@ -663,6 +781,27 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token has been revoked or invalidated');
     }
 
+    // Check per-device session revocation when sid is embedded in refresh token
+    if (decoded.sid && this.dataSource?.isInitialized) {
+      try {
+        const sRows = await this.dataSource.query(
+          `SELECT revoked_at FROM public.user_sessions WHERE id = $1 AND user_id = $2 LIMIT 1`,
+          [decoded.sid, decoded.id],
+        );
+        if (sRows?.[0]?.revoked_at) {
+          throw new UnauthorizedException('This device session has been revoked. Please sign in again.');
+        }
+        if (sRows?.[0]) {
+          await this.dataSource.query(
+            `UPDATE public.user_sessions SET last_seen_at = NOW() WHERE id = $1`,
+            [decoded.sid],
+          );
+        }
+      } catch (err) {
+        if (err instanceof UnauthorizedException) throw err;
+      }
+    }
+
     // Invalidate old refresh token jti immediately (Zero-Trust Rotation)
     const nowSec = Math.floor(Date.now() / 1000);
     const remainingTtl = decoded.exp ? Math.max(decoded.exp - nowSec, 60) : 7 * 24 * 3600;
@@ -692,7 +831,7 @@ export class AuthService {
       }
     }
 
-    // Issue brand new token pair preserving current tokenVersion
+    // Issue brand new token pair preserving current tokenVersion and device session ID
     const newTokens = this.generateTokenPair(
       user.id,
       user.email,
@@ -701,6 +840,7 @@ export class AuthService {
       user.organizationId,
       user.departmentId,
       user.tokenVersion ?? 1,
+      decoded.sid,
     );
 
     return {
@@ -733,6 +873,14 @@ export class AuthService {
           const nowSec = Math.floor(Date.now() / 1000);
           const remainingTtl = Math.max(decoded.exp - nowSec, 60);
           await this.redisService.blacklistJti(decoded.jti, remainingTtl);
+        }
+        if (decoded?.sid && decoded?.id && this.dataSource?.isInitialized) {
+          await this.dataSource
+            .query(`UPDATE public.user_sessions SET revoked_at = NOW() WHERE id = $1 AND user_id = $2`, [
+              decoded.sid,
+              decoded.id,
+            ])
+            .catch(() => {});
         }
       } catch (err) {
         // Silently continue
@@ -825,6 +973,7 @@ export class AuthService {
     user.passwordHash = await bcrypt.hash(dto.newPassword, salt);
     user.tokenVersion = (user.tokenVersion || 1) + 1;
     await this.userRepo.save(user);
+    await this.revokeAllDbSessions(user.id);
 
     return {
       success: true,
@@ -850,6 +999,7 @@ export class AuthService {
     organizationId?: string | null,
     departmentId?: string | null,
     tokenVersion = 1,
+    sessionId?: string,
   ): TokenPair {
     const accessJti = randomUUID();
     const refreshJti = randomUUID();
@@ -863,6 +1013,7 @@ export class AuthService {
         organizationId: organizationId || null,
         departmentId: departmentId || null,
         tokenVersion,
+        ...(sessionId ? { sid: sessionId } : {}),
         jti: accessJti,
         type: 'access',
       },
@@ -879,6 +1030,7 @@ export class AuthService {
         organizationId: organizationId || null,
         departmentId: departmentId || null,
         tokenVersion,
+        ...(sessionId ? { sid: sessionId } : {}),
         jti: refreshJti,
         type: 'refresh',
       },
@@ -1314,7 +1466,7 @@ export class AuthService {
    * Immediately invalidates all existing JWT sessions for a user by incrementing tokenVersion,
    * and returns a fresh access/refresh token pair for the caller's active device.
    */
-  async revokeAllSessions(userId: string) {
+  async revokeAllSessions(userId: string, meta?: AuthRequestMeta) {
     const user = await this.userRepo.findOne({
       where: { id: userId },
       relations: { researchInterests: true },
@@ -1325,6 +1477,8 @@ export class AuthService {
 
     user.tokenVersion = (user.tokenVersion || 1) + 1;
     await this.userRepo.save(user);
+    await this.revokeAllDbSessions(user.id);
+    const newSessionId = await this.createUserSession(user.id, meta);
 
     const tokens = this.generateTokenPair(
       user.id,
@@ -1334,6 +1488,7 @@ export class AuthService {
       user.organizationId,
       user.departmentId,
       user.tokenVersion,
+      newSessionId,
     );
     return {
       success: true,

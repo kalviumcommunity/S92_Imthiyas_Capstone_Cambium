@@ -41,6 +41,8 @@ export default function SignInPage() {
   const [lastUsedProvider, setLastUsedProvider] = useState<AuthProviderKey | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [requiresTotp, setRequiresTotp] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -185,13 +187,23 @@ export default function SignInPage() {
     setError(null);
     setLoading(true);
     try {
-      const data = await loginUser({ usernameOrEmail: email, password });
+      const data = await loginUser({
+        usernameOrEmail: email,
+        password,
+        totpCode: requiresTotp ? totpCode : undefined,
+      });
       if (data.token && data.user) {
         setLastUsedAuthProvider("email");
         setAuth(data.user, data.token);
         router.push(destination);
       }
     } catch (err: unknown) {
+      const errCode = (err as { code?: string })?.code;
+      if (errCode === "TOTP_REQUIRED") {
+        setRequiresTotp(true);
+        setError("Enter the 6-digit code from your authenticator app to finish signing in.");
+        return;
+      }
       setError(
         formatAuthError(
           err,
@@ -401,6 +413,29 @@ export default function SignInPage() {
             </p>
           )}
         </div>
+
+        {requiresTotp && (
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="sign-in-totp"
+              className="text-[13px] font-sans font-medium text-[#202920] dark:text-[#EDEAE2]"
+            >
+              Authenticator Code (2FA)
+            </label>
+            <input
+              id="sign-in-totp"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="6-digit code"
+              value={totpCode}
+              onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              className="auth-input font-mono tracking-widest"
+              aria-label="Authenticator 6-digit code"
+            />
+          </div>
+        )}
 
         <button
           type="submit"

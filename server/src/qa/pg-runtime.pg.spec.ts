@@ -70,6 +70,22 @@ describe.runIf(hasPgUrl)('Workstream F: Real PostgreSQL 16 + pgvector Runtime In
       `);
       expect(embModelCol.rows.length).toBe(1);
 
+      // Migration 017 (blind peer review & CRediT matrix) parity checks
+      for (const tbl of ['peer_review_evaluations', 'peer_review_credit_matrices']) {
+        expect(tables.has(tbl), `missing migration 017 table ${tbl}`).toBe(true);
+      }
+
+      // Migration 018 (TOTP 2FA, per-device sessions, org invites) parity checks
+      for (const tbl of ['user_sessions', 'organization_invites']) {
+        expect(tables.has(tbl), `missing migration 018 table ${tbl}`).toBe(true);
+      }
+      const totpCols = await client.query(`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'users'
+          AND column_name IN ('totp_secret', 'totp_enabled')
+      `);
+      expect(totpCols.rows.length).toBe(2);
+
       const ftsRes = await client.query(
         `SELECT COUNT(*)::int AS cnt FROM research_opportunities WHERE to_tsvector('english', coalesce(title, '') || ' ' || coalesce(description, '')) @@ plainto_tsquery('english', $1)`,
         ['quantum'],

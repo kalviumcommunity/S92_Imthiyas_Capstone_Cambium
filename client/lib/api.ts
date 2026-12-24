@@ -198,11 +198,15 @@ export function warmUpBackend(): void {
 export async function loginUser(credentials: {
   usernameOrEmail: string;
   password: string;
+  totpCode?: string;
 }) {
   const identifier = credentials.usernameOrEmail.trim();
-  const payload = identifier.includes("@")
+  const payload: Record<string, string> = identifier.includes("@")
     ? { email: identifier, username: identifier, password: credentials.password }
     : { username: identifier, password: credentials.password };
+  if (credentials.totpCode?.trim()) {
+    payload.totpCode = credentials.totpCode.trim();
+  }
 
   const res = await apiFetch(`${API_BASE}/auth/login`, {
     method: "POST",
@@ -214,7 +218,9 @@ export async function loginUser(credentials: {
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(extractApiErrorMessage(json, `Sign-in failed (HTTP ${res.status}).`));
+    const err = new Error(extractApiErrorMessage(json, `Sign-in failed (HTTP ${res.status}).`)) as Error & { code?: string };
+    if (typeof json?.code === "string") err.code = json.code;
+    throw err;
   }
   return json;
 }
@@ -226,6 +232,7 @@ export async function registerUser(data: {
   fullName: string;
   institution?: string;
   researchInterests?: string[];
+  inviteToken?: string;
 }) {
   const res = await apiFetch(`${API_BASE}/auth/register`, {
     method: "POST",

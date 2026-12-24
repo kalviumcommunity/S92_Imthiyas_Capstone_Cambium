@@ -13021,6 +13021,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "inviteToken": {
+            "type": "string",
+            "description": "Optional organization invitation token from /settings invite email"
           }
         },
         "required": [
@@ -13044,6 +13048,11 @@
           "password": {
             "type": "string",
             "example": "StrongPass123!"
+          },
+          "totpCode": {
+            "type": "string",
+            "example": "482910",
+            "description": "6-digit RFC 6238 TOTP code (required when 2FA is enabled)"
           }
         },
         "required": [

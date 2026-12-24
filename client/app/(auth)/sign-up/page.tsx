@@ -190,11 +190,13 @@ export default function SignUpPage() {
     setLoading(true);
     try {
       const normalizedUsername = sanitizeUsernameFromEmail(email);
+      const inviteToken = searchParams?.get("invite") || undefined;
       const data = await registerUser({
         username: normalizedUsername,
         email: email.trim(),
         password,
         fullName: normalizedUsername,
+        ...(inviteToken ? { inviteToken } : {}),
       });
       if (data.token && data.user) {
         setAuth(data.user, data.token);

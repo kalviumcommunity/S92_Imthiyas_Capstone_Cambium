@@ -53,6 +53,12 @@ export class RegisterDto {
   @IsString({ each: true })
   @MaxLength(100, { each: true })
   researchInterests?: string[];
+
+  @ApiPropertyOptional({ description: 'Optional organization invitation token from /settings invite email' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  inviteToken?: string;
 }
 
 export class LoginDto {
@@ -73,6 +79,12 @@ export class LoginDto {
   @IsNotEmpty()
   @MaxLength(128)
   password: string;
+
+  @ApiPropertyOptional({ example: '482910', description: '6-digit RFC 6238 TOTP code (required when 2FA is enabled)' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'Authenticator code must be a 6-digit number' })
+  totpCode?: string;
 }
 
 export class OrcidLoginDto {

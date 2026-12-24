@@ -72,8 +72,15 @@ export class AuthController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register a new user account with rotating refresh cookie' })
   @ApiResponse({ status: 201, description: 'User registered with JWT and HttpOnly refresh cookie' })
-  async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
-    const result = await this.authService.register(dto);
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) res: Response,
+    @Req() req?: Request,
+  ) {
+    const result = await this.authService.register(dto, {
+      userAgent: req?.headers?.['user-agent'] as string | undefined,
+      ip: req?.ip || req?.socket?.remoteAddress,
+    });
     this.setAuthCookies(res, result.token, result.refreshToken);
     return this.sanitizeAuthResponse(result);
   }
@@ -82,8 +89,15 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with username/email, sets HttpOnly refresh cookie' })
   @ApiResponse({ status: 200, description: 'Authenticated successfully with rotating token pair' })
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
-    const result = await this.authService.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+    @Req() req?: Request,
+  ) {
+    const result = await this.authService.login(dto, {
+      userAgent: req?.headers?.['user-agent'] as string | undefined,
+      ip: req?.ip || req?.socket?.remoteAddress,
+    });
     this.setAuthCookies(res, result.token, result.refreshToken);
     return this.sanitizeAuthResponse(result);
   }
@@ -211,8 +225,12 @@ export class AuthController {
   async revokeSessions(
     @CurrentUser() user: AuthenticatedUser,
     @Res({ passthrough: true }) res: Response,
+    @Req() req?: Request,
   ) {
-    const result = await this.authService.revokeAllSessions(user.id);
+    const result = await this.authService.revokeAllSessions(user.id, {
+      userAgent: req?.headers?.['user-agent'] as string | undefined,
+      ip: req?.ip || req?.socket?.remoteAddress,
+    });
     this.setAuthCookies(res, result.token, result.refreshToken);
     return {
       success: result.success,
