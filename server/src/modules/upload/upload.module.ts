@@ -6,11 +6,13 @@ import { PdfOcrService } from './ocr/pdf-ocr.service';
 import { UploadArtifact } from './entities/upload-artifact.entity';
 import { ProjectMember } from '../projects/entities/project-member.entity';
 import { AiModule } from '../ai/ai.module';
+import { SharingModule } from '../sharing/sharing.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([UploadArtifact, ProjectMember]),
     forwardRef(() => AiModule),
+    SharingModule,
   ],
   controllers: [UploadController],
   providers: [UploadService, PdfOcrService],

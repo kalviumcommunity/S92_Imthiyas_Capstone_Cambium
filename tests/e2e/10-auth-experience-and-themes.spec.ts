@@ -124,7 +124,8 @@ test.describe("10: Authentication Experience, Redirect Context, Dark Mode & Vali
   }) => {
     await authenticateE2eSession(page);
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto("/settings?tab=security", { waitUntil: "networkidle" });
+    await page.goto("/settings?tab=security", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: 15000 });
 
     const cookieEssentialBtn = page.getByRole("button", { name: "Essential Only" });
     if (await cookieEssentialBtn.isVisible().catch(() => false)) {

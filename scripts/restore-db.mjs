@@ -156,46 +156,88 @@ async function runRestore() {
       // Ignored if vector extension dll is not present on host
     }
 
-    // Quote-aware statement splitter with fail-fast transaction semantics
-    const lines = sqlContent.split('\n');
+    // Quote- and dollar-block-aware statement splitter with SAVEPOINT safety (CAN-14)
+    const IDEMPOTENT_SQLSTATES = new Set(['23505', '42P07', '42710']);
+    const lines = sqlContent.split(/\r?\n/);
     let buffer = '';
     let executedCount = 0;
     let inSingleQuote = false;
-    let inDollarBlock = false;
+    let dollarTag = null;
 
     await client.query('BEGIN;');
 
     for (const line of lines) {
       const trimmed = line.trim();
-      if (!inSingleQuote && !inDollarBlock && (!trimmed || trimmed.startsWith('--') || trimmed.startsWith('DO $$') || trimmed.startsWith('CREATE EXTENSION'))) {
+      if (!inSingleQuote && !dollarTag && (!trimmed || trimmed.startsWith('--'))) {
         continue;
       }
 
+      // Track single-quoted strings and $tag$...$tag$ (including DO $$ ... $$) blocks across lines
+      let lastCodeChar = '';
       for (let i = 0; i < line.length; i++) {
-        if (line[i] === '$' && line[i + 1] === '$' && !inSingleQuote) {
-          inDollarBlock = !inDollarBlock;
-          i++;
-        } else if (line[i] === "'" && !inDollarBlock) {
-          if (line[i + 1] === "'") {
+        const ch = line[i];
+        if (!inSingleQuote && !dollarTag && ch === '-' && line[i + 1] === '-') {
+          break; // Ignore rest of line comment outside quotes/dollar blocks
+        }
+        if (dollarTag) {
+          if (line.startsWith(dollarTag, i)) {
+            i += dollarTag.length - 1;
+            dollarTag = null;
+          }
+          continue;
+        }
+        if (ch === "'") {
+          if (inSingleQuote && line[i + 1] === "'") {
             i++;
           } else {
             inSingleQuote = !inSingleQuote;
           }
+          lastCodeChar = ch;
+          continue;
+        }
+        if (!inSingleQuote && ch === '$') {
+          const match = line.slice(i).match(/^\$[A-Za-z_0-9]*\$/);
+          if (match) {
+            dollarTag = match[0];
+            i += dollarTag.length - 1;
+            continue;
+          }
+        }
+        if (!inSingleQuote && !/\s/.test(ch)) {
+          lastCodeChar = ch;
         }
       }
 
       buffer += line + '\n';
-      if (!inSingleQuote && !inDollarBlock && trimmed.endsWith(';')) {
+      if (!inSingleQuote && !dollarTag && lastCodeChar === ';') {
+        const stmt = buffer.trim();
+        buffer = '';
+        if (!stmt || stmt.startsWith('CREATE EXTENSION')) {
+          continue;
+        }
+        await client.query('SAVEPOINT restore_stmt;');
         try {
-          await client.query(buffer);
+          await client.query(stmt);
+          await client.query('RELEASE SAVEPOINT restore_stmt;');
           executedCount++;
         } catch (err) {
-          if (!err.message.includes('duplicate key') && !err.message.includes('already exists')) {
+          if (err && IDEMPOTENT_SQLSTATES.has(err.code)) {
+            await client.query('ROLLBACK TO SAVEPOINT restore_stmt;');
+            await client.query('RELEASE SAVEPOINT restore_stmt;');
+          } else {
+            await client.query('ROLLBACK TO SAVEPOINT restore_stmt;').catch(() => {});
             throw err;
           }
         }
-        buffer = '';
       }
+    }
+
+    if (inSingleQuote || dollarTag) {
+      throw new Error(`Unterminated ${dollarTag ? `dollar-quoted block (${dollarTag})` : 'single-quoted string'} in backup SQL.`);
+    }
+    if (buffer.trim()) {
+      await client.query(buffer.trim());
+      executedCount++;
     }
 
     await client.query('COMMIT;');

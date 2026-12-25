@@ -10,7 +10,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource, EntityManager } from 'typeorm';
 import { GroupProject } from './entities/group-project.entity';
-import { ProjectMember, CRediTRole } from './entities/project-member.entity';
+import { ProjectMember, CRediTRole, ProjectMemberStatus } from './entities/project-member.entity';
 import { ProjectActivityLog } from './entities/project-activity-log.entity';
 import { WorkspaceComment } from './entities/workspace-comment.entity';
 import { WorkspaceDocument } from './entities/workspace-document.entity';
@@ -29,6 +29,12 @@ import { OutboxService } from '../../common/outbox/outbox.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EventsService } from '../events/events.service';
 import { ChatGateway } from '../chat/chat.gateway';
+import { SharingService } from '../sharing/sharing.service';
+import {
+  activeMembershipWhere,
+  isMembershipActive,
+} from '../../common/authz/active-membership.util';
+import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 
 @Injectable()
 export class ProjectsService {
@@ -62,44 +68,106 @@ export class ProjectsService {
     @Optional()
     @InjectRepository(WorkspaceDocumentRevision)
     private readonly revisionRepo?: Repository<WorkspaceDocumentRevision>,
+    @Optional()
+    private readonly sharingService?: SharingService,
   ) {}
 
   private async runInTransaction<T>(
     work: (ctx: {
+      manager?: EntityManager;
       projectRepo: Repository<GroupProject>;
       memberRepo: Repository<ProjectMember>;
       logRepo: Repository<ProjectActivityLog>;
       commentRepo?: Repository<WorkspaceComment>;
       notifRepo?: Repository<Notification>;
       emitOutbox: (aggType: string, aggId: string, eventType: string, payload: Record<string, any>) => Promise<any>;
+      pendingNotifications: Array<{ userId: string; notification: Notification }>;
     }) => Promise<T>,
   ): Promise<T> {
+    const pendingNotifications: Array<{ userId: string; notification: Notification }> = [];
+    const dispatchPending = () => {
+      for (const item of pendingNotifications) {
+        this.notificationsService?.dispatchCreatedNotification?.(item.userId, item.notification);
+      }
+    };
+
     if (this.dataSource) {
-      return this.dataSource.transaction(async (manager: EntityManager) => {
+      const result = await this.dataSource.transaction(async (manager: EntityManager) => {
         return work({
+          manager,
           projectRepo: manager.getRepository(GroupProject),
           memberRepo: manager.getRepository(ProjectMember),
           logRepo: manager.getRepository(ProjectActivityLog),
           commentRepo: manager.getRepository(WorkspaceComment),
           notifRepo: manager.getRepository(Notification),
+          pendingNotifications,
           emitOutbox: (aggType, aggId, eventType, payload) =>
             this.outboxService
               ? this.outboxService.emitWithinTransaction(manager, aggType, aggId, eventType, payload)
               : Promise.resolve(null),
         });
       });
+      dispatchPending();
+      return result;
     }
 
-    return work({
+    const result = await work({
       projectRepo: this.projectRepo,
       memberRepo: this.memberRepo,
       logRepo: this.logRepo,
       commentRepo: this.commentRepo,
+      pendingNotifications,
       emitOutbox: (aggType, aggId, eventType, payload) =>
         this.outboxService
           ? this.outboxService.emit(aggType, aggId, eventType, payload)
           : Promise.resolve(null),
     });
+    dispatchPending();
+    return result;
+  }
+
+  private async createProjectNotification(
+    ctx: {
+      manager?: EntityManager;
+      notifRepo?: Repository<Notification>;
+      pendingNotifications: Array<{ userId: string; notification: Notification }>;
+    },
+    dto: {
+      user: string;
+      message: string;
+      type?: string;
+      title?: string;
+      projectId?: string;
+      link?: string;
+      dedupKey?: string;
+    },
+  ): Promise<void> {
+    if (this.notificationsService && typeof this.notificationsService.createWithManager === 'function') {
+      const res: any = await this.notificationsService.createWithManager(
+        dto as any,
+        ctx.manager,
+        { skipRealtimeDispatch: Boolean(ctx.manager) },
+      );
+      if (ctx.manager && res?.data && !res?.deduplicated && !res?.suppressed) {
+        ctx.pendingNotifications.push({ userId: dto.user, notification: res.data });
+      }
+      return;
+    }
+    if (ctx.notifRepo) {
+      await ctx.notifRepo.save(
+        ctx.notifRepo.create({
+          userId: dto.user,
+          message: dto.message,
+          type: dto.type || 'SYSTEM',
+          title: dto.title || 'Cambium Notification',
+          projectId: dto.projectId,
+          link: dto.link,
+          dedupKey: dto.dedupKey || null,
+        } as any),
+      );
+    } else if (this.notificationsService) {
+      await this.notificationsService.create(dto as any);
+    }
   }
 
   /**
@@ -247,13 +315,18 @@ export class ProjectsService {
       const isOwner = project.ownerId === requesterId;
       const nowMs = Date.now();
       const isAcceptedMember = project.members?.some(
-        (m) =>
-          m.userId === requesterId &&
-          m.status === 'ACCEPTED' &&
-          (!m.expiresAt || new Date(m.expiresAt).getTime() >= nowMs),
+        (m) => m.userId === requesterId && isMembershipActive(m, nowMs),
       );
+      const isShared =
+        !isOwner && !isAcceptedMember && this.sharingService
+          ? await this.sharingService.canAccessResource(
+              { id: requesterId, role: 'Researcher' } as AuthenticatedUser,
+              'project',
+              projectId,
+            )
+          : false;
 
-      if (!isOwner && !isAcceptedMember) {
+      if (!isOwner && !isAcceptedMember && !isShared) {
         throw new ForbiddenException(
           'Access to restricted research workspace denied. You are not an authorized member.',
         );
@@ -275,14 +348,18 @@ export class ProjectsService {
     if (project.ownerId === userId) return true;
     if (project.visibility === 'PUBLIC') return true;
     const now = Date.now();
-    return Boolean(
-      project.members?.some(
-        (m) =>
-          m.userId === userId &&
-          m.status === 'ACCEPTED' &&
-          (!m.expiresAt || new Date(m.expiresAt).getTime() >= now),
-      ),
+    const isActiveMember = Boolean(
+      project.members?.some((m) => m.userId === userId && isMembershipActive(m, now)),
     );
+    if (isActiveMember) return true;
+    if (this.sharingService) {
+      return this.sharingService.canAccessResource(
+        { id: userId, role: 'Researcher' } as AuthenticatedUser,
+        'project',
+        projectId,
+      );
+    }
+    return false;
   }
 
   /**
@@ -301,10 +378,7 @@ export class ProjectsService {
     const isOwner = project.ownerId === userId;
     const now = Date.now();
     const isMember = project.members?.some(
-      (m) =>
-        m.userId === userId &&
-        m.status === 'ACCEPTED' &&
-        (!m.expiresAt || new Date(m.expiresAt).getTime() >= now),
+      (m) => m.userId === userId && isMembershipActive(m, now),
     );
 
     if (!isOwner && !isMember) {
@@ -331,13 +405,25 @@ export class ProjectsService {
 
     const nowMs = Date.now();
     const isAcceptedMember = project.members.some(
-      (m) =>
-        m.userId === requesterId &&
-        m.status === 'ACCEPTED' &&
-        (!m.expiresAt || new Date(m.expiresAt).getTime() >= nowMs),
+      (m) => m.userId === requesterId && isMembershipActive(m, nowMs),
     );
     if (!isAcceptedMember && project.ownerId !== requesterId) {
       throw new ForbiddenException('Only active project members can invite new collaborators.');
+    }
+
+    const assignedRole = dto.creditRole || CRediTRole.CO_AUTHOR;
+    if (assignedRole === CRediTRole.LEAD_PI) {
+      const requesterIsLead =
+        project.ownerId === requesterId ||
+        project.members.some(
+          (m) =>
+            m.userId === requesterId &&
+            isMembershipActive(m, nowMs) &&
+            m.creditRole === CRediTRole.LEAD_PI,
+        );
+      if (!requesterIsLead) {
+        throw new ForbiddenException('Only the workspace owner or Lead PI can invite a Lead PI.');
+      }
     }
 
     if (!dto.userId && !dto.email) {
@@ -356,24 +442,23 @@ export class ProjectsService {
       where: { projectId, userId: inviteeId },
     });
 
-    if (existingMember && existingMember.status !== 'DECLINED') {
+    if (existingMember && existingMember.status !== ProjectMemberStatus.DECLINED) {
       throw new ConflictException('Scholar is already a member or has a pending invite.');
     }
 
-    const assignedRole = dto.creditRole || CRediTRole.CO_AUTHOR;
-
     const newMember = await this.runInTransaction(async (ctx) => {
       let savedMember: ProjectMember;
-      if (existingMember && existingMember.status === 'DECLINED') {
-        existingMember.status = 'INVITED';
+      if (existingMember && existingMember.status === ProjectMemberStatus.DECLINED) {
+        existingMember.status = ProjectMemberStatus.INVITED;
         existingMember.creditRole = assignedRole;
+        existingMember.revokedAt = null;
         savedMember = await ctx.memberRepo.save(existingMember);
       } else {
         const created = ctx.memberRepo.create({
           projectId,
           userId: inviteeId,
           creditRole: assignedRole,
-          status: 'INVITED',
+          status: ProjectMemberStatus.INVITED,
         });
         savedMember = await ctx.memberRepo.save(created);
       }
@@ -387,18 +472,15 @@ export class ProjectsService {
         }),
       );
 
-      if (ctx.notifRepo) {
-        await ctx.notifRepo.save(
-          ctx.notifRepo.create({
-            userId: inviteeId,
-            message: `You were invited to collaborate on "${project.title}" as ${savedMember.creditRole}.`,
-            type: 'WORKSPACE_INVITE',
-            title: 'Collaboration Invitation',
-            projectId,
-            link: `/workspace?projectId=${projectId}`,
-          } as any),
-        );
-      }
+      await this.createProjectNotification(ctx, {
+        user: inviteeId,
+        message: `You were invited to collaborate on "${project.title}" as ${savedMember.creditRole}.`,
+        type: 'WORKSPACE_INVITE',
+        title: 'Collaboration Invitation',
+        projectId,
+        link: `/workspace?projectId=${projectId}`,
+        dedupKey: `workspace_invite:${projectId}:${inviteeId}:${savedMember.id}`,
+      });
 
       await ctx.emitOutbox('project_members', savedMember.id, 'MEMBER_INVITED', {
         projectId,
@@ -411,14 +493,6 @@ export class ProjectsService {
 
       return savedMember;
     });
-
-    // Fallback when running unit tests without DataSource transaction
-    if (!this.dataSource && this.notificationsService) {
-      await this.notificationsService.create({
-        user: inviteeId,
-        message: `You were invited to collaborate on "${project.title}" as ${newMember.creditRole}.`,
-      });
-    }
 
     this.eventsService?.dispatchNotification(inviteeId, {
       title: 'Collaboration Invitation',
@@ -453,11 +527,22 @@ export class ProjectsService {
     if (!member) {
       throw new NotFoundException('Workspace invitation not found.');
     }
-    if (member.status === 'ACCEPTED' && accept) {
+    if (member.status === ProjectMemberStatus.ACCEPTED && accept && isMembershipActive(member)) {
       return { success: true, message: 'Invitation already accepted.', data: member };
     }
+    if (member.revokedAt) {
+      throw new ForbiddenException('This workspace invitation has been revoked.');
+    }
+    if (member.status !== ProjectMemberStatus.INVITED) {
+      throw new ConflictException(
+        `Invitation cannot be ${accept ? 'accepted' : 'declined'} from status "${member.status}".`,
+      );
+    }
+    if (member.expiresAt && new Date(member.expiresAt).getTime() <= Date.now()) {
+      throw new ForbiddenException('This workspace invitation has expired.');
+    }
 
-    const nextStatus = accept ? 'ACCEPTED' : 'DECLINED';
+    const nextStatus = accept ? ProjectMemberStatus.ACCEPTED : ProjectMemberStatus.DECLINED;
     const actionName = accept ? 'ACCEPTED_INVITE' : 'DECLINED_INVITE';
     const eventType = accept ? 'USER_JOINED_WORKSPACE' : 'MEMBER_DECLINED_INVITE';
 
@@ -474,17 +559,16 @@ export class ProjectsService {
         }),
       );
 
-      if (ctx.notifRepo && member.project?.ownerId && member.project.ownerId !== userId) {
-        await ctx.notifRepo.save(
-          ctx.notifRepo.create({
-            userId: member.project.ownerId,
-            message: `${member.user?.fullName || 'A collaborator'} ${accept ? 'joined' : 'declined'} "${member.project.title}".`,
-            type: 'SYSTEM',
-            title: accept ? 'Collaboration Accepted' : 'Invitation Declined',
-            projectId,
-            link: `/workspace?projectId=${projectId}`,
-          } as any),
-        );
+      if (member.project?.ownerId && member.project.ownerId !== userId) {
+        await this.createProjectNotification(ctx, {
+          user: member.project.ownerId,
+          message: `${member.user?.fullName || 'A collaborator'} ${accept ? 'joined' : 'declined'} "${member.project.title}".`,
+          type: 'SYSTEM',
+          title: accept ? 'Collaboration Accepted' : 'Invitation Declined',
+          projectId,
+          link: `/workspace?projectId=${projectId}`,
+          dedupKey: `invite_response:${saved.id}:${nextStatus}`,
+        });
       }
 
       await ctx.emitOutbox('project_members', saved.id, eventType, {
@@ -535,18 +619,33 @@ export class ProjectsService {
       throw new NotFoundException(`Project ${projectId} not found.`);
     }
 
+    const nowMs = Date.now();
+    const isOwner = project.ownerId === requesterId;
     const requesterIsLead =
-      project.ownerId === requesterId ||
+      isOwner ||
       project.members?.some(
-        (m) => m.userId === requesterId && m.status === 'ACCEPTED' && m.creditRole === CRediTRole.LEAD_PI,
+        (m) =>
+          m.userId === requesterId &&
+          isMembershipActive(m, nowMs) &&
+          m.creditRole === CRediTRole.LEAD_PI,
       );
     if (!requesterIsLead) {
       throw new ForbiddenException('Only workspace owner or Lead PI can modify collaborator roles.');
     }
 
+    if (memberUserId === project.ownerId && !isOwner) {
+      throw new ForbiddenException('Only the workspace owner can modify the owner role.');
+    }
+    if (creditRole === CRediTRole.LEAD_PI && !isOwner) {
+      throw new ForbiddenException('Only the workspace owner can assign the Lead PI role.');
+    }
+
     const target = await this.memberRepo.findOne({ where: { projectId, userId: memberUserId } });
     if (!target) {
       throw new NotFoundException('Collaborator not found in workspace roster.');
+    }
+    if (!isMembershipActive(target, nowMs)) {
+      throw new BadRequestException('Roles can only be updated for active accepted collaborators.');
     }
 
     const saved = await this.runInTransaction(async (ctx) => {
@@ -667,10 +766,7 @@ export class ProjectsService {
     const isOwner = project.ownerId === requesterId;
     const nowMs = Date.now();
     const isAcceptedMember = project.members?.some(
-      (m) =>
-        m.userId === requesterId &&
-        m.status === 'ACCEPTED' &&
-        (!m.expiresAt || new Date(m.expiresAt).getTime() >= nowMs),
+      (m) => m.userId === requesterId && isMembershipActive(m, nowMs),
     );
 
     if (!isOwner && !isAcceptedMember) {
@@ -739,6 +835,15 @@ export class ProjectsService {
       throw new NotFoundException('Comment repository is not initialized.');
     }
 
+    if (dto.parentId) {
+      const parentComment = await this.commentRepo.findOne({
+        where: { id: dto.parentId, projectId },
+      });
+      if (!parentComment) {
+        throw new BadRequestException('Parent comment does not exist in this workspace.');
+      }
+    }
+
     const savedComment = await this.runInTransaction(async (ctx) => {
       const repo = ctx.commentRepo || this.commentRepo!;
       const created = repo.create({
@@ -761,20 +866,19 @@ export class ProjectsService {
         }),
       );
 
-      if (ctx.notifRepo && project.ownerId !== authorId) {
-        await ctx.notifRepo.save(
-          ctx.notifRepo.create({
-            userId: project.ownerId,
-            message: `${author?.fullName || 'A collaborator'} commented on "${project.title}": "${dto.content.slice(0, 80)}..."`,
-            type: 'COMMENT',
-            title: 'New Workspace Comment',
-            projectId,
-            link: `/workspace?projectId=${projectId}`,
-          } as any),
-        );
+      if (project.ownerId !== authorId) {
+        await this.createProjectNotification(ctx, {
+          user: project.ownerId,
+          message: `${author?.fullName || 'A collaborator'} commented on "${project.title}": "${dto.content.slice(0, 80)}..."`,
+          type: 'COMMENT',
+          title: 'New Workspace Comment',
+          projectId,
+          link: `/workspace?projectId=${projectId}`,
+          dedupKey: `comment:${saved.id}:${project.ownerId}`,
+        });
       }
 
-      // Resolve @username mentions strictly among accepted workspace collaborators
+      // Resolve @username mentions strictly among active, unexpired, non-revoked workspace collaborators
       const mentionMatches = Array.from(
         new Set(
           Array.from((dto.content || '').matchAll(/@([a-zA-Z0-9._-]{2,64})/g)).map((m) =>
@@ -782,12 +886,14 @@ export class ProjectsService {
           ),
         ),
       );
-      if (mentionMatches.length > 0 && ctx.notifRepo) {
+      if (mentionMatches.length > 0) {
         const members = await ctx.memberRepo.find({
-          where: { projectId, status: 'ACCEPTED' },
+          where: activeMembershipWhere({ projectId }),
           relations: { user: true },
         });
+        const nowMs = Date.now();
         for (const m of members) {
+          if (!isMembershipActive(m, nowMs)) continue;
           const uname = m.user?.username?.toLowerCase();
           if (
             uname &&
@@ -795,16 +901,15 @@ export class ProjectsService {
             m.userId !== authorId &&
             m.userId !== project.ownerId
           ) {
-            await ctx.notifRepo.save(
-              ctx.notifRepo.create({
-                userId: m.userId,
-                message: `${author?.fullName || 'A collaborator'} mentioned you in "${project.title}"`,
-                type: 'MENTION',
-                title: 'Workspace Mention',
-                projectId,
-                link: `/workspace?projectId=${projectId}`,
-              } as any),
-            );
+            await this.createProjectNotification(ctx, {
+              user: m.userId,
+              message: `${author?.fullName || 'A collaborator'} mentioned you in "${project.title}"`,
+              type: 'MENTION',
+              title: 'Workspace Mention',
+              projectId,
+              link: `/workspace?projectId=${projectId}`,
+              dedupKey: `mention:${saved.id}:${m.userId}`,
+            });
           }
         }
       }
@@ -824,12 +929,6 @@ export class ProjectsService {
     });
 
     if (project.ownerId !== authorId) {
-      if (!this.dataSource && this.notificationsService) {
-        await this.notificationsService.create({
-          user: project.ownerId,
-          message: `${author?.fullName || 'A collaborator'} commented on "${project.title}": "${dto.content.slice(0, 80)}..."`,
-        });
-      }
       this.eventsService?.dispatchNotification(project.ownerId, {
         title: 'New Workspace Comment',
         message: `${author?.fullName || 'Scholar'} commented on ${dto.sectionId || 'workspace'}.`,
@@ -951,7 +1050,32 @@ export class ProjectsService {
       throw new ForbiddenException('Only the designated workspace Owner can delete this project.');
     }
 
-    await this.projectRepo.remove(project);
+    const memberIds = Array.from(
+      new Set([
+        project.ownerId,
+        ...(project.members || []).map((m) => m.userId),
+      ]),
+    );
+
+    await this.runInTransaction(async (ctx) => {
+      if (this.sharingService) {
+        await this.sharingService.revokeAllWorkspaceShares(projectId, ctx.manager);
+      }
+
+      await ctx.emitOutbox('group_projects', projectId, 'WORKSPACE_DELETED', {
+        projectId,
+        room: `workspace:${projectId}`,
+        ownerId: project.ownerId,
+        requesterId,
+        timestamp: new Date().toISOString(),
+      });
+
+      await ctx.projectRepo.remove(project);
+    });
+
+    for (const memberId of memberIds) {
+      await this.chatGateway?.revokeWorkspaceAccess?.(projectId, memberId);
+    }
 
     return {
       success: true,
@@ -994,6 +1118,10 @@ export class ProjectsService {
 
     await this.runInTransaction(async (ctx) => {
       await ctx.memberRepo.remove(member);
+
+      if (this.sharingService) {
+        await this.sharingService.revokeWorkspaceUserShares(projectId, memberUserId, ctx.manager);
+      }
 
       await ctx.logRepo.save(
         ctx.logRepo.create({
@@ -1107,50 +1235,130 @@ export class ProjectsService {
       throw new NotFoundException('Workspace document storage is not initialized.');
     }
 
-    const doc = await this.docRepo.findOne({ where: { id: docId, projectId } });
-    if (!doc) {
-      throw new NotFoundException(`Workspace document ${docId} not found.`);
-    }
+    let saved: WorkspaceDocument;
+    if (this.dataSource) {
+      saved = await this.dataSource.transaction(async (manager: EntityManager) => {
+        const nextTitle = dto.title ? dto.title.trim() : null;
+        const updatedRows = await manager.query(
+          `UPDATE public.workspace_documents
+           SET title = COALESCE($4, title),
+               content = $5,
+               version = version + 1,
+               last_edited_by = $6,
+               updated_at = NOW()
+           WHERE id = $1 AND project_id = $2 AND version = $3
+           RETURNING *`,
+          [docId, projectId, dto.expectedVersion, nextTitle, dto.content, userId],
+        );
 
-    if (dto.expectedVersion !== doc.version) {
-      throw new ConflictException({
-        statusCode: 409,
-        code: 'VERSION_CONFLICT',
-        message: `Document has been updated to version ${doc.version} by another collaborator.`,
-        currentVersion: doc.version,
-        serverTitle: doc.title,
-        serverContent: doc.content,
+        const row = Array.isArray(updatedRows) ? updatedRows[0] : undefined;
+        if (!row) {
+          const existingRows = await manager.query(
+            `SELECT id, title, content, version
+             FROM public.workspace_documents
+             WHERE id = $1 AND project_id = $2
+             LIMIT 1`,
+            [docId, projectId],
+          );
+          const current = Array.isArray(existingRows) ? existingRows[0] : undefined;
+          if (!current) {
+            throw new NotFoundException(`Workspace document ${docId} not found.`);
+          }
+          throw new ConflictException({
+            statusCode: 409,
+            code: 'VERSION_CONFLICT',
+            message: `Document has been updated to version ${current.version} by another collaborator.`,
+            currentVersion: Number(current.version),
+            serverTitle: current.title,
+            serverContent: current.content,
+          });
+        }
+
+        const mapped: WorkspaceDocument = {
+          id: row.id,
+          projectId: row.project_id ?? row.projectId ?? projectId,
+          title: row.title,
+          docType: row.doc_type ?? row.docType,
+          content: row.content,
+          version: Number(row.version),
+          lastEditedBy: row.last_edited_by ?? row.lastEditedBy ?? userId,
+          createdAt: row.created_at ?? row.createdAt,
+          updatedAt: row.updated_at ?? row.updatedAt,
+        };
+
+        const txRevRepo = this.revisionRepo ? manager.getRepository(WorkspaceDocumentRevision) : undefined;
+        if (txRevRepo) {
+          await txRevRepo.save(
+            txRevRepo.create({
+              documentId: mapped.id,
+              projectId,
+              version: mapped.version,
+              title: mapped.title,
+              content: mapped.content,
+              editedBy: userId,
+              changeSummary: dto.changeSummary?.trim() || `Updated to v${mapped.version}`,
+            }),
+          );
+        }
+
+        const txLogRepo = manager.getRepository(ProjectActivityLog);
+        await txLogRepo.save(
+          txLogRepo.create({
+            projectId,
+            actorId: userId,
+            action: 'DOCUMENT_UPDATED',
+            details: `Updated "${mapped.title}" to v${mapped.version}.`,
+          }),
+        );
+
+        return mapped;
       });
-    }
+    } else {
+      const doc = await this.docRepo.findOne({ where: { id: docId, projectId } });
+      if (!doc) {
+        throw new NotFoundException(`Workspace document ${docId} not found.`);
+      }
 
-    const nextVersion = doc.version + 1;
-    doc.title = dto.title ? dto.title.trim() : doc.title;
-    doc.content = dto.content;
-    doc.version = nextVersion;
-    doc.lastEditedBy = userId;
+      if (dto.expectedVersion !== doc.version) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'VERSION_CONFLICT',
+          message: `Document has been updated to version ${doc.version} by another collaborator.`,
+          currentVersion: doc.version,
+          serverTitle: doc.title,
+          serverContent: doc.content,
+        });
+      }
 
-    const saved = await this.docRepo.save(doc);
+      const nextVersion = doc.version + 1;
+      doc.title = dto.title ? dto.title.trim() : doc.title;
+      doc.content = dto.content;
+      doc.version = nextVersion;
+      doc.lastEditedBy = userId;
 
-    if (this.revisionRepo) {
-      await this.revisionRepo.save(
-        this.revisionRepo.create({
-          documentId: saved.id,
-          projectId,
-          version: nextVersion,
-          title: saved.title,
-          content: saved.content,
-          editedBy: userId,
-          changeSummary: dto.changeSummary?.trim() || `Updated to v${nextVersion}`,
-        }),
+      saved = await this.docRepo.save(doc);
+
+      if (this.revisionRepo) {
+        await this.revisionRepo.save(
+          this.revisionRepo.create({
+            documentId: saved.id,
+            projectId,
+            version: nextVersion,
+            title: saved.title,
+            content: saved.content,
+            editedBy: userId,
+            changeSummary: dto.changeSummary?.trim() || `Updated to v${nextVersion}`,
+          }),
+        );
+      }
+
+      await this.logActivity(
+        projectId,
+        userId,
+        'DOCUMENT_UPDATED',
+        `Updated "${saved.title}" to v${nextVersion}.`,
       );
     }
-
-    await this.logActivity(
-      projectId,
-      userId,
-      'DOCUMENT_UPDATED',
-      `Updated "${saved.title}" to v${nextVersion}.`,
-    );
 
     this.chatGateway?.broadcastWorkspaceUpdated?.(projectId, {
       projectId,
@@ -1190,17 +1398,33 @@ export class ProjectsService {
     }
 
     const targetMembership = await this.memberRepo.findOne({
-      where: { projectId, userId: newOwnerId, status: 'ACCEPTED' },
+      where: activeMembershipWhere({ projectId, userId: newOwnerId }),
     });
-    if (!targetMembership) {
+    if (!targetMembership || !isMembershipActive(targetMembership)) {
       throw new BadRequestException(
-        'Ownership can only be transferred to an accepted workspace collaborator.',
+        'Ownership can only be transferred to an active, unexpired accepted workspace collaborator.',
       );
     }
 
     await this.runInTransaction(async (ctx) => {
       project.ownerId = newOwnerId;
       await ctx.projectRepo.save(project);
+
+      targetMembership.creditRole = CRediTRole.LEAD_PI;
+      await ctx.memberRepo.save(targetMembership);
+
+      const previousOwnerMembership = await ctx.memberRepo.findOne({
+        where: { projectId, userId: currentOwnerId },
+      });
+      if (
+        previousOwnerMembership &&
+        previousOwnerMembership.userId === currentOwnerId &&
+        previousOwnerMembership.id !== targetMembership.id &&
+        previousOwnerMembership.creditRole === CRediTRole.LEAD_PI
+      ) {
+        previousOwnerMembership.creditRole = CRediTRole.CO_PI;
+        await ctx.memberRepo.save(previousOwnerMembership);
+      }
 
       await ctx.logRepo.save(
         ctx.logRepo.create({
@@ -1211,18 +1435,15 @@ export class ProjectsService {
         }),
       );
 
-      if (ctx.notifRepo) {
-        await ctx.notifRepo.save(
-          ctx.notifRepo.create({
-            userId: newOwnerId,
-            message: `You are now the owner of workspace "${project.title}".`,
-            type: 'OWNERSHIP_TRANSFER',
-            title: 'Workspace Ownership Transferred',
-            projectId,
-            link: `/workspace?projectId=${projectId}`,
-          } as any),
-        );
-      }
+      await this.createProjectNotification(ctx, {
+        user: newOwnerId,
+        message: `You are now the owner of workspace "${project.title}".`,
+        type: 'OWNERSHIP_TRANSFER',
+        title: 'Workspace Ownership Transferred',
+        projectId,
+        link: `/workspace?projectId=${projectId}`,
+        dedupKey: `ownership_transfer:${projectId}:${newOwnerId}`,
+      });
 
       await ctx.emitOutbox('group_projects', projectId, 'OWNERSHIP_TRANSFERRED', {
         projectId,

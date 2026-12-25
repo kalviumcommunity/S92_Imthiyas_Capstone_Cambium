@@ -80,4 +80,73 @@ describe('SharingService (Secure Sharing, Expiry & Revocation)', () => {
     const ok = await service.revokeShare('s-1', owner);
     expect(ok.success).toBe(true);
   });
+
+  it('CAN-02: checks uploader_id on upload_artifact, created_by_id on research_opportunity, and enforces WORKSPACE/INSTITUTION validation', async () => {
+    dataSource.query
+      .mockResolvedValueOnce([{ '?column?': 1 }])
+      .mockResolvedValueOnce([{ id: 'share-art', scope: 'USER' }]);
+    await service.createShare(owner, {
+      resourceType: 'upload_artifact',
+      resourceId: 'art-9',
+      scope: 'USER',
+      recipientUserId: 'recipient-2',
+    });
+    const artOwnerSql: string = dataSource.query.mock.calls[0][0];
+    expect(artOwnerSql).toContain('uploader_id = $2');
+    expect(artOwnerSql).not.toContain('owner_id = $2');
+
+    // research_opportunity ownership enforced via created_by_id
+    dataSource.query.mockResolvedValueOnce([]);
+    await expect(
+      service.createShare(other, {
+        resourceType: 'research_opportunity',
+        resourceId: 'opp-9',
+        scope: 'USER',
+        recipientUserId: 'recipient-2',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(dataSource.query.mock.calls[2][0]).toContain('created_by_id = $2');
+
+    // WORKSPACE scope requires workspaceId
+    await expect(
+      service.createShare(owner, {
+        resourceType: 'project',
+        resourceId: 'proj-1',
+        scope: 'WORKSPACE',
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    // INSTITUTION scope requires caller organizationId
+    await expect(
+      service.createShare(
+        { id: 'u-no-org', role: 'Researcher' } as any,
+        { resourceType: 'project', resourceId: 'proj-1', scope: 'INSTITUTION' },
+      ),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('CAN-02: includes WORKSPACE scope in listSharedWithMe and canAccessResource, and cascades revocation', async () => {
+    dataSource.query.mockResolvedValueOnce([{ id: 's-ws-1', scope: 'WORKSPACE' }]);
+    const listRes = await service.listSharedWithMe(owner);
+    expect(listRes.count).toBe(1);
+    const listSql: string = dataSource.query.mock.calls[0][0];
+    expect(listSql).toContain("rs.scope = 'WORKSPACE'");
+    expect(listSql).toContain("pm_ws.revoked_at IS NULL");
+
+    dataSource.query.mockResolvedValueOnce([{ '?column?': 1 }]);
+    expect(await service.canAccessResource(other, 'upload_artifact', 'art-1')).toBe(true);
+    const canAccessSql: string = dataSource.query.mock.calls[1][0];
+    expect(canAccessSql).toContain("rs.scope = 'WORKSPACE'");
+    expect(canAccessSql).toContain('rs.revoked_at IS NULL');
+
+    // After revocation query returns empty
+    dataSource.query.mockResolvedValueOnce([]);
+    expect(await service.canAccessResource(other, 'upload_artifact', 'art-1')).toBe(false);
+
+    // Cascade revocation for removed workspace member
+    dataSource.query.mockResolvedValueOnce([{ id: 'revoked-1' }]);
+    const revokedCount = await service.revokeWorkspaceUserShares('ws-1', 'user-removed');
+    expect(revokedCount).toBe(1);
+    expect(dataSource.query.mock.calls[3][0]).toContain('UPDATE public.resource_shares');
+  });
 });

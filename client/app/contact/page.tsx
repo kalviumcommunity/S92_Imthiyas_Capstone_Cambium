@@ -54,6 +54,50 @@ function ContactContent() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedMessageId, setSubmittedMessageId] = useState<string | null>(null);
+  const [copiedDraft, setCopiedDraft] = useState(false);
+
+  const getRecipientEmail = (type: string) => {
+    switch (type) {
+      case "Product feedback":
+        return "feedback@cambium.research";
+      case "Data correction or source issue":
+        return "data@cambium.research";
+      case "Partnership or institutional inquiry":
+        return "partnerships@cambium.research";
+      case "Careers or contribution":
+        return "careers@cambium.research";
+      default:
+        return "hello@cambium.research";
+    }
+  };
+
+  const buildDraftText = () =>
+    [
+      `To: ${getRecipientEmail(inquiryType)}`,
+      `Subject: [${inquiryType}] ${subject}`,
+      `From: ${fullName} <${email}>`,
+      organization ? `Organization: ${organization}` : "",
+      "",
+      message,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+  const handleCopyDraft = async () => {
+    try {
+      await navigator.clipboard.writeText(buildDraftText());
+      setCopiedDraft(true);
+      setTimeout(() => setCopiedDraft(false), 2500);
+    } catch {
+      setCopiedDraft(false);
+    }
+  };
+
+  const mailtoHref = `mailto:${getRecipientEmail(inquiryType)}?subject=${encodeURIComponent(
+    `[${inquiryType}] ${subject}`
+  )}&body=${encodeURIComponent(
+    `Name: ${fullName}\nEmail: ${email}${organization ? `\nOrganization: ${organization}` : ""}\n\n${message}`
+  )}`;
 
   const validate = () => {
     const errs: Record<string, string> = {};
@@ -78,34 +122,10 @@ function ContactContent() {
     if (!validate()) return;
 
     setIsSubmitting(true);
-
-    // Simulate reliable dispatch pipeline
-    setTimeout(() => {
-      setIsSubmitting(false);
-      const referenceId = `CAMBIUM-REQ-${Date.now().toString().slice(-6)}`;
-      setSubmittedMessageId(referenceId);
-
-      // Persist to user transmission audit log
-      if (typeof window !== "undefined") {
-        try {
-          const stored = localStorage.getItem("cambium_inquiries_log") || "[]";
-          const log = JSON.parse(stored);
-          log.unshift({
-            referenceId,
-            fullName,
-            email,
-            organization,
-            inquiryType,
-            subject,
-            message,
-            timestamp: new Date().toISOString(),
-          });
-          localStorage.setItem("cambium_inquiries_log", JSON.stringify(log));
-        } catch (err) {
-          console.error("Failed to log inquiry", err);
-        }
-      }
-    }, 700);
+    const referenceId = `DRAFT-${Date.now().toString().slice(-6)}`;
+    setSubmittedMessageId(referenceId);
+    setCopiedDraft(false);
+    setIsSubmitting(false);
   };
 
   const handleReset = () => {
@@ -122,6 +142,7 @@ function ContactContent() {
     <div className="min-h-screen bg-[#FAF7F0] text-[#202920] selection:bg-[#3E6248]/20 selection:text-[#173F35]">
       <PublicHeader />
 
+      <main id="main-content">
       {/* ─── SECTION 01: HERO ─── */}
       <section className="relative overflow-hidden pt-16 sm:pt-24 pb-16 border-b border-[#E4DCCB]">
         <div className="max-w-7xl mx-auto px-6 sm:px-10 relative z-10">
@@ -326,23 +347,37 @@ function ContactContent() {
                 {submittedMessageId ? (
                   <div className="py-10 text-center space-y-5 animate-in fade-in duration-300">
                     <div className="w-14 h-14 rounded-full bg-[#DCE6D7] text-[#3E6248] flex items-center justify-center mx-auto">
-                      <CheckCircle2 size={30} />
+                      <AlertCircle size={30} />
                     </div>
                     <div className="space-y-2">
                       <h3 className="font-serif text-2xl font-normal text-[#202920]">
-                        Message received.
+                        Draft prepared locally — not yet sent.
                       </h3>
                       <p className="font-serif text-sm text-[#62685E] max-w-md mx-auto">
-                        Thank you for reaching out. We have logged your transmission under reference{" "}
-                        <strong className="font-mono text-[#202920]">{submittedMessageId}</strong>. Our team will review and respond promptly.
+                        Direct backend contact submission is not connected in this release, so nothing was transmitted to Cambium servers. Send your draft ({submittedMessageId}) using your email client or copy it below.
                       </p>
                     </div>
-                    <div className="pt-4">
+                    <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                      <a
+                        href={mailtoHref}
+                        className="px-6 py-2.5 rounded-full text-xs font-mono uppercase tracking-wider bg-[#3E6248] hover:bg-[#293E30] text-[#FAF7F0] transition-colors inline-flex items-center gap-2 no-underline"
+                      >
+                        <Mail size={13} />
+                        <span>Open in Email Client</span>
+                      </a>
                       <button
+                        type="button"
+                        onClick={handleCopyDraft}
+                        className="px-6 py-2.5 rounded-full text-xs font-mono uppercase tracking-wider text-[#202920] bg-white border border-[#E4DCCB] hover:bg-[#F2EBDD] transition-colors cursor-pointer"
+                      >
+                        {copiedDraft ? "Copied Draft" : "Copy Draft"}
+                      </button>
+                      <button
+                        type="button"
                         onClick={handleReset}
                         className="px-6 py-2.5 rounded-full text-xs font-mono uppercase tracking-wider text-[#3E6248] bg-[#FAF7F0] border border-[#E4DCCB] hover:bg-[#DCE6D7] transition-colors cursor-pointer"
                       >
-                        Send Another Message
+                        Edit Another Draft
                       </button>
                     </div>
                   </div>
@@ -350,10 +385,14 @@ function ContactContent() {
                   <form onSubmit={handleSubmit} className="space-y-5" noValidate>
                     {/* Full Name */}
                     <div>
-                      <label className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold">
+                      <label
+                        htmlFor="contact-full-name"
+                        className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold"
+                      >
                         Full Name <span className="text-red-500">*</span>
                       </label>
                       <input
+                        id="contact-full-name"
                         type="text"
                         value={fullName}
                         onChange={(e) => {
@@ -372,10 +411,14 @@ function ContactContent() {
 
                     {/* Email Address */}
                     <div>
-                      <label className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold">
+                      <label
+                        htmlFor="contact-email"
+                        className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold"
+                      >
                         Email Address <span className="text-red-500">*</span>
                       </label>
                       <input
+                        id="contact-email"
                         type="email"
                         value={email}
                         onChange={(e) => {
@@ -394,10 +437,14 @@ function ContactContent() {
 
                     {/* Inquiry Type */}
                     <div>
-                      <label className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold">
+                      <label
+                        htmlFor="contact-inquiry-type"
+                        className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold"
+                      >
                         Inquiry Type <span className="text-red-500">*</span>
                       </label>
                       <select
+                        id="contact-inquiry-type"
                         value={inquiryType}
                         onChange={(e) => setInquiryType(e.target.value)}
                         className="w-full px-4 py-2.5 rounded-xl border border-[#E4DCCB] text-sm font-sans bg-[#FAF7F0]/60 text-[#202920] focus:outline-none focus:ring-1 focus:ring-[#3E6248]"
@@ -412,10 +459,14 @@ function ContactContent() {
 
                     {/* Website or Organization (Optional) */}
                     <div>
-                      <label className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2">
+                      <label
+                        htmlFor="contact-organization"
+                        className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2"
+                      >
                         Website or Organization <span className="text-xs text-[#85877B] normal-case">(optional)</span>
                       </label>
                       <input
+                        id="contact-organization"
                         type="text"
                         value={organization}
                         onChange={(e) => setOrganizationInput(e.target.value)}
@@ -426,10 +477,14 @@ function ContactContent() {
 
                     {/* Subject */}
                     <div>
-                      <label className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold">
+                      <label
+                        htmlFor="contact-subject"
+                        className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold"
+                      >
                         Subject <span className="text-red-500">*</span>
                       </label>
                       <input
+                        id="contact-subject"
                         type="text"
                         value={subject}
                         onChange={(e) => {
@@ -448,10 +503,14 @@ function ContactContent() {
 
                     {/* Message Body */}
                     <div>
-                      <label className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold">
+                      <label
+                        htmlFor="contact-message"
+                        className="block font-mono text-xs uppercase tracking-wider text-[#62685E] mb-2 font-semibold"
+                      >
                         Message <span className="text-red-500">*</span>
                       </label>
                       <textarea
+                        id="contact-message"
                         rows={5}
                         value={message}
                         onChange={(e) => {
@@ -468,9 +527,9 @@ function ContactContent() {
                       )}
                     </div>
 
-                    {/* Consent Notice */}
+                    {/* Preview Notice */}
                     <div className="pt-2 text-xs font-serif text-[#85877B] leading-relaxed">
-                      By submitting this form, you acknowledge that Cambium will process the information you provide to respond to your inquiry, in accordance with our{" "}
+                      This form prepares a local email draft in your browser (it does not submit to a backend server). Use the direct email links above or open your draft in your email client. See our{" "}
                       <Link href="/privacy" className="text-[#3E6248] underline font-medium">
                         Privacy Policy
                       </Link>
@@ -485,10 +544,10 @@ function ContactContent() {
                         className="w-full bg-[#3E6248] hover:bg-[#293E30] text-[#FAF7F0] py-3.5 px-6 rounded-full font-sans text-xs font-semibold uppercase tracking-wider shadow-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 border border-[#66866A]/30"
                       >
                         {isSubmitting ? (
-                          <span>Transmitting Message...</span>
+                          <span>Preparing Draft...</span>
                         ) : (
                           <>
-                            <span>Send Message</span>
+                            <span>Prepare Email Draft</span>
                             <Send size={13} />
                           </>
                         )}
@@ -525,6 +584,8 @@ function ContactContent() {
           </div>
         </div>
       </section>
+
+      </main>
 
       {/* ─── SECTION 06: FOOTER ─── */}
       <Footer />

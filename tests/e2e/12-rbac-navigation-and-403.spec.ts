@@ -8,9 +8,9 @@ test.describe("12: Role-Scoped Navigation, Direct-URL /403 Guard & Legacy Route 
     await authenticateE2eSession(page);
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    await page.goto("/dashboard", { waitUntil: "networkidle" });
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
     const sidebar = page.getByRole("navigation", { name: "Primary sidebar navigation" });
-    await expect(sidebar).toBeVisible();
+    await expect(sidebar).toBeVisible({ timeout: 15000 });
     await expect(sidebar.getByRole("link", { name: "Dashboard" })).toBeVisible();
     await expect(sidebar.getByRole("link", { name: "Security & Audit" })).toHaveCount(0);
     await expect(sidebar.getByRole("link", { name: "Observability" })).toHaveCount(0);

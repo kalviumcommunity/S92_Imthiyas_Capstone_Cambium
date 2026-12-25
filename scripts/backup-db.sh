@@ -7,6 +7,13 @@
 
 set -eo pipefail
 
+DRY_RUN=false
+for arg in "$@"; do
+  if [ "${arg}" = "--dry-run" ]; then
+    DRY_RUN=true
+  fi
+done
+
 # ------------------------------------------------------------------------------
 # 1. Configuration & Default Environment Variables
 # ------------------------------------------------------------------------------
@@ -47,9 +54,12 @@ if command -v pg_dump >/dev/null 2>&1; then
   pg_dump -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" \
     --clean --if-exists --no-owner --no-privileges \
     "${POSTGRES_DB}" | gzip -9 > "${BACKUP_PATH}"
+elif [ "${DRY_RUN}" = "true" ]; then
+  echo -e "${YELLOW}[Cambium Backup DRY-RUN]${NC} pg_dump binary not found locally. Writing dry-run placeholder (S3 upload skipped)."
+  echo "-- CAMBIUM DRY-RUN BACKUP [${TIMESTAMP}]" | gzip -9 > "${BACKUP_PATH}"
 else
-  echo -e "${YELLOW}[Cambium Backup]${NC} pg_dump binary not found locally. Simulating mock backup payload for CI/dry-run..."
-  echo "-- CAMBIUM MOCK BACKUP SCHEMA & DATA DUMP [${TIMESTAMP}]" | gzip -9 > "${BACKUP_PATH}"
+  echo -e "${RED}[Cambium Backup ERROR]${NC} pg_dump binary not found. Install postgresql-client or pass --dry-run explicitly."
+  exit 1
 fi
 
 # Verify backup artifact exists and is non-empty
@@ -80,7 +90,7 @@ echo -e "${GREEN}[Cambium Backup HASH]${NC} SHA-256: ${CHECKSUM_VAL}"
 # ------------------------------------------------------------------------------
 # 5. Optional Cloud S3 / MinIO Archival
 # ------------------------------------------------------------------------------
-if [ -n "${S3_BUCKET}" ]; then
+if [ -n "${S3_BUCKET}" ] && [ "${DRY_RUN}" != "true" ]; then
   echo -e "${YELLOW}[Cambium Backup]${NC} Uploading snapshot and checksum to S3 bucket: ${S3_BUCKET}..."
   if command -v aws >/dev/null 2>&1; then
     aws s3 cp "${BACKUP_PATH}" "${S3_BUCKET}/${BACKUP_FILENAME}" --sse AES256
@@ -89,6 +99,8 @@ if [ -n "${S3_BUCKET}" ]; then
   else
     echo -e "${YELLOW}[Cambium Backup WARN]${NC} AWS CLI not installed. Skipping S3 upload."
   fi
+elif [ "${DRY_RUN}" = "true" ] && [ -n "${S3_BUCKET}" ]; then
+  echo -e "${YELLOW}[Cambium Backup DRY-RUN]${NC} Skipping S3 upload to ${S3_BUCKET}."
 fi
 
 # ------------------------------------------------------------------------------

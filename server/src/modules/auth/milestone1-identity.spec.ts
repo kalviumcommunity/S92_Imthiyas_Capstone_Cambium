@@ -4,6 +4,7 @@ import * as bcrypt from 'bcryptjs';
 import * as jwt from 'jsonwebtoken';
 import { AuthService } from './auth.service';
 import { AuthorizationPolicyService } from './authorization-policy.service';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { computeTotpCode, generateBase32Secret } from './settings-security.controller';
 import { UserRole, UserAccountStatus } from '../users/entities/user.entity';
 
@@ -60,11 +61,12 @@ describe('Milestone 01 — Identity Enforcement & Unified Authorization', () => 
       authService.login({ email: 'alice@mit.edu', password: 'StrongPass123!' }),
     ).rejects.toThrow(UnauthorizedException);
 
-    // Invalid code rejected
+    // Invalid code rejected AND consumes failed-attempt lockout counter
     dataSource.query.mockResolvedValueOnce([{ totp_enabled: true, totp_secret: secret }]);
     await expect(
       authService.login({ email: 'alice@mit.edu', password: 'StrongPass123!', totpCode: '000000' }),
     ).rejects.toThrow(UnauthorizedException);
+    expect(redisService.recordFailedLogin).toHaveBeenCalledTimes(1);
 
     // Valid code issues token pair with embedded sid
     const code = computeTotpCode(secret);
@@ -103,9 +105,9 @@ describe('Milestone 01 — Identity Enforcement & Unified Authorization', () => 
 
     dataSource.query
       .mockResolvedValueOnce([
-        { id: 'inv-1', organization_id: 'org-9', role: 'Researcher', email: 'bob@mit.edu' },
+        { id: 'inv-1', organization_id: 'org-9', role: UserRole.PI, email: 'bob@mit.edu' },
       ])
-      .mockResolvedValueOnce([]) // UPDATE ACCEPTED
+      .mockResolvedValueOnce([{ id: 'inv-1', organization_id: 'org-9', role: UserRole.PI }]) // UPDATE ACCEPTED RETURNING
       .mockResolvedValueOnce([{ id: 'sess-new' }]); // INSERT user_sessions
 
     const res = await authService.register({
@@ -117,6 +119,44 @@ describe('Milestone 01 — Identity Enforcement & Unified Authorization', () => 
     });
     expect(res.success).toBe(true);
     expect(res.user.organizationId).toBe('org-9');
+    expect(res.user.role).toBe(UserRole.PI);
+  });
+
+  it('JwtAuthGuard immediately rejects revoked sid and hydrates DB role/org claims', async () => {
+    const policy = {
+      verifyAndHydrateSessionState: vi.fn().mockResolvedValue({
+        role: UserRole.RD_DIRECTOR,
+        organizationId: 'org-fresh',
+        departmentId: 'dept-fresh',
+      }),
+    } as any;
+    const guard = new JwtAuthGuard(redisService, policy, dataSource);
+    const pair = authService.generateTokenPair(
+      'user-1',
+      'alice@mit.edu',
+      'alice',
+      UserRole.RESEARCHER,
+      null,
+      null,
+      1,
+      'sess-live',
+    );
+
+    const req: any = {
+      headers: { authorization: `Bearer ${pair.accessToken}` },
+      cookies: {},
+    };
+    const ctx: any = { switchToHttp: () => ({ getRequest: () => req }) };
+
+    // Active session passes and hydrates DB claims
+    dataSource.query.mockResolvedValueOnce([{ revoked_at: null }]);
+    await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    expect(req.user.role).toBe(UserRole.RD_DIRECTOR);
+    expect(req.user.organizationId).toBe('org-fresh');
+
+    // Revoked session immediately rejected with 401
+    dataSource.query.mockResolvedValueOnce([{ revoked_at: new Date().toISOString() }]);
+    await expect(guard.canActivate(ctx)).rejects.toThrow(UnauthorizedException);
   });
 
   it('assertResourceAccess enforces unified ownership/participant/admin boundaries', async () => {

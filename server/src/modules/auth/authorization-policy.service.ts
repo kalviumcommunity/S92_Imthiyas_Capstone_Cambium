@@ -166,26 +166,39 @@ export class AuthorizationPolicyService {
 
   /**
    * Checks live PostgreSQL account status (ACTIVE) and tokenVersion when repository DI is active.
-   * Rejects suspended/deactivated accounts or stale JWTs invalidated by password rotation.
+   * Fails closed if the user row no longer exists or has been suspended/deactivated.
+   * Also returns authoritative DB role/organizationId/departmentId for claim hydration (S1-SEC-10).
    */
-  async verifyActiveSessionState(userId: string, tokenVersion?: number): Promise<void> {
-    if (!this.userRepo || !userId) return;
+  async verifyAndHydrateSessionState(
+    userId: string,
+    tokenVersion?: number,
+  ): Promise<{ role?: UserRole; organizationId?: string | null; departmentId?: string | null } | null> {
+    if (!this.userRepo || !userId) return null;
 
     let user: User | null = null;
     try {
       user = await this.userRepo.findOne({
         where: { id: userId },
-        select: { id: true, status: true, tokenVersion: true },
+        select: {
+          id: true,
+          status: true,
+          tokenVersion: true,
+          role: true,
+          organizationId: true,
+          departmentId: true,
+        },
       });
-    } catch (err) {
+    } catch {
       if (process.env.NODE_ENV === 'production') {
         throw new ServiceUnavailableException('Unable to verify active session state.');
       }
       // Resilient fallback during non-production mocked repositories
-      return;
+      return null;
     }
 
-    if (!user) return;
+    if (!user) {
+      throw new UnauthorizedException('Account no longer exists or access has been revoked.');
+    }
 
     if (user.status && user.status !== UserAccountStatus.ACTIVE) {
       throw new UnauthorizedException(
@@ -200,6 +213,20 @@ export class AuthorizationPolicyService {
         );
       }
     }
+
+    return {
+      role: user.role,
+      organizationId: user.organizationId ?? null,
+      departmentId: user.departmentId ?? null,
+    };
+  }
+
+  /**
+   * Checks live PostgreSQL account status (ACTIVE) and tokenVersion when repository DI is active.
+   * Rejects deleted/suspended/deactivated accounts or stale JWTs invalidated by password rotation.
+   */
+  async verifyActiveSessionState(userId: string, tokenVersion?: number): Promise<void> {
+    await this.verifyAndHydrateSessionState(userId, tokenVersion);
   }
 
   /**

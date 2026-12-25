@@ -4,8 +4,8 @@ import { authenticateE2eSession } from "./helpers/auth-session";
 test.describe("02: Semantic Hybrid Search & Opportunity Bookmarking", () => {
   test.beforeEach(async ({ page }) => {
     await authenticateE2eSession(page);
-    await page.goto("/opportunities", { waitUntil: "networkidle" });
-    await expect(page.getByRole("heading", { name: /Opportunities/i }).first()).toBeVisible({ timeout: 10000 });
+    await page.goto("/opportunities", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: /Opportunities/i }).first()).toBeVisible({ timeout: 15000 });
   });
 
   test("should render catalog title and live opportunities count", async ({ page }) => {

@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { EvidenceBasedContributions } from "@/components/portfolio/EvidenceBasedContributions";
 import type { ContributionSummaryResponse } from "@/lib/api";
+import { useAuthStore } from "@/lib/store/useAuthStore";
 
 // ─── Static Data (Preserved & Extended) ────────────────────────────────────────
 
@@ -337,6 +338,10 @@ function downloadPortfolioBlob(filename: string, content: string, mimeType: stri
 // ─── Share Modal ──────────────────────────────────────────────────────────────
 
 function ShareModal({ onClose }: { onClose: () => void }) {
+  const user = useAuthStore((s) => s.user);
+  const scholarName = user?.fullName || user?.username || "Scholar Profile";
+  const scholarAffiliation = user?.institution || "Cambium Research Member";
+  const scholarOrcid = user?.orcid || "";
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
 
@@ -351,9 +356,9 @@ function ShareModal({ onClose }: { onClose: () => void }) {
       "cambium_research_dossier.json",
       JSON.stringify(
         {
-          scholar: "Imthiyas, Ph.D.",
-          affiliation: "AMET University & MIT CSAIL Affiliate",
-          orcid: "0000-0002-1825-0097",
+          scholar: scholarName,
+          affiliation: scholarAffiliation,
+          orcid: scholarOrcid || null,
           exportedAt: new Date().toISOString(),
           pinnedArtifacts: PINNED_ARTIFACTS,
         },
@@ -392,13 +397,13 @@ function ShareModal({ onClose }: { onClose: () => void }) {
 
         <div className="bg-[#FAF7F0] border border-[#E4DCCB] rounded-xl p-4 mb-4">
           <div className="font-serif text-base font-semibold text-[#202920] leading-tight">
-            Imthiyas, Ph.D.
+            {scholarName}
           </div>
           <div className="text-xs text-[#62685E] mt-0.5 font-sans">
-            Postdoc Fellow · Medical AI & Computer Vision
+            {user?.role || "Researcher"}
           </div>
           <div className="text-[11px] text-[#85877B] mt-0.5 font-sans">
-            AMET University & MIT CSAIL Affiliate · Chennai, India
+            {scholarAffiliation}
           </div>
         </div>
 
@@ -545,6 +550,10 @@ function _unusedOld() {
 // ─── Main Portfolio Page ──────────────────────────────────────────────────────
 
 export default function ResearchPortfolioPage() {
+  const user = useAuthStore((s) => s.user);
+  const portfolioName = user?.fullName || user?.username || "Scholar Profile";
+  const portfolioOrcid = user?.orcid || "";
+  const portfolioInstitution = user?.institution || "Cambium Research Member";
   const [following, setFollowing] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [expertiseTab, setExpertiseTab] = useState("Research Methods");
@@ -601,20 +610,26 @@ export default function ResearchPortfolioPage() {
         <div className="mb-4 flex items-center justify-between">
           <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold tracking-wider uppercase text-[#3E6248]">
             <span className="w-2 h-2 rounded-full bg-[#66866A] animate-pulse" />
-            Verified Academic Identity & Research Portfolio
+            Research Identity &amp; Portfolio
           </div>
-          <a
-            href="https://orcid.org/0000-0002-1825-0097"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[11px] font-mono text-[#3E6248] hover:underline hidden sm:inline-flex items-center gap-1.5"
-            title="View verified ORCID registry profile"
-          >
-            <span className="w-3.5 h-3.5 rounded-sm bg-[#A6CE39] text-white flex items-center justify-center font-bold text-[8px]">
-              iD
+          {portfolioOrcid ? (
+            <a
+              href={`https://orcid.org/${portfolioOrcid}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] font-mono text-[#3E6248] hover:underline hidden sm:inline-flex items-center gap-1.5"
+              title="View ORCID registry profile"
+            >
+              <span className="w-3.5 h-3.5 rounded-sm bg-[#A6CE39] text-white flex items-center justify-center font-bold text-[8px]">
+                iD
+              </span>
+              <span>ORCID: {portfolioOrcid}</span>
+            </a>
+          ) : (
+            <span className="text-[11px] font-mono text-[#85877B] hidden sm:inline-flex items-center gap-1.5">
+              ORCID not linked
             </span>
-            <span>ORCID: 0000-0002-1825-0097</span>
-          </a>
+          )}
         </div>
 
         {/* ── LinkedIn-Style Cover Banner & Overlapping Profile Card ── */}
@@ -652,7 +667,7 @@ export default function ResearchPortfolioPage() {
                 <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden ring-4 ring-white bg-[#F2EBDD] shadow-md">
                   <img
                     src="/Profile.png"
-                    alt="Imthiyas"
+                    alt={portfolioName}
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -705,28 +720,27 @@ export default function ResearchPortfolioPage() {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-3 flex-wrap">
                   <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] leading-tight m-0">
-                    <span className="italic text-[#3E6248]">Imthiyas</span>, Ph.D.
+                    {portfolioName}
                   </h1>
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3E6248] bg-[#DCE6D7] border border-[#66866A]/30 px-2.5 py-0.5 rounded-full font-mono">
                     <ShieldCheck size={13} />
-                    Verified Fellow
+                    {user?.role || "Researcher"}
                   </span>
                 </div>
 
                 <p className="text-sm sm:text-base text-[#202920] font-sans font-medium mt-1.5 leading-snug">
-                  Lead Postdoctoral Fellow in Computational Radiology & Vision Transformers · MIT CSAIL & Broad Institute
+                  {portfolioInstitution}
                 </p>
 
                 <p className="text-xs text-[#62685E] mt-1 font-sans">
-                  Ph.D. in Computer Science (Medical Imaging) · AMET University & MIT Affiliate · Chennai, India & Cambridge, MA
+                  {portfolioOrcid ? `ORCID: ${portfolioOrcid}` : "Link an ORCID iD in Settings to display your scholarly identifier."}
                 </p>
 
                 {/* Academic Outlinks */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs">
                   {[
-                    { label: "ORCID", href: "https://orcid.org" },
+                    { label: "ORCID", href: portfolioOrcid ? `https://orcid.org/${portfolioOrcid}` : "https://orcid.org" },
                     { label: "Google Scholar", href: "#" },
-                    { label: "GitHub: @imthiyas", href: "#" },
                     { label: "arXiv Preprints", href: "#" },
                     { label: "Contact Info", href: "#" },
                   ].map((link) => (

@@ -65,178 +65,92 @@ interface ChatMessage {
   attachment?: ChatAttachment;
 }
 
-const INITIAL_SCHOLARS: ScholarContact[] = [
-  {
-    id: "scholar-1",
-    name: "Dr. Elena Vance",
-    role: "Associate Professor of Bio-AI",
-    institution: "Stanford University · Bio-X",
-    initials: "EV",
-    avatarColor: "#3E6248",
-    isOnline: true,
-    orcid: "0000-0002-1825-0097",
-    hIndex: 34,
-    sharedInterests: ["Multimodal MRI", "Foundation Models", "Clinical AI"],
-    lastMessage: "I reviewed the proof for Theorem 3. The Horn-clause projection holds!",
-    lastMessageTime: "10:42 AM",
-    unreadCount: 2,
-  },
-  {
-    id: "scholar-2",
-    name: "Prof. Marcus Thorne",
-    role: "Chair of Genomic Systems",
-    institution: "Harvard Medical School",
-    initials: "MT",
-    avatarColor: "#173F35",
-    isOnline: true,
-    orcid: "0000-0001-9043-4412",
-    hIndex: 58,
-    sharedInterests: ["Structural Biology", "CRISPR Off-Target", "AlphaFold 3"],
-    lastMessage: "We are finalizing the NIH R01 consortium application. Ready to join?",
-    lastMessageTime: "Yesterday",
-    unreadCount: 0,
-  },
-  {
-    id: "scholar-3",
-    name: "Dr. Arjun Rao",
-    role: "Senior Staff ML Scientist",
-    institution: "IISc & Cambium ML Fellow",
-    initials: "AR",
-    avatarColor: "#4A6B8A",
-    isOnline: false,
-    orcid: "0000-0003-4418-9102",
-    hIndex: 26,
-    sharedInterests: ["Scientific NLP", "Low-Resource Benchmarks"],
-    lastMessage: "Evaluation code is published. Let's run the cross-validation script.",
-    lastMessageTime: "Oct 29",
-    unreadCount: 0,
-  },
-  {
-    id: "scholar-4",
-    name: "Dr. Elena Rostova",
-    role: "Postdoctoral Fellow in Geometric ML",
-    institution: "University of Cambridge",
-    initials: "ER",
-    avatarColor: "#6B5A7A",
-    isOnline: true,
-    orcid: "0000-0002-7712-3091",
-    hIndex: 19,
-    sharedInterests: ["Graph Transformers", "Cellular Topology"],
-    lastMessage: "The cellular graph invariants converge with linear memory complexity.",
-    lastMessageTime: "Oct 28",
-    unreadCount: 0,
-  },
-];
+const INITIAL_SCHOLARS: ScholarContact[] = [];
 
-const INITIAL_MESSAGES: Record<string, ChatMessage[]> = {
-  "scholar-1": [
-    {
-      id: "m-1",
-      senderId: "scholar-1",
-      senderName: "Dr. Elena Vance",
-      content: "Hi Imthiyas, hope your dissertation chapter revisions are coming along well!",
-      time: "10:30 AM",
-      isMe: false,
-      status: "read",
-    },
-    {
-      id: "m-2",
-      senderId: "me",
-      senderName: "Imthiyas",
-      content: "Thanks Elena! I just wrapped up the formal validation section for our neuro-symbolic projection operator.",
-      time: "10:35 AM",
-      isMe: true,
-      status: "read",
-    },
-    {
-      id: "m-3",
-      senderId: "scholar-1",
-      senderName: "Dr. Elena Vance",
-      content: "Have you had a chance to audit this preprint on clinical MRI synthesis? The methodology is directly related to our validation pipeline:",
-      time: "10:40 AM",
-      isMe: false,
-      status: "read",
-      attachment: {
-        type: "paper",
-        title: "Foundation Models for Medical Image Understanding & Zero-Shot Clinical Synthesis",
-        subtitle: "Nature Machine Intelligence · Elena Rodriguez et al. · 384 Citations",
-        badge: "DOI: 10.1038/s42256-026-00812-4",
-        link: "/agent-reader?doi=10.1038/s42256-026-00812-4",
-        metadata: "Click to audit methodology and proofs with Agentic Reader",
-      },
-    },
-    {
-      id: "m-4",
-      senderId: "scholar-1",
-      senderName: "Dr. Elena Vance",
-      content: "I reviewed the proof for Theorem 3. The Horn-clause projection holds!",
-      time: "10:42 AM",
-      isMe: false,
-      status: "read",
-    },
-  ],
-  "scholar-2": [
-    {
-      id: "m-201",
-      senderId: "scholar-2",
-      senderName: "Prof. Marcus Thorne",
-      content: "Hello Imthiyas. We have an open Co-PI slot on our multi-institutional NIH award:",
-      time: "Yesterday",
-      isMe: false,
-      status: "read",
-      attachment: {
-        type: "opportunity",
-        title: "NIH R01 Targeted Nanoparticle Delivery for Epigenetic Silencing",
-        subtitle: "National Institutes of Health · $2,500,000 Budget · 28 Days Left",
-        badge: "Grant Opportunity",
-        link: "/opportunities",
-        metadata: "Eligible for Lead & Co-PI consortia",
-      },
-    },
-    {
-      id: "m-202",
-      senderId: "scholar-2",
-      senderName: "Prof. Marcus Thorne",
-      content: "We are finalizing the NIH R01 consortium application. Ready to join?",
-      time: "Yesterday",
-      isMe: false,
-      status: "read",
-    },
-  ],
-};
+const INITIAL_MESSAGES: Record<string, ChatMessage[]> = {};
 
 export default function ScholarMessagesPage() {
   const [scholars, setScholars] = useState<ScholarContact[]>(INITIAL_SCHOLARS);
-  const [activeScholarId, setActiveScholarId] = useState<string>("scholar-1");
+  const [activeScholarId, setActiveScholarId] = useState<string>("");
   const [messages, setMessages] = useState<Record<string, ChatMessage[]>>(INITIAL_MESSAGES);
   const [searchQuery, setSearchQuery] = useState("");
   const [inputContent, setInputContent] = useState("");
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isHistorySynced, setIsHistorySynced] = useState(false);
+  const [isLoadingScholars, setIsLoadingScholars] = useState(true);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const currentUser = useAuthStore((state) => state.user);
+  const myDisplayName = currentUser?.fullName || currentUser?.username || "Scholar";
 
-  const activeScholar = scholars.find((s) => s.id === activeScholarId) || scholars[0];
-  const activeConversation = messages[activeScholarId] || [];
+  const activeScholar = scholars.find((s) => s.id === activeScholarId) || scholars[0] || null;
+  const activeConversation = activeScholar ? messages[activeScholar.id] || [] : [];
 
-  const activeRoomId = currentUser?.id
-    ? `dm:${[currentUser.id, activeScholarId].sort().join("__")}`
-    : `dm:${activeScholarId}`;
+  const activeRoomId =
+    currentUser?.id && activeScholar?.id
+      ? `dm:${[currentUser.id, activeScholar.id].sort().join("__")}`
+      : "";
 
-  const { isSocketConnected, sendMessage } = useRealtimeEvents("direct_messages");
+  const {
+    isSocketConnected,
+    sendMessage,
+    joinRoom,
+    messages: wsMessages,
+  } = useRealtimeEvents(activeRoomId || "general");
+
+  useEffect(() => {
+    if (activeRoomId) {
+      joinRoom(activeRoomId);
+    }
+  }, [activeRoomId, joinRoom]);
+
+  // Merge incoming live WebSocket messages matching the active dm: room by id
+  useEffect(() => {
+    if (!activeRoomId || !activeScholar?.id || wsMessages.length === 0) return;
+    const relevant = wsMessages.filter((m) => m.room === activeRoomId);
+    if (relevant.length === 0) return;
+    setMessages((prev) => {
+      const existing = prev[activeScholar.id] || [];
+      const seenIds = new Set(existing.map((m) => m.id));
+      const additions: ChatMessage[] = [];
+      for (const m of relevant) {
+        if (seenIds.has(m.id)) continue;
+        seenIds.add(m.id);
+        additions.push({
+          id: m.id,
+          senderId: m.sender?.id || "peer",
+          senderName: m.sender?.name || activeScholar.name,
+          content: m.content,
+          time: m.timestamp
+            ? new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            : "",
+          isMe: Boolean(currentUser?.id && m.sender?.id === currentUser.id),
+          status: "delivered",
+        });
+      }
+      if (additions.length === 0) return prev;
+      return {
+        ...prev,
+        [activeScholar.id]: [...existing, ...additions],
+      };
+    });
+  }, [wsMessages, activeRoomId, activeScholar?.id, activeScholar?.name, currentUser?.id]);
 
   // Hydrate connected scholars directory from live Connections API when authenticated
   useEffect(() => {
-    if (!currentUser?.id) return;
+    if (!currentUser?.id) {
+      setIsLoadingScholars(false);
+      return;
+    }
     let cancelled = false;
+    setIsLoadingScholars(true);
     apiFetch(`${API_BASE}/connections`)
       .then(async (res) => {
         if (!res.ok) return;
         const json = await res.json();
         const rows = Array.isArray(json?.data) ? json.data : [];
-        if (cancelled || rows.length === 0) return;
+        if (cancelled) return;
         const mapped: ScholarContact[] = rows
           .map((c: any) => {
             const peer = c.requester?.id === currentUser.id ? c.recipient : c.requester;
@@ -252,27 +166,30 @@ export default function ScholarMessagesPage() {
               id: peer.id,
               name,
               role: peer.role || "Researcher",
-              institution: peer.institution || "Cambium Research Network",
+              institution: peer.institution || "",
               initials: initials || "SC",
               avatarColor: "#3E6248",
               isOnline: false,
               orcid: peer.orcidId || "",
               hIndex: 0,
               sharedInterests: [],
-              lastMessage: "Start a persisted direct message",
+              lastMessage: "No messages yet",
               lastMessageTime: "",
               unreadCount: 0,
             } satisfies ScholarContact;
           })
           .filter(Boolean) as ScholarContact[];
-        if (mapped.length > 0 && !cancelled) {
-          setScholars((prev) => {
-            const seen = new Set(mapped.map((m) => m.id));
-            return [...mapped, ...prev.filter((p) => !seen.has(p.id))];
-          });
+        if (!cancelled) {
+          setScholars(mapped);
+          setActiveScholarId((prev) =>
+            prev && mapped.some((m) => m.id === prev) ? prev : mapped[0]?.id || ""
+          );
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsLoadingScholars(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -280,26 +197,30 @@ export default function ScholarMessagesPage() {
 
   // Hydrate persisted PostgreSQL message history when authenticated
   useEffect(() => {
-    if (!currentUser?.id) return;
+    if (!currentUser?.id || !activeRoomId || !activeScholar?.id) {
+      setIsHistorySynced(false);
+      return;
+    }
     let cancelled = false;
     apiFetch(`${API_BASE}/chat/rooms/${encodeURIComponent(activeRoomId)}/messages?limit=50`)
       .then(async (res) => {
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setIsHistorySynced(false);
+          return;
+        }
         const json = await res.json();
         if (cancelled || !Array.isArray(json?.data)) return;
         setIsHistorySynced(true);
-        if (json.data.length > 0) {
-          const persisted: ChatMessage[] = json.data.map((m: any) => ({
-            id: m.id,
-            senderId: m.senderId,
-            senderName: m.senderName,
-            content: m.content,
-            time: new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            isMe: m.senderId === currentUser.id,
-            status: "delivered",
-          }));
-          setMessages((prev) => ({ ...prev, [activeScholarId]: persisted }));
-        }
+        const persisted: ChatMessage[] = json.data.map((m: any) => ({
+          id: m.id,
+          senderId: m.senderId,
+          senderName: m.senderName,
+          content: m.content,
+          time: new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          isMe: m.senderId === currentUser.id,
+          status: "delivered",
+        }));
+        setMessages((prev) => ({ ...prev, [activeScholar.id]: persisted }));
       })
       .catch(() => {
         if (!cancelled) setIsHistorySynced(false);
@@ -307,7 +228,7 @@ export default function ScholarMessagesPage() {
     return () => {
       cancelled = true;
     };
-  }, [currentUser?.id, activeRoomId, activeScholarId]);
+  }, [currentUser?.id, activeRoomId, activeScholar?.id]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -315,7 +236,7 @@ export default function ScholarMessagesPage() {
 
   useEffect(() => {
     scrollToBottom();
-  }, [activeScholarId, activeConversation.length]);
+  }, [activeScholar?.id, activeConversation.length]);
 
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
@@ -324,13 +245,14 @@ export default function ScholarMessagesPage() {
 
   const handleSendMessage = (e?: React.FormEvent, attachment?: ChatAttachment) => {
     if (e) e.preventDefault();
+    if (!activeScholar || !activeRoomId) return;
     const content = inputContent.trim();
     if (!content && !attachment) return;
 
     const newMsg: ChatMessage = {
       id: `msg-${Date.now()}`,
-      senderId: "me",
-      senderName: "Imthiyas",
+      senderId: currentUser?.id || "me",
+      senderName: myDisplayName,
       content: content || (attachment ? `Shared ${attachment.badge}: ${attachment.title}` : ""),
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       isMe: true,
@@ -340,7 +262,7 @@ export default function ScholarMessagesPage() {
 
     setMessages((prev) => ({
       ...prev,
-      [activeScholarId]: [...(prev[activeScholarId] || []), newMsg],
+      [activeScholar.id]: [...(prev[activeScholar.id] || []), newMsg],
     }));
 
     setInputContent("");
@@ -349,7 +271,7 @@ export default function ScholarMessagesPage() {
     // Update last message in sidebar
     setScholars((prev) =>
       prev.map((s) =>
-        s.id === activeScholarId
+        s.id === activeScholar.id
           ? {
               ...s,
               lastMessage: newMsg.content.slice(0, 55) + (newMsg.content.length > 55 ? "..." : ""),
@@ -359,8 +281,10 @@ export default function ScholarMessagesPage() {
       )
     );
 
-    // Send through WebSocket real-time mesh
-    sendMessage(newMsg.content, activeRoomId);
+    // Send through WebSocket real-time mesh if connected
+    if (isSocketConnected) {
+      sendMessage(newMsg.content, activeRoomId);
+    }
 
     // Persist to PostgreSQL when authenticated
     if (currentUser?.id) {
@@ -373,25 +297,33 @@ export default function ScholarMessagesPage() {
       })
         .then(async (res) => {
           if (!res.ok) {
-            triggerToast("Delivered live, but failed to persist to database.");
+            triggerToast("Failed to save message to database.");
             return;
           }
           const json = await res.json();
           if (json?.data?.id) {
             setIsHistorySynced(true);
-            setMessages((prev) => ({
-              ...prev,
-              [activeScholarId]: (prev[activeScholarId] || []).map((m) =>
-                m.id === newMsg.id ? { ...m, id: json.data.id, status: "delivered" } : m
-              ),
-            }));
+            setMessages((prev) => {
+              const list = prev[activeScholar.id] || [];
+              const hasServerId = list.some((m) => m.id === json.data.id);
+              if (hasServerId) {
+                return {
+                  ...prev,
+                  [activeScholar.id]: list.filter((m) => m.id !== newMsg.id),
+                };
+              }
+              return {
+                ...prev,
+                [activeScholar.id]: list.map((m) =>
+                  m.id === newMsg.id ? { ...m, id: json.data.id, status: "delivered" } : m
+                ),
+              };
+            });
           }
         })
         .catch(() => {
-          triggerToast("Delivered live, but database sync failed.");
+          triggerToast("Network error while saving message.");
         });
-    } else {
-      triggerToast("Message dispatched in local preview session");
     }
   };
 
@@ -526,7 +458,27 @@ export default function ScholarMessagesPage() {
           </div>
 
           <div className="flex-1 overflow-y-auto divide-y divide-[#E4DCCB]/50 dark:divide-[#233327]/50">
-            {filteredScholars.map((scholar) => {
+            {isLoadingScholars ? (
+              <div className="p-6 text-center text-xs font-mono text-[#85877B] dark:text-[#7A8C78]">
+                Loading connected scholars...
+              </div>
+            ) : filteredScholars.length === 0 ? (
+              <div className="p-6 text-center space-y-3">
+                <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] m-0">
+                  {scholars.length === 0
+                    ? "No connected scholars yet."
+                    : "No scholars match your search."}
+                </p>
+                {scholars.length === 0 && (
+                  <Link
+                    href="/community"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#3E6248] text-white text-xs font-mono no-underline"
+                  >
+                    Find Scholars in Community
+                  </Link>
+                )}
+              </div>
+            ) : filteredScholars.map((scholar) => {
               const isSelected = scholar.id === activeScholarId;
               return (
                 <button
@@ -586,6 +538,24 @@ export default function ScholarMessagesPage() {
 
         {/* Center Column: Active Conversation */}
         <div className="flex-1 flex flex-col min-w-0 bg-[#FAF7F0] dark:bg-[#0E140F]">
+          {!activeScholar ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-3">
+              <MessageSquare size={32} className="text-[#85877B] opacity-50" />
+              <h2 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
+                No conversation selected
+              </h2>
+              <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] max-w-sm m-0">
+                Connect with colleagues in the Community directory to start persisted, real-time direct messaging.
+              </p>
+              <Link
+                href="/community"
+                className="px-4 py-2 rounded-full bg-[#3E6248] text-white text-xs font-mono no-underline mt-2"
+              >
+                Browse Community Directory
+              </Link>
+            </div>
+          ) : (
+          <>
           {/* Conversation Header */}
           <div className="px-6 py-3 border-b border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] flex items-center justify-between shrink-0 shadow-2xs">
             <div className="flex items-center gap-3">
@@ -600,9 +570,11 @@ export default function ScholarMessagesPage() {
                   <span className="text-sm font-bold text-[#202920] dark:text-[#EDEAE2]">
                     {activeScholar.name}
                   </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] border border-[#66866A]/20 dark:border-[#4ADE80]/20">
-                    ORCID: {activeScholar.orcid}
-                  </span>
+                  {activeScholar.orcid && (
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] border border-[#66866A]/20 dark:border-[#4ADE80]/20">
+                      ORCID: {activeScholar.orcid}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-[#62685E] dark:text-[#A4B3A2]">
                   {activeScholar.role} · {activeScholar.institution}
@@ -628,7 +600,9 @@ export default function ScholarMessagesPage() {
           <div className="flex-1 overflow-y-auto p-6 space-y-4">
             <div className="text-center my-2">
               <span className="px-3 py-1 rounded-full text-[10px] font-mono text-[#85877B] dark:text-[#7A8C78] bg-[#F2EBDD] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327]">
-                Academic Encryption Active · CRediT Verified Connection
+                {activeConversation.length === 0
+                  ? "No messages in this conversation yet. Send the first message below."
+                  : "Persisted Conversation · Authorized Participants Only"}
               </span>
             </div>
 
@@ -807,9 +781,12 @@ export default function ScholarMessagesPage() {
               </button>
             </form>
           </div>
+          </>
+          )}
         </div>
 
         {/* Right Column: Scholar Context Dossier */}
+        {activeScholar && (
         <div className="w-72 border-l border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] hidden xl:flex flex-col p-5 shrink-0 overflow-y-auto space-y-5">
           <div className="text-center">
             <div
@@ -827,9 +804,9 @@ export default function ScholarMessagesPage() {
 
           <div className="p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] space-y-2 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-[#62685E] dark:text-[#A4B3A2]">Verified ORCID:</span>
+              <span className="text-[#62685E] dark:text-[#A4B3A2]">ORCID iD:</span>
               <span className="font-mono font-semibold text-[#202920] dark:text-[#EDEAE2]">
-                {activeScholar.orcid}
+                {activeScholar.orcid || "Not linked"}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -870,10 +847,11 @@ export default function ScholarMessagesPage() {
               className="w-full py-2 rounded-lg border border-[#E4DCCB] dark:border-[#233327] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23] text-xs font-mono font-medium text-[#202920] dark:text-[#EDEAE2] flex items-center justify-center gap-1.5 transition-colors no-underline"
             >
               <ExternalLink size={12} />
-              View Verified Academic CV
+              View Research Portfolio
             </Link>
           </div>
         </div>
+        )}
       </div>
 
       {/* Toast Notification */}

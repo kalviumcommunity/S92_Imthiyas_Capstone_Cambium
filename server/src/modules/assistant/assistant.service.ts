@@ -24,6 +24,11 @@ import { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { PrivacyService } from '../privacy/privacy.service';
 import { ProjectsService } from '../projects/projects.service';
 import { UploadService } from '../upload/upload.service';
+import { SharingService } from '../sharing/sharing.service';
+import {
+  activeMembershipWhere,
+  isMembershipActive,
+} from '../../common/authz/active-membership.util';
 import { UserRole } from '../users/entities/user.entity';
 import { AiObservabilityService } from '../analytics/ai-observability.service';
 import {
@@ -151,6 +156,7 @@ export class AssistantService {
     @Optional() private readonly projectsService?: ProjectsService,
     @Optional() private readonly uploadService?: UploadService,
     @Optional() private readonly aiObservability?: AiObservabilityService,
+    @Optional() private readonly sharingService?: SharingService,
   ) {
     this.modelRegistry = modelRegistry || new AiModelRegistry();
     this.promptRegistry = promptRegistry || new AiPromptRegistry();
@@ -332,9 +338,18 @@ export class AssistantService {
     if (!caller?.id || !this.projectMemberRepo) return [];
     try {
       const memberships = await this.projectMemberRepo.find({
-        where: { userId: caller.id },
+        where: activeMembershipWhere({ userId: caller.id }),
       });
-      return memberships.map((m) => m.projectId);
+      const activeIds = memberships
+        .filter((m) => isMembershipActive(m))
+        .map((m) => m.projectId);
+      const sharedProjectIds = this.sharingService
+        ? await this.sharingService.listSharedResourceIds(
+            { id: caller.id, organizationId: caller.organizationId },
+            'project',
+          )
+        : [];
+      return Array.from(new Set([...activeIds, ...sharedProjectIds]));
     } catch {
       return [];
     }
@@ -549,6 +564,7 @@ export class AssistantService {
         artifactId,
         caller.id,
         caller.role === UserRole.SUPER_ADMIN,
+        caller.organizationId,
       );
       if (meta.dataClassification === 'RESTRICTED' || !meta.aiProcessingAllowed) {
         artifactBlocksExternal = true;

@@ -125,4 +125,42 @@ describe('AssistantService (Day 12 AI Reliability & Prompt-Safety Regression Sui
     expect(last.done).toBe(true);
     expect(Array.isArray(last.toolCalls)).toBe(true);
   });
+
+  it('CAN-03: excludes INVITED, DECLINED, REVOKED, and EXPIRED memberships from RAG workspace scope', async () => {
+    const mockMemberRepo = {
+      find: vi.fn().mockResolvedValueOnce([
+        { projectId: 'ws-active', status: 'ACCEPTED', revokedAt: null, expiresAt: null },
+        { projectId: 'ws-invited', status: 'INVITED', revokedAt: null, expiresAt: null },
+        { projectId: 'ws-declined', status: 'DECLINED', revokedAt: null, expiresAt: null },
+        { projectId: 'ws-revoked', status: 'ACCEPTED', revokedAt: new Date(), expiresAt: null },
+        { projectId: 'ws-expired', status: 'ACCEPTED', revokedAt: null, expiresAt: new Date(Date.now() - 10_000) },
+      ]),
+    } as any;
+    const mockDocRetrieval = {
+      retrieveAuthorizedChunks: vi.fn().mockResolvedValue({ chunks: [], latencyMs: 1 }),
+    } as any;
+    const ragService = new AssistantService(
+      mockHybridSearch,
+      mockOppService,
+      undefined,
+      undefined,
+      undefined,
+      mockDocRetrieval,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      mockMemberRepo,
+    );
+
+    await ragService.chat(
+      { messages: [{ role: 'user', content: 'Summarize my workspace notes' }] },
+      { id: 'user-1', role: 'Researcher' } as any,
+    );
+
+    expect(mockDocRetrieval.retrieveAuthorizedChunks).toHaveBeenCalledWith(
+      expect.objectContaining({ memberWorkspaceIds: ['ws-active'] }),
+    );
+  });
 });

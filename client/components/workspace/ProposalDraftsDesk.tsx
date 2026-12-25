@@ -274,8 +274,16 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
             );
           }
         })
-        .catch(() => {
-          // Version conflict or transient offline preserved in local storage
+        .catch((err: any) => {
+          if (err?.status === 409) {
+            setSyncConflictMessage(
+              "Version conflict detected (HTTP 409). Another collaborator saved a newer revision of this proposal."
+            );
+          } else {
+            setSyncConflictMessage(
+              err?.message || "Failed to save proposal changes to the server."
+            );
+          }
         });
     }
   };
@@ -307,6 +315,7 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
     return DEFAULT_COMMENTS;
   });
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [syncConflictMessage, setSyncConflictMessage] = useState<string | null>(null);
   const [newCommentText, setNewCommentText] = useState("");
   const [commentFilterSection, setCommentFilterSection] = useState<string>("ALL");
 
@@ -749,6 +758,30 @@ ${activeDraft.budgetBreakdown}
         <div className="flex-1 flex flex-col h-full overflow-hidden bg-[#FAF7F0] dark:bg-[#0E140F]">
           {/* Top Metadata Strip */}
           <div className="p-5 border-b border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] space-y-3 shrink-0">
+            {syncConflictMessage && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FBF2F0] dark:bg-[#2B1B1A] border border-[#B33D35]/40 text-xs font-mono text-[#8C3225] dark:text-[#FCA5A5]"
+              >
+                <span>{syncConflictMessage}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="px-2.5 py-1 rounded bg-[#B33D35] text-white text-[11px] font-mono border-0 cursor-pointer"
+                  >
+                    Reload Latest
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSyncConflictMessage(null)}
+                    className="px-2 py-1 rounded border border-[#B33D35]/40 text-[11px] font-mono bg-transparent cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1 flex-1 min-w-0">
                 <input

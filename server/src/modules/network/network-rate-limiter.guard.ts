@@ -10,7 +10,9 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { DataSource } from 'typeorm';
+import * as jwt from 'jsonwebtoken';
 import { RedisService } from '../../common/redis/redis.service';
+import { extractAccessTokenFromHeaders, getJwtSecret } from '../auth/jwt.config';
 
 export const RATE_LIMIT_KEY = 'cambium_rate_limit';
 export const SKIP_RATE_LIMIT_KEY = 'cambium_skip_rate_limit';
@@ -74,12 +76,34 @@ export class NetworkRateLimiterGuard implements CanActivate {
     const windowMs = windowSeconds * 1000;
     const now = Date.now();
 
-    // Key ONLY by authenticated JWT user ID or verified IP (never trust client x-user-id header)
+    // Key ONLY by authenticated JWT user ID or verified IP (never trust client x-user-id header).
+    // Because APP_GUARD runs before controller-level JwtAuthGuard, verify the bearer/cookie JWT
+    // signature directly when req.user has not yet been populated (no DB lookup on hot path).
     const clientIp =
       req.ip ||
       req.socket?.remoteAddress ||
       '127.0.0.1';
-    const verifiedUserId = req.user?.id;
+    let verifiedUserId: string | undefined = req.user?.id;
+    if (!verifiedUserId) {
+      const token = extractAccessTokenFromHeaders(req.headers || {}, req.cookies);
+      if (token) {
+        try {
+          const decoded = jwt.verify(token, getJwtSecret(), {
+            algorithms: ['HS256'],
+          }) as Record<string, any> | string;
+          if (
+            decoded &&
+            typeof decoded === 'object' &&
+            decoded.type !== 'refresh' &&
+            typeof (decoded.id || decoded.sub) === 'string'
+          ) {
+            verifiedUserId = decoded.id || decoded.sub;
+          }
+        } catch {
+          // Invalid or expired JWT falls back to IP bucket
+        }
+      }
+    }
     const clientKey = verifiedUserId ? `user:${verifiedUserId}` : `ip:${clientIp}`;
 
     // 1. Prefer distributed Redis counter when connected

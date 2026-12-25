@@ -16,6 +16,12 @@ import { randomUUID } from 'crypto';
 import { UploadArtifact } from './entities/upload-artifact.entity';
 import { ProjectMember } from '../projects/entities/project-member.entity';
 import { DocumentParserService } from '../reader/document-parser.service';
+import { SharingService } from '../sharing/sharing.service';
+import {
+  activeMembershipWhere,
+  isMembershipActive,
+} from '../../common/authz/active-membership.util';
+import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 
 export type DataClassification = 'PUBLIC' | 'INTERNAL' | 'CONFIDENTIAL' | 'RESTRICTED';
 
@@ -79,6 +85,8 @@ export class UploadService {
     private readonly projectMemberRepo?: Repository<ProjectMember>,
     @Optional()
     private readonly documentParser?: DocumentParserService,
+    @Optional()
+    private readonly sharingService?: SharingService,
   ) {
     this.uploadDir = path.resolve(process.cwd(), 'uploads', 'artifacts');
     this.ensureUploadDirectory();
@@ -113,13 +121,9 @@ export class UploadService {
       return false;
     }
     const member = await this.projectMemberRepo.findOne({
-      where: { projectId: workspaceId, userId: requesterId },
+      where: activeMembershipWhere({ projectId: workspaceId, userId: requesterId }),
     });
-    if (!member) return false;
-    if (member.expiresAt && member.expiresAt.getTime() < Date.now()) {
-      return false;
-    }
-    return true;
+    return isMembershipActive(member);
   }
 
   private ensureUploadDirectory(): void {
@@ -347,6 +351,7 @@ export class UploadService {
     id: string,
     requesterId?: string,
     isAdmin = false,
+    organizationId?: string,
   ): Promise<UploadedArtifactMetadata> {
     let meta = this.metadataStore.get(id);
     if (!meta && this.artifactRepo) {
@@ -362,7 +367,22 @@ export class UploadService {
       const isOwner = Boolean(requesterId) && meta.uploaderId === requesterId;
       const isCollaborator =
         !isOwner && (await this.isWorkspaceCollaborator(meta.workspaceId, requesterId));
-      if (!isOwner && !isCollaborator) {
+      const isShared =
+        !isOwner &&
+        !isCollaborator &&
+        Boolean(requesterId) &&
+        this.sharingService
+          ? await this.sharingService.canAccessResource(
+              {
+                id: requesterId,
+                role: 'Researcher',
+                organizationId,
+              } as AuthenticatedUser,
+              'upload_artifact',
+              id,
+            )
+          : false;
+      if (!isOwner && !isCollaborator && !isShared) {
         throw new ForbiddenException('Access denied: cannot access another scholar artifact');
       }
     }
@@ -373,11 +393,12 @@ export class UploadService {
   }
 
   /**
-   * Async PostgreSQL-backed artifact listing scoped to caller ownership or workspace collaboration
+   * Async PostgreSQL-backed artifact listing scoped to caller ownership, active workspace membership, or active shares
    */
   async listArtifactsAsync(
     requesterId?: string,
     isAdmin = false,
+    organizationId?: string,
   ): Promise<UploadedArtifactMetadata[]> {
     if (this.artifactRepo) {
       let rows: UploadArtifact[];
@@ -385,14 +406,25 @@ export class UploadService {
         rows = await this.artifactRepo.find({ order: { uploadedAt: 'DESC' } });
       } else {
         const memberships = this.projectMemberRepo
-          ? await this.projectMemberRepo.find({ where: { userId: requesterId } })
+          ? await this.projectMemberRepo.find({
+              where: activeMembershipWhere({ userId: requesterId }),
+            })
           : [];
         const wsIds = memberships
-          .filter((m) => !m.expiresAt || m.expiresAt.getTime() > Date.now())
+          .filter((m) => isMembershipActive(m))
           .map((m) => m.projectId);
+        const sharedIds = this.sharingService
+          ? await this.sharingService.listSharedResourceIds(
+              { id: requesterId, organizationId },
+              'upload_artifact',
+            )
+          : [];
         const whereClauses: any[] = [{ uploaderId: requesterId }];
         if (wsIds.length > 0) {
           whereClauses.push({ workspaceId: In(wsIds) });
+        }
+        if (sharedIds.length > 0) {
+          whereClauses.push({ id: In(sharedIds) });
         }
         rows = await this.artifactRepo.find({
           where: whereClauses,

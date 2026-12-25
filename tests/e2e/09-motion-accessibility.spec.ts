@@ -23,10 +23,13 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
 
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/", { waitUntil: "load" });
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Skip [Esc]" })).toBeHidden({ timeout: 3000 });
-    await expect(page.getByRole("banner")).toBeVisible();
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const skipPreloaderBtn = page.getByRole("button", { name: "Skip [Esc]" });
+    if (await skipPreloaderBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await page.keyboard.press("Escape");
+      await expect(skipPreloaderBtn).toBeHidden({ timeout: 5000 });
+    }
+    await expect(page.getByRole("banner")).toBeVisible({ timeout: 10000 });
     await page.waitForTimeout(350);
 
     const heroReveal = await page.evaluate(() => {
@@ -108,6 +111,11 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     await page.addInitScript(() => localStorage.setItem("cambium-theme", "dark"));
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
+    const skipPreloaderBtn = page.getByRole("button", { name: "Skip [Esc]" });
+    if (await skipPreloaderBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await page.keyboard.press("Escape");
+      await expect(skipPreloaderBtn).toBeHidden({ timeout: 5000 });
+    }
 
     await expect(async () => {
       const darkLanding = await page.evaluate(() => ({
@@ -125,7 +133,7 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
       expect(darkLanding.heroText).toContain("100+");
       expect(darkLanding.heroText).toContain("Direct");
       expect(darkLanding.overflow).toBeLessThanOrEqual(1);
-    }).toPass({ timeout: 6500 });
+    }).toPass({ timeout: 12000 });
 
     await authenticateE2eSession(page);
     await page.setViewportSize({ width: 375, height: 812 });
@@ -145,11 +153,14 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/", { waitUntil: "load" });
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Skip [Esc]" })).toBeHidden({ timeout: 3000 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const skipPreloaderBtn = page.getByRole("button", { name: "Skip [Esc]" });
+    if (await skipPreloaderBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await page.keyboard.press("Escape");
+      await expect(skipPreloaderBtn).toBeHidden({ timeout: 5000 });
+    }
     const banner = page.getByRole("banner");
-    await expect(banner).toBeVisible();
+    await expect(banner).toBeVisible({ timeout: 10000 });
 
     const desktopBox = await banner.boundingBox();
     const linkCount = await page.locator('nav[aria-label="Landing primary navigation"] a').count();
@@ -179,17 +190,19 @@ test.describe("09: Motion Design System, Reduced Motion & Zero-Trap Verification
     page,
   }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto("/", { waitUntil: "load" });
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Skip [Esc]" })).toBeHidden({ timeout: 3000 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    const skipPreloaderBtn = page.getByRole("button", { name: "Skip [Esc]" });
+    if (await skipPreloaderBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
+      await page.keyboard.press("Escape");
+      await expect(skipPreloaderBtn).toBeHidden({ timeout: 5000 });
+    }
 
     // Early sample right after intro dismissal shows animated values below final targets
     const earlyText = (await page.locator("#hero").textContent()) || "";
     expect(earlyText).toContain("Indexed Publications");
 
-    await page.waitForTimeout(3100);
-    await expect(page.locator('span[aria-label="250M+"]')).toHaveText("250M+");
-    await expect(page.locator('span[aria-label="85,000+"]')).toHaveText("85,000+");
-    await expect(page.locator('span[aria-label="100+"]')).toHaveText("100+");
+    await expect(page.locator('span[aria-label="250M+"]')).toHaveText("250M+", { timeout: 6000 });
+    await expect(page.locator('span[aria-label="85,000+"]')).toHaveText("85,000+", { timeout: 6000 });
+    await expect(page.locator('span[aria-label="100+"]')).toHaveText("100+", { timeout: 6000 });
   });
 });

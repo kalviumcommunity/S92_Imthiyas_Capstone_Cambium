@@ -108,236 +108,6 @@ function getServerReplayQuerySnapshot() {
   return false;
 }
 
-// ─── Navigation (Mathematically Aligned Optical Grid & WCAG 2.2 Touch Targets) ───
-const LANDING_NAV_LINKS = [
-  { id: 'platform', label: 'Platform', href: '#discover', external: false },
-  { id: 'research', label: 'Research', href: '#research', external: false },
-  { id: 'resources', label: 'Resources', href: '/help', external: true },
-  { id: 'about', label: 'About', href: '/about', external: true },
-] as const;
-
-function Nav() {
-  const [scrolled, setScrolled] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [activeNavId, setActiveNavId] = useState<string>('platform');
-  const user = useAuthStore((state) => state.user);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-
-  useEffect(() => {
-    const handler = () => setScrolled(window.scrollY > 24);
-    handler();
-    window.addEventListener('scroll', handler, { passive: true });
-    return () => window.removeEventListener('scroll', handler);
-  }, []);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [menuOpen]);
-
-  return (
-    <header
-      className={`w-full border-b sticky top-0 z-50 transition-all duration-200 ${
-        scrolled
-          ? 'border-[#D9CEBA] dark:border-[#2C3F30] bg-[#FAF7F0]/95 dark:bg-[#0E140F]/95 shadow-xs backdrop-blur-md'
-          : 'border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 backdrop-blur-md'
-      }`}
-    >
-      <div
-        className={`max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between transition-[height] duration-200 ${
-          scrolled ? 'h-14 md:h-16' : 'h-14 md:h-[72px]'
-        }`}
-      >
-        {/* Brand Architecture */}
-        <CambiumLogo size="md" href="/" />
-
-        {/* Core Navigation - Balanced 5-item Centering (64px-72px Desktop Spec) */}
-        <nav aria-label="Landing primary navigation" className="hidden md:flex items-center gap-7">
-          {LANDING_NAV_LINKS.map(({ id, label, href, external }) => {
-            const isActive = activeNavId === id;
-            const linkCls = `font-sans text-[14px] font-[450] tracking-[-0.01em] transition-colors duration-150 relative py-2 px-1 inline-flex items-center min-h-[36px] no-underline ${
-              isActive
-                ? 'text-[#202920] dark:text-[#EDEAE2] font-semibold'
-                : 'text-[#4A5246] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2]'
-            }`;
-            const indicator = isActive ? (
-              <m.span
-                layoutId="cambium-landing-nav-indicator"
-                aria-hidden="true"
-                transition={CAMBIUM_SPRING.tabIndicator}
-                className="absolute -bottom-[1px] left-0 right-0 h-[2px] rounded-full bg-[#3E6248] dark:bg-[#4ADE80]"
-              />
-            ) : null;
-
-            return external ? (
-              <Link
-                key={id}
-                href={href}
-                prefetch={true}
-                onMouseEnter={() => setActiveNavId(id)}
-                className={linkCls}
-              >
-                <span>{label}</span>
-                {indicator}
-              </Link>
-            ) : (
-              <a
-                key={id}
-                href={href}
-                onMouseEnter={() => setActiveNavId(id)}
-                onClick={() => setActiveNavId(id)}
-                className={linkCls}
-              >
-                <span>{label}</span>
-                {indicator}
-              </a>
-            );
-          })}
-        </nav>
-
-        {/* Action Threshold with Search Jump & Cambium Aligned Theme Toggle */}
-        <div className="hidden md:flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              const input = document.querySelector<HTMLInputElement>('#hero input[type="search"], #hero input[type="text"]');
-              if (input) {
-                input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                input.focus();
-              }
-            }}
-            aria-label="Search Cambium research"
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#233327] bg-white/80 dark:bg-[#131C15] text-xs font-sans text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:border-[#3E6248]/40 dark:hover:border-[#4ADE80]/40 transition-colors cursor-pointer"
-          >
-            <Search size={13} aria-hidden="true" />
-            <span>Search</span>
-          </button>
-          <ThemeToggle />
-          {isAuthenticated ? (
-            <div className="flex items-center gap-3">
-              <span className="font-sans text-[13px] font-medium text-[#4A5246] dark:text-[#A3B899] truncate max-w-[140px]">
-                {user?.fullName?.split(" ")[0] || "Scholar"}
-              </span>
-              <Link
-                href="/dashboard"
-                prefetch={true}
-                className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-5 py-2 rounded-full font-sans text-xs font-semibold tracking-wide uppercase shadow-sm shadow-[#3E6248]/20 transition-all duration-150 hover:-translate-y-0.5 active:scale-95 inline-flex items-center gap-1.5 justify-center min-h-[36px] text-center no-underline border border-[#66866A]/30 dark:border-[#4ADE80]/30"
-              >
-                <span>Enter Dashboard</span>
-                <ArrowUpRight size={13} />
-              </Link>
-            </div>
-          ) : (
-            <>
-              <Link
-                href="/sign-in"
-                prefetch={true}
-                className="font-sans text-[14px] font-medium text-[#4A5246] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors no-underline py-2 px-2.5 inline-flex items-center min-h-[36px]"
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/sign-up"
-                prefetch={true}
-                className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-5 py-2 rounded-full font-sans text-xs font-semibold tracking-wide uppercase shadow-sm shadow-[#3E6248]/20 transition-all duration-150 hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center min-h-[36px] text-center no-underline border border-[#66866A]/30 dark:border-[#4ADE80]/30"
-              >
-                Create Identity
-              </Link>
-            </>
-          )}
-        </div>
-
-        {/* Mobile menu button with 44x44px touch target inside crisp 56px mobile header */}
-        <div className="md:hidden flex items-center gap-1.5">
-          <ThemeToggle variant="minimal" />
-          <button
-            type="button"
-            onClick={() => setMenuOpen(!menuOpen)}
-            aria-expanded={menuOpen}
-            aria-controls="landing-mobile-nav-drawer"
-            className="p-2 text-[#202920] dark:text-[#EDEAE2] bg-transparent border-0 cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-[#F2EBDD] dark:hover:bg-[#18231B] transition-colors active:scale-95"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-          >
-            {menuOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
-        </div>
-      </div>
-
-      {/* Animated Mobile Drawer */}
-      <AnimatePresence>
-        {menuOpen && (
-          <m.div
-            id="landing-mobile-nav-drawer"
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="md:hidden border-t border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] px-6 py-5 space-y-3"
-          >
-            {LANDING_NAV_LINKS.map(({ id, label, href, external }) =>
-              external ? (
-                <Link
-                  key={id}
-                  href={href}
-                  onClick={() => setMenuOpen(false)}
-                  className="block text-[15px] font-medium text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] py-1.5 no-underline"
-                >
-                  {label}
-                </Link>
-              ) : (
-                <a
-                  key={id}
-                  href={href}
-                  onClick={() => setMenuOpen(false)}
-                  className="block text-[15px] font-medium text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] py-1.5 no-underline"
-                >
-                  {label}
-                </a>
-              )
-            )}
-            <div className="pt-4 border-t border-[#E4DCCB] dark:border-[#233327] flex flex-col gap-3">
-              <div className="flex items-center justify-between py-1">
-                <span className="text-xs font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">Appearance Mode</span>
-                <ThemeToggle />
-              </div>
-              {isAuthenticated ? (
-                <Link
-                  href="/dashboard"
-                  onClick={() => setMenuOpen(false)}
-                  className="bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] py-3 rounded-full text-center text-xs font-semibold uppercase tracking-wider no-underline block active:scale-95 transition-transform"
-                >
-                  Enter Dashboard →
-                </Link>
-              ) : (
-                <>
-                  <Link
-                    href="/sign-in"
-                    onClick={() => setMenuOpen(false)}
-                    className="text-sm font-medium text-[#202920] dark:text-[#EDEAE2] no-underline block py-1"
-                  >
-                    Sign in
-                  </Link>
-                  <Link
-                    href="/sign-up"
-                    onClick={() => setMenuOpen(false)}
-                    className="bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] py-3 rounded-full text-center text-xs font-semibold uppercase tracking-wider no-underline block active:scale-95 transition-transform"
-                  >
-                    Create Identity
-                  </Link>
-                </>
-              )}
-            </div>
-          </m.div>
-        )}
-      </AnimatePresence>
-    </header>
-  )
-}
-
 // ─── Hero Ecosystem Graph (Living Interactive Network) ─────────────────────────
 function EcosystemGraph({ dark, selectedCategory = 'all' }: { dark?: boolean; selectedCategory?: string }) {
   const [hoveredNode, setHoveredNode] = useState<string | null>(null)
@@ -1715,7 +1485,8 @@ function WorkspaceSection() {
                 <Search size={15} className="text-[#85877B] shrink-0" />
                 <input
                   type="text"
-                  placeholder="Search 240M+ papers, researchers, topics, grants..."
+                  aria-label="Search papers, researchers, topics, and grants"
+                  placeholder="Search 250M+ papers, researchers, topics, grants..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full bg-transparent border-none outline-none text-xs text-[#202920] dark:text-[#EDEAE2] placeholder-[#85877B] font-sans"
@@ -3138,7 +2909,7 @@ function EcosystemMapSection() {
       ring: 'Secondary Xylem (Ring 3)',
       x: 499,
       y: 619,
-      href: '/institution',
+      href: '/institution-sso',
       summary: 'University R&D centres, shared compute clusters, wet-lab cores, and multi-department consortia.',
       connections: ['People', 'Protocols', 'Journals'],
     },
@@ -3228,7 +2999,7 @@ function EcosystemMapSection() {
       ring: 'Outer Sapwood (Ring 6)',
       x: 818,
       y: 579,
-      href: '/institution',
+      href: '/institution-sso',
       summary: 'Invention disclosures, translational tech-transfer filings, and institutional commercialization ledgers.',
       connections: ['People', 'Peer Reviews', 'Funding'],
     },
@@ -3958,7 +3729,7 @@ function Footer() {
         { label: 'Publications', href: '/publications' },
         { label: 'Constellation Graph', href: '/graph' },
         { label: 'Agentic Reader', href: '/agent-reader' },
-        { label: 'Institutions', href: '/institution' },
+        { label: 'Institutions', href: '/institution-sso' },
       ],
     },
     {

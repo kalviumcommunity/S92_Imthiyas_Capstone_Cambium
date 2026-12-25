@@ -328,13 +328,14 @@ jobs:
       - name: Install Playwright Chromium with OS Dependencies
         run: npx playwright install --with-deps chromium
 
-      - name: Initialize CI PostgreSQL Schema & Start NestJS Backend
+      - name: Initialize CI PostgreSQL Schema, Seed Fixtures & Start NestJS Backend
         run: |
           npm --prefix server run build
           npm --prefix server run schema:apply
           npm --prefix server run migrate:up
+          npm --prefix server run seed
           node server/dist/src/main.js > server-ci.log 2>&1 &
-          for i in $(seq 1 30); do
+          for i in $(seq 1 45); do
             if curl -sf http://127.0.0.1:5000/health >/dev/null; then
               echo "Backend ready on :5000"
               break
@@ -365,9 +366,11 @@ jobs:
           NEXT_PUBLIC_API_URL: http://localhost:5000/api
 
       - name: Execute Full Playwright E2E Test Suite (Headless Chromium)
+        timeout-minutes: 10
         run: npx playwright test
         env:
           CI: 1
+          PLAYWRIGHT_PORT: "3000"
           BASE_URL: http://localhost:3000
           E2E_API_URL: http://127.0.0.1:5000/api/v1
           E2E_STRICT_API: "1"

@@ -131,6 +131,8 @@ describe('WS2 — Backend, Database & Distributed Systems Regressions (EW-201..E
   it('EW-206: OpportunitiesService.findAll applies filters.category SQL condition', async () => {
     const qb = {
       leftJoinAndSelect: vi.fn().mockReturnThis(),
+      leftJoin: vi.fn().mockReturnThis(),
+      addSelect: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
       take: vi.fn().mockReturnThis(),
       skip: vi.fn().mockReturnThis(),

@@ -493,16 +493,21 @@ Proposal repository verified under institutional provenance protocols.
     e.preventDefault();
     if (!newProjectTitle.trim()) return;
 
-    let createdId = `proj-${Date.now()}`;
+    let createdId = "";
     try {
       const created = await createWorkspaceProject({
         title: newProjectTitle.trim(),
         description: newProjectDesc.trim() || "Collaborative multi-investigator workspace.",
         visibility: "LAB_ONLY",
       });
-      if (created?.id) createdId = created.id;
-    } catch {
-      // Offline / unauthenticated local fallback
+      if (!created?.id) {
+        triggerToast("Project creation did not return a workspace ID.");
+        return;
+      }
+      createdId = created.id;
+    } catch (err: any) {
+      triggerToast(err?.message || "Unable to create workspace project. Verify authentication and connection.");
+      return;
     }
 
     const newProj: CollaborativeProject = {
@@ -573,9 +578,7 @@ Proposal repository verified under institutional provenance protocols.
       }
     }
 
-    const token = Math.random().toString(36).substring(2, 10);
-    const link = `https://cambium.research/join?invite=${token}&project=${activeProject.id}`;
-    setGeneratedInviteLink(link);
+    setGeneratedInviteLink("");
 
     const newMember: ProjectMemberDisplay = {
       userId: invitedUserId,

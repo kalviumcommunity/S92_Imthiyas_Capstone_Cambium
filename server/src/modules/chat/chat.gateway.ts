@@ -9,7 +9,7 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger, Optional } from '@nestjs/common';
+import { Logger, Optional, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
@@ -19,8 +19,18 @@ import { GroupProject } from '../projects/entities/group-project.entity';
 import { ProjectMember } from '../projects/entities/project-member.entity';
 import { RedisService } from '../../common/redis/redis.service';
 import { AuthorizationPolicyService } from '../auth/authorization-policy.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { extractAccessTokenFromHeaders, getJwtSecret } from '../auth/jwt.config';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import {
+  activeMembershipWhere,
+  isMembershipActive,
+} from '../../common/authz/active-membership.util';
+import {
+  CHAT_UUID_REGEX,
+  parseDmRoom,
+  sanitizeChatAttachments,
+} from './chat-validation.util';
 
 interface JoinRoomPayload {
   room: string;
@@ -74,7 +84,7 @@ interface SectionLock {
   lockedAt: string;
 }
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID_REGEX = CHAT_UUID_REGEX;
 const MAX_MESSAGE_LENGTH = 4000;
 
 @WebSocketGateway({
@@ -116,6 +126,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     private readonly redisService?: RedisService,
     @Optional()
     private readonly policyService?: AuthorizationPolicyService,
+    @Optional()
+    @Inject(forwardRef(() => NotificationsService))
+    private readonly notificationsService?: NotificationsService,
   ) {}
 
   afterInit(_server: Server) {
@@ -346,22 +359,31 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       return { success: false, error: 'FORBIDDEN', message: 'Join authorized room before sending messages.' };
     }
 
+    // Re-verify mutation permission on send so revoked/expired members and PUBLIC non-members cannot send
+    const canMutate = await this.authorizeRoomMutation(room, authUser.id);
+    if (!canMutate) {
+      return {
+        success: false,
+        error: 'FORBIDDEN',
+        message: 'You do not have active permission to post in this room.',
+      };
+    }
+
+    const { safe: attachments, rejected } = sanitizeChatAttachments(payload.attachments, 10);
+    if (rejected.length > 0) {
+      return {
+        success: false,
+        error: 'INVALID_ATTACHMENT',
+        message: 'Only https:// and /api/ attachment URLs are permitted.',
+      };
+    }
+
     const verifiedSender = {
       id: authUser.id,
       name: authUser.username || authUser.email || 'Scholar',
     };
 
     const messageId = randomUUID();
-    const attachments = Array.isArray(payload.attachments)
-      ? payload.attachments
-          .filter(
-            (item): item is string =>
-              typeof item === 'string' &&
-              item.length <= 1000 &&
-              (/^https?:\/\//i.test(item.trim()) || item.trim().startsWith('/api/')),
-          )
-          .slice(0, 10)
-      : [];
     const enrichedMessage = {
       id: messageId,
       room,
@@ -383,11 +405,35 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
         });
         await this.messageRepo.save(entity);
       } catch (err: any) {
-        this.logger.warn(`Failed to persist chat message: ${err.message}`);
+        this.logger.error(`Failed to persist chat message for room=${room}: ${err.message}`);
+        return {
+          success: false,
+          error: 'PERSIST_FAILED',
+          message: 'Message could not be saved. Please retry.',
+        };
       }
     }
 
     this.server.to(room).emit('new_message', enrichedMessage);
+
+    // Emit permission-aware DM notification matching REST ChatController
+    if (this.notificationsService && room.startsWith('dm:')) {
+      const dm = parseDmRoom(room, authUser.id);
+      const recipientId =
+        dm.recipientId && UUID_REGEX.test(dm.recipientId) ? dm.recipientId : undefined;
+      if (recipientId) {
+        await this.notificationsService
+          .create({
+            user: recipientId,
+            type: 'DIRECT_MESSAGE',
+            title: 'New Direct Message',
+            message: `${verifiedSender.name}: ${message.slice(0, 120)}`,
+            link: `/messages`,
+            dedupKey: `dm:${messageId}:${recipientId}`,
+          } as any)
+          .catch(() => {});
+      }
+    }
 
     return { success: true, messageId: enrichedMessage.id };
   }
@@ -428,7 +474,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   }
 
   @SubscribeMessage('lock_section')
-  handleLockSection(
+  async handleLockSection(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: LockPayload,
   ) {
@@ -438,6 +484,14 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     }
     if (!this.socketRooms.get(client.id)?.has(payload.room)) {
       return { success: false, error: 'FORBIDDEN' };
+    }
+    const canMutate = await this.authorizeRoomMutation(payload.room, authUser.id);
+    if (!canMutate) {
+      return {
+        success: false,
+        error: 'FORBIDDEN',
+        message: 'Only active workspace members may lock manuscript sections.',
+      };
     }
 
     const lockKey = `${payload.room}:${payload.sectionId}`;
@@ -519,6 +573,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     this.server?.to(projectId)?.emit('member_invited', member);
   }
 
+  broadcastRoomMessage(room: string, message: any) {
+    this.server?.to(room)?.emit('new_message', message);
+  }
+
   broadcastUserNotification(userId: string, payload: any) {
     this.server?.to(`user:${userId}`)?.emit('notification_created', payload);
   }
@@ -584,7 +642,19 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       return room === `user:${userId}`;
     }
 
-    // Any prefixed scoped channel (workspace:, project:, draft:, org:, dept:, admin:, proposal:) MUST match a valid resource ACL
+    if (room === `inbox:${userId}`) {
+      return true;
+    }
+
+    if (room.startsWith(`scholar:${userId}:`)) {
+      return true;
+    }
+
+    if (room.startsWith('dm:')) {
+      return parseDmRoom(room, userId).allowed;
+    }
+
+    // Any prefixed scoped channel (workspace:, project:, draft:) MUST match a valid resource ACL
     const stripped = room.replace(/^(workspace|project|draft):/, '');
     if (UUID_REGEX.test(stripped)) {
       if (!this.projectRepo) return false;
@@ -594,13 +664,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       if (project.visibility === 'PUBLIC') return true;
       if (this.memberRepo) {
         const membership = await this.memberRepo.findOne({
-          where: { projectId: stripped, userId, status: 'ACCEPTED' },
+          where: activeMembershipWhere({ projectId: stripped, userId }),
         });
-        if (!membership) return false;
-        if (membership.expiresAt && new Date(membership.expiresAt).getTime() <= Date.now()) {
-          return false;
-        }
-        return true;
+        return isMembershipActive(membership);
       }
       return false;
     }
@@ -612,6 +678,28 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     // Explicit allowlist of public named collaborative channels (prevents guessing arbitrary private rooms)
     const PUBLIC_COLLAB_CHANNELS = new Set(['general', 'lobby', 'methodology', 'community']);
     return PUBLIC_COLLAB_CHANNELS.has(room.toLowerCase());
+  }
+
+  /**
+   * Authorizes write/mutation actions (`send_message`, `lock_section`).
+   * Unlike read access, non-members in PUBLIC project rooms may read only.
+   */
+  private async authorizeRoomMutation(room: string, userId: string): Promise<boolean> {
+    const stripped = room.replace(/^(workspace|project|draft):/, '');
+    if (UUID_REGEX.test(stripped)) {
+      if (!this.projectRepo) return false;
+      const project = await this.projectRepo.findOne({ where: { id: stripped } });
+      if (!project) return false;
+      if (project.ownerId === userId) return true;
+      if (this.memberRepo) {
+        const membership = await this.memberRepo.findOne({
+          where: activeMembershipWhere({ projectId: stripped, userId }),
+        });
+        return isMembershipActive(membership);
+      }
+      return false;
+    }
+    return this.authorizeRoomAccess(room, userId);
   }
 
   private broadcastPresence(room: string) {

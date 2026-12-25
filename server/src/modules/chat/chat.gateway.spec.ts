@@ -154,11 +154,11 @@ describe('ChatGateway (Authenticated & Room-Authorized)', () => {
     await gateway.handleJoinRoom(mockSocket, { room });
     await gateway.handleJoinRoom(collabSocket as any, { room });
 
-    const lockRes = gateway.handleLockSection(mockSocket, { room, sectionId: 'methodology' });
+    const lockRes = await gateway.handleLockSection(mockSocket, { room, sectionId: 'methodology' });
     expect(lockRes.success).toBe(true);
 
     // Collab user cannot steal or unlock another user's lock
-    const hijackRes = gateway.handleLockSection(collabSocket as any, { room, sectionId: 'methodology' });
+    const hijackRes = await gateway.handleLockSection(collabSocket as any, { room, sectionId: 'methodology' });
     expect(hijackRes.success).toBe(false);
     expect(hijackRes.error).toBe('SECTION_LOCKED');
 
@@ -169,5 +169,87 @@ describe('ChatGateway (Authenticated & Room-Authorized)', () => {
     // Disconnecting owner automatically unlocks the section
     gateway.handleDisconnect(mockSocket);
     expect(gateway.getDiagnosticsSummary().activeSectionLocks).toBe(0);
+  });
+
+  it('CAN-05: allows dm:/inbox:/scholar: rooms for matching participants only and rejects outsiders', async () => {
+    const peerUuid = '22222222-2222-4222-8222-222222222222';
+    const ownerUuid = '33333333-3333-4333-8333-333333333333';
+    const participantToken = jwt.sign(
+      { id: ownerUuid, username: 'Dr. Alice', role: 'Researcher', type: 'access' },
+      getJwtSecret(),
+      { expiresIn: '15m' },
+    );
+    const aliceSocket = createMockSocket(participantToken, 'alice-sock');
+    const outsiderSocket = createMockSocket(outsiderToken, 'out-sock');
+    const mockNotifications = { create: vi.fn().mockResolvedValue({ success: true }) } as any;
+    const mockMsgRepo = {
+      create: vi.fn((d) => d),
+      save: vi.fn(async (d) => d),
+    } as any;
+    const gw = new ChatGateway(mockMsgRepo, mockProjectRepo, mockMemberRepo, undefined, undefined, mockNotifications);
+    gw.server = mockServer;
+
+    await gw.handleConnection(aliceSocket as any);
+    await gw.handleConnection(outsiderSocket as any);
+
+    const dmRoom = `dm:${ownerUuid}__${peerUuid}`;
+    expect((await gw.handleJoinRoom(aliceSocket as any, { room: dmRoom })).success).toBe(true);
+    expect((await gw.handleJoinRoom(outsiderSocket as any, { room: dmRoom })).error).toBe('FORBIDDEN');
+    expect((await gw.handleJoinRoom(aliceSocket as any, { room: `inbox:${ownerUuid}` })).success).toBe(true);
+    expect((await gw.handleJoinRoom(outsiderSocket as any, { room: `inbox:${ownerUuid}` })).error).toBe('FORBIDDEN');
+    expect((await gw.handleJoinRoom(aliceSocket as any, { room: `scholar:${ownerUuid}:thread1` })).success).toBe(true);
+    expect((await gw.handleJoinRoom(outsiderSocket as any, { room: `scholar:${ownerUuid}:thread1` })).error).toBe('FORBIDDEN');
+
+    const sent = await gw.handleSendMessage(aliceSocket as any, { room: dmRoom, message: 'Hi peer!' });
+    expect(sent.success).toBe(true);
+    expect(mockNotifications.create).toHaveBeenCalledWith(
+      expect.objectContaining({ user: peerUuid, type: 'DIRECT_MESSAGE' }),
+    );
+  });
+
+  it('CAN-05: aborts broadcast and returns PERSIST_FAILED when DB save fails, and blocks unsafe attachments', async () => {
+    const emitSpy = vi.fn();
+    mockServer.to = vi.fn().mockReturnValue({ emit: emitSpy });
+    const failingMsgRepo = {
+      create: vi.fn((d) => d),
+      save: vi.fn().mockRejectedValueOnce(new Error('DB connection lost')),
+    } as any;
+    const gw = new ChatGateway(failingMsgRepo, mockProjectRepo, mockMemberRepo);
+    gw.server = mockServer;
+
+    await gw.handleConnection(mockSocket);
+    const room = `workspace:${projectUuid}`;
+    await gw.handleJoinRoom(mockSocket, { room });
+
+    const badAttach = await gw.handleSendMessage(mockSocket, {
+      room,
+      message: 'Check link',
+      attachments: ['javascript:alert(1)'],
+    });
+    expect(badAttach.success).toBe(false);
+    expect(badAttach.error).toBe('INVALID_ATTACHMENT');
+
+    emitSpy.mockClear();
+    const res = await gw.handleSendMessage(mockSocket, { room, message: 'Should not broadcast' });
+    expect(res.success).toBe(false);
+    expect(res.error).toBe('PERSIST_FAILED');
+    expect(emitSpy).not.toHaveBeenCalledWith('new_message', expect.anything());
+  });
+
+  it('CAN-05: allows non-member read join on PUBLIC project room but blocks send_message and lock_section', async () => {
+    mockProjectRepo.findOne.mockResolvedValue({
+      id: projectUuid,
+      ownerId: 'user-owner',
+      visibility: 'PUBLIC',
+    });
+    mockMemberRepo.findOne.mockResolvedValue(null);
+
+    const outsiderSocket = createMockSocket(outsiderToken, 'out-pub-sock');
+    await gateway.handleConnection(outsiderSocket as any);
+    const room = `project:${projectUuid}`;
+
+    expect((await gateway.handleJoinRoom(outsiderSocket as any, { room })).success).toBe(true);
+    expect((await gateway.handleSendMessage(outsiderSocket as any, { room, message: 'hijack' })).error).toBe('FORBIDDEN');
+    expect((await gateway.handleLockSection(outsiderSocket as any, { room, sectionId: 'intro' })).error).toBe('FORBIDDEN');
   });
 });

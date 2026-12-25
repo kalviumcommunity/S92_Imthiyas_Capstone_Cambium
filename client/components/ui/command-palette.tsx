@@ -23,6 +23,8 @@ import {
 } from "lucide-react";
 import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
 import { queryRagEngine, RagResponse } from "@/lib/ai/rag-engine";
+import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
+import { useAuthStore } from "@/lib/store/useAuthStore";
 import { useBrowserStorageValue, writeBrowserStorageValue } from "@/lib/hooks/use-browser-storage";
 
 export type PaletteCategory =
@@ -498,6 +500,64 @@ export function CommandPalette() {
   const [ragResult, setRagResult] = useState<RagResponse | null>(null);
   const [isRagLoading, setIsRagLoading] = useState(false);
 
+  // Live Backend Global Search (GET /api/v1/search?q=...)
+  const currentUser = useAuthStore((s) => s.user);
+  const [liveResults, setLiveResults] = useState<PaletteItem[]>([]);
+  const [isSearchingLive, setIsSearchingLive] = useState(false);
+
+  useEffect(() => {
+    const cleanQ = query.replace(/^(\?|ai:)/i, "").trim();
+    if (!isOpen || !currentUser?.id || cleanQ.length < 2) {
+      setLiveResults([]);
+      setIsSearchingLive(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setIsSearchingLive(true);
+      try {
+        const res = await apiFetch(
+          `${resolveApiV1Base()}/search?q=${encodeURIComponent(cleanQ)}&limit=10`
+        );
+        if (!res.ok || cancelled) {
+          setLiveResults([]);
+          return;
+        }
+        const json = await res.json();
+        const buckets: Array<{ key: string; items: any[]; cat: PaletteItem["category"]; href: (r: any) => string }> = [
+          { key: "projects", items: json?.projects || json?.data?.projects || [], cat: "pages", href: () => "/workspace" },
+          { key: "opportunities", items: json?.opportunities || json?.data?.opportunities || [], cat: "opportunities", href: () => "/opportunities" },
+          { key: "artifacts", items: json?.artifacts || json?.data?.artifacts || [], cat: "papers", href: () => "/workspace/upload" },
+          { key: "documents", items: json?.documents || json?.data?.documents || [], cat: "papers", href: () => "/workspace" },
+          { key: "messages", items: json?.messages || json?.data?.messages || [], cat: "actions", href: () => "/messages" },
+        ];
+        const mapped: PaletteItem[] = [];
+        for (const b of buckets) {
+          if (!Array.isArray(b.items)) continue;
+          for (const row of b.items.slice(0, 5)) {
+            mapped.push({
+              id: `live-${b.key}-${row.id || Math.random().toString(36).slice(2)}`,
+              category: b.cat,
+              title: row.title || row.originalName || row.content?.slice(0, 60) || "Result",
+              subtitle: row.description || row.organization || row.roomId || `Live ${b.key} match`,
+              href: b.href(row),
+              badge: "Live",
+            });
+          }
+        }
+        if (!cancelled) setLiveResults(mapped);
+      } catch {
+        if (!cancelled) setLiveResults([]);
+      } finally {
+        if (!cancelled) setIsSearchingLive(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, isOpen, currentUser?.id]);
+
   // Check if current query is targeted at RAG
   const isDirectRagQuery = query.startsWith("?") || query.toLowerCase().startsWith("ai:") || activeCategory === "ai";
 
@@ -714,6 +774,35 @@ export function CommandPalette() {
           ref={listRef}
           className="flex-1 overflow-y-auto p-2 divide-y divide-transparent space-y-1"
         >
+          {/* Live API Search Results */}
+          {currentUser?.id && query.trim().length >= 2 && (isSearchingLive || liveResults.length > 0) && (
+            <div className="p-2 mb-2 bg-white rounded-xl border border-[#E4DCCB] space-y-1">
+              <div className="px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-[#3E6248] font-bold flex items-center justify-between">
+                <span>Live Workspace Search</span>
+                {isSearchingLive && <span>Searching...</span>}
+              </div>
+              {liveResults.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (item.href) router.push(item.href);
+                    closePalette();
+                  }}
+                  className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-[#FAF7F0] flex items-center justify-between gap-2 cursor-pointer border-0 bg-transparent"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-[#202920] truncate">{item.title}</div>
+                    <div className="text-[11px] text-[#62685E] truncate">{item.subtitle}</div>
+                  </div>
+                  <span className="shrink-0 text-[10px] font-mono px-2 py-0.5 rounded bg-[#DCE6D7] text-[#3E6248]">
+                    {item.badge || "Match"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Direct RAG AI Synthesis Box when in AI mode or query contains '?' or 'ai:' */}
           {isDirectRagQuery && (
             <div className="p-3.5 mb-2 bg-white rounded-xl border border-[#3E6248]/30 shadow-xs">

@@ -17,11 +17,16 @@ jobs:
     steps:
       - name: Trigger expired grant archival endpoint
         env:
+          EVENT_NAME: ${{ github.event_name }}
           CAMBIUM_API_URL: ${{ secrets.CAMBIUM_API_URL || 'https://cambium-api-ufj3.onrender.com' }}
           CAMBIUM_ADMIN_TOKEN: ${{ secrets.CAMBIUM_ADMIN_TOKEN }}
         run: |
           if [ -z "$CAMBIUM_ADMIN_TOKEN" ]; then
-            echo "::notice::CAMBIUM_ADMIN_TOKEN secret is not configured. Skipping remote archival trigger (configure a SuperAdmin JWT secret in GitHub repo Settings → Secrets to enable automated runs)."
+            if [ "$EVENT_NAME" = "schedule" ]; then
+              echo "::error::CAMBIUM_ADMIN_TOKEN secret is not configured. Scheduled archival cannot run without a SuperAdmin JWT secret."
+              exit 1
+            fi
+            echo "::notice::CAMBIUM_ADMIN_TOKEN secret is not configured. Manual workflow_dispatch dry check completed without calling the remote endpoint."
             exit 0
           fi
 

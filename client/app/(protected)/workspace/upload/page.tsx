@@ -26,9 +26,8 @@ import {
   BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { uploadArtifactsBatch, getLocalArtifacts, UploadedArtifact } from "@/lib/api";
-import { useBrowserStorageValue, writeBrowserStorageValue } from "@/lib/hooks/use-browser-storage";
-import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { UploadedArtifact } from "@/lib/api";
+import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import { useCurrentTime } from "@/lib/hooks/use-current-time";
 import { AnimatePresence, m } from "framer-motion";
 import { CAMBIUM_DURATION } from "@/lib/motion/motion-tokens";
@@ -37,49 +36,6 @@ import {
   panelVariants,
   statusShakeVariants,
 } from "@/lib/motion/variants";
-
-const SEED_ARTIFACTS: UploadedArtifact[] = [
-  {
-    id: "art-seed-1",
-    originalName: "Evo_Genome_Scale_Foundation_2024.pdf",
-    mimeType: "application/pdf",
-    sizeBytes: 14889728,
-    sizeFormatted: "14.2 MB",
-    sha256Hash: "8a4d7c2b6f1e9a3d5c7b8a2e4f6d1c3b5a7e9f2d4c6b8a1e3f5d7c9b2a4e6f8a",
-    uploadedAt: "2026-11-11T09:18:00.000Z",
-    status: "verified",
-  },
-  {
-    id: "art-seed-2",
-    originalName: "AlphaFold3_Biomolecular_Complexes.pdf",
-    mimeType: "application/pdf",
-    sizeBytes: 9017753,
-    sizeFormatted: "8.6 MB",
-    sha256Hash: "d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5",
-    uploadedAt: new Date(Date.now() - 3600000 * 18).toISOString(),
-    status: "verified",
-  },
-  {
-    id: "art-seed-3",
-    originalName: "Clinical_Trials_Phase3_Benchmark.csv",
-    mimeType: "text/csv",
-    sizeBytes: 1468006,
-    sizeFormatted: "1.4 MB",
-    sha256Hash: "1f2e3d4c5b6a7f8e9d0c1b2a3f4e5d6c7b8a9f0e1d2c3b4a5f6e7d8c9b0a1f2e",
-    uploadedAt: new Date(Date.now() - 3600000 * 42).toISOString(),
-    status: "verified",
-  },
-  {
-    id: "art-seed-4",
-    originalName: "Neuro_Symbolic_Knowledge_Synthesis.bib",
-    mimeType: "application/x-bibtex",
-    sizeBytes: 393216,
-    sizeFormatted: "384 KB",
-    sha256Hash: "4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d",
-    uploadedAt: new Date(Date.now() - 3600000 * 72).toISOString(),
-    status: "verified",
-  },
-];
 
 export default function UploadPage() {
   const currentTime = useCurrentTime();
@@ -90,48 +46,44 @@ export default function UploadPage() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [ingestedArtifacts, setIngestedArtifacts] = useState<UploadedArtifact[] | null>(null);
+  const [dataClassification, setDataClassification] = useState<"PUBLIC" | "INTERNAL" | "CONFIDENTIAL" | "RESTRICTED">("CONFIDENTIAL");
+  const [workspaceId, setWorkspaceId] = useState("");
+  const [aiProcessingAllowed, setAiProcessingAllowed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Ingestion History & Ledger State
-  const storedHistory = useBrowserStorageValue("local", "cambium_workspace_artifacts");
-  const [historyFallback, setHistoryFallback] = useState<UploadedArtifact[] | null>(null);
-  const hydrated = useHydrated();
-  const historyArtifacts = useMemo(() => {
-    if (historyFallback) return historyFallback;
-    const stored = getLocalArtifacts();
-    return stored.length > 0 || storedHistory === "[]" ? stored : SEED_ARTIFACTS;
-  }, [historyFallback, storedHistory]);
+  // Server-backed Ingestion Ledger State
+  const [historyArtifacts, setHistoryArtifacts] = useState<UploadedArtifact[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [historySearch, setHistorySearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "pdf" | "data" | "bib">("all");
   const [confirmClearHistoryOpen, setConfirmClearHistoryOpen] = useState(false);
 
-  const persistHistory = useCallback((artifacts: UploadedArtifact[]) => {
+  const loadServerArtifacts = useCallback(async () => {
+    setIsLoadingHistory(true);
+    setHistoryError(null);
     try {
-      writeBrowserStorageValue(
-        "local",
-        "cambium_workspace_artifacts",
-        JSON.stringify(artifacts)
-      );
-      setHistoryFallback(null);
-    } catch (error) {
-      console.error("[WorkspaceUpload] Unable to persist artifact history:", error);
-      setHistoryFallback(artifacts);
+      const res = await apiFetch(`${resolveApiV1Base()}/upload`);
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setHistoryError(json?.message || `Failed to load artifacts (HTTP ${res.status}).`);
+        setHistoryArtifacts([]);
+        return;
+      }
+      const json = await res.json();
+      const rows = Array.isArray(json?.data) ? json.data : [];
+      setHistoryArtifacts(rows);
+    } catch {
+      setHistoryError("Unable to reach the artifact upload service.");
+      setHistoryArtifacts([]);
+    } finally {
+      setIsLoadingHistory(false);
     }
   }, []);
 
   useEffect(() => {
-    if (hydrated && storedHistory === null) {
-      try {
-        writeBrowserStorageValue(
-          "local",
-          "cambium_workspace_artifacts",
-          JSON.stringify(SEED_ARTIFACTS)
-        );
-      } catch (error) {
-        console.error("[WorkspaceUpload] Unable to initialize artifact history:", error);
-      }
-    }
-  }, [hydrated, storedHistory]);
+    loadServerArtifacts();
+  }, [loadServerArtifacts]);
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
@@ -166,17 +118,33 @@ export default function UploadPage() {
     }, 180);
 
     try {
-      const results = await uploadArtifactsBatch(files);
+      const results: UploadedArtifact[] = [];
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("dataClassification", dataClassification);
+        if (workspaceId.trim()) {
+          formData.append("workspaceId", workspaceId.trim());
+        }
+        formData.append("aiProcessingAllowed", aiProcessingAllowed ? "true" : "false");
+
+        const res = await apiFetch(`${resolveApiV1Base()}/upload`, {
+          method: "POST",
+          body: formData,
+        });
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          throw new Error(errJson?.message || `Upload rejected (HTTP ${res.status}).`);
+        }
+        const json = await res.json();
+        if (json?.data) {
+          results.push(json.data);
+        }
+      }
       clearInterval(interval);
       setUploadProgress(100);
       setIngestedArtifacts(results);
-
-      // Prepend to historical ledger
-      const updated = [
-        ...results,
-        ...historyArtifacts.filter((item) => !results.some((result) => result.id === item.id)),
-      ];
-      persistHistory(updated);
+      await loadServerArtifacts();
     } catch (err: any) {
       clearInterval(interval);
       setUploadProgress(0);
@@ -190,16 +158,31 @@ export default function UploadPage() {
     }
   };
 
-  const removeHistoricalArtifact = (id: string) => {
-    persistHistory(historyArtifacts.filter((artifact) => artifact.id !== id));
+  const removeHistoricalArtifact = async (id: string) => {
+    try {
+      const res = await apiFetch(`${resolveApiV1Base()}/upload/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setHistoryError(json?.message || `Failed to delete artifact (HTTP ${res.status}).`);
+        return;
+      }
+      setHistoryArtifacts((prev) => prev.filter((artifact) => artifact.id !== id));
+    } catch {
+      setHistoryError("Network error while deleting artifact.");
+    }
   };
 
   const clearHistoricalArtifacts = () => {
     setConfirmClearHistoryOpen(true);
   };
 
-  const confirmClearHistory = () => {
-    persistHistory([]);
+  const confirmClearHistory = async () => {
+    const ids = historyArtifacts.map((a) => a.id);
+    for (const id of ids) {
+      await removeHistoricalArtifact(id);
+    }
     setConfirmClearHistoryOpen(false);
   };
 
@@ -323,6 +306,48 @@ export default function UploadPage() {
             <span className="w-2 h-2 rounded-full bg-[#4ADE80] animate-pulse" />
             <span>Automatic 768-dim vector embedding &amp; citation graph indexing</span>
           </div>
+        </div>
+
+        {/* Upload Metadata Controls */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C]">
+          <div>
+            <label htmlFor="upload-classification" className="block font-mono text-[10.5px] uppercase tracking-wider text-[#62685E] dark:text-[#8FA89B] mb-1">
+              Data Classification
+            </label>
+            <select
+              id="upload-classification"
+              value={dataClassification}
+              onChange={(e) => setDataClassification(e.target.value as "PUBLIC" | "INTERNAL" | "CONFIDENTIAL" | "RESTRICTED")}
+              className="w-full px-3 py-2 rounded-lg border border-[#E4DCCB] dark:border-[#28382C] bg-[#FAF7F0] dark:bg-[#111A13] text-xs font-mono"
+            >
+              <option value="PUBLIC">PUBLIC</option>
+              <option value="INTERNAL">INTERNAL</option>
+              <option value="CONFIDENTIAL">CONFIDENTIAL</option>
+              <option value="RESTRICTED">RESTRICTED</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="upload-workspace-id" className="block font-mono text-[10.5px] uppercase tracking-wider text-[#62685E] dark:text-[#8FA89B] mb-1">
+              Workspace ID (optional)
+            </label>
+            <input
+              id="upload-workspace-id"
+              type="text"
+              value={workspaceId}
+              onChange={(e) => setWorkspaceId(e.target.value)}
+              placeholder="Attach to workspace UUID"
+              className="w-full px-3 py-2 rounded-lg border border-[#E4DCCB] dark:border-[#28382C] bg-[#FAF7F0] dark:bg-[#111A13] text-xs font-mono"
+            />
+          </div>
+          <label className="flex items-center gap-2 pt-4 text-xs font-sans text-[#202920] dark:text-[#EDEAE2] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={aiProcessingAllowed}
+              onChange={(e) => setAiProcessingAllowed(e.target.checked)}
+              className="accent-[#3E6248]"
+            />
+            <span>Allow AI RAG indexing for this artifact</span>
+          </label>
         </div>
 
         {/* File Queue Section */}
@@ -605,7 +630,16 @@ export default function UploadPage() {
           </div>
 
           {/* Historical Artifacts Cards List */}
-          {filteredHistory.length === 0 ? (
+          {historyError && (
+            <div className="p-4 rounded-xl bg-[#FBF2F0] dark:bg-[#2B1B1A] border border-[#B33D35]/40 text-xs font-mono text-[#B33D35]">
+              {historyError}
+            </div>
+          )}
+          {isLoadingHistory ? (
+            <div className="p-8 text-center rounded-2xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] text-xs font-mono text-[#62685E] dark:text-[#8FA89B]">
+              Loading artifacts from server...
+            </div>
+          ) : filteredHistory.length === 0 ? (
             <div className="p-10 text-center rounded-2xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] space-y-2">
               <Database className="w-8 h-8 mx-auto text-[#85877B] opacity-60" />
               <p className="font-serif text-base text-[#202920] dark:text-[#EDEAE2] m-0">
@@ -699,10 +733,10 @@ export default function UploadPage() {
         >
           <div className="w-full max-w-sm rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] p-6 shadow-xl space-y-4">
             <h2 id="clear-upload-history-title" className="font-serif text-lg font-medium text-[#202920] dark:text-[#EDEAE2] m-0">
-              Clear local upload history?
+              Delete all listed artifacts?
             </h2>
             <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] m-0">
-              Original workspace pages remain untouched. Only the local history list in this browser is cleared.
+              This permanently removes your uploaded artifacts shown above via the server API.
             </p>
             <div className="flex justify-end gap-2 pt-2">
               <button

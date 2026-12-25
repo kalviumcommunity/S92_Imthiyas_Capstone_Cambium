@@ -73,6 +73,79 @@ function getDbConfig() {
   };
 }
 
+function serializeSqlValue(v, colMeta) {
+  if (v === null || v === undefined) return 'NULL';
+
+  const udtName = (colMeta?.udtName || '').toLowerCase();
+  const dataType = (colMeta?.dataType || '').toLowerCase();
+
+  // Binary / bytea columns
+  if (udtName === 'bytea' || Buffer.isBuffer(v)) {
+    const buf = Buffer.isBuffer(v) ? v : Buffer.from(String(v), 'utf8');
+    return `'\\\\x${buf.toString('hex')}'::bytea`;
+  }
+
+  // JSON / JSONB columns (must run BEFORE Array.isArray so JSON arrays stay JSONB)
+  if (udtName === 'jsonb' || udtName === 'json' || dataType === 'jsonb' || dataType === 'json') {
+    const cast = udtName === 'json' || dataType === 'json' ? 'json' : 'jsonb';
+    const jsonText = typeof v === 'string' ? v : JSON.stringify(v);
+    return `'${jsonText.replace(/'/g, "''")}'::${cast}`;
+  }
+
+  // pgvector columns
+  if (udtName === 'vector') {
+    const vecText = Array.isArray(v) ? `[${v.join(',')}]` : String(v);
+    return `'${vecText.replace(/'/g, "''")}'::vector`;
+  }
+
+  // Date / timestamp
+  if (v instanceof Date) return `'${v.toISOString()}'`;
+
+  // PostgreSQL native ARRAY columns
+  if (dataType === 'array' || udtName.startsWith('_') || Array.isArray(v)) {
+    if (!Array.isArray(v)) {
+      return `'${String(v).replace(/'/g, "''")}'`;
+    }
+    if (v.length === 0) return `'{}'`;
+    const elemIsJson = udtName === '_jsonb' || udtName === '_json';
+    const items = v.map((el) => {
+      if (el === null || el === undefined) return 'NULL';
+      if (elemIsJson) {
+        const cast = udtName === '_json' ? 'json' : 'jsonb';
+        return `'${JSON.stringify(el).replace(/'/g, "''")}'::${cast}`;
+      }
+      if (typeof el === 'boolean') return el ? 'true' : 'false';
+      if (typeof el === 'number') return Number.isFinite(el) ? String(el) : `'${el}'`;
+      if (Buffer.isBuffer(el)) return `'\\\\x${el.toString('hex')}'::bytea`;
+      if (typeof el === 'object') return `'${JSON.stringify(el).replace(/'/g, "''")}'`;
+      return `'${String(el).replace(/'/g, "''")}'`;
+    });
+    return `ARRAY[${items.join(', ')}]`;
+  }
+
+  if (typeof v === 'boolean') return v ? 'true' : 'false';
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : `'${v}'`;
+  if (typeof v === 'bigint') return String(v);
+  if (typeof v === 'object') return `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb`;
+  return `'${String(v).replace(/'/g, "''")}'`;
+}
+
+function writeChunk(stream, chunk) {
+  if (stream.write(chunk)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const onDrain = () => {
+      stream.off('error', onError);
+      resolve();
+    };
+    const onError = (err) => {
+      stream.off('drain', onDrain);
+      reject(err);
+    };
+    stream.once('drain', onDrain);
+    stream.once('error', onError);
+  });
+}
+
 async function runBackup() {
   console.log(`\n${c.canopy}${c.bold}════════════════════════════════════════════════════════════════════════════════${c.reset}`);
   console.log(`${c.canopy}${c.bold}   CAMBIUM ENTERPRISE DATABASE BACKUP & SNAPSHOT CLI${c.reset}`);
@@ -89,25 +162,46 @@ async function runBackup() {
   const compressedFileName = `${snapshotFileName}.gz`;
   const metaFileName = `cambium_backup_${timestamp}.meta.json`;
 
-  const snapshotPath = path.join(backupDir, snapshotFileName);
   const compressedPath = path.join(backupDir, compressedFileName);
   const metaPath = path.join(backupDir, metaFileName);
 
   console.log(`${c.cyan}[1/4] Connecting to target database: ${c.bold}${config.database}@${config.host}:${config.port}${c.reset}`);
   const client = new Client(config);
+  let inTransaction = false;
 
   try {
     await client.connect();
     console.log(`      ${c.emerald}✓ Connected to PostgreSQL instance successfully.${c.reset}`);
 
+    // Snapshot-consistent read-only transaction (CAN-14)
+    await client.query('BEGIN READ ONLY ISOLATION LEVEL REPEATABLE READ;');
+    inTransaction = true;
+
     // Query inventory of all public tables
     const tablesRes = await client.query(`
-      SELECT table_name 
-      FROM information_schema.tables 
-      WHERE table_schema = 'public' 
+      SELECT table_name
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
         AND table_type = 'BASE TABLE'
       ORDER BY table_name ASC;
     `);
+
+    const colsRes = await client.query(`
+      SELECT table_name, column_name, data_type, udt_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+      ORDER BY table_name, ordinal_position;
+    `);
+    const columnMetaByTable = new Map();
+    for (const col of colsRes.rows) {
+      if (!columnMetaByTable.has(col.table_name)) {
+        columnMetaByTable.set(col.table_name, new Map());
+      }
+      columnMetaByTable.get(col.table_name).set(col.column_name, {
+        dataType: col.data_type,
+        udtName: col.udt_name,
+      });
+    }
 
     const rawTableNames = tablesRes.rows.map(r => r.table_name);
     // Topological sort by foreign keys so parent tables are dumped before child tables
@@ -139,70 +233,68 @@ async function runBackup() {
       tableNames.push(t);
     };
     for (const t of rawTableNames) visit(t);
-    console.log(`${c.cyan}[2/4] Dumping data for ${tableNames.length} tables in topological FK order...${c.reset}`);
+    console.log(`${c.cyan}[2/4] Streaming REPEATABLE READ snapshot for ${tableNames.length} tables...${c.reset}`);
 
     let totalRows = 0;
-    const writeStream = fs.createWriteStream(snapshotPath, { encoding: 'utf8' });
+    let uncompressedBytes = 0;
+    const gzipStream = zlib.createGzip({ level: zlib.constants.Z_DEFAULT_COMPRESSION });
+    const fileOut = fs.createWriteStream(compressedPath);
+    const hash = crypto.createHash('sha256');
+    const fileDone = new Promise((resolve, reject) => {
+      fileOut.once('finish', resolve);
+      fileOut.once('error', reject);
+      gzipStream.once('error', reject);
+    });
+    gzipStream.on('data', (chunk) => hash.update(chunk));
+    gzipStream.pipe(fileOut);
+
+    const emit = async (text) => {
+      uncompressedBytes += Buffer.byteLength(text, 'utf8');
+      await writeChunk(gzipStream, text);
+    };
 
     // Header DDL
-    writeStream.write(`-- ==============================================================================\n`);
-    writeStream.write(`-- CAMBIUM RESEARCH PLATFORM — AUTOMATED DATABASE BACKUP\n`);
-    writeStream.write(`-- Generated At: ${new Date().toISOString()}\n`);
-    writeStream.write(`-- Source: ${config.database}@${config.host}:${config.port}\n`);
-    writeStream.write(`-- ==============================================================================\n\n`);
-    writeStream.write(`DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS "uuid-ossp"; EXCEPTION WHEN OTHERS THEN NULL; END $$;\n`);
-    writeStream.write(`DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS vector; EXCEPTION WHEN OTHERS THEN NULL; END $$;\n\n`);
+    await emit(`-- ==============================================================================\n`);
+    await emit(`-- CAMBIUM RESEARCH PLATFORM — AUTOMATED DATABASE BACKUP\n`);
+    await emit(`-- Generated At: ${new Date().toISOString()}\n`);
+    await emit(`-- Source: ${config.database}@${config.host}:${config.port}\n`);
+    await emit(`-- Isolation: REPEATABLE READ (READ ONLY)\n`);
+    await emit(`-- ==============================================================================\n\n`);
+    await emit(`DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS "uuid-ossp"; EXCEPTION WHEN OTHERS THEN NULL; END $$;\n`);
+    await emit(`DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS vector; EXCEPTION WHEN OTHERS THEN NULL; END $$;\n\n`);
 
     for (const table of tableNames) {
       const countRes = await client.query(`SELECT COUNT(*) AS c FROM "${table}"`);
       const rowCount = parseInt(countRes.rows[0].c, 10);
       totalRows += rowCount;
+      const tableCols = columnMetaByTable.get(table) || new Map();
 
-      writeStream.write(`-- ----------------------------------------------------------------------------\n`);
-      writeStream.write(`-- Table: ${table} (${rowCount} rows)\n`);
-      writeStream.write(`-- ----------------------------------------------------------------------------\n`);
+      await emit(`-- ----------------------------------------------------------------------------\n`);
+      await emit(`-- Table: ${table} (${rowCount} rows)\n`);
+      await emit(`-- ----------------------------------------------------------------------------\n`);
 
       if (rowCount > 0) {
         const rowsRes = await client.query(`SELECT * FROM "${table}"`);
         for (const row of rowsRes.rows) {
-          const cols = Object.keys(row).map(c => `"${c}"`).join(', ');
-          const vals = Object.values(row).map(v => {
-            if (v === null || v === undefined) return 'NULL';
-            if (typeof v === 'boolean' || typeof v === 'number') return v;
-            if (v instanceof Date) return `'${v.toISOString()}'`;
-            if (Array.isArray(v)) {
-              if (v.length === 0) return `'{}'`;
-              const allNumeric = v.every((el) => typeof el === 'number' && Number.isFinite(el));
-              if (allNumeric) {
-                return `ARRAY[${v.join(', ')}]`;
-              }
-              const items = v.map((el) => `'${String(el).replace(/'/g, "''")}'`).join(', ');
-              return `ARRAY[${items}]`;
-            }
-            if (typeof v === 'object') return `'${JSON.stringify(v).replace(/'/g, "''")}'`;
-            return `'${String(v).replace(/'/g, "''")}'`;
-          }).join(', ');
-
-          writeStream.write(`INSERT INTO "${table}" (${cols}) VALUES (${vals}) ON CONFLICT DO NOTHING;\n`);
+          const entries = Object.entries(row);
+          const cols = entries.map(([colName]) => `"${colName}"`).join(', ');
+          const vals = entries.map(([colName, v]) => serializeSqlValue(v, tableCols.get(colName))).join(', ');
+          await emit(`INSERT INTO "${table}" (${cols}) VALUES (${vals}) ON CONFLICT DO NOTHING;\n`);
         }
       }
-      writeStream.write(`\n`);
+      await emit(`\n`);
       console.log(`      ${c.gray}→ Backed up table "${table}" (${rowCount} records)${c.reset}`);
     }
 
-    writeStream.end();
-    await new Promise((resolve) => writeStream.on('finish', resolve));
+    await client.query('COMMIT;');
+    inTransaction = false;
 
-    console.log(`${c.cyan}[3/4] Compressing snapshot & calculating SHA-256 cryptographic seal...${c.reset}`);
-    
-    // Gzip Compression
-    const rawBuffer = fs.readFileSync(snapshotPath);
-    const compressedBuffer = zlib.gzipSync(rawBuffer);
-    fs.writeFileSync(compressedPath, compressedBuffer);
-    fs.unlinkSync(snapshotPath); // Remove raw uncompressed file
+    console.log(`${c.cyan}[3/4] Finalizing gzip stream & SHA-256 cryptographic seal...${c.reset}`);
+    gzipStream.end();
+    await fileDone;
 
-    // SHA-256 Checksum
-    const sha256Hash = crypto.createHash('sha256').update(compressedBuffer).digest('hex');
+    const compressedBytes = fs.statSync(compressedPath).size;
+    const sha256Hash = hash.digest('hex');
 
     // Write Metadata Manifest
     const metadata = {
@@ -210,11 +302,12 @@ async function runBackup() {
       createdAt: new Date().toISOString(),
       database: config.database,
       host: config.host,
+      isolation: 'REPEATABLE READ',
       tableCount: tableNames.length,
       totalRows,
-      uncompressedBytes: rawBuffer.length,
-      compressedBytes: compressedBuffer.length,
-      compressionRatio: `${Math.round((1 - compressedBuffer.length / rawBuffer.length) * 100)}%`,
+      uncompressedBytes,
+      compressedBytes,
+      compressionRatio: uncompressedBytes > 0 ? `${Math.round((1 - compressedBytes / uncompressedBytes) * 100)}%` : '0%',
       archiveFile: compressedFileName,
       sha256: sha256Hash,
       status: 'VERIFIED_IMMUTABLE',
@@ -222,7 +315,7 @@ async function runBackup() {
 
     fs.writeFileSync(metaPath, JSON.stringify(metadata, null, 2), 'utf8');
 
-    console.log(`      ${c.emerald}✓ Snapshot compressed: ${c.bold}${(compressedBuffer.length / 1024).toFixed(1)} KB${c.reset} (from ${(rawBuffer.length / 1024).toFixed(1)} KB)`);
+    console.log(`      ${c.emerald}✓ Snapshot compressed: ${c.bold}${(compressedBytes / 1024).toFixed(1)} KB${c.reset} (from ${(uncompressedBytes / 1024).toFixed(1)} KB)`);
     console.log(`      ${c.emerald}✓ SHA-256 Fingerprint: ${c.parchment}${sha256Hash}${c.reset}`);
 
     // Retention Pruner
@@ -254,6 +347,12 @@ async function runBackup() {
     console.log(`${c.canopy}${c.bold}════════════════════════════════════════════════════════════════════════════════${c.reset}\n`);
 
   } catch (err) {
+    if (inTransaction) {
+      await client.query('ROLLBACK;').catch(() => {});
+    }
+    if (fs.existsSync(compressedPath)) {
+      fs.unlinkSync(compressedPath);
+    }
     console.error(`\n${c.crimson}${c.bold}[BACKUP FAILED] ${err.message}${c.reset}\n`);
     process.exit(1);
   } finally {

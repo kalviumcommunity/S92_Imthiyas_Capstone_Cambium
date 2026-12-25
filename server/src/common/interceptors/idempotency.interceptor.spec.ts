@@ -106,4 +106,86 @@ describe('IdempotencyInterceptor', () => {
 
     await expect(interceptor.intercept(context, next)).rejects.toThrow(ConflictException);
   });
+
+  it('should not call res.setHeader or res.status on replay when headersSent is true (S1-QA-06)', async () => {
+    const redisKey = 'idempotency:scholar-1:POST:/api/grants:grant-sent';
+    inMemoryStore.set(
+      redisKey,
+      JSON.stringify({
+        state: 'COMPLETED',
+        statusCode: 201,
+        body: { ok: true },
+        createdAt: new Date().toISOString(),
+      }),
+    );
+
+    const res = { headersSent: true, statusCode: 200, setHeader: vi.fn(), status: vi.fn() };
+    const context = {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          headers: { 'idempotency-key': 'grant-sent' },
+          method: 'POST',
+          path: '/api/grants',
+          user: { id: 'scholar-1' },
+        }),
+        getResponse: () => res,
+      }),
+      getHandler: () => ({}),
+      getClass: () => ({}),
+    } as any;
+
+    const observable = await interceptor.intercept(context, { handle: vi.fn() });
+    observable.subscribe((result) => {
+      expect(result).toEqual({ ok: true });
+    });
+    expect(res.setHeader).not.toHaveBeenCalled();
+    expect(res.status).not.toHaveBeenCalled();
+  });
+
+  it('should fall back to PostgreSQL idempotency_keys on mid-request Redis error instead of memory cache (S1-QA-06)', async () => {
+    const failingRedisClient = {
+      get: vi.fn().mockRejectedValue(new Error('READONLY connection reset')),
+      set: vi.fn().mockRejectedValue(new Error('READONLY connection reset')),
+      del: vi.fn().mockResolvedValue(1),
+    };
+    const redisWithClient = {
+      getClient: () => failingRedisClient,
+      get: vi.fn(),
+      set: vi.fn(),
+      del: vi.fn(),
+    };
+    const pgQuery = vi.fn().mockImplementation(async (sql: string) => {
+      if (sql.includes('SELECT state')) return [];
+      if (sql.includes('INSERT INTO public.idempotency_keys')) return [{ key: 'k' }];
+      return [];
+    });
+    const mockDataSource = { isInitialized: true, query: pgQuery };
+
+    const pgInterceptor = new IdempotencyInterceptor(
+      mockReflector as any,
+      redisWithClient as any,
+      mockDataSource as any,
+    );
+
+    const context = createMockContext({ 'idempotency-key': 'mid-fail-1' });
+    const observable = await pgInterceptor.intercept(context, { handle: () => of({ saved: true }) });
+
+    await new Promise<void>((resolve, reject) => {
+      observable.subscribe({
+        next: (val) => {
+          try {
+            expect(val).toEqual({ saved: true });
+            resolve();
+          } catch (err) {
+            reject(err);
+          }
+        },
+        error: reject,
+      });
+    });
+
+    expect(pgQuery).toHaveBeenCalled();
+    expect(redisWithClient.get).not.toHaveBeenCalled();
+    expect(redisWithClient.set).not.toHaveBeenCalled();
+  });
 });

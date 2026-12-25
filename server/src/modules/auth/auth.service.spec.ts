@@ -173,7 +173,9 @@ describe('AuthService', () => {
     expect(mockRedisService.resetFailedLogins).toHaveBeenCalledWith('valid_scholar');
   });
 
-  it('should issue real JWT token pair for valid ORCID iD sign-in', async () => {
+  it('should issue real JWT token pair for valid ORCID iD sign-in when dev bypass is explicitly enabled', async () => {
+    const prevBypass = process.env.ALLOW_DEV_ORCID_BYPASS;
+    process.env.ALLOW_DEV_ORCID_BYPASS = 'true';
     mockUserRepo.findOne = vi.fn().mockResolvedValue(null);
     const originalFetch = global.fetch;
     global.fetch = vi.fn().mockResolvedValue({
@@ -196,7 +198,41 @@ describe('AuthService', () => {
       expect(result.user.orcid).toBe('0000-0002-1825-0097');
     } finally {
       global.fetch = originalFetch;
+      if (prevBypass === undefined) delete process.env.ALLOW_DEV_ORCID_BYPASS;
+      else process.env.ALLOW_DEV_ORCID_BYPASS = prevBypass;
     }
+  });
+
+  it('should reject unverified ORCID login even outside production without ALLOW_DEV_ORCID_BYPASS', async () => {
+    const prevBypass = process.env.ALLOW_DEV_ORCID_BYPASS;
+    delete process.env.ALLOW_DEV_ORCID_BYPASS;
+    delete process.env.ORCID_CLIENT_ID;
+    delete process.env.ORCID_CLIENT_SECRET;
+    try {
+      await expect(
+        authService.orcidLogin({ orcid: '0000-0002-1825-0097' }),
+      ).rejects.toThrow(UnauthorizedException);
+    } finally {
+      if (prevBypass !== undefined) process.env.ALLOW_DEV_ORCID_BYPASS = prevBypass;
+    }
+  });
+
+  it('should prevent concurrent refreshSession replay using atomic setIfNotExists', async () => {
+    const claimedKeys = new Set<string>();
+    mockRedisService.setIfNotExists = vi.fn(async (key: string) => {
+      if (claimedKeys.has(key)) return false;
+      claimedKeys.add(key);
+      return true;
+    });
+    const { refreshToken } = authService.generateTokenPair('mock-user-uuid-1234');
+    const results = await Promise.allSettled([
+      authService.refreshSession(refreshToken),
+      authService.refreshSession(refreshToken),
+    ]);
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
   });
 
   it('should accept category query param in FilterOpportunityDto without whitelist rejection', async () => {

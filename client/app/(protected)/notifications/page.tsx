@@ -14,6 +14,7 @@ interface NotificationItem {
   id: number | string;
   read: boolean;
   type: "collaboration" | "system";
+  rawType?: string;
   title: string;
   sender?: string;
   senderRole?: string;
@@ -103,13 +104,14 @@ function NotificationCard({
         <div className="shrink-0 flex items-center gap-2">
           <button
             onClick={(e) => onMarkRead(e, notif.id)}
+            disabled={notif.read}
             className={cn(
-              "px-3 py-1.5 rounded-full text-xs font-sans font-medium transition-all flex items-center gap-1.5 cursor-pointer border",
+              "px-3 py-1.5 rounded-full text-xs font-sans font-medium transition-all flex items-center gap-1.5 border",
               notif.read
-                ? "bg-[#FAF7F0] dark:bg-[#131C15] border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A4B3A2] hover:bg-[#DCE6D7] dark:hover:bg-[#1F2E23] hover:text-[#3E6248] dark:hover:text-[#4ADE80]"
-                : "bg-[#DCE6D7] dark:bg-[#1F2E23] border-[#66866A]/40 dark:border-[#4ADE80]/40 text-[#3E6248] dark:text-[#4ADE80] hover:bg-[#3E6248] dark:hover:bg-[#4ADE80] hover:text-white dark:hover:text-[#0E140F]"
+                ? "bg-[#FAF7F0] dark:bg-[#131C15] border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A4B3A2] cursor-default"
+                : "bg-[#DCE6D7] dark:bg-[#1F2E23] border-[#66866A]/40 dark:border-[#4ADE80]/40 text-[#3E6248] dark:text-[#4ADE80] hover:bg-[#3E6248] dark:hover:bg-[#4ADE80] hover:text-white dark:hover:text-[#0E140F] cursor-pointer"
             )}
-            title={notif.read ? "Mark as unread" : "Mark as read"}
+            title={notif.read ? "Already read" : "Mark as read"}
           >
             <Check size={13} strokeWidth={2.5} />
             <span className="hidden sm:inline">{notif.read ? "Read" : "Mark read"}</span>
@@ -162,7 +164,15 @@ export default function NotificationsPage() {
       alerts.map((alert) => ({
         id: alert.id,
         read: realtimeReadOverrides[alert.id] ?? alert.read,
-        type: alert.type === "collaboration" || alert.type === "mention" ? "collaboration" as const : "system" as const,
+        type:
+          alert.type === "collaboration" ||
+          alert.type === "mention" ||
+          alert.type === "direct_message" ||
+          alert.type === "share" ||
+          alert.type === "ownership_transfer"
+            ? ("collaboration" as const)
+            : ("system" as const),
+        rawType: alert.type,
         category: alert.type.toUpperCase(),
         title: alert.title,
         sender: "Cambium Notification Ledger",
@@ -219,16 +229,19 @@ export default function NotificationsPage() {
     });
   };
 
-  const toggleMarkRead = (e: React.MouseEvent, id: number | string) => {
+  const markRead = (e: React.MouseEvent, id: number | string) => {
     e.stopPropagation();
     const idStr = String(id);
-    setRealtimeReadOverrides((prev) => ({
-      ...prev,
-      [idStr]: !(prev[idStr] ?? alerts.find((alert) => alert.id === idStr)?.read ?? false),
-    }));
+    const currentlyRead =
+      realtimeReadOverrides[idStr] ??
+      alerts.find((alert) => alert.id === idStr)?.read ??
+      notifications.find((n) => String(n.id) === idStr)?.read ??
+      false;
+    if (currentlyRead) return;
+    setRealtimeReadOverrides((prev) => ({ ...prev, [idStr]: true }));
     markAlertRead(idStr);
     setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: !n.read } : n))
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
     );
   };
 
@@ -245,7 +258,7 @@ export default function NotificationsPage() {
   const filtered = allNotifications.filter((n) => {
     if (activeTab === "All") return true;
     if (activeTab === "Unread") return !n.read;
-    if (activeTab === "Mentions") return n.type === "collaboration";
+    if (activeTab === "Mentions") return n.rawType === "mention";
     if (activeTab === "System") return n.type === "system";
     return true;
   });
@@ -306,18 +319,20 @@ export default function NotificationsPage() {
                 <Activity size={11} className="text-[#3E6248] dark:text-[#4ADE80]" />
                 <span>Sync Inbox</span>
               </button>
-              <button
-                onClick={() => setPreviewNullState(!previewNullState)}
-                className={cn(
-                  "text-[11px] px-3 py-1 rounded-full font-mono uppercase tracking-wider transition-all cursor-pointer border flex items-center gap-1 shadow-2xs whitespace-nowrap",
-                  previewNullState
-                    ? "bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] border-[#3E6248] dark:border-[#4ADE80]"
-                    : "bg-white dark:bg-[#18231B] text-[#62685E] dark:text-[#A4B3A2] border-[#E4DCCB] dark:border-[#233327] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23]"
-                )}
-                title="Toggle preview of empty inbox state"
-              >
-                <span>{previewNullState ? "Show Stream" : "Preview Empty"}</span>
-              </button>
+              {process.env.NODE_ENV !== "production" && (
+                <button
+                  onClick={() => setPreviewNullState(!previewNullState)}
+                  className={cn(
+                    "text-[11px] px-3 py-1 rounded-full font-mono uppercase tracking-wider transition-all cursor-pointer border flex items-center gap-1 shadow-2xs whitespace-nowrap",
+                    previewNullState
+                      ? "bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] border-[#3E6248] dark:border-[#4ADE80]"
+                      : "bg-white dark:bg-[#18231B] text-[#62685E] dark:text-[#A4B3A2] border-[#E4DCCB] dark:border-[#233327] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23]"
+                  )}
+                  title="Toggle preview of empty inbox state"
+                >
+                  <span>{previewNullState ? "Show Stream" : "Preview Empty"}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -366,7 +381,7 @@ export default function NotificationsPage() {
                 key={notif.id}
                 notif={notif}
                 onSelect={handleSelect}
-                onMarkRead={toggleMarkRead}
+                onMarkRead={markRead}
               />
             ))
           )}

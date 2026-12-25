@@ -10,6 +10,7 @@ import { ProjectMember } from '../projects/entities/project-member.entity';
 import { PrivacyModule } from '../privacy/privacy.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { UploadModule } from '../upload/upload.module';
+import { SharingModule } from '../sharing/sharing.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { UploadModule } from '../upload/upload.module';
     PrivacyModule,
     ProjectsModule,
     UploadModule,
+    SharingModule,
   ],
   controllers: [AssistantController],
   providers: [AssistantService, CitationVerifierService, AiToolRegistry],

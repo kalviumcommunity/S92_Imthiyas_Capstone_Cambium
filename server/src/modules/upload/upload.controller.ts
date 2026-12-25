@@ -150,7 +150,11 @@ export class UploadController {
   async listArtifacts(
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<{ success: boolean; count: number; data: UploadedArtifactMetadata[] }> {
-    const list = await this.uploadService.listArtifactsAsync(user.id, this.isAdmin(user));
+    const list = await this.uploadService.listArtifactsAsync(
+      user.id,
+      this.isAdmin(user),
+      user.organizationId,
+    );
     return {
       success: true,
       count: list.length,
@@ -166,7 +170,12 @@ export class UploadController {
     @CurrentUser() user: AuthenticatedUser,
     @Res() res: Response,
   ): Promise<void> {
-    const meta = await this.uploadService.getArtifactMetadataAsync(id, user.id, this.isAdmin(user));
+    const meta = await this.uploadService.getArtifactMetadataAsync(
+      id,
+      user.id,
+      this.isAdmin(user),
+      user.organizationId,
+    );
 
     if (!fs.existsSync(meta.filePath)) {
       throw new NotFoundException('Stored artifact file is no longer available on disk');
@@ -206,7 +215,12 @@ export class UploadController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const meta = await this.uploadService.getArtifactMetadataAsync(id, user.id, this.isAdmin(user));
+    const meta = await this.uploadService.getArtifactMetadataAsync(
+      id,
+      user.id,
+      this.isAdmin(user),
+      user.organizationId,
+    );
     let buffer: Buffer;
 
     try {

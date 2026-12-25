@@ -435,11 +435,11 @@ function AccountSection({ showToast }: { showToast: (m: string) => void }) {
 // ─── Section: Research Identity ───────────────────────────────────────────────
 function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
   const user = useAuthStore((state) => state.user);
-  const [orcid, setOrcid] = useState(user?.orcid || "0000-0002-1825-0097");
+  const [orcid, setOrcid] = useState(user?.orcid || "");
   const [interests, setInterests] = useState(
     Array.isArray(user?.researchInterests) && user.researchInterests.length > 0
       ? user.researchInterests.join(", ")
-      : "Computational genomics, RNA secondary structure, evolutionary biology"
+      : ""
   );
   const [savingIdentity, setSavingIdentity] = useState(false);
 
@@ -475,24 +475,7 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
       setSavingIdentity(false);
     }
   };
-  const pubs = [
-    {
-      title: "Deep learning approaches for predicting RNA folding landscapes",
-      year: 2024,
-      source: "imported",
-    },
-    {
-      title:
-        "Comparative analysis of CRISPR off-target effects across model organisms",
-      year: 2023,
-      source: "imported",
-    },
-    {
-      title: "Notes on transcription factor binding in non-model organisms",
-      year: 2022,
-      source: "manual",
-    },
-  ];
+  const pubs: Array<{ title: string; year: number; source: "imported" | "manual" }> = [];
   return (
     <div className="animate-fade-in">
       <SectionTitle
@@ -510,7 +493,20 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
             placeholder="0000-0000-0000-0000"
             className="border-[#E4DCCB] bg-white text-[#202920] focus-visible:ring-[#3E6248]/20 focus-visible:border-[#3E6248]"
           />
-          <Button variant="ghost" size="icon" className="text-[#85877B] hover:text-[#202920]">
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={!orcid}
+            onClick={() => {
+              if (orcid && /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(orcid.trim())) {
+                window.open(`https://orcid.org/${orcid.trim()}`, "_blank", "noopener,noreferrer");
+              } else {
+                showToast("Enter a valid ORCID iD to open your profile.");
+              }
+            }}
+            title={orcid ? "Open ORCID profile" : "No ORCID iD configured"}
+            className="text-[#85877B] hover:text-[#202920] disabled:opacity-40"
+          >
             <ExternalLink size={16} />
           </Button>
         </div>
@@ -529,32 +525,44 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
           Publications
         </div>
         <div className="flex flex-col gap-2.5">
-          {pubs.map((p, i) => (
-            <div
-              key={i}
-              className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-[#E4DCCB] bg-white shadow-sm"
-            >
-              <div>
-                <div className="text-[13px] font-medium text-[#202920] leading-snug font-sans">
-                  {p.title}
-                </div>
-                <div className="mt-1 text-xs text-[#85877B] font-mono">{p.year}</div>
-              </div>
-              <span
-                className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-mono font-semibold tracking-wider uppercase ${
-                  p.source === "imported"
-                    ? "bg-[#3E6248]/10 text-[#3E6248] border border-[#3E6248]/20"
-                    : "bg-[#E4DCCB]/40 text-[#62685E]"
-                }`}
-              >
-                {p.source === "imported" ? "Imported" : "Manual"}
-              </span>
+          {pubs.length === 0 ? (
+            <div className="p-4 rounded-xl border border-[#E4DCCB] bg-white text-xs text-[#62685E] font-sans">
+              No publications synced to this profile yet.
             </div>
-          ))}
+          ) : (
+            pubs.map((p, i) => (
+              <div
+                key={i}
+                className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-[#E4DCCB] bg-white shadow-sm"
+              >
+                <div>
+                  <div className="text-[13px] font-medium text-[#202920] leading-snug font-sans">
+                    {p.title}
+                  </div>
+                  <div className="mt-1 text-xs text-[#85877B] font-mono">{p.year}</div>
+                </div>
+                <span
+                  className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-mono font-semibold tracking-wider uppercase ${
+                    p.source === "imported"
+                      ? "bg-[#3E6248]/10 text-[#3E6248] border border-[#3E6248]/20"
+                      : "bg-[#E4DCCB]/40 text-[#62685E]"
+                  }`}
+                >
+                  {p.source === "imported" ? "Imported" : "Manual"}
+                </span>
+              </div>
+            ))
+          )}
         </div>
         <div className="mt-2.5">
-          <Button variant="ghost" size="sm" className="h-7 text-xs font-mono uppercase tracking-wider text-[#3E6248] hover:bg-[#FAF7F0] px-2">
-            + Add publication manually
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled
+            title="Manual publication entry is not enabled in this release."
+            className="h-7 text-xs font-mono uppercase tracking-wider text-[#85877B] px-2 cursor-not-allowed"
+          >
+            + Add publication manually (Unavailable)
           </Button>
         </div>
       </div>
@@ -1014,10 +1022,11 @@ function AISection({ showToast }: { showToast: (m: string) => void }) {
       </div>
       <div className="flex justify-end mt-4">
         <Button
-          onClick={() => showToast("Preview only — AI preference persistence is not enabled in this build.")}
-          className="bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider rounded-full px-5 h-9 border-none shadow-sm"
+          disabled
+          title="AI preference persistence is not enabled in this build."
+          className="bg-[#3E6248]/40 text-white text-xs font-mono uppercase tracking-wider rounded-full px-5 h-9 border-none cursor-not-allowed"
         >
-          Save changes →
+          Save AI Preferences (Unavailable)
         </Button>
       </div>
     </div>
@@ -1610,62 +1619,9 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("Postdoctoral Fellow");
 
-  const [members, setMembers] = useState([
-    {
-      id: "m-1",
-      name: "Dr. Miriam Osei",
-      email: "m.osei@princeton.edu",
-      role: "Principal Investigator",
-      status: "Active",
-      tfa: true,
-      initials: "MO",
-    },
-    {
-      id: "m-2",
-      name: "Dr. Elena Rostova",
-      email: "elena.rostova@arch.ethz.ch",
-      role: "Senior Scientist",
-      status: "Active",
-      tfa: true,
-      initials: "ER",
-    },
-    {
-      id: "m-3",
-      name: "Marcus Thorne, PhD",
-      email: "thorne@fas.harvard.edu",
-      role: "Senior Scientist",
-      status: "Active",
-      tfa: true,
-      initials: "MT",
-    },
-    {
-      id: "m-4",
-      name: "Dr. Aris Vance",
-      email: "a.vance@ox.ac.uk",
-      role: "Postdoctoral Fellow",
-      status: "Active",
-      tfa: false,
-      initials: "AV",
-    },
-    {
-      id: "m-5",
-      name: "Shaik Mohamed Imthiyas",
-      email: "shaik@cambium.research",
-      role: "Principal Investigator",
-      status: "Active",
-      tfa: true,
-      initials: "SI",
-    },
-    {
-      id: "m-6",
-      name: "Prof. David K. Miller",
-      email: "d.miller@mit.edu",
-      role: "External Reviewer",
-      status: "Invited",
-      tfa: false,
-      initials: "DM",
-    },
-  ]);
+  const [members, setMembers] = useState<
+    Array<{ id: string; name: string; email: string; role: string; status: string; tfa: boolean; initials: string }>
+  >([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1674,7 +1630,7 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
         if (!res.ok) return;
         const json = await res.json();
         const rows = Array.isArray(json?.data) ? json.data : [];
-        if (cancelled || rows.length === 0) return;
+        if (cancelled) return;
         const persisted = rows.map((inv: any) => ({
           id: inv.id,
           name: String(inv.email || "").split("@")[0].replace(".", " "),
@@ -1684,10 +1640,7 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
           tfa: false,
           initials: String(inv.email || "IN").slice(0, 2).toUpperCase(),
         }));
-        setMembers((prev) => {
-          const emails = new Set(prev.map((m) => m.email.toLowerCase()));
-          return [...persisted.filter((p: any) => !emails.has(p.email.toLowerCase())), ...prev];
-        });
+        setMembers(persisted);
       })
       .catch(() => {});
     return () => {
@@ -1754,20 +1707,21 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
               </span>
             </div>
             <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
-              Living Architecture Lab & Consortium
+              Organization Invites &amp; Roster
             </h2>
             <p className="font-sans text-xs text-[#62685E] mt-1 m-0">
-              14 of 25 active scholar seats utilized · Annual institutional renewal due August 2027
+              {members.length} recorded invitation{members.length === 1 ? "" : "s"} in PostgreSQL
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <Button
               variant="outline"
-              onClick={() => showToast("Preview only — seat allocation billing requests are handled manually.")}
-              className="border-[#E4DCCB] text-[#202920] hover:bg-[#FAF7F0] rounded-full text-xs font-mono uppercase tracking-wider h-8"
+              disabled
+              title="Seat allocation billing requests are not enabled in this release."
+              className="border-[#E4DCCB] text-[#85877B] rounded-full text-xs font-mono uppercase tracking-wider h-8 cursor-not-allowed"
             >
-              Request Additional Seats
+              Request Seats (Unavailable)
             </Button>
           </div>
         </div>
@@ -1936,54 +1890,47 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
 function AuditSection({ showToast }: { showToast: (m: string) => void }) {
   const [selectedDiff, setSelectedDiff] = useState<boolean>(false);
   const [filterType, setFilterType] = useState<string>("all");
+  const [auditEvents, setAuditEvents] = useState<
+    Array<{ id: string; timestamp: string; actor: string; event: string; target: string; ip: string; badge: string }>
+  >([]);
+  const [auditNotice, setAuditNotice] = useState<string | null>(null);
 
-  const auditEvents = [
-    {
-      id: "ev-1",
-      timestamp: "2026-10-04 14:22:18 UTC",
-      actor: "Dr. Miriam Osei (PI)",
-      event: "NOTEBOOK_MUTATED",
-      target: "RNA_Folding_Landscape.nb",
-      ip: "128.112.48.12",
-      badge: "Diff Available",
-    },
-    {
-      id: "ev-2",
-      timestamp: "2026-10-04 11:05:42 UTC",
-      actor: "Dr. Elena Rostova",
-      event: "ROLE_PERMISSION_UPDATED",
-      target: "Member: Prof. David K. Miller (Reviewer)",
-      ip: "129.132.0.18",
-      badge: "Governance",
-    },
-    {
-      id: "ev-3",
-      timestamp: "2026-10-03 19:40:11 UTC",
-      actor: "Shaik Mohamed Imthiyas",
-      event: "WORKSPACE_SNAPSHOT_EXPORT",
-      target: "Living_Architecture_Complete.bib",
-      ip: "103.21.244.2",
-      badge: "Export",
-    },
-    {
-      id: "ev-4",
-      timestamp: "2026-10-03 16:12:00 UTC",
-      actor: "System Auth Service",
-      event: "INSTITUTIONAL_SSO_LOGIN",
-      target: "EduGAIN SAML Authenticated (MIT CSAIL)",
-      ip: "18.23.4.19",
-      badge: "Authentication",
-    },
-    {
-      id: "ev-5",
-      timestamp: "2026-10-02 09:14:33 UTC",
-      actor: "Marcus Thorne, PhD",
-      event: "ROLLBACK_RESTORE_EXECUTED",
-      target: "Quantum_Topology_v2.3",
-      ip: "140.247.0.1",
-      badge: "Rollback",
-    },
-  ];
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch(`${resolveApiV1Base()}/audit?limit=25`)
+      .then(async (res) => {
+        if (!res.ok) {
+          if (!cancelled) {
+            setAuditNotice(
+              res.status === 403
+                ? "Institutional leadership or compliance role required to view audit logs."
+                : "Audit logs could not be loaded."
+            );
+          }
+          return;
+        }
+        const json = await res.json();
+        const rows = Array.isArray(json?.logs) ? json.logs : [];
+        if (cancelled) return;
+        setAuditEvents(
+          rows.map((r: any) => ({
+            id: r.id,
+            timestamp: r.createdAt ? new Date(r.createdAt).toISOString() : "",
+            actor: r.userId || "System",
+            event: r.action || "EVENT",
+            target: `${r.entityName || "entity"}:${r.entityId || ""}`,
+            ip: "",
+            badge: r.entityName || "Audit",
+          }))
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setAuditNotice("Unable to reach the audit log service.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="animate-fade-in space-y-8">
@@ -2022,7 +1969,12 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
           </div>
 
           <div className="divide-y divide-[#E4DCCB]/60">
-            {auditEvents.map((evt) => (
+            {auditEvents.length === 0 ? (
+              <div className="px-6 py-8 text-xs font-mono text-[#62685E]">
+                {auditNotice || "No audit events recorded yet."}
+              </div>
+            ) : (
+            auditEvents.map((evt) => (
               <div
                 key={evt.id}
                 className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF7F0]/40 transition-colors"
@@ -2041,24 +1993,19 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
                   </p>
                   <div className="flex items-center gap-3 text-xs font-mono text-[#85877B]">
                     <span>Actor: {evt.actor}</span>
-                    <span>·</span>
-                    <span>IP: {evt.ip}</span>
+                    {evt.ip && (
+                      <>
+                        <span>·</span>
+                        <span>IP: {evt.ip}</span>
+                      </>
+                    )}
                     <span>·</span>
                     <span>{evt.timestamp}</span>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <Button
-                    variant="outline"
-                    onClick={() => setSelectedDiff(true)}
-                    className="border-[#E4DCCB] text-[#202920] hover:bg-[#FAF7F0] rounded-full text-xs font-mono uppercase tracking-wider h-8"
-                  >
-                    Inspect Diff
-                  </Button>
-                </div>
               </div>
-            ))}
+            ))
+            )}
           </div>
         </div>
 
@@ -2077,13 +2024,11 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
 
               <div className="flex items-center gap-2">
                 <Button
-                  onClick={() => {
-                    showToast("Preview only — workspace snapshot rollback is not enabled in this build.");
-                    setSelectedDiff(false);
-                  }}
-                  className="bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider rounded-full px-4 h-8 border-none shadow-xs"
+                  disabled
+                  title="Workspace snapshot rollback is not enabled in this build."
+                  className="bg-[#3E6248]/40 text-white text-xs font-mono uppercase tracking-wider rounded-full px-4 h-8 border-none cursor-not-allowed"
                 >
-                  Rollback to v2.3
+                  Rollback (Unavailable)
                 </Button>
                 <button
                   onClick={() => setSelectedDiff(false)}

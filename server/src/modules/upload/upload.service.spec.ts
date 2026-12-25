@@ -1,6 +1,11 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { UploadService, MAX_FILE_SIZE_BYTES } from './upload.service';
-import { BadRequestException, PayloadTooLargeException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  PayloadTooLargeException,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import * as fs from 'fs';
 
 describe('UploadService (Curriculum M2.14 File Upload Verification)', () => {
@@ -167,6 +172,75 @@ describe('UploadService (Curriculum M2.14 File Upload Verification)', () => {
       const result = await service.deleteArtifact(metadata.id);
       expect(result.success).toBe(true);
       expect(() => service.getArtifactMetadata(metadata.id)).toThrow(NotFoundException);
+    });
+  });
+
+  describe('CAN-03 & CAN-02: Active Membership & Sharing Enforcement', () => {
+    it('denies INVITED, DECLINED, REVOKED, and EXPIRED members from workspace artifacts and honors SharingService grants/revocation', async () => {
+      const sampleBuf = Buffer.from('%PDF-1.4\nshared doc');
+      const saved = await service.saveArtifact(
+        {
+          originalname: 'restricted.pdf',
+          buffer: sampleBuf,
+          size: sampleBuf.length,
+          mimetype: 'application/pdf',
+        },
+        'owner-1',
+      );
+      const artifactRepo = {
+        findOne: vi.fn().mockResolvedValue({
+          ...saved,
+          workspaceId: 'ws-1',
+          uploaderId: 'owner-1',
+        }),
+        find: vi.fn().mockResolvedValue([]),
+      } as any;
+      const memberRepo = {
+        findOne: vi.fn(),
+        find: vi.fn(),
+      } as any;
+      const sharingService = {
+        canAccessResource: vi.fn().mockResolvedValue(false),
+        listSharedResourceIds: vi.fn().mockResolvedValue([]),
+      } as any;
+
+      const secured = new UploadService(artifactRepo, memberRepo, undefined, sharingService);
+
+      for (const badMember of [
+        { status: 'INVITED', revokedAt: null, expiresAt: null },
+        { status: 'DECLINED', revokedAt: null, expiresAt: null },
+        { status: 'ACCEPTED', revokedAt: new Date(), expiresAt: null },
+        { status: 'ACCEPTED', revokedAt: null, expiresAt: new Date(Date.now() - 10_000) },
+      ]) {
+        memberRepo.findOne.mockResolvedValueOnce(badMember);
+        await expect(
+          secured.getArtifactMetadataAsync(saved.id, 'bad-user', false),
+        ).rejects.toThrow(ForbiddenException);
+      }
+
+      // listArtifactsAsync excludes inactive memberships
+      memberRepo.find.mockResolvedValueOnce([
+        { projectId: 'ws-invited', status: 'INVITED', revokedAt: null, expiresAt: null },
+        { projectId: 'ws-revoked', status: 'ACCEPTED', revokedAt: new Date(), expiresAt: null },
+        { projectId: 'ws-expired', status: 'ACCEPTED', revokedAt: null, expiresAt: new Date(Date.now() - 1000) },
+      ]);
+      await secured.listArtifactsAsync('bad-user', false);
+      const wherePassed = artifactRepo.find.mock.calls[0][0].where;
+      expect(wherePassed).toEqual([{ uploaderId: 'bad-user' }]);
+
+      // SharingService grant allows access; subsequent revocation denies
+      memberRepo.findOne.mockResolvedValueOnce(null);
+      sharingService.canAccessResource.mockResolvedValueOnce(true);
+      const allowedMeta = await secured.getArtifactMetadataAsync(saved.id, 'recipient-1', false, 'org-1');
+      expect(allowedMeta.id).toBe(saved.id);
+
+      memberRepo.findOne.mockResolvedValueOnce(null);
+      sharingService.canAccessResource.mockResolvedValueOnce(false);
+      await expect(
+        secured.getArtifactMetadataAsync(saved.id, 'recipient-1', false, 'org-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      await service.deleteArtifact(saved.id);
     });
   });
 });
