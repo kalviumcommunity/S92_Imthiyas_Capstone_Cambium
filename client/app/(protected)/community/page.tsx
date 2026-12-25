@@ -166,7 +166,7 @@ const INITIAL_ACADEMIC_POSTS: AcademicPost[] = [
       institution: "Stanford University · Bio-X",
       initials: "EV",
       avatarColor: "#3E6248",
-      orcid: "0000-0002-1825-0097",
+      orcid: "",
     },
     timeAgo: "4 hours ago",
     type: "collaboration_call",
@@ -658,7 +658,7 @@ export default function CommunityPage() {
       .slice(0, 2)
       .join("")
       .toUpperCase() || "SC";
-    const authorOrcid = user?.orcid || "0000-0002-1825-0097";
+    const authorOrcid = user?.orcid || "";
 
     const newPost: AcademicPost = {
       id: `post-${Date.now()}`,

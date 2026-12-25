@@ -421,7 +421,7 @@ export function LandingMegaNav() {
                         <div className="space-y-2.5">
                           {[
                             { label: "Researchers", href: "/discover" },
-                            { label: "Institutions", href: "/institution" },
+                            { label: "Institutions", href: "/institution-sso" },
                             { label: "Direct collaboration", href: "/messages" },
                           ].map((item) => (
                             <Link

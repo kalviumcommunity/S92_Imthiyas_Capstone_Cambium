@@ -6,12 +6,35 @@ import { getMyNotifications, markAllNotificationsRead, markNotificationRead } fr
 
 export interface RealtimeAlert {
   id: string;
-  type: "deadline" | "ingestion" | "mention" | "system" | "collaboration";
+  type: "deadline" | "ingestion" | "mention" | "system" | "collaboration" | "direct_message" | "share" | "ownership_transfer";
   title: string;
   message: string;
   timestamp: string;
   read: boolean;
   link?: string;
+}
+
+function mapNotificationType(rawType?: string): RealtimeAlert["type"] {
+  switch ((rawType || "").toUpperCase()) {
+    case "MENTION":
+      return "mention";
+    case "DIRECT_MESSAGE":
+      return "direct_message";
+    case "SHARE":
+      return "share";
+    case "OWNERSHIP_TRANSFER":
+      return "ownership_transfer";
+    case "WORKSPACE_INVITE":
+    case "COMMENT":
+      return "collaboration";
+    case "OPPORTUNITY_MATCH":
+    case "DEADLINE":
+      return "deadline";
+    case "INGESTION":
+      return "ingestion";
+    default:
+      return "system";
+  }
 }
 
 export interface ChatMessage {
@@ -83,12 +106,7 @@ export function useRealtimeEvents(initialRoom: string = "general"): RealtimeStat
       const res = await getMyNotifications({ limit: 30, offset: 0 });
       const mapped: RealtimeAlert[] = (res.data || []).map((n) => ({
         id: n.id,
-        type:
-          n.type === "WORKSPACE_INVITE" || n.type === "COMMENT" || n.type === "MENTION"
-            ? "collaboration"
-            : n.type === "OPPORTUNITY_MATCH"
-            ? "deadline"
-            : "system",
+        type: mapNotificationType(n.type),
         title: n.title || "Cambium Notification",
         message: n.message,
         timestamp: n.createdAt,
@@ -134,7 +152,7 @@ export function useRealtimeEvents(initialRoom: string = "general"): RealtimeStat
           const payload = JSON.parse(event.data);
           const item: RealtimeAlert = {
             id: payload.id || `sse-${Date.now()}`,
-            type: "collaboration",
+            type: mapNotificationType(payload.type),
             title: payload.title || "Live Dispatch",
             message: payload.message || "",
             timestamp: payload.createdAt || new Date().toISOString(),
@@ -210,10 +228,7 @@ export function useRealtimeEvents(initialRoom: string = "general"): RealtimeStat
       socket.on("notification_created", (data: any) => {
         const mapped: RealtimeAlert = {
           id: data?.id || data?.eventId || `ws-${Date.now()}`,
-          type:
-            data?.type === "WORKSPACE_INVITE" || data?.type === "COMMENT"
-              ? "collaboration"
-              : "system",
+          type: mapNotificationType(data?.type || data?.payload?.type),
           title: data?.title || data?.payload?.title || "Workspace Update",
           message: data?.message || data?.payload?.message || "New research activity recorded.",
           timestamp: data?.createdAt || new Date().toISOString(),

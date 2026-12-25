@@ -1,9 +1,20 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import { DataSource, EntityManager } from 'typeorm';
 
 export interface RlsActorContext {
   userId: string;
   organizationId?: string | null;
   role?: string | null;
+}
+
+const rlsStorage = new AsyncLocalStorage<EntityManager>();
+
+/**
+ * Returns the active request/transaction-scoped RLS EntityManager when executing
+ * inside `withRlsContext()`, or `undefined` outside an RLS scope.
+ */
+export function getActiveRlsManager(): EntityManager | undefined {
+  return rlsStorage.getStore();
 }
 
 /**
@@ -25,6 +36,6 @@ export async function withRlsContext<T>(
     await manager.query(`SELECT set_config('app.current_user_role', $1, true)`, [
       actor.role || '',
     ]);
-    return work(manager);
+    return rlsStorage.run(manager, () => work(manager));
   });
 }

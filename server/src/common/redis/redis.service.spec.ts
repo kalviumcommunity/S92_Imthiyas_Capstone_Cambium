@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { RedisService } from './redis.service';
 
 describe('RedisService', () => {
@@ -32,5 +32,27 @@ describe('RedisService', () => {
 
     await redisService.blacklistJti(testJti, 3600);
     expect(await redisService.isBlacklisted(testJti)).toBe(true);
+  });
+
+  it('should use an atomic Lua script for Redis checkRateLimit (CAN-11)', async () => {
+    const evalSpy = vi.fn().mockResolvedValue([2, 45]);
+    (redisService as any).isConnected = true;
+    (redisService as any).client = {
+      eval: evalSpy,
+      quit: vi.fn().mockResolvedValue('OK'),
+    };
+
+    const result = await redisService.checkRateLimit('rl:user:u1', 10, 60);
+
+    expect(evalSpy).toHaveBeenCalledTimes(1);
+    const [script, numKeys, key, ttlArg] = evalSpy.mock.calls[0];
+    expect(script).toContain("redis.call('INCR'");
+    expect(script).toContain("redis.call('EXPIRE'");
+    expect(numKeys).toBe(1);
+    expect(key).toBe('cambium:rate-limit:rl:user:u1');
+    expect(ttlArg).toBe('60');
+    expect(result.allowed).toBe(true);
+    expect(result.remaining).toBe(8);
+    expect(result.resetTime).toBeGreaterThan(Date.now());
   });
 });

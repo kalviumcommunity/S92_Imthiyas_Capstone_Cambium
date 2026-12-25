@@ -7,7 +7,11 @@ import {
   Body,
   UseGuards,
   BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  ConflictException,
   Inject,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
@@ -21,6 +25,7 @@ import {
   Max,
   IsOptional,
   IsObject,
+  IsUUID,
 } from 'class-validator';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -44,15 +49,27 @@ export class AssignReviewerDto {
   @MaxLength(4000)
   abstract?: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(64)
+  @IsUUID()
   reviewerId: string;
+
+  @IsOptional()
+  @IsUUID()
+  authorId?: string;
 
   @IsOptional()
   @IsString()
   @MaxLength(80)
   blindAlias?: string;
+}
+
+export class EditorialDecisionDto {
+  @IsIn(['accept', 'minor', 'major', 'reject'])
+  decision: 'accept' | 'minor' | 'major' | 'reject';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  notes?: string;
 }
 
 export class SubmitPeerEvaluationDto {
@@ -143,39 +160,81 @@ export class PeerReviewController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const manuscriptRef = this.normalizeManuscriptRef(dto.manuscriptRef);
-    const rows = await this.dataSource.query(
-      `INSERT INTO public.peer_review_evaluations (
-         manuscript_ref, reviewer_id, verdict,
-         originality_score, rigor_score, reproducibility_score, thoroughness_score,
-         comments, created_at, updated_at
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
-       ON CONFLICT (manuscript_ref, reviewer_id) DO UPDATE
-         SET verdict = EXCLUDED.verdict,
-             originality_score = EXCLUDED.originality_score,
-             rigor_score = EXCLUDED.rigor_score,
-             reproducibility_score = EXCLUDED.reproducibility_score,
-             thoroughness_score = EXCLUDED.thoroughness_score,
-             comments = EXCLUDED.comments,
-             updated_at = NOW()
-       RETURNING id, manuscript_ref, verdict, originality_score, rigor_score,
-                 reproducibility_score, thoroughness_score, comments, updated_at`,
-      [
-        manuscriptRef,
-        user.id,
-        dto.verdict,
-        dto.originalityScore ?? 8.5,
-        dto.rigorScore ?? 9.0,
-        dto.reproducibilityScore ?? 9.5,
-        dto.thoroughnessScore ?? 8.0,
-        (dto.comments || '').trim(),
-      ],
-    );
+    const runSubmit = async (query: (sql: string, params?: any[]) => Promise<any>) => {
+      const assignmentRows = await query(
+        `SELECT id, author_id, status
+         FROM public.peer_review_assignments
+         WHERE manuscript_ref = $1 AND reviewer_id = $2 AND status <> 'REVOKED'
+         LIMIT 1`,
+        [manuscriptRef, user.id],
+      );
+      const assignment = assignmentRows?.[0];
+      if (!assignment) {
+        throw new ForbiddenException(
+          'Access denied: no active peer review assignment found for this manuscript.',
+        );
+      }
+      if (assignment.status === 'DECIDED') {
+        throw new ForbiddenException(
+          'This peer review assignment has already received a final editorial decision.',
+        );
+      }
+      if (assignment.author_id && assignment.author_id === user.id) {
+        throw new ForbiddenException(
+          'Conflict of interest: manuscript authors cannot submit a peer evaluation for their own work.',
+        );
+      }
+
+      const rows = await query(
+        `INSERT INTO public.peer_review_evaluations (
+           manuscript_ref, reviewer_id, verdict,
+           originality_score, rigor_score, reproducibility_score, thoroughness_score,
+           comments, created_at, updated_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
+         ON CONFLICT (manuscript_ref, reviewer_id) DO UPDATE
+           SET verdict = EXCLUDED.verdict,
+               originality_score = EXCLUDED.originality_score,
+               rigor_score = EXCLUDED.rigor_score,
+               reproducibility_score = EXCLUDED.reproducibility_score,
+               thoroughness_score = EXCLUDED.thoroughness_score,
+               comments = EXCLUDED.comments,
+               updated_at = NOW()
+         RETURNING id, manuscript_ref, verdict, originality_score, rigor_score,
+                   reproducibility_score, thoroughness_score, comments, updated_at`,
+        [
+          manuscriptRef,
+          user.id,
+          dto.verdict,
+          dto.originalityScore ?? 8.5,
+          dto.rigorScore ?? 9.0,
+          dto.reproducibilityScore ?? 9.5,
+          dto.thoroughnessScore ?? 8.0,
+          (dto.comments || '').trim(),
+        ],
+      );
+
+      await query(
+        `UPDATE public.peer_review_assignments
+         SET status = 'SUBMITTED', updated_at = NOW()
+         WHERE id = $1 AND status <> 'REVOKED'`,
+        [assignment.id],
+      );
+
+      return rows[0];
+    };
+
+    const saved =
+      typeof (this.dataSource as any).transaction === 'function'
+        ? await this.dataSource.transaction((manager) =>
+            runSubmit((sql, params) => manager.query(sql, params)),
+          )
+        : await runSubmit((sql, params) => this.dataSource.query(sql, params));
 
     return {
       success: true,
       message: 'Confidential evaluation saved.',
-      data: rows[0],
+      data: saved,
     };
   }
 
@@ -186,13 +245,28 @@ export class PeerReviewController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const manuscriptRef = this.normalizeManuscriptRef(rawRef);
-    const rows = await this.dataSource.query(
-      `SELECT id, manuscript_ref, matrix_json, updated_at
-       FROM public.peer_review_credit_matrices
-       WHERE manuscript_ref = $1 AND owner_id = $2
-       LIMIT 1`,
-      [manuscriptRef, user.id],
-    );
+    const isPrivilegedEditorial =
+      user.role === UserRole.SUPER_ADMIN ||
+      user.role === UserRole.RD_DIRECTOR ||
+      user.role === UserRole.UNIVERSITY_LEADERSHIP ||
+      user.role === UserRole.COMPLIANCE_OFFICER;
+
+    const rows = isPrivilegedEditorial
+      ? await this.dataSource.query(
+          `SELECT id, manuscript_ref, owner_id, matrix_json, updated_at
+           FROM public.peer_review_credit_matrices
+           WHERE manuscript_ref = $1
+           ORDER BY updated_at DESC
+           LIMIT 1`,
+          [manuscriptRef],
+        )
+      : await this.dataSource.query(
+          `SELECT id, manuscript_ref, matrix_json, updated_at
+           FROM public.peer_review_credit_matrices
+           WHERE manuscript_ref = $1 AND owner_id = $2
+           LIMIT 1`,
+          [manuscriptRef, user.id],
+        );
 
     return {
       success: true,
@@ -254,24 +328,39 @@ export class PeerReviewController {
 
   @Post('assignments')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.SUPER_ADMIN, UserRole.RD_DIRECTOR, UserRole.UNIVERSITY_LEADERSHIP)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.RD_DIRECTOR,
+    UserRole.UNIVERSITY_LEADERSHIP,
+    UserRole.DEPARTMENT_HEAD,
+  )
   @ApiOperation({ summary: 'Assign a double-blind referee to a manuscript (editorial roles only)' })
   async assignReviewer(
     @Body() dto: AssignReviewerDto,
     @CurrentUser() editor: AuthenticatedUser,
   ) {
     const manuscriptRef = this.normalizeManuscriptRef(dto.manuscriptRef);
+    const reviewerId = dto.reviewerId.trim();
+    const authorId = dto.authorId ? dto.authorId.trim() : null;
+
+    if (authorId && authorId === reviewerId) {
+      throw new BadRequestException(
+        'Conflict of interest: a manuscript author cannot be assigned as their own blind reviewer.',
+      );
+    }
+
     const rows = await this.dataSource.query(
       `INSERT INTO public.peer_review_assignments (
-         manuscript_ref, title, abstract, reviewer_id, assigned_by, blind_alias, status, created_at, updated_at
+         manuscript_ref, title, abstract, author_id, reviewer_id, assigned_by, blind_alias, status, created_at, updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, 'ASSIGNED', NOW(), NOW())
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'ASSIGNED', NOW(), NOW())
        RETURNING id, manuscript_ref, title, abstract, blind_alias, status, created_at`,
       [
         manuscriptRef,
         dto.title.trim(),
         (dto.abstract || '').trim(),
-        dto.reviewerId.trim(),
+        authorId,
+        reviewerId,
         editor.id,
         (dto.blindAlias || 'Anonymous Reviewer').trim(),
       ],
@@ -280,6 +369,64 @@ export class PeerReviewController {
       success: true,
       message: 'Blind reviewer assigned.',
       data: rows[0],
+    };
+  }
+
+  @Post('assignments/:id/decision')
+  @UseGuards(RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.UNIVERSITY_LEADERSHIP,
+    UserRole.RD_DIRECTOR,
+    UserRole.DEPARTMENT_HEAD,
+    UserRole.PI,
+  )
+  @ApiOperation({ summary: 'Record an editorial decision on a submitted peer review assignment' })
+  async recordDecision(
+    @Param('id', ParseUUIDPipe) assignmentId: string,
+    @Body() dto: EditorialDecisionDto,
+    @CurrentUser() editor: AuthenticatedUser,
+  ) {
+    const existing = await this.dataSource.query(
+      `SELECT id, status, author_id FROM public.peer_review_assignments WHERE id = $1 LIMIT 1`,
+      [assignmentId],
+    );
+    const assignment = existing?.[0];
+    if (!assignment) {
+      throw new NotFoundException('Peer review assignment not found.');
+    }
+    if (assignment.author_id && assignment.author_id === editor.id) {
+      throw new ForbiddenException(
+        'Conflict of interest: manuscript authors cannot record editorial decisions on their own submission.',
+      );
+    }
+    if (assignment.status !== 'SUBMITTED') {
+      throw new ConflictException(
+        `Editorial decision requires status 'SUBMITTED' (current status: '${assignment.status}').`,
+      );
+    }
+
+    const updated = await this.dataSource.query(
+      `UPDATE public.peer_review_assignments
+       SET status = 'DECIDED',
+           decision = $2,
+           decision_notes = $3,
+           decided_by = $4,
+           decided_at = NOW(),
+           updated_at = NOW()
+       WHERE id = $1 AND status = 'SUBMITTED'
+       RETURNING id, manuscript_ref, title, blind_alias, status, decision, decision_notes, decided_at, updated_at`,
+      [assignmentId, dto.decision, (dto.notes || '').trim(), editor.id],
+    );
+
+    if (!updated?.[0]) {
+      throw new ConflictException('Assignment state changed concurrently; decision was not recorded.');
+    }
+
+    return {
+      success: true,
+      message: 'Editorial decision recorded.',
+      data: updated[0],
     };
   }
 }

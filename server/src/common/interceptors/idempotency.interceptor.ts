@@ -60,7 +60,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
         body: r.response_body ?? undefined,
         createdAt: r.created_at,
       } satisfies CachedIdempotencyRecord);
-    } catch {
+    } catch (err: any) {
+      this.logger.warn(`PG idempotency lookup failed: ${err?.message}`);
       return null;
     }
   }
@@ -79,7 +80,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
         [key, String(lockSeconds)],
       );
       return Array.isArray(rows) && rows.length > 0;
-    } catch {
+    } catch (err: any) {
+      this.logger.warn(`PG idempotency acquire failed: ${err?.message}`);
       return true;
     }
   }
@@ -148,7 +150,94 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const userId = (req as any).user?.id || 'anonymous';
     const redisKey = `idempotency:${userId}:${req.method}:${req.path}:${idempotencyKey}`;
     const ttlSeconds = options.ttlSeconds || 86400; // Default 24 hours
-    const usePg = this.usePgFallback;
+    let activeUsePg = this.usePgFallback;
+    const rawRedisClient =
+      typeof this.redisService?.getClient === 'function' ? this.redisService.getClient() : null;
+    const hasDurablePg = Boolean(this.dataSource?.isInitialized);
+
+    const readRecord = async (key: string): Promise<string | null> => {
+      if (activeUsePg) return this.pgGet(key);
+      // When PG is initialized, call the raw Redis client directly so a mid-request Redis error
+      // triggers PG fallback instead of silently falling back to per-process memory cache.
+      if (hasDurablePg && rawRedisClient) {
+        try {
+          return await rawRedisClient.get(key);
+        } catch (err: any) {
+          this.logger.warn(`Redis idempotency get failed (${err?.message}); switching to PostgreSQL store.`);
+          activeUsePg = true;
+          return this.pgGet(key);
+        }
+      }
+      try {
+        return await this.redisService.get(key);
+      } catch (err: any) {
+        if (hasDurablePg) {
+          this.logger.warn(`Redis idempotency get failed (${err?.message}); switching to PostgreSQL store.`);
+          activeUsePg = true;
+          return this.pgGet(key);
+        }
+        throw err;
+      }
+    };
+
+    const acquireLock = async (key: string, value: string, lockSeconds: number): Promise<boolean> => {
+      if (activeUsePg) return this.pgAcquire(key, lockSeconds);
+      if (hasDurablePg && rawRedisClient) {
+        try {
+          const result = await rawRedisClient.set(key, value, 'EX', lockSeconds, 'NX');
+          return result === 'OK';
+        } catch (err: any) {
+          this.logger.warn(`Redis idempotency acquire failed (${err?.message}); switching to PostgreSQL store.`);
+          activeUsePg = true;
+          return this.pgAcquire(key, lockSeconds);
+        }
+      }
+      try {
+        if (typeof this.redisService.setIfNotExists === 'function') {
+          return await this.redisService.setIfNotExists(key, value, lockSeconds);
+        }
+        await this.redisService.set(key, value, lockSeconds);
+        return true;
+      } catch (err: any) {
+        if (hasDurablePg) {
+          this.logger.warn(`Redis idempotency acquire failed (${err?.message}); switching to PostgreSQL store.`);
+          activeUsePg = true;
+          return this.pgAcquire(key, lockSeconds);
+        }
+        throw err;
+      }
+    };
+
+    const completeRecord = async (
+      key: string,
+      statusCode: number,
+      body: any,
+      serialized: string,
+    ): Promise<void> => {
+      if (activeUsePg) {
+        return this.pgComplete(key, statusCode, body, ttlSeconds);
+      }
+      if (hasDurablePg && rawRedisClient) {
+        try {
+          await rawRedisClient.set(key, serialized, 'EX', ttlSeconds);
+          return;
+        } catch (err: any) {
+          this.logger.warn(`Redis idempotency complete failed (${err?.message}); persisting to PostgreSQL store.`);
+          activeUsePg = true;
+          return this.pgComplete(key, statusCode, body, ttlSeconds);
+        }
+      }
+      try {
+        await this.redisService.set(key, serialized, ttlSeconds);
+      } catch (err: any) {
+        if (hasDurablePg) {
+          this.logger.warn(`Redis idempotency complete failed (${err?.message}); persisting to PostgreSQL store.`);
+          activeUsePg = true;
+          return this.pgComplete(key, statusCode, body, ttlSeconds);
+        }
+        throw err;
+      }
+    };
 
     const replayOrThrowConflict = (rawRecord: string): Observable<any> | null => {
       try {
@@ -162,10 +251,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
         if (record.state === 'COMPLETED') {
           this.logger.log(`Idempotency HIT for key "${idempotencyKey}" on ${req.method} ${req.path}`);
-          res.setHeader('X-Cache', usePg ? 'HIT-IDEMPOTENCY-PG' : 'HIT-IDEMPOTENCY');
-          res.setHeader('X-Idempotency-Key', idempotencyKey);
-          if (record.statusCode) {
-            res.status(record.statusCode);
+          if (res && !res.headersSent) {
+            res.setHeader?.('X-Cache', activeUsePg ? 'HIT-IDEMPOTENCY-PG' : 'HIT-IDEMPOTENCY');
+            res.setHeader?.('X-Idempotency-Key', idempotencyKey);
+            if (record.statusCode) {
+              res.status?.(record.statusCode);
+            }
           }
           return of(record.body);
         }
@@ -176,10 +267,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
       return null;
     };
 
-    // Inspect durable store (Redis, or PG fallback when Redis is absent)
-    const existingRaw = usePg
-      ? await this.pgGet(redisKey)
-      : await this.redisService.get(redisKey);
+    // Inspect durable store (Redis, or PG fallback when Redis is absent/fails)
+    const existingRaw = await readRecord(redisKey);
     if (existingRaw) {
       const hit = replayOrThrowConflict(existingRaw);
       if (hit) return hit;
@@ -191,51 +280,34 @@ export class IdempotencyInterceptor implements NestInterceptor {
       createdAt: new Date().toISOString(),
     };
     const serializedLock = JSON.stringify(initialRecord);
-    if (usePg) {
-      const acquired = await this.pgAcquire(redisKey, 60);
-      if (!acquired) {
-        const concurrentRaw = await this.pgGet(redisKey);
-        if (concurrentRaw) {
-          const concurrentHit = replayOrThrowConflict(concurrentRaw);
-          if (concurrentHit) return concurrentHit;
-        }
-        throw new ConflictException(
-          'A mutation with this Idempotency-Key is currently in progress. Please retry momentarily.',
-        );
+    const acquired = await acquireLock(redisKey, serializedLock, 60);
+    if (!acquired) {
+      const concurrentRaw = await readRecord(redisKey);
+      if (concurrentRaw) {
+        const concurrentHit = replayOrThrowConflict(concurrentRaw);
+        if (concurrentHit) return concurrentHit;
       }
-    } else if (typeof this.redisService.setIfNotExists === 'function') {
-      const acquired = await this.redisService.setIfNotExists(redisKey, serializedLock, 60);
-      if (!acquired) {
-        const concurrentRaw = await this.redisService.get(redisKey);
-        if (concurrentRaw) {
-          const concurrentHit = replayOrThrowConflict(concurrentRaw);
-          if (concurrentHit) return concurrentHit;
-        }
-        throw new ConflictException(
-          'A mutation with this Idempotency-Key is currently in progress. Please retry momentarily.',
-        );
-      }
-    } else {
-      await this.redisService.set(redisKey, serializedLock, 60);
+      throw new ConflictException(
+        'A mutation with this Idempotency-Key is currently in progress. Please retry momentarily.',
+      );
     }
 
     return next.handle().pipe(
       switchMap((responseBody) => {
+        const statusCode = res?.statusCode ?? 200;
         const completedRecord: CachedIdempotencyRecord = {
           state: 'COMPLETED',
-          statusCode: res.statusCode,
+          statusCode,
           body: responseBody,
           createdAt: new Date().toISOString(),
         };
-        const persist = usePg
-          ? this.pgComplete(redisKey, res.statusCode, responseBody, ttlSeconds)
-          : this.redisService.set(redisKey, JSON.stringify(completedRecord), ttlSeconds);
+        const persist = completeRecord(redisKey, statusCode, responseBody, JSON.stringify(completedRecord));
 
         return from(persist).pipe(
           map(() => {
-            if (!res.headersSent) {
-              res.setHeader('X-Cache', usePg ? 'MISS-STORED-PG' : 'MISS-STORED');
-              res.setHeader('X-Idempotency-Key', idempotencyKey);
+            if (res && !res.headersSent) {
+              res.setHeader?.('X-Cache', activeUsePg ? 'MISS-STORED-PG' : 'MISS-STORED');
+              res.setHeader?.('X-Idempotency-Key', idempotencyKey);
             }
             return responseBody;
           }),
@@ -244,8 +316,10 @@ export class IdempotencyInterceptor implements NestInterceptor {
       }),
       catchError((err) => {
         // Clear lock on server error to permit scholar to retry
-        if (usePg) {
+        if (activeUsePg) {
           this.pgDelete(redisKey).catch(() => {});
+        } else if (hasDurablePg && rawRedisClient) {
+          rawRedisClient.del(redisKey).catch(() => this.pgDelete(redisKey).catch(() => {}));
         } else {
           this.redisService.del(redisKey).catch(() => {});
         }

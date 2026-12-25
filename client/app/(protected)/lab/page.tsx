@@ -104,7 +104,7 @@ const LAB_MEMBERS: LabMember[] = [
   {
     name: "Dr. Elena Rodriguez",
     role: "Post-Doctoral Fellow",
-    orcid: "0000-0002-1825-0097",
+    orcid: "Sample record",
     activeProjects: 3,
     avatarColor: "bg-[#173F35]",
   },
@@ -185,7 +185,7 @@ export default function UniversityLabWorkspacePage() {
   const [isInviteOpen, setIsInviteOpen] = useState(false);
   const [newMemberName, setNewMemberName] = useState("");
   const [newMemberRole, setNewMemberRole] = useState("Doctoral Researcher");
-  const [newMemberOrcid, setNewMemberOrcid] = useState("0009-0004-9812-");
+  const [newMemberOrcid, setNewMemberOrcid] = useState("");
   const [inviteFeedback, setInviteFeedback] = useState<string | null>(null);
 
   const handleAddMember = (e: React.FormEvent) => {
@@ -195,7 +195,7 @@ export default function UniversityLabWorkspacePage() {
     const newM: LabMember = {
       name: newMemberName.trim(),
       role: newMemberRole.trim(),
-      orcid: newMemberOrcid.trim() || "0009-0004-xxxx-xxxx",
+      orcid: newMemberOrcid.trim() || "Not linked",
       activeProjects: 1,
       avatarColor: "bg-[#3E6248]",
     };
@@ -248,7 +248,7 @@ export default function UniversityLabWorkspacePage() {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/60 border border-[#66866A]/30 mb-3">
               <Building2 size={13} className="text-[#3E6248]" />
               <span className="font-mono text-xs uppercase tracking-widest text-[#3E6248] font-semibold">
-                Institutional Hub // {currentDept.campusName} · Preview Workspace
+                Sample Layout Preview · Static Institutional Data
               </span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] tracking-tight m-0">

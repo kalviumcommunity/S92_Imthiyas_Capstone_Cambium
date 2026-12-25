@@ -103,4 +103,52 @@ describe('Wave 6 — Notification Preferences', () => {
     });
     expect(mockNotifRepo.save).not.toHaveBeenCalled();
   });
+
+  it('S1-BE-08: createWithManager honors preferences, dedupKey, and skipRealtimeDispatch inside a transaction', async () => {
+    const txNotifRepo = {
+      findOne: vi.fn().mockResolvedValue(null),
+      create: vi.fn((d) => ({ id: 'tx-notif-1', ...d })),
+      save: vi.fn(async (d) => d),
+    };
+    const txPrefRepo = {
+      findOne: vi.fn().mockResolvedValueOnce({
+        userId: 'user-pref-off',
+        inApp: true,
+        emailDigest: true,
+        mentions: false,
+      }),
+    };
+    const manager = {
+      getRepository: vi.fn((entity: any) =>
+        entity?.name === 'NotificationPreference' ? txPrefRepo : txNotifRepo,
+      ),
+    } as any;
+
+    const suppressed = await service.createWithManager(
+      { user: 'user-pref-off', type: 'MENTION', message: '@user-pref-off ping' },
+      manager,
+      { skipRealtimeDispatch: true },
+    );
+    expect(suppressed).toEqual({
+      success: true,
+      suppressed: true,
+      reason: 'mentions_disabled',
+    });
+    expect(txNotifRepo.save).not.toHaveBeenCalled();
+
+    txPrefRepo.findOne.mockResolvedValueOnce({
+      userId: 'user-ok',
+      inApp: true,
+      emailDigest: true,
+      mentions: true,
+    });
+    const created = await service.createWithManager(
+      { user: 'user-ok', type: 'MENTION', message: '@user-ok ping', dedupKey: 'k-1' },
+      manager,
+      { skipRealtimeDispatch: true },
+    );
+    expect(created.success).toBe(true);
+    expect(txNotifRepo.save).toHaveBeenCalledTimes(1);
+    expect(mockEventsService.dispatchNotification).not.toHaveBeenCalled();
+  });
 });

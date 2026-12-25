@@ -65,12 +65,24 @@ describe('Adversarial RBAC, Session Lifecycle & PolicyGuard Enforcement', () => 
       UnauthorizedException,
     );
 
+    mockUserRepo.findOne.mockResolvedValueOnce(null);
+    await expect(policyService.verifyActiveSessionState('deleted-user', 1)).rejects.toThrow(
+      UnauthorizedException,
+    );
+
     mockUserRepo.findOne.mockResolvedValueOnce({
       id: 'user-1',
       status: UserAccountStatus.ACTIVE,
       tokenVersion: 2,
+      role: UserRole.RD_DIRECTOR,
+      organizationId: 'org-1',
+      departmentId: 'dept-1',
     });
-    await expect(policyService.verifyActiveSessionState('user-1', 2)).resolves.toBeUndefined();
+    await expect(policyService.verifyAndHydrateSessionState('user-1', 2)).resolves.toEqual({
+      role: UserRole.RD_DIRECTOR,
+      organizationId: 'org-1',
+      departmentId: 'dept-1',
+    });
   });
 
   it('resolves contextual multi-institution memberships while blocking unauthorized global roles', async () => {

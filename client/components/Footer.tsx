@@ -10,7 +10,6 @@ export default function Footer() {
       heading: "Product",
       links: [
         { label: "Discover", href: "/discover" },
-        { label: "Research", href: "/publications" },
         { label: "Opportunities", href: "/opportunities" },
         { label: "Workspace", href: "/workspace" },
         { label: "Portfolio", href: "/portfolio" },
@@ -19,11 +18,10 @@ export default function Footer() {
     {
       heading: "Research",
       links: [
-        { label: "Papers", href: "/publications" },
-        { label: "Journals", href: "/publications" },
-        { label: "Conferences", href: "/discover" },
-        { label: "Grants", href: "/opportunities" },
-        { label: "Collaborations", href: "/discover" },
+        { label: "Publications", href: "/publications" },
+        { label: "Constellation Graph", href: "/graph" },
+        { label: "Agentic Reader", href: "/agent-reader" },
+        { label: "Institutions & SSO", href: "/institution-sso" },
       ],
     },
     {
@@ -32,14 +30,15 @@ export default function Footer() {
         { label: "About", href: "/about" },
         { label: "Careers", href: "/careers" },
         { label: "Contact", href: "/contact" },
+        { label: "Pricing", href: "/pricing" },
       ],
     },
     {
       heading: "Resources",
       links: [
-        { label: "Documentation", href: "/help" },
-        { label: "Research Guide", href: "/help" },
-        { label: "Help Center", href: "/help" },
+        { label: "Help Center (sign in)", href: "/help" },
+        { label: "Changelog", href: "/changelog" },
+        { label: "System Status", href: "/status" },
       ],
     },
   ];
@@ -87,7 +86,7 @@ export default function Footer() {
               { label: "Terms of Service", href: "/terms" },
               { label: "Privacy Policy", href: "/privacy" },
               { label: "AI Disclaimer", href: "/disclaimer" },
-              { label: "Security & Help", href: "/help" },
+              { label: "Help & Security", href: "/help" },
             ].map(({ label, href }) => (
               <Link
                 key={label}

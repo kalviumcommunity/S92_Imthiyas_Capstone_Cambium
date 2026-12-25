@@ -40,6 +40,7 @@ import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { EtagInterceptor } from './modules/network/etag.interceptor';
 import { GracefulDegradationInterceptor } from './common/resilience/graceful-degradation.interceptor';
 import { RequestTimeoutInterceptor } from './common/interceptors/request-timeout.interceptor';
+import { RlsContextInterceptor } from './database/rls-context.interceptor';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { NetworkRateLimiterGuard } from './modules/network/network-rate-limiter.guard';
 
@@ -100,6 +101,10 @@ import { DatabaseDiagnosticService } from './database/database-diagnostic.servic
     {
       provide: APP_INTERCEPTOR,
       useClass: IdempotencyInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: RlsContextInterceptor,
     },
     {
       provide: APP_INTERCEPTOR,

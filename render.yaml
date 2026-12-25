@@ -34,7 +34,7 @@ services:
       - key: DB_SYNCHRONIZE
         value: "false"
       - key: CORS_ORIGIN
-        value: "https://cambium-research.vercel.app,https://cambium.onrender.com,http://localhost:3000"
+        value: "https://cambium-research.vercel.app,https://cambium-client.onrender.com"
       - key: COOKIE_SAME_SITE
         value: "none"
       - key: GEMINI_API_KEY
@@ -70,18 +70,20 @@ services:
           name: cambium-api
           property: host
 
+  # ----------------------------------------------------------------------------
+  # 3. Redis (BullMQ, Socket.io adapter, rate limiting, Redlock, JWT blacklist)
+  # ----------------------------------------------------------------------------
+  - type: redis
+    name: cambium-redis
+    plan: starter
+    maxmemoryPolicy: noeviction
+
 databases:
   # ----------------------------------------------------------------------------
-  # 3. PostgreSQL 16 System of Record (pgvector & relational schemas)
+  # 4. PostgreSQL 16 System of Record (pgvector & relational schemas)
   # ----------------------------------------------------------------------------
   - name: cambium-postgres
     plan: starter
     databaseName: cambium
     user: cambium_admin
     postgresMajorVersion: "16"
-
-  # Redis (BullMQ, Socket.io adapter, rate limiting, Redlock)
-  - type: redis
-    name: cambium-redis
-    plan: starter
-    maxmemoryPolicy: allkeys-lru

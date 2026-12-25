@@ -6,10 +6,11 @@ import {
   BadRequestException,
   Optional,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { NotificationsService } from '../notifications/notifications.service';
+import { activeMembershipSql } from '../../common/authz/active-membership.util';
 
 export type ShareResourceType =
   | 'workspace_document'
@@ -48,9 +49,40 @@ export class SharingService {
     if (input.scope === 'USER' && !input.recipientUserId) {
       throw new BadRequestException('recipientUserId is required for USER scope shares.');
     }
+    if (input.scope === 'WORKSPACE' && !input.workspaceId?.trim()) {
+      throw new BadRequestException('workspaceId is required for WORKSPACE scope shares.');
+    }
+    if (input.scope === 'INSTITUTION' && !owner.organizationId) {
+      throw new BadRequestException(
+        'Caller must belong to an organization to create INSTITUTION scope shares.',
+      );
+    }
+
+    const normalizedWorkspaceId = input.workspaceId?.trim() || null;
+
+    // Validate caller owns or is an active member of the target workspace for WORKSPACE scope
+    if (input.scope === 'WORKSPACE' && normalizedWorkspaceId && owner.role !== 'SuperAdmin') {
+      const wsRows = await this.dataSource.query(
+        `SELECT 1
+         FROM public.group_projects gp
+         LEFT JOIN public.project_members pm
+           ON pm.project_id = gp.id
+           AND pm.user_id = $2
+           AND ${activeMembershipSql('pm')}
+         WHERE gp.id::text = $1
+           AND (gp.owner_id = $2 OR pm.user_id IS NOT NULL)
+         LIMIT 1`,
+        [normalizedWorkspaceId, owner.id],
+      );
+      if (!Array.isArray(wsRows) || wsRows.length === 0) {
+        throw new ForbiddenException(
+          'Access denied: you must own or be an active member of the target workspace.',
+        );
+      }
+    }
 
     // Ownership verification: prevent IDOR sharing of another user's private resources
-    if (owner.role !== 'SuperAdmin' && input.resourceType !== 'research_opportunity') {
+    if (owner.role !== 'SuperAdmin') {
       let ownRows: any[] = [];
       if (input.resourceType === 'project') {
         ownRows = await this.dataSource.query(
@@ -68,7 +100,12 @@ export class SharingService {
         );
       } else if (input.resourceType === 'upload_artifact') {
         ownRows = await this.dataSource.query(
-          `SELECT 1 FROM public.upload_artifacts WHERE id::text = $1 AND owner_id = $2 LIMIT 1`,
+          `SELECT 1 FROM public.upload_artifacts WHERE id::text = $1 AND uploader_id = $2 LIMIT 1`,
+          [input.resourceId.trim(), owner.id],
+        );
+      } else if (input.resourceType === 'research_opportunity') {
+        ownRows = await this.dataSource.query(
+          `SELECT 1 FROM public.research_opportunities WHERE id::text = $1 AND created_by_id = $2 LIMIT 1`,
           [input.resourceId.trim(), owner.id],
         );
       }
@@ -105,7 +142,7 @@ export class SharingService {
         owner.id,
         input.scope,
         input.recipientUserId || null,
-        input.workspaceId || null,
+        normalizedWorkspaceId,
         input.scope === 'INSTITUTION' ? owner.organizationId || null : null,
         permission,
         tokenHash,
@@ -153,14 +190,30 @@ export class SharingService {
     const rows = await this.dataSource.query(
       `SELECT id, resource_type, resource_id, owner_id, scope,
               workspace_id, permission, expires_at, created_at
-       FROM public.resource_shares
-       WHERE revoked_at IS NULL
-         AND (expires_at IS NULL OR expires_at > NOW())
+       FROM public.resource_shares rs
+       WHERE rs.revoked_at IS NULL
+         AND (rs.expires_at IS NULL OR rs.expires_at > NOW())
          AND (
-           recipient_user_id = $1
-           OR (scope = 'INSTITUTION' AND organization_id IS NOT NULL AND organization_id = $2)
+           rs.recipient_user_id = $1
+           OR (rs.scope = 'INSTITUTION' AND rs.organization_id IS NOT NULL AND rs.organization_id = $2)
+           OR (
+             rs.scope = 'WORKSPACE'
+             AND rs.workspace_id IS NOT NULL
+             AND (
+               EXISTS (
+                 SELECT 1 FROM public.group_projects gp_ws
+                 WHERE gp_ws.id = rs.workspace_id AND gp_ws.owner_id = $1
+               )
+               OR EXISTS (
+                 SELECT 1 FROM public.project_members pm_ws
+                 WHERE pm_ws.project_id = rs.workspace_id
+                   AND pm_ws.user_id = $1
+                   AND ${activeMembershipSql('pm_ws')}
+               )
+             )
+           )
          )
-       ORDER BY created_at DESC
+       ORDER BY rs.created_at DESC
        LIMIT 100`,
       [user.id, user.organizationId || null],
     );
@@ -227,20 +280,149 @@ export class SharingService {
     resourceType: ShareResourceType,
     resourceId: string,
   ): Promise<boolean> {
+    if (!user?.id || !resourceId) return false;
+    if (user.role === 'SuperAdmin') return true;
     const rows = await this.dataSource.query(
-      `SELECT 1 FROM public.resource_shares
-       WHERE resource_type = $1
-         AND resource_id = $2
-         AND revoked_at IS NULL
-         AND (expires_at IS NULL OR expires_at > NOW())
+      `SELECT 1 FROM public.resource_shares rs
+       WHERE rs.resource_type = $1
+         AND rs.resource_id = $2
+         AND rs.revoked_at IS NULL
+         AND (rs.expires_at IS NULL OR rs.expires_at > NOW())
          AND (
-           owner_id = $3
-           OR recipient_user_id = $3
-           OR (scope = 'INSTITUTION' AND organization_id IS NOT NULL AND organization_id = $4)
+           rs.owner_id = $3
+           OR rs.recipient_user_id = $3
+           OR (rs.scope = 'INSTITUTION' AND rs.organization_id IS NOT NULL AND rs.organization_id = $4)
+           OR (
+             rs.scope = 'WORKSPACE'
+             AND rs.workspace_id IS NOT NULL
+             AND (
+               EXISTS (
+                 SELECT 1 FROM public.group_projects gp_ws
+                 WHERE gp_ws.id = rs.workspace_id AND gp_ws.owner_id = $3
+               )
+               OR EXISTS (
+                 SELECT 1 FROM public.project_members pm_ws
+                 WHERE pm_ws.project_id = rs.workspace_id
+                   AND pm_ws.user_id = $3
+                   AND ${activeMembershipSql('pm_ws')}
+               )
+             )
+           )
          )
        LIMIT 1`,
       [resourceType, resourceId, user.id, user.organizationId || null],
     );
     return Array.isArray(rows) && rows.length > 0;
+  }
+
+  /**
+   * Lists resource IDs actively shared with the user for a specific resource type.
+   */
+  async listSharedResourceIds(
+    user: Pick<AuthenticatedUser, 'id' | 'organizationId'>,
+    resourceType: ShareResourceType,
+  ): Promise<string[]> {
+    if (!user?.id) return [];
+    const rows = await this.dataSource.query(
+      `SELECT DISTINCT rs.resource_id
+       FROM public.resource_shares rs
+       WHERE rs.resource_type = $1
+         AND rs.revoked_at IS NULL
+         AND (rs.expires_at IS NULL OR rs.expires_at > NOW())
+         AND (
+           rs.recipient_user_id = $2
+           OR (rs.scope = 'INSTITUTION' AND rs.organization_id IS NOT NULL AND rs.organization_id = $3)
+           OR (
+             rs.scope = 'WORKSPACE'
+             AND rs.workspace_id IS NOT NULL
+             AND (
+               EXISTS (
+                 SELECT 1 FROM public.group_projects gp_ws
+                 WHERE gp_ws.id = rs.workspace_id AND gp_ws.owner_id = $2
+               )
+               OR EXISTS (
+                 SELECT 1 FROM public.project_members pm_ws
+                 WHERE pm_ws.project_id = rs.workspace_id
+                   AND pm_ws.user_id = $2
+                   AND ${activeMembershipSql('pm_ws')}
+               )
+             )
+           )
+         )
+       LIMIT 200`,
+      [resourceType, user.id, user.organizationId || null],
+    );
+    if (!Array.isArray(rows)) return [];
+    return rows.map((r: any) => String(r.resource_id)).filter(Boolean);
+  }
+
+  /**
+   * Cascades revocation of explicit resource shares associated with a removed workspace member.
+   */
+  async revokeWorkspaceUserShares(
+    workspaceId: string,
+    userId: string,
+    manager?: EntityManager,
+  ): Promise<number> {
+    const runner = manager ? manager.query.bind(manager) : this.dataSource.query.bind(this.dataSource);
+    const result = await runner(
+      `UPDATE public.resource_shares
+       SET revoked_at = COALESCE(revoked_at, NOW())
+       WHERE revoked_at IS NULL
+         AND recipient_user_id = $2
+         AND (
+           (resource_type = 'project' AND resource_id = $1)
+           OR workspace_id::text = $1
+           OR (
+             resource_type = 'workspace_document'
+             AND resource_id IN (
+               SELECT id::text FROM public.workspace_documents WHERE project_id::text = $1
+             )
+           )
+           OR (
+             resource_type = 'upload_artifact'
+             AND resource_id IN (
+               SELECT id::text FROM public.upload_artifacts WHERE workspace_id::text = $1
+             )
+           )
+         )
+       RETURNING id`,
+      [workspaceId, userId],
+    );
+    return Array.isArray(result) ? result.length : 0;
+  }
+
+  /**
+   * Revokes all active shares pointing to a deleted workspace or its child resources.
+   */
+  async revokeAllWorkspaceShares(
+    workspaceId: string,
+    manager?: EntityManager,
+  ): Promise<number> {
+    const runner = manager ? manager.query.bind(manager) : this.dataSource.query.bind(this.dataSource);
+    const result = await runner(
+      `UPDATE public.resource_shares
+       SET revoked_at = COALESCE(revoked_at, NOW())
+       WHERE revoked_at IS NULL
+         AND (
+           (resource_type = 'project' AND resource_id = $1)
+           OR workspace_id::text = $1
+           OR (
+             resource_type = 'workspace_document'
+             AND resource_id IN (
+               SELECT id::text FROM public.workspace_documents WHERE project_id::text = $1
+             )
+           )
+           OR (
+             resource_type = 'upload_artifact'
+             AND resource_id IN (
+               SELECT id::text FROM public.upload_artifacts WHERE workspace_id::text = $1
+             )
+           )
+         )
+       RETURNING id`,
+      [workspaceId],
+    );
+    return Array.isArray(result) ? result.length : 0;
   }
 }

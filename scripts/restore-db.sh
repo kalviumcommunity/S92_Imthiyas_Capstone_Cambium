@@ -7,7 +7,15 @@
 
 set -eo pipefail
 
-BACKUP_FILE="${1:-}"
+DRY_RUN=false
+BACKUP_FILE=""
+for arg in "$@"; do
+  if [ "${arg}" = "--dry-run" ]; then
+    DRY_RUN=true
+  elif [ -z "${BACKUP_FILE}" ]; then
+    BACKUP_FILE="${arg}"
+  fi
+done
 POSTGRES_HOST="${POSTGRES_HOST:-localhost}"
 POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 POSTGRES_DB="${POSTGRES_DB:-cambium}"
@@ -58,12 +66,15 @@ export PGPASSWORD="${POSTGRES_PASSWORD}"
 echo -e "${YELLOW}[Cambium Restore]${NC} Restoring into database: ${POSTGRES_DB} on ${POSTGRES_HOST}:${POSTGRES_PORT}..."
 
 if command -v psql >/dev/null 2>&1; then
-  gunzip -c "${BACKUP_FILE}" | psql -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d "${POSTGRES_DB}"
+  gunzip -c "${BACKUP_FILE}" | psql -v ON_ERROR_STOP=1 -h "${POSTGRES_HOST}" -p "${POSTGRES_PORT}" -U "${POSTGRES_USER}" -d "${POSTGRES_DB}"
   echo -e "${GREEN}[Cambium Restore SUCCESS]${NC} Database restored successfully from ${BACKUP_FILE}"
-else
-  echo -e "${YELLOW}[Cambium Restore MOCK]${NC} psql client not installed. Verified decompression only."
+elif [ "${DRY_RUN}" = "true" ]; then
+  echo -e "${YELLOW}[Cambium Restore DRY-RUN]${NC} psql client not installed. Verified decompression only."
   gunzip -t "${BACKUP_FILE}"
-  echo -e "${GREEN}[Cambium Restore SUCCESS]${NC} Backup archive verified valid."
+  echo -e "${GREEN}[Cambium Restore DRY-RUN SUCCESS]${NC} Backup archive verified valid."
+else
+  echo -e "${RED}[Cambium Restore ERROR]${NC} psql client not installed. Install postgresql-client or pass --dry-run explicitly."
+  exit 1
 fi
 
 exit 0

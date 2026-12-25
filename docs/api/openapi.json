@@ -4024,53 +4024,154 @@
         ]
       }
     },
-    "/api/auth/saml/metadata": {
-      "get": {
-        "operationId": "SamlController_getSpMetadata[0]",
+    "/api/shares": {
+      "post": {
+        "operationId": "SharingController_createShare[0]",
         "parameters": [],
-        "responses": {
-          "200": {
-            "description": "SAML 2.0 XML metadata descriptor"
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShareDto"
+              }
+            }
           }
         },
-        "summary": "Export OASIS SAML 2.0 Service Provider (SP) Metadata XML",
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an explicit, revocable resource share or expiring link",
         "tags": [
-          "Institutional SAML 2.0 SSO"
+          "Secure Resource Sharing & Revocation"
         ]
       }
     },
-    "/api/v1/auth/saml/metadata": {
-      "get": {
-        "operationId": "SamlController_getSpMetadata[1]",
+    "/api/v1/shares": {
+      "post": {
+        "operationId": "SharingController_createShare[1]",
         "parameters": [],
-        "responses": {
-          "200": {
-            "description": "SAML 2.0 XML metadata descriptor"
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateShareDto"
+              }
+            }
           }
         },
-        "summary": "Export OASIS SAML 2.0 Service Provider (SP) Metadata XML",
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an explicit, revocable resource share or expiring link",
         "tags": [
-          "Institutional SAML 2.0 SSO"
+          "Secure Resource Sharing & Revocation"
         ]
       }
     },
-    "/api/auth/saml/login/{institutionId}": {
+    "/api/shares/mine": {
       "get": {
-        "operationId": "SamlController_initiateLogin[0]",
+        "operationId": "SharingController_listMine[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List shares created by the authenticated owner",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/v1/shares/mine": {
+      "get": {
+        "operationId": "SharingController_listMine[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List shares created by the authenticated owner",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/shares/shared-with-me": {
+      "get": {
+        "operationId": "SharingController_listSharedWithMe[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active non-revoked resources shared with the caller",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/v1/shares/shared-with-me": {
+      "get": {
+        "operationId": "SharingController_listSharedWithMe[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active non-revoked resources shared with the caller",
+        "tags": [
+          "Secure Resource Sharing & Revocation"
+        ]
+      }
+    },
+    "/api/shares/link/{token}": {
+      "get": {
+        "operationId": "SharingController_resolveLink[0]",
         "parameters": [
           {
-            "name": "institutionId",
+            "name": "token",
             "required": true,
             "in": "path",
-            "description": "Institution identifier (e.g. stanford, mit, oxford, harvard)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "relayState",
-            "required": true,
-            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -4081,29 +4182,25 @@
             "description": ""
           }
         },
-        "summary": "Initiate SP-Initiated SAML 2.0 AuthnRequest redirect for institution",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Resolve an expiring, non-revoked share link token",
         "tags": [
-          "Institutional SAML 2.0 SSO"
+          "Secure Resource Sharing & Revocation"
         ]
       }
     },
-    "/api/v1/auth/saml/login/{institutionId}": {
+    "/api/v1/shares/link/{token}": {
       "get": {
-        "operationId": "SamlController_initiateLogin[1]",
+        "operationId": "SharingController_resolveLink[1]",
         "parameters": [
           {
-            "name": "institutionId",
+            "name": "token",
             "required": true,
             "in": "path",
-            "description": "Institution identifier (e.g. stanford, mit, oxford, harvard)",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "relayState",
-            "required": true,
-            "in": "query",
             "schema": {
               "type": "string"
             }
@@ -4114,381 +4211,20 @@
             "description": ""
           }
         },
-        "summary": "Initiate SP-Initiated SAML 2.0 AuthnRequest redirect for institution",
-        "tags": [
-          "Institutional SAML 2.0 SSO"
-        ]
-      }
-    },
-    "/api/auth/saml/acs": {
-      "post": {
-        "operationId": "SamlController_consumeAssertion[0]",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "SAMLResponse": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Scholar authenticated with JWT token pair"
-          }
-        },
-        "summary": "Assertion Consumer Service (ACS) endpoint processing SAMLResponse XML",
-        "tags": [
-          "Institutional SAML 2.0 SSO"
-        ]
-      }
-    },
-    "/api/v1/auth/saml/acs": {
-      "post": {
-        "operationId": "SamlController_consumeAssertion[1]",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "SAMLResponse": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Scholar authenticated with JWT token pair"
-          }
-        },
-        "summary": "Assertion Consumer Service (ACS) endpoint processing SAMLResponse XML",
-        "tags": [
-          "Institutional SAML 2.0 SSO"
-        ]
-      }
-    },
-    "/api/auth/saml/mock-idp": {
-      "post": {
-        "operationId": "SamlController_simulateUniversityLogin[0]",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "eppn": {
-                    "type": "string",
-                    "example": "elena.rodriguez@stanford.edu"
-                  },
-                  "fullName": {
-                    "type": "string",
-                    "example": "Dr. Elena Rodriguez"
-                  },
-                  "affiliation": {
-                    "type": "string",
-                    "example": "faculty"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "Simulate University IdP authentication for offline and CI verification",
-        "tags": [
-          "Institutional SAML 2.0 SSO"
-        ]
-      }
-    },
-    "/api/v1/auth/saml/mock-idp": {
-      "post": {
-        "operationId": "SamlController_simulateUniversityLogin[1]",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "eppn": {
-                    "type": "string",
-                    "example": "elena.rodriguez@stanford.edu"
-                  },
-                  "fullName": {
-                    "type": "string",
-                    "example": "Dr. Elena Rodriguez"
-                  },
-                  "affiliation": {
-                    "type": "string",
-                    "example": "faculty"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "summary": "Simulate University IdP authentication for offline and CI verification",
-        "tags": [
-          "Institutional SAML 2.0 SSO"
-        ]
-      }
-    },
-    "/api/bookmarks": {
-      "get": {
-        "operationId": "BookmarksController_getBookmarks[0]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "List of user bookmarks"
-          }
-        },
         "security": [
           {
             "bearer": []
           }
         ],
-        "summary": "Get bookmarks for authenticated scholar",
+        "summary": "Resolve an expiring, non-revoked share link token",
         "tags": [
-          "Bookmarks"
-        ]
-      },
-      "post": {
-        "operationId": "BookmarksController_createBookmark[0]",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBookmarkDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Opportunity bookmarked successfully"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Create a new bookmark",
-        "tags": [
-          "Bookmarks"
+          "Secure Resource Sharing & Revocation"
         ]
       }
     },
-    "/api/v1/bookmarks": {
-      "get": {
-        "operationId": "BookmarksController_getBookmarks[1]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "List of user bookmarks"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get bookmarks for authenticated scholar",
-        "tags": [
-          "Bookmarks"
-        ]
-      },
-      "post": {
-        "operationId": "BookmarksController_createBookmark[1]",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateBookmarkDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Opportunity bookmarked successfully"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Create a new bookmark",
-        "tags": [
-          "Bookmarks"
-        ]
-      }
-    },
-    "/api/bookmarks/my/list": {
-      "get": {
-        "operationId": "BookmarksController_getMyBookmarks[0]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Current user bookmarks"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get bookmarks for current authenticated user",
-        "tags": [
-          "Bookmarks"
-        ]
-      }
-    },
-    "/api/v1/bookmarks/my/list": {
-      "get": {
-        "operationId": "BookmarksController_getMyBookmarks[1]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Current user bookmarks"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get bookmarks for current authenticated user",
-        "tags": [
-          "Bookmarks"
-        ]
-      }
-    },
-    "/api/bookmarks/saved-searches": {
-      "get": {
-        "operationId": "BookmarksController_listSavedSearches[0]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List caller-owned saved discovery searches",
-        "tags": [
-          "Bookmarks"
-        ]
-      },
-      "post": {
-        "operationId": "BookmarksController_createSavedSearch[0]",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSavedSearchDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Save a discovery search query and filter configuration",
-        "tags": [
-          "Bookmarks"
-        ]
-      }
-    },
-    "/api/v1/bookmarks/saved-searches": {
-      "get": {
-        "operationId": "BookmarksController_listSavedSearches[1]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List caller-owned saved discovery searches",
-        "tags": [
-          "Bookmarks"
-        ]
-      },
-      "post": {
-        "operationId": "BookmarksController_createSavedSearch[1]",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateSavedSearchDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Save a discovery search query and filter configuration",
-        "tags": [
-          "Bookmarks"
-        ]
-      }
-    },
-    "/api/bookmarks/saved-searches/{id}": {
+    "/api/shares/{id}": {
       "delete": {
-        "operationId": "BookmarksController_deleteSavedSearch[0]",
+        "operationId": "SharingController_revoke[0]",
         "parameters": [
           {
             "name": "id",
@@ -4509,15 +4245,15 @@
             "bearer": []
           }
         ],
-        "summary": "Delete caller-owned saved discovery search",
+        "summary": "Revoke a resource share immediately (owner or SuperAdmin only)",
         "tags": [
-          "Bookmarks"
+          "Secure Resource Sharing & Revocation"
         ]
       }
     },
-    "/api/v1/bookmarks/saved-searches/{id}": {
+    "/api/v1/shares/{id}": {
       "delete": {
-        "operationId": "BookmarksController_deleteSavedSearch[1]",
+        "operationId": "SharingController_revoke[1]",
         "parameters": [
           {
             "name": "id",
@@ -4538,127 +4274,9 @@
             "bearer": []
           }
         ],
-        "summary": "Delete caller-owned saved discovery search",
+        "summary": "Revoke a resource share immediately (owner or SuperAdmin only)",
         "tags": [
-          "Bookmarks"
-        ]
-      }
-    },
-    "/api/bookmarks/{id}": {
-      "delete": {
-        "operationId": "BookmarksController_deleteBookmark[0]",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Bookmark UUID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Bookmark removed successfully"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Delete caller-owned bookmark by ID",
-        "tags": [
-          "Bookmarks"
-        ]
-      }
-    },
-    "/api/v1/bookmarks/{id}": {
-      "delete": {
-        "operationId": "BookmarksController_deleteBookmark[1]",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Bookmark UUID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Bookmark removed successfully"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Delete caller-owned bookmark by ID",
-        "tags": [
-          "Bookmarks"
-        ]
-      }
-    },
-    "/api/bookmarks/opportunity/{opportunityId}": {
-      "delete": {
-        "operationId": "BookmarksController_deleteBookmarkByOpportunity[0]",
-        "parameters": [
-          {
-            "name": "opportunityId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Delete bookmark by opportunity ID for current authenticated user",
-        "tags": [
-          "Bookmarks"
-        ]
-      }
-    },
-    "/api/v1/bookmarks/opportunity/{opportunityId}": {
-      "delete": {
-        "operationId": "BookmarksController_deleteBookmarkByOpportunity[1]",
-        "parameters": [
-          {
-            "name": "opportunityId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Delete bookmark by opportunity ID for current authenticated user",
-        "tags": [
-          "Bookmarks"
+          "Secure Resource Sharing & Revocation"
         ]
       }
     },
@@ -5474,6 +5092,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "before",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5548,6 +5174,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "before",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5600,6 +5234,644 @@
         "summary": "Persist a direct message or project chat message to PostgreSQL",
         "tags": [
           "Direct Messaging & Persistent Chat"
+        ]
+      }
+    },
+    "/api/auth/saml/metadata": {
+      "get": {
+        "operationId": "SamlController_getSpMetadata[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "SAML 2.0 XML metadata descriptor"
+          }
+        },
+        "summary": "Export OASIS SAML 2.0 Service Provider (SP) Metadata XML",
+        "tags": [
+          "Institutional SAML 2.0 SSO"
+        ]
+      }
+    },
+    "/api/v1/auth/saml/metadata": {
+      "get": {
+        "operationId": "SamlController_getSpMetadata[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "SAML 2.0 XML metadata descriptor"
+          }
+        },
+        "summary": "Export OASIS SAML 2.0 Service Provider (SP) Metadata XML",
+        "tags": [
+          "Institutional SAML 2.0 SSO"
+        ]
+      }
+    },
+    "/api/auth/saml/login/{institutionId}": {
+      "get": {
+        "operationId": "SamlController_initiateLogin[0]",
+        "parameters": [
+          {
+            "name": "institutionId",
+            "required": true,
+            "in": "path",
+            "description": "Institution identifier (e.g. stanford, mit, oxford, harvard)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "relayState",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Initiate SP-Initiated SAML 2.0 AuthnRequest redirect for institution",
+        "tags": [
+          "Institutional SAML 2.0 SSO"
+        ]
+      }
+    },
+    "/api/v1/auth/saml/login/{institutionId}": {
+      "get": {
+        "operationId": "SamlController_initiateLogin[1]",
+        "parameters": [
+          {
+            "name": "institutionId",
+            "required": true,
+            "in": "path",
+            "description": "Institution identifier (e.g. stanford, mit, oxford, harvard)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "relayState",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Initiate SP-Initiated SAML 2.0 AuthnRequest redirect for institution",
+        "tags": [
+          "Institutional SAML 2.0 SSO"
+        ]
+      }
+    },
+    "/api/auth/saml/acs": {
+      "post": {
+        "operationId": "SamlController_consumeAssertion[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "SAMLResponse": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scholar authenticated with JWT token pair"
+          }
+        },
+        "summary": "Assertion Consumer Service (ACS) endpoint processing SAMLResponse XML",
+        "tags": [
+          "Institutional SAML 2.0 SSO"
+        ]
+      }
+    },
+    "/api/v1/auth/saml/acs": {
+      "post": {
+        "operationId": "SamlController_consumeAssertion[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "SAMLResponse": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Scholar authenticated with JWT token pair"
+          }
+        },
+        "summary": "Assertion Consumer Service (ACS) endpoint processing SAMLResponse XML",
+        "tags": [
+          "Institutional SAML 2.0 SSO"
+        ]
+      }
+    },
+    "/api/auth/saml/mock-idp": {
+      "post": {
+        "operationId": "SamlController_simulateUniversityLogin[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "eppn": {
+                    "type": "string",
+                    "example": "elena.rodriguez@stanford.edu"
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "example": "Dr. Elena Rodriguez"
+                  },
+                  "affiliation": {
+                    "type": "string",
+                    "example": "faculty"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Simulate University IdP authentication for offline and CI verification",
+        "tags": [
+          "Institutional SAML 2.0 SSO"
+        ]
+      }
+    },
+    "/api/v1/auth/saml/mock-idp": {
+      "post": {
+        "operationId": "SamlController_simulateUniversityLogin[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "eppn": {
+                    "type": "string",
+                    "example": "elena.rodriguez@stanford.edu"
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "example": "Dr. Elena Rodriguez"
+                  },
+                  "affiliation": {
+                    "type": "string",
+                    "example": "faculty"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Simulate University IdP authentication for offline and CI verification",
+        "tags": [
+          "Institutional SAML 2.0 SSO"
+        ]
+      }
+    },
+    "/api/bookmarks": {
+      "get": {
+        "operationId": "BookmarksController_getBookmarks[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List of user bookmarks"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get bookmarks for authenticated scholar",
+        "tags": [
+          "Bookmarks"
+        ]
+      },
+      "post": {
+        "operationId": "BookmarksController_createBookmark[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookmarkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Opportunity bookmarked successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a new bookmark",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/v1/bookmarks": {
+      "get": {
+        "operationId": "BookmarksController_getBookmarks[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List of user bookmarks"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get bookmarks for authenticated scholar",
+        "tags": [
+          "Bookmarks"
+        ]
+      },
+      "post": {
+        "operationId": "BookmarksController_createBookmark[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookmarkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Opportunity bookmarked successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a new bookmark",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/bookmarks/my/list": {
+      "get": {
+        "operationId": "BookmarksController_getMyBookmarks[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Current user bookmarks"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get bookmarks for current authenticated user",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/v1/bookmarks/my/list": {
+      "get": {
+        "operationId": "BookmarksController_getMyBookmarks[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Current user bookmarks"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get bookmarks for current authenticated user",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/bookmarks/saved-searches": {
+      "get": {
+        "operationId": "BookmarksController_listSavedSearches[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List caller-owned saved discovery searches",
+        "tags": [
+          "Bookmarks"
+        ]
+      },
+      "post": {
+        "operationId": "BookmarksController_createSavedSearch[0]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSavedSearchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save a discovery search query and filter configuration",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/v1/bookmarks/saved-searches": {
+      "get": {
+        "operationId": "BookmarksController_listSavedSearches[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List caller-owned saved discovery searches",
+        "tags": [
+          "Bookmarks"
+        ]
+      },
+      "post": {
+        "operationId": "BookmarksController_createSavedSearch[1]",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSavedSearchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save a discovery search query and filter configuration",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/bookmarks/saved-searches/{id}": {
+      "delete": {
+        "operationId": "BookmarksController_deleteSavedSearch[0]",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete caller-owned saved discovery search",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/v1/bookmarks/saved-searches/{id}": {
+      "delete": {
+        "operationId": "BookmarksController_deleteSavedSearch[1]",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete caller-owned saved discovery search",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/bookmarks/{id}": {
+      "delete": {
+        "operationId": "BookmarksController_deleteBookmark[0]",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Bookmark UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bookmark removed successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete caller-owned bookmark by ID",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/v1/bookmarks/{id}": {
+      "delete": {
+        "operationId": "BookmarksController_deleteBookmark[1]",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Bookmark UUID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bookmark removed successfully"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete caller-owned bookmark by ID",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/bookmarks/opportunity/{opportunityId}": {
+      "delete": {
+        "operationId": "BookmarksController_deleteBookmarkByOpportunity[0]",
+        "parameters": [
+          {
+            "name": "opportunityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete bookmark by opportunity ID for current authenticated user",
+        "tags": [
+          "Bookmarks"
+        ]
+      }
+    },
+    "/api/v1/bookmarks/opportunity/{opportunityId}": {
+      "delete": {
+        "operationId": "BookmarksController_deleteBookmarkByOpportunity[1]",
+        "parameters": [
+          {
+            "name": "opportunityId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete bookmark by opportunity ID for current authenticated user",
+        "tags": [
+          "Bookmarks"
         ]
       }
     },
@@ -13030,16 +13302,25 @@
         ]
       }
     },
-    "/api/shares": {
+    "/api/peer-review/assignments/{id}/decision": {
       "post": {
-        "operationId": "SharingController_createShare[0]",
-        "parameters": [],
+        "operationId": "PeerReviewController_recordDecision[0]",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateShareDto"
+                "$ref": "#/components/schemas/EditorialDecisionDto"
               }
             }
           }
@@ -13054,22 +13335,31 @@
             "bearer": []
           }
         ],
-        "summary": "Create an explicit, revocable resource share or expiring link",
+        "summary": "Record an editorial decision on a submitted peer review assignment",
         "tags": [
-          "Secure Resource Sharing & Revocation"
+          "Blind Peer Review & CRediT Matrix"
         ]
       }
     },
-    "/api/v1/shares": {
+    "/api/v1/peer-review/assignments/{id}/decision": {
       "post": {
-        "operationId": "SharingController_createShare[1]",
-        "parameters": [],
+        "operationId": "PeerReviewController_recordDecision[1]",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateShareDto"
+                "$ref": "#/components/schemas/EditorialDecisionDto"
               }
             }
           }
@@ -13084,205 +13374,9 @@
             "bearer": []
           }
         ],
-        "summary": "Create an explicit, revocable resource share or expiring link",
+        "summary": "Record an editorial decision on a submitted peer review assignment",
         "tags": [
-          "Secure Resource Sharing & Revocation"
-        ]
-      }
-    },
-    "/api/shares/mine": {
-      "get": {
-        "operationId": "SharingController_listMine[0]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List shares created by the authenticated owner",
-        "tags": [
-          "Secure Resource Sharing & Revocation"
-        ]
-      }
-    },
-    "/api/v1/shares/mine": {
-      "get": {
-        "operationId": "SharingController_listMine[1]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List shares created by the authenticated owner",
-        "tags": [
-          "Secure Resource Sharing & Revocation"
-        ]
-      }
-    },
-    "/api/shares/shared-with-me": {
-      "get": {
-        "operationId": "SharingController_listSharedWithMe[0]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List active non-revoked resources shared with the caller",
-        "tags": [
-          "Secure Resource Sharing & Revocation"
-        ]
-      }
-    },
-    "/api/v1/shares/shared-with-me": {
-      "get": {
-        "operationId": "SharingController_listSharedWithMe[1]",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List active non-revoked resources shared with the caller",
-        "tags": [
-          "Secure Resource Sharing & Revocation"
-        ]
-      }
-    },
-    "/api/shares/link/{token}": {
-      "get": {
-        "operationId": "SharingController_resolveLink[0]",
-        "parameters": [
-          {
-            "name": "token",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Resolve an expiring, non-revoked share link token",
-        "tags": [
-          "Secure Resource Sharing & Revocation"
-        ]
-      }
-    },
-    "/api/v1/shares/link/{token}": {
-      "get": {
-        "operationId": "SharingController_resolveLink[1]",
-        "parameters": [
-          {
-            "name": "token",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Resolve an expiring, non-revoked share link token",
-        "tags": [
-          "Secure Resource Sharing & Revocation"
-        ]
-      }
-    },
-    "/api/shares/{id}": {
-      "delete": {
-        "operationId": "SharingController_revoke[0]",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Revoke a resource share immediately (owner or SuperAdmin only)",
-        "tags": [
-          "Secure Resource Sharing & Revocation"
-        ]
-      }
-    },
-    "/api/v1/shares/{id}": {
-      "delete": {
-        "operationId": "SharingController_revoke[1]",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Revoke a resource share immediately (owner or SuperAdmin only)",
-        "tags": [
-          "Secure Resource Sharing & Revocation"
+          "Blind Peer Review & CRediT Matrix"
         ]
       }
     },
@@ -14032,25 +14126,7 @@
           "confirmationText"
         ]
       },
-      "CreateBookmarkDto": {
-        "type": "object",
-        "properties": {
-          "user": {
-            "type": "string",
-            "description": "User UUID",
-            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
-          },
-          "opportunity": {
-            "type": "string",
-            "description": "Research Opportunity UUID",
-            "example": "b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a22"
-          }
-        },
-        "required": [
-          "opportunity"
-        ]
-      },
-      "CreateSavedSearchDto": {
+      "CreateShareDto": {
         "type": "object",
         "properties": {}
       },
@@ -14127,6 +14203,28 @@
         }
       },
       "CreateChatMessageDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateBookmarkDto": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "string",
+            "description": "User UUID",
+            "example": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"
+          },
+          "opportunity": {
+            "type": "string",
+            "description": "Research Opportunity UUID",
+            "example": "b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a22"
+          }
+        },
+        "required": [
+          "opportunity"
+        ]
+      },
+      "CreateSavedSearchDto": {
         "type": "object",
         "properties": {}
       },
@@ -14547,7 +14645,7 @@
         "type": "object",
         "properties": {}
       },
-      "CreateShareDto": {
+      "EditorialDecisionDto": {
         "type": "object",
         "properties": {}
       }

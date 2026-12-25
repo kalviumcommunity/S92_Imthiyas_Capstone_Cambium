@@ -86,8 +86,14 @@ export class SamlController {
       throw new BadRequestException('XML DOCTYPE and ENTITY declarations are prohibited in SAML assertions.');
     }
 
+    const allowUnsignedDev =
+      process.env.NODE_ENV !== 'production' && process.env.ALLOW_UNSIGNED_SAML_DEV === 'true';
     if (process.env.SAML_IDP_CERT) {
       this.samlService.verifyXmlSignature(rawXml, process.env.SAML_IDP_CERT);
+    } else if (!allowUnsignedDev) {
+      throw new UnauthorizedException(
+        'SAML 2.0 Assertion Consumer Service requires configured IdP certificate signature verification.',
+      );
     }
 
     const attrs = this.samlService.parseSamlAssertion(rawXml);

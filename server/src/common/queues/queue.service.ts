@@ -27,9 +27,19 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
   private digestQueue: Queue<DigestJobData> | null = null;
 
   private activeWorkers: Worker[] = [];
+  private workerConnections: Redis[] = [];
   private pgWorkerTimer: NodeJS.Timeout | null = null;
   private isPollingPgJobs = false;
   private readonly maxConcurrentPgJobs = 3;
+
+  /**
+   * Bounded exponential backoff (max 5 retries, capped at 5s).
+   * Returns null after cap so startup degrades gracefully in ₹0 zero-Redis mode.
+   */
+  static boundedRetryStrategy(times: number): number | null {
+    if (times > 5) return null;
+    return Math.min(500 * Math.pow(2, times - 1), 5000);
+  }
 
   // Fallback processors registered per queue
   private processors = new Map<string, (job: { id: string; name: string; data: any }) => Promise<any>>();
@@ -60,7 +70,7 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         enableReadyCheck: false,
         connectTimeout: 2000,
         lazyConnect: true,
-        retryStrategy: () => null,
+        retryStrategy: QueueService.boundedRetryStrategy,
         ...buildRedisTlsOptions(redisUrl),
       };
 
@@ -77,9 +87,13 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         // Prevent unhandled error event during initial connection probe
       });
 
-      await this.redisClient.connect().catch(() => {
+      const connectPromise = this.redisClient.connect().catch(() => {
         // Ignored; handled by PostgreSQL durable fallback below
       });
+      await Promise.race([
+        connectPromise,
+        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+      ]);
 
       this.isRedisAvailable =
         this.redisClient.status === 'ready' || this.redisClient.status === 'connect';
@@ -123,10 +137,17 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     for (const worker of this.activeWorkers) {
       await worker.close().catch(() => {});
     }
+    this.activeWorkers = [];
     if (this.ingestionQueue) await this.ingestionQueue.close().catch(() => {});
     if (this.embeddingQueue) await this.embeddingQueue.close().catch(() => {});
     if (this.emailQueue) await this.emailQueue.close().catch(() => {});
     if (this.digestQueue) await this.digestQueue.close().catch(() => {});
+    for (const conn of this.workerConnections) {
+      await conn.quit().catch(() => {
+        conn.disconnect();
+      });
+    }
+    this.workerConnections = [];
     if (this.redisClient) {
       this.redisClient.disconnect();
     }
@@ -136,12 +157,23 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     this.processors.set(queueName, processor);
 
     if (this.isRedisAvailable && this.redisClient) {
+      // Dedicated blocking connection per Worker avoids BZPOPMIN starvation across queues
+      const workerConnection = this.redisClient.duplicate({
+        maxRetriesPerRequest: null,
+        enableReadyCheck: false,
+        retryStrategy: QueueService.boundedRetryStrategy,
+      });
+      workerConnection.on('error', (err) => {
+        this.logger.warn(`Worker Redis connection error [${queueName}]: ${err?.message || err}`);
+      });
+      this.workerConnections.push(workerConnection);
+
       const worker = new Worker(
         queueName,
         async (job) => {
           return processor({ id: job.id || `job-${Date.now()}`, name: job.name, data: job.data });
         },
-        { connection: this.redisClient },
+        { connection: workerConnection },
       );
 
       worker.on('failed', (job, err) => {

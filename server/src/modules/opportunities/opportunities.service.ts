@@ -38,6 +38,20 @@ export class OpportunitiesService {
   ) {}
 
   /**
+   * Projects only safe public creator attributes (S1-SEC-09).
+   * Prevents leaking email, orcidId, organizationId, departmentId, status, or tokenVersion.
+   */
+  private sanitizeCreator<T extends { createdBy?: any }>(opp: T): T {
+    if (!opp || !opp.createdBy) return opp;
+    opp.createdBy = {
+      id: opp.createdBy.id,
+      fullName: opp.createdBy.fullName,
+      institution: opp.createdBy.institution ?? null,
+    };
+    return opp;
+  }
+
+  /**
    * Find all opportunities with TypeORM QueryBuilder, bounded pagination, and L1/L2 caching.
    */
   async findAll(filters: FilterOpportunityDto) {
@@ -48,7 +62,8 @@ export class OpportunitiesService {
       const qb = this.oppRepo
         .createQueryBuilder('opp')
         .leftJoinAndSelect('opp.tags', 'tag')
-        .leftJoinAndSelect('opp.createdBy', 'creator')
+        .leftJoin('opp.createdBy', 'creator')
+        .addSelect(['creator.id', 'creator.fullName', 'creator.institution'])
         .orderBy('opp.createdAt', 'DESC')
         .take(limit)
         .skip(offset);
@@ -80,7 +95,7 @@ export class OpportunitiesService {
         count,
         limit,
         offset,
-        data,
+        data: data.map((opp) => this.sanitizeCreator(opp)),
       };
     };
 
@@ -107,7 +122,7 @@ export class OpportunitiesService {
 
     return {
       success: true,
-      data: opp,
+      data: this.sanitizeCreator(opp),
     };
   }
 

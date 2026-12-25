@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Notification } from './entities/notification.entity';
 import { NotificationPreference } from './entities/notification-preference.entity';
@@ -11,7 +11,7 @@ import { ChatModule } from '../chat/chat.module';
   imports: [
     TypeOrmModule.forFeature([Notification, NotificationPreference]),
     EventsModule,
-    ChatModule,
+    forwardRef(() => ChatModule),
   ],
   controllers: [NotificationsController],
   providers: [NotificationsService],

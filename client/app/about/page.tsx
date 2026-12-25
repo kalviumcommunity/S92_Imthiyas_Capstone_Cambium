@@ -26,6 +26,7 @@ export default function AboutPage() {
     <div className="min-h-screen bg-[#FAF7F0] text-[#202920] selection:bg-[#3E6248]/20 selection:text-[#173F35]">
       <PublicHeader />
 
+      <main id="main-content">
       {/* ─── SECTION 01: HERO ─── */}
       <section className="relative overflow-hidden pt-16 sm:pt-24 pb-20 border-b border-[#E4DCCB]">
         {/* Subtle Botanical Cambium Growth Ring Watermark */}
@@ -641,6 +642,8 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+
+      </main>
 
       <Footer />
     </div>

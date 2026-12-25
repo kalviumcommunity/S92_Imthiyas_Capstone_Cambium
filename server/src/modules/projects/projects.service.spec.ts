@@ -93,6 +93,7 @@ describe('ProjectsService', () => {
       broadcastCommentResolved: vi.fn(),
       broadcastWorkspaceUpdated: vi.fn(),
       broadcastMemberInvited: vi.fn(),
+      revokeWorkspaceAccess: vi.fn().mockResolvedValue(undefined),
     };
 
     service = new ProjectsService(
@@ -324,6 +325,90 @@ describe('ProjectsService', () => {
 
     await expect(service.removeMember('proj-1', 'u-1', 'u-1')).rejects.toThrow(
       'Workspace owner cannot remove themselves from membership.',
+    );
+  });
+
+  it('CAN-04: rejects self-reinstatement by DECLINED, SUSPENDED, REVOKED, and EXPIRED members', async () => {
+    for (const badInvite of [
+      { id: 'm1', projectId: 'proj-1', userId: 'u-bad', status: 'DECLINED', revokedAt: null, expiresAt: null },
+      { id: 'm2', projectId: 'proj-1', userId: 'u-bad', status: 'SUSPENDED', revokedAt: null, expiresAt: null },
+      { id: 'm3', projectId: 'proj-1', userId: 'u-bad', status: 'REVOKED', revokedAt: new Date(), expiresAt: null },
+      { id: 'm4', projectId: 'proj-1', userId: 'u-bad', status: 'INVITED', revokedAt: null, expiresAt: new Date(Date.now() - 10_000) },
+    ]) {
+      mockMemberRepo.findOne.mockResolvedValueOnce(badInvite);
+      await expect(service.respondToInvitation('proj-1', 'u-bad', true)).rejects.toThrow();
+    }
+    expect(mockMemberRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('S1-BE-10: enforces owner/Lead PI role guards, same-project parentId on addComment, and deleteProject WS/outbox cleanup', async () => {
+    // Non-owner Lead PI cannot demote owner or promote to Lead PI
+    mockProjectRepo.findOne.mockResolvedValue({
+      id: 'proj-1',
+      ownerId: 'owner-1',
+      title: 'Test Proj',
+      members: [
+        { userId: 'owner-1', status: 'ACCEPTED', creditRole: CRediTRole.LEAD_PI },
+        { userId: 'lead-2', status: 'ACCEPTED', creditRole: CRediTRole.LEAD_PI },
+      ],
+    });
+    await expect(
+      service.updateMemberRole('proj-1', 'lead-2', 'owner-1', CRediTRole.CO_PI),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.updateMemberRole('proj-1', 'lead-2', 'u-3', CRediTRole.LEAD_PI),
+    ).rejects.toThrow(ForbiddenException);
+
+    // Target must be ACCEPTED
+    mockMemberRepo.findOne.mockResolvedValueOnce({
+      projectId: 'proj-1',
+      userId: 'u-invited',
+      status: 'INVITED',
+    });
+    await expect(
+      service.updateMemberRole('proj-1', 'owner-1', 'u-invited', CRediTRole.CO_PI),
+    ).rejects.toThrow();
+
+    // addComment rejects cross-project parentId
+    mockCommentRepo.findOne.mockResolvedValueOnce(null);
+    await expect(
+      service.addComment('proj-1', 'owner-1', { content: 'reply', parentId: 'other-proj-comment' }),
+    ).rejects.toThrow();
+
+    // deleteProject emits WORKSPACE_DELETED and revokes WS access
+    await service.deleteProject('proj-1', 'owner-1');
+    expect(mockOutboxService.emit).toHaveBeenCalledWith(
+      'group_projects',
+      'proj-1',
+      'WORKSPACE_DELETED',
+      expect.objectContaining({ projectId: 'proj-1' }),
+    );
+    expect(mockChatGateway.revokeWorkspaceAccess).toHaveBeenCalledWith('proj-1', 'owner-1');
+  });
+
+  it('S1-BE-08: routes comment/mention notifications through NotificationsService.createWithManager and excludes expired members', async () => {
+    const createWithManager = vi.fn().mockResolvedValue({ success: true, suppressed: true });
+    const svc = new ProjectsService(
+      mockProjectRepo,
+      mockMemberRepo,
+      mockLogRepo,
+      mockUserRepo,
+      mockCommentRepo,
+      mockOutboxService,
+      { ...mockNotificationsService, createWithManager } as any,
+      mockEventsService,
+      mockChatGateway,
+    );
+    mockMemberRepo.find.mockResolvedValueOnce([
+      { userId: 'u-active', status: 'ACCEPTED', revokedAt: null, expiresAt: null, user: { username: 'alice' } },
+      { userId: 'u-expired', status: 'ACCEPTED', revokedAt: null, expiresAt: new Date(Date.now() - 1000), user: { username: 'bob' } },
+    ]);
+    await svc.addComment('proj-1', 'u-1', { content: 'Hello @alice and @bob' });
+    expect(createWithManager).toHaveBeenCalledTimes(1);
+    expect(createWithManager).toHaveBeenCalledWith(
+      expect.objectContaining({ user: 'u-active', type: 'MENTION' }),
+      undefined,
+      expect.anything(),
     );
   });
 });

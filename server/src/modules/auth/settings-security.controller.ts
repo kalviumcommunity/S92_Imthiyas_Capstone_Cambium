@@ -19,8 +19,51 @@ import * as crypto from 'crypto';
 import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { Request } from 'express';
 import { JwtAuthGuard, AuthenticatedUser } from './guards/jwt-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
+import { Roles } from './decorators/roles.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { EmailService } from '../email/email.service';
+import { UserRole } from '../users/entities/user.entity';
+import { getJwtSecret } from './jwt.config';
+
+const TOTP_ENC_PREFIX = 'enc:v1:';
+
+function deriveTotpKey(): Buffer {
+  const material = process.env.TOTP_ENCRYPTION_KEY?.trim() || getJwtSecret();
+  return crypto.createHash('sha256').update(material, 'utf8').digest();
+}
+
+export function encryptTotpSecret(plaintext: string): string {
+  if (!plaintext) return plaintext;
+  if (plaintext.startsWith(TOTP_ENC_PREFIX)) return plaintext;
+  const key = deriveTotpKey();
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${TOTP_ENC_PREFIX}${iv.toString('base64url')}:${tag.toString('base64url')}:${encrypted.toString('base64url')}`;
+}
+
+export function decryptTotpSecret(stored: string): string {
+  if (!stored) return stored;
+  if (!stored.startsWith(TOTP_ENC_PREFIX)) {
+    // Backward-compatible read for legacy plaintext base32 secrets
+    return stored;
+  }
+  const parts = stored.slice(TOTP_ENC_PREFIX.length).split(':');
+  if (parts.length !== 3) {
+    throw new Error('Malformed encrypted TOTP secret payload.');
+  }
+  const [ivB64, tagB64, ctB64] = parts;
+  const key = deriveTotpKey();
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivB64, 'base64url'));
+  decipher.setAuthTag(Buffer.from(tagB64, 'base64url'));
+  const decrypted = Buffer.concat([
+    decipher.update(Buffer.from(ctB64, 'base64url')),
+    decipher.final(),
+  ]);
+  return decrypted.toString('utf8');
+}
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -104,14 +147,7 @@ export class CreateOrgInviteDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(80)
-  @IsIn([
-    'Researcher',
-    'Postdoctoral Fellow',
-    'Senior Scientist',
-    'Principal Investigator',
-    'Lab Administrator',
-    'PI',
-  ])
+  @IsIn(Object.values(UserRole))
   role?: string;
 }
 
@@ -143,9 +179,10 @@ export class SettingsSecurityController {
   @ApiOperation({ summary: 'Generate a new RFC 6238 TOTP secret and otpauth:// enrollment URI' })
   async setupTwoFactor(@CurrentUser() user: AuthenticatedUser) {
     const secret = generateBase32Secret(20);
+    const encryptedSecret = encryptTotpSecret(secret);
     await this.dataSource.query(
       `UPDATE public.users SET totp_secret = $2, totp_enabled = FALSE WHERE id = $1`,
-      [user.id, secret],
+      [user.id, encryptedSecret],
     );
     const label = encodeURIComponent(`Cambium:${user.email}`);
     const otpauthUri = `otpauth://totp/${label}?secret=${secret}&issuer=Cambium&algorithm=SHA1&digits=6&period=30`;
@@ -163,9 +200,15 @@ export class SettingsSecurityController {
       `SELECT totp_secret FROM public.users WHERE id = $1 LIMIT 1`,
       [user.id],
     );
-    const secret: string | undefined = rows?.[0]?.totp_secret;
-    if (!secret) {
+    const storedSecret: string | undefined = rows?.[0]?.totp_secret;
+    if (!storedSecret) {
       throw new BadRequestException('2FA setup has not been initiated. Call POST /2fa/setup first.');
+    }
+    let secret: string;
+    try {
+      secret = decryptTotpSecret(storedSecret);
+    } catch {
+      throw new BadRequestException('Stored 2FA secret could not be verified. Please re-enroll 2FA.');
     }
     if (!verifyTotpCode(secret, dto.code)) {
       throw new BadRequestException('Invalid 6-digit authenticator code.');
@@ -187,7 +230,13 @@ export class SettingsSecurityController {
     if (!rows?.[0]?.totp_enabled || !rows?.[0]?.totp_secret) {
       return { success: true, enabled: false };
     }
-    if (!verifyTotpCode(rows[0].totp_secret, dto.code)) {
+    let secret: string;
+    try {
+      secret = decryptTotpSecret(rows[0].totp_secret);
+    } catch {
+      throw new BadRequestException('Stored 2FA secret could not be decrypted.');
+    }
+    if (!verifyTotpCode(secret, dto.code)) {
       throw new BadRequestException('Invalid 6-digit authenticator code.');
     }
     await this.dataSource.query(
@@ -263,10 +312,17 @@ export class SettingsSecurityController {
   }
 
   @Post('invites')
+  @UseGuards(RolesGuard)
+  @Roles(
+    UserRole.SUPER_ADMIN,
+    UserRole.UNIVERSITY_LEADERSHIP,
+    UserRole.RD_DIRECTOR,
+    UserRole.DEPARTMENT_HEAD,
+  )
   @ApiOperation({ summary: 'Create a persistent organization invitation and send email when RESEND_API_KEY is configured' })
   async createInvite(@Body() dto: CreateOrgInviteDto, @CurrentUser() user: AuthenticatedUser) {
     const email = dto.email.trim().toLowerCase();
-    const role = dto.role || 'Researcher';
+    const role = dto.role || UserRole.RESEARCHER;
     const rawToken = crypto.randomBytes(24).toString('base64url');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
@@ -280,15 +336,15 @@ export class SettingsSecurityController {
     );
 
     let emailDispatched = false;
-    if (this.emailService && typeof (this.emailService as any).sendEmail === 'function') {
+    if (this.emailService && typeof this.emailService.sendMail === 'function') {
       try {
         const frontendUrl = process.env.FRONTEND_URL || 'https://cambium-research.vercel.app';
-        await (this.emailService as any).sendEmail(
+        const mailRes = await this.emailService.sendMail(
           email,
           'Invitation to join Cambium Research workspace',
           `<p>You have been invited as <strong>${role}</strong>. Sign up at <a href="${frontendUrl}/sign-up?invite=${rawToken}">${frontendUrl}/sign-up</a>.</p>`,
         );
-        emailDispatched = Boolean(process.env.RESEND_API_KEY);
+        emailDispatched = Boolean(mailRes?.success && !mailRes?.isMockFallback);
       } catch {
         emailDispatched = false;
       }

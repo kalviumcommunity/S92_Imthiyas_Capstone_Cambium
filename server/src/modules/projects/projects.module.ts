@@ -12,6 +12,7 @@ import { ProjectsController } from './projects.controller';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { EventsModule } from '../events/events.module';
 import { ChatModule } from '../chat/chat.module';
+import { SharingModule } from '../sharing/sharing.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { ChatModule } from '../chat/chat.module';
     NotificationsModule,
     EventsModule,
     ChatModule,
+    SharingModule,
   ],
   controllers: [ProjectsController],
   providers: [ProjectsService],

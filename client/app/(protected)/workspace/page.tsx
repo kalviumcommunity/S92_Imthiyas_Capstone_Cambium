@@ -3012,18 +3012,7 @@ function WorkspacePageContent() {
     "Your research workspace edits are still synchronizing. Leaving now may discard recent edits."
   );
 
-  // Periodic simulated auto-save & sync
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setSaveStatus("Saving…");
-      setSyncStatus("saving");
-      setTimeout(() => {
-        setSaveStatus("Saved");
-        setSyncStatus("synced");
-      }, 800);
-    }, 45000);
-    return () => clearInterval(interval);
-  }, []);
+  // Auto-save is performed explicitly on real API edits inside each workspace editor.
 
   // Keyboard shortcuts listener: ⌘\ for split view, ⌘L for lock, ? for shortcuts
   useEffect(() => {
@@ -3052,19 +3041,10 @@ function WorkspacePageContent() {
     if (syncStatus === "conflict") {
       setShowConflictModal(true);
     } else {
-      setSyncStatus("saving");
       toast({
-        title: "Syncing Workspace",
-        description: "Checking parity with remote Postgres lab replica...",
+        title: "Workspace Status",
+        description: "Open a project draft or proposal to trigger a persisted save.",
       });
-      setTimeout(() => {
-        setSyncStatus("synced");
-        toast({
-          title: "Parity Established",
-          description: "All notebooks, matrices and vector weights up to date.",
-          variant: "success",
-        });
-      }, 700);
     }
   };
 

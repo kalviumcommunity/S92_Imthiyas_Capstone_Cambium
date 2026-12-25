@@ -186,12 +186,33 @@ describe('Workstream C: Durable Uploads, SubscriptionGuard, AI/RAG Hardening & C
       delete: vi.fn(async ({ id }: any) => savedRows.delete(id)),
     } as any;
     const projectMemberRepo = {
-      findOne: vi.fn(async ({ where }: any) =>
-        where.projectId === 'ws-1' && (where.userId === 'collab-2' || where.userId === 'owner-1')
-          ? { projectId: 'ws-1', userId: where.userId, expiresAt: null }
-          : null,
-      ),
-      find: vi.fn(async () => [{ projectId: 'ws-1', userId: 'collab-2', expiresAt: null }]),
+      findOne: vi.fn(async ({ where }: any) => {
+        const clauses = Array.isArray(where) ? where : [where];
+        const matched = clauses.find(
+          (w: any) =>
+            w?.projectId === 'ws-1' &&
+            (w?.userId === 'collab-2' || w?.userId === 'owner-1') &&
+            (!w?.status || w.status === 'ACCEPTED'),
+        );
+        return matched
+          ? {
+              projectId: 'ws-1',
+              userId: matched.userId,
+              status: 'ACCEPTED',
+              revokedAt: null,
+              expiresAt: null,
+            }
+          : null;
+      }),
+      find: vi.fn(async () => [
+        {
+          projectId: 'ws-1',
+          userId: 'collab-2',
+          status: 'ACCEPTED',
+          revokedAt: null,
+          expiresAt: null,
+        },
+      ]),
     } as any;
 
     const uploadService = new UploadService(artifactRepo, projectMemberRepo);

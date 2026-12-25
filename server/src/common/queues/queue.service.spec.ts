@@ -1,4 +1,20 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+const workerMocks = vi.hoisted(() => ({
+  instances: [] as Array<{ name: string; opts: any; on: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> }>,
+}));
+
+vi.mock('bullmq', () => ({
+  Queue: vi.fn(),
+  Worker: class MockWorker {
+    on = vi.fn();
+    close = vi.fn().mockResolvedValue(undefined);
+    constructor(name: string, _processor: any, opts: any) {
+      workerMocks.instances.push({ name, opts, on: this.on, close: this.close });
+    }
+  },
+}));
+
 import { QueueService } from './queue.service';
 
 describe('QueueService (Durable PostgreSQL Job Fallback)', () => {
@@ -68,5 +84,63 @@ describe('QueueService (Durable PostgreSQL Job Fallback)', () => {
     expect(storedJobs[0].attempts).toBe(2);
     expect(attempts).toBe(2);
     expect(storedJobs[0].lastError).toContain('Upstream AI rate-limited');
+  });
+
+  it('should apply bounded exponential backoff retry strategy capped at 5s and max 5 retries (CAN-12)', () => {
+    expect(QueueService.boundedRetryStrategy(1)).toBe(500);
+    expect(QueueService.boundedRetryStrategy(2)).toBe(1000);
+    expect(QueueService.boundedRetryStrategy(3)).toBe(2000);
+    expect(QueueService.boundedRetryStrategy(4)).toBe(4000);
+    expect(QueueService.boundedRetryStrategy(5)).toBe(5000);
+    expect(QueueService.boundedRetryStrategy(6)).toBeNull();
+  });
+
+  it('should duplicate Redis connection per Worker and close duplicates on shutdown (CAN-12)', async () => {
+    workerMocks.instances.length = 0;
+    const dupConnections: any[] = [];
+    const mockParentRedis = {
+      duplicate: vi.fn(() => {
+        const conn = {
+          on: vi.fn(),
+          quit: vi.fn().mockResolvedValue('OK'),
+          disconnect: vi.fn(),
+          status: 'ready',
+        };
+        dupConnections.push(conn);
+        return conn;
+      }),
+      disconnect: vi.fn(),
+    };
+
+    const redisQueueSvc = new QueueService();
+    (redisQueueSvc as any).isRedisAvailable = true;
+    (redisQueueSvc as any).redisClient = mockParentRedis;
+
+    redisQueueSvc.registerProcessor('queue-a', async () => 'a');
+    redisQueueSvc.registerProcessor('queue-b', async () => 'b');
+
+    expect(mockParentRedis.duplicate).toHaveBeenCalledTimes(2);
+    expect(mockParentRedis.duplicate).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        maxRetriesPerRequest: null,
+        enableReadyCheck: false,
+        retryStrategy: QueueService.boundedRetryStrategy,
+      }),
+    );
+    expect(workerMocks.instances).toHaveLength(2);
+    expect(workerMocks.instances[0].opts.connection).toBe(dupConnections[0]);
+    expect(workerMocks.instances[1].opts.connection).toBe(dupConnections[1]);
+    expect(dupConnections[0]).not.toBe(dupConnections[1]);
+    expect(dupConnections[0]).not.toBe(mockParentRedis);
+
+    await redisQueueSvc.onModuleDestroy();
+    for (const w of workerMocks.instances) {
+      expect(w.close).toHaveBeenCalledTimes(1);
+    }
+    for (const conn of dupConnections) {
+      expect(conn.quit).toHaveBeenCalledTimes(1);
+    }
+    expect(mockParentRedis.disconnect).toHaveBeenCalledTimes(1);
   });
 });

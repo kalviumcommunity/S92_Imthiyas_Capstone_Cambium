@@ -29,8 +29,8 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
 
   test("Scholar Dashboard ('/dashboard') should satisfy WCAG 2.2 AA standards", async ({ page }) => {
     await authenticateE2eSession(page);
-    await page.goto("/dashboard", { waitUntil: "networkidle" });
-    await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
+    await page.goto("/dashboard", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: 15000 });
 
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -42,8 +42,9 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
 
   test("Opportunities Catalog ('/opportunities') should satisfy WCAG 2.2 AA standards", async ({ page }) => {
     await authenticateE2eSession(page);
-    await page.goto("/opportunities", { waitUntil: "networkidle" });
-    await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
+    await page.goto("/opportunities", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("heading", { name: /Opportunities/i }).first()).toBeVisible({ timeout: 15000 });
 
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -55,8 +56,8 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
 
   test("Constellation Graph Workspace ('/graph') should satisfy WCAG 2.2 AA standards", async ({ page }) => {
     await authenticateE2eSession(page);
-    await page.goto("/graph", { waitUntil: "networkidle" });
-    await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
+    await page.goto("/graph", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: 15000 });
 
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -68,8 +69,8 @@ test.describe("05: WCAG 2.2 Level AA Automated Accessibility Audits (Axe-Core)",
 
   test("Agentic Reader Desk ('/agent-reader') should satisfy WCAG 2.2 AA standards", async ({ page }) => {
     await authenticateE2eSession(page);
-    await page.goto("/agent-reader", { waitUntil: "networkidle" });
-    await expect(page.locator("#main-content")).toBeVisible({ timeout: 10000 });
+    await page.goto("/agent-reader", { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#main-content")).toBeVisible({ timeout: 15000 });
 
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])

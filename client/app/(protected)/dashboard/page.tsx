@@ -70,7 +70,7 @@ const ATTENTION_CARDS: AttentionCardData[] = [
     badge: "PAPER",
     title: "Emergent Representations in Sparse Transformer Architectures",
     description:
-      "A preprint from DeepMind explores how sparse attention heads develop structured internal representations without explicit supervision — directly relevant to your Chapter 3.",
+      "A preprint exploring how sparse attention heads develop structured internal representations without explicit supervision.",
     match: 88,
     meta: "arXiv · Sep 9, 2026",
     authors: "Park et al. · DeepMind",
@@ -348,18 +348,21 @@ function FeedItemCard({ initials, badgeLabel, author, role, date, title, body, l
             <Heart size={15} fill={liked ? "currentColor" : "none"} strokeWidth={1.5} />
             {likes + (liked ? 1 : 0)}
           </button>
-          <button
-            aria-label="View scholar comments"
-            title="Comments"
-            className="flex items-center gap-1.5 text-xs text-[#62685E] hover:text-[#202920] transition-colors cursor-pointer border-0 bg-transparent"
+          <Link
+            href="/community"
+            aria-label="Open community discussions"
+            title="View discussions in Community"
+            className="flex items-center gap-1.5 text-xs text-[#62685E] hover:text-[#202920] transition-colors cursor-pointer no-underline"
           >
             <MessageCircle size={15} strokeWidth={1.5} />
             {comments}
-          </button>
+          </Link>
           <button
-            aria-label="Repost research update"
-            title="Repost"
-            className="flex items-center gap-1.5 text-xs text-[#62685E] hover:text-[#202920] transition-colors cursor-pointer border-0 bg-transparent"
+            type="button"
+            disabled
+            aria-label="Repost not enabled"
+            title="Reposting is not enabled in this release"
+            className="flex items-center gap-1.5 text-xs text-[#85877B]/70 border-0 bg-transparent cursor-not-allowed"
           >
             <Repeat2 size={15} strokeWidth={1.5} />
             {reposts}

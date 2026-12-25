@@ -2099,7 +2099,7 @@ function DiscoverContent() {
             <div className="pt-2 space-y-3">
               <div className="flex flex-col gap-2">
                 <AiAutocompleteInput
-                  placeholder="Search 120M+ preprints, topics, and grants with AI autocomplete (Try 'quantum', 'crispr', 'deep')..."
+                  placeholder="Search 250M+ preprints, topics, and grants with AI autocomplete (Try 'quantum', 'crispr', 'deep')..."
                   mode="search"
                   onSelect={(query) => {
                     setActiveQuery(query);

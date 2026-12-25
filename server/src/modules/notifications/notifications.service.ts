@@ -5,7 +5,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Notification } from './entities/notification.entity';
 import { NotificationPreference } from './entities/notification-preference.entity';
 import {
@@ -136,8 +136,34 @@ export class NotificationsService {
   }
 
   async create(dto: CreateNotificationDto) {
-    if (this.prefRepo) {
-      const prefs = await this.prefRepo.findOne({ where: { userId: dto.user } });
+    return this.createWithManager(dto);
+  }
+
+  /**
+   * Transactional notification helper honoring user notification_preferences and dedupKey.
+   * Pass `skipRealtimeDispatch: true` when called inside an open transaction, then call
+   * `dispatchCreatedNotification(userId, saved)` after commit.
+   */
+  async createWithManager(
+    dto: CreateNotificationDto,
+    manager?: EntityManager,
+    options: { skipRealtimeDispatch?: boolean } = {},
+  ) {
+    const notifRepo = manager
+      ? manager.getRepository(Notification)
+      : this.notifRepo;
+    const prefRepo = manager
+      ? (() => {
+          try {
+            return manager.getRepository(NotificationPreference);
+          } catch {
+            return this.prefRepo;
+          }
+        })()
+      : this.prefRepo;
+
+    if (prefRepo) {
+      const prefs = await prefRepo.findOne({ where: { userId: dto.user } });
       if (prefs) {
         if ((dto.type || 'SYSTEM').toUpperCase() === 'MENTION' && !prefs.mentions) {
           return {
@@ -157,7 +183,7 @@ export class NotificationsService {
     }
 
     if (dto.dedupKey) {
-      const existing = await this.notifRepo.findOne({
+      const existing = await notifRepo.findOne({
         where: { dedupKey: dto.dedupKey },
       });
       if (existing) {
@@ -170,7 +196,7 @@ export class NotificationsService {
       }
     }
 
-    const notif = this.notifRepo.create({
+    const notif = notifRepo.create({
       userId: dto.user,
       opportunityId: dto.opportunity,
       projectId: dto.projectId,
@@ -181,16 +207,22 @@ export class NotificationsService {
       message: dto.message,
     });
 
-    const saved = await this.notifRepo.save(notif);
+    const saved = await notifRepo.save(notif);
 
-    this.eventsService?.dispatchNotification(dto.user, saved);
-    this.chatGateway?.broadcastUserNotification?.(dto.user, saved);
+    if (!options.skipRealtimeDispatch) {
+      this.dispatchCreatedNotification(dto.user, saved);
+    }
 
     return {
       success: true,
       message: 'Notification created successfully',
       data: saved,
     };
+  }
+
+  dispatchCreatedNotification(userId: string, notification: Notification) {
+    this.eventsService?.dispatchNotification(userId, notification);
+    this.chatGateway?.broadcastUserNotification?.(userId, notification);
   }
 
   async markAsRead(id: string, requesterId?: string) {

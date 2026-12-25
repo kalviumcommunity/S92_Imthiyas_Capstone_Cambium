@@ -24,6 +24,14 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly rateLimitStore = new Map<string, { count: number; resetAt: number }>();
   private cleanupInterval: NodeJS.Timeout | null = null;
 
+  private static readonly RATE_LIMIT_LUA_SCRIPT = `
+    local c = redis.call('INCR', KEYS[1])
+    if c == 1 or redis.call('TTL', KEYS[1]) < 0 then
+      redis.call('EXPIRE', KEYS[1], ARGV[1])
+    end
+    return {c, redis.call('TTL', KEYS[1])}
+  `;
+
   async onModuleInit() {
     const redisUrl = process.env.REDIS_URL;
     const redisHost = process.env.REDIS_HOST || '127.0.0.1';
@@ -254,18 +262,15 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
     if (this.isConnected && this.client) {
       try {
-        const pipeline = this.client.pipeline();
-        pipeline.incr(key);
-        pipeline.ttl(key);
-        const results = await pipeline.exec();
+        const result = (await this.client.eval(
+          RedisService.RATE_LIMIT_LUA_SCRIPT,
+          1,
+          key,
+          String(windowSeconds),
+        )) as [number | string, number | string];
 
-        const count = results?.[0]?.[1] as number;
-        let ttl = results?.[1]?.[1] as number;
-
-        if (ttl === -1) {
-          await this.client.expire(key, windowSeconds);
-          ttl = windowSeconds;
-        }
+        const count = Number(result?.[0] ?? 1);
+        const ttl = Number(result?.[1] ?? windowSeconds);
 
         const remaining = Math.max(0, limit - count);
         return {

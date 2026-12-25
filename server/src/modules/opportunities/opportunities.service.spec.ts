@@ -90,11 +90,31 @@ describe('OpportunitiesService', () => {
   it('should enforce pagination bounds on findAll and use cache when available', async () => {
     const qbMock = {
       leftJoinAndSelect: vi.fn().mockReturnThis(),
+      leftJoin: vi.fn().mockReturnThis(),
+      addSelect: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
       take: vi.fn().mockReturnThis(),
       skip: vi.fn().mockReturnThis(),
       andWhere: vi.fn().mockReturnThis(),
-      getManyAndCount: vi.fn().mockResolvedValue([[{ id: 'opp-1' }], 1]),
+      getManyAndCount: vi.fn().mockResolvedValue([
+        [
+          {
+            id: 'opp-1',
+            createdBy: {
+              id: 'u-1',
+              fullName: 'Dr. Ada',
+              institution: 'MIT',
+              email: 'secret@mit.edu',
+              orcidId: '0000-0001-2345-6789',
+              organizationId: 'org-1',
+              departmentId: 'dept-1',
+              status: 'ACTIVE',
+              tokenVersion: 3,
+            },
+          },
+        ],
+        1,
+      ]),
     };
     mockOppRepo.createQueryBuilder.mockReturnValue(qbMock);
 
@@ -115,6 +135,34 @@ describe('OpportunitiesService', () => {
     expect(qbMock.take).toHaveBeenCalledWith(100);
     expect(qbMock.skip).toHaveBeenCalledWith(20);
     expect(mockCache.wrap).toHaveBeenCalled();
+    expect(qbMock.addSelect).toHaveBeenCalledWith([
+      'creator.id',
+      'creator.fullName',
+      'creator.institution',
+    ]);
+    expect(res.data[0].createdBy).toEqual({
+      id: 'u-1',
+      fullName: 'Dr. Ada',
+      institution: 'MIT',
+    });
+
+    // findOne also strips sensitive creator attributes
+    mockOppRepo.findOne.mockResolvedValueOnce({
+      id: 'opp-1',
+      createdBy: {
+        id: 'u-1',
+        fullName: 'Dr. Ada',
+        institution: 'MIT',
+        email: 'secret@mit.edu',
+        tokenVersion: 3,
+      },
+    });
+    const detail = await cachedService.findOne('opp-1');
+    expect(detail.data.createdBy).toEqual({
+      id: 'u-1',
+      fullName: 'Dr. Ada',
+      institution: 'MIT',
+    });
   });
 
   it('should batch-resolve tags without N+1 queries and invalidate caches on create', async () => {
