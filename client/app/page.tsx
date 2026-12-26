@@ -24,9 +24,6 @@ import { MotionProvider } from '@/components/motion/MotionProvider'
 import { AnimatePresence, m } from 'framer-motion'
 import { CAMBIUM_SPRING } from '@/lib/motion/motion-tokens'
 import { panelVariants } from '@/lib/motion/variants'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { runReducedMotionSafeGsap } from '@/lib/motion/gsap-utils'
 import { useTheme } from '@/lib/theme-provider'
 import { getNaturalScholarContributionLevel, getScholarContributionDetails, SCHOLAR_ACTIVITY_BADGES } from '@/lib/scholarHeatmap'
 import { fetchScholarlyWorks, fetchScholarlyResearchers, fetchTrendingTopics, type ScholarlyWork } from '@/lib/scholarly-api'
@@ -401,22 +398,34 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
 
   useEffect(() => {
     if (!introSettled) return;
-    return runReducedMotionSafeGsap(heroRef.current, () => {
-      const targets = heroRef.current?.querySelectorAll('[data-hero-reveal]');
-      if (!targets || targets.length === 0) return;
-      gsap.fromTo(
-        targets,
-        { y: 20, opacity: 0.25 },
+    const container = heroRef.current;
+    if (!container) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const targets = Array.from(container.querySelectorAll<HTMLElement>('[data-hero-reveal]'));
+    if (targets.length === 0) return;
+
+    const animations = targets.map((el, idx) =>
+      el.animate(
+        [
+          { transform: 'translateY(20px)', opacity: 0.25 },
+          { transform: 'translateY(0px)', opacity: 1 },
+        ],
         {
-          y: 0,
-          opacity: 1,
-          duration: 0.62,
-          stagger: 0.08,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
+          duration: 620,
+          delay: idx * 80,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
         },
-      );
-    });
+      ),
+    );
+
+    return () => {
+      animations.forEach((anim) => anim.cancel());
+    };
   }, [introSettled]);
 
   return (
@@ -535,7 +544,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
               />
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Indexed Publications</div>
-            <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
+            <div className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899] mt-0.5 flex items-center gap-1.5">
               <span>OpenAlex · Europe PMC · Crossref</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" title="Verified Pipeline" />
             </div>
@@ -553,7 +562,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
               />
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Active Opportunities</div>
-            <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
+            <div className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899] mt-0.5 flex items-center gap-1.5">
               <span>NSF · NIH · ERC Grants</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" title="Daily Sync" />
             </div>
@@ -571,7 +580,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
               />
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Research Disciplines</div>
-            <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
+            <div className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899] mt-0.5 flex items-center gap-1.5">
               <span>ORCID 2.0 Integration</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" title="Verified ORCID OAuth 2.0" />
             </div>
@@ -586,7 +595,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
               Direct
             </m.div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">DOI &amp; Source Traceability</div>
-            <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5 flex items-center gap-1.5">
+            <div className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899] mt-0.5 flex items-center gap-1.5">
               <span>Inspectable Primary Sources</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" title="Direct Citation Links" />
             </div>
@@ -603,7 +612,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
             <span>Explore Relational Knowledge Network</span>
             <span className="group-hover:translate-y-0.5 transition-transform">↓</span>
           </a>
-          <div className="flex items-center gap-2 font-mono text-[10.5px] text-[#85877B] dark:text-[#7E8B7B] uppercase tracking-wider">
+          <div className="flex items-center gap-2 font-mono text-[10.5px] text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider">
             <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] animate-pulse" />
             <TypedPhrase
               phrases={[
@@ -754,7 +763,7 @@ function TrustSection() {
     <section className="bg-[#F2EBDD] dark:bg-[#131C15] border-t border-b border-[#E4DCCB] dark:border-[#233327] py-16 px-6 md:px-16 transition-colors duration-200">
       <div style={{ maxWidth: 1280, margin: '0 auto' }}>
         <div className="text-center mb-9">
-          <p className="text-xs font-semibold tracking-wider text-[#85877B] dark:text-[#7E8B7B] uppercase mb-3">Built for</p>
+          <p className="text-xs font-semibold tracking-wider text-[#62685E] dark:text-[#A3B899] uppercase mb-3">Built for</p>
           <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-4xl font-normal text-[#202920] dark:text-[#EDEAE2] tracking-tight">
             The people moving research forward.
           </h2>
@@ -979,7 +988,7 @@ function LifecycleSection() {
                 <button
                   type="button"
                   onClick={() => setActiveStage(i)}
-                  aria-label={`Step ${i + 1}: ${stage.name}`}
+                  aria-current={isSelected ? 'step' : undefined}
                   className="flex flex-col items-center gap-3 px-3 cursor-pointer bg-transparent border-0 outline-none transition-all"
                 >
                   <div
@@ -991,7 +1000,8 @@ function LifecycleSection() {
                         : "border border-white/20 bg-white/5 text-[rgba(245,244,240,0.45)]"
                     }`}
                   >
-                    {isPast ? '✓' : i + 1}
+                    <span className="sr-only">Step {i + 1}: </span>
+                    <span aria-hidden="true">{isPast ? '✓' : i + 1}</span>
                   </div>
                   <span
                     className={`text-xs transition-colors ${
@@ -1215,7 +1225,7 @@ function IdentitySection() {
                     <div className="text-base font-bold text-[#202920] dark:text-[#EDEAE2] tracking-tight">
                       <CountUpMetric target={v} />
                     </div>
-                    <div className="text-[11px] text-[#85877B] dark:text-[#7E8B7B] mt-0.5">{l}</div>
+                    <div className="text-[11px] text-[#62685E] dark:text-[#A3B899] mt-0.5">{l}</div>
                   </div>
                 ))}
               </div>
@@ -1455,7 +1465,16 @@ function WorkspaceSection() {
         </ScrollReveal>
 
         {/* Authentic Live Research Desk with Elevated Depth Shadows, Guided Pointer & Interactive State */}
-        <ScrollReveal variant="pop-scale" delayMs={100} className="w-full overflow-x-auto pb-8 pt-2 px-2">
+        <p className="md:hidden text-center text-xs font-mono text-[rgba(245,244,240,0.8)] mb-3">
+          Swipe horizontally to explore the full interactive research desk →
+        </p>
+        <ScrollReveal variant="pop-scale" delayMs={100} className="w-full">
+          <div
+            role="region"
+            aria-label="Interactive research desk preview"
+            tabIndex={0}
+            className="w-full overflow-x-auto pb-8 pt-2 px-2 scrollbar-thin"
+          >
           <div
             onMouseEnter={() => setIsDeskHovered(true)}
             onMouseLeave={() => setIsDeskHovered(false)}
@@ -1482,26 +1501,26 @@ function WorkspaceSection() {
                 }}
                 className="flex-1 max-w-xl mx-auto flex items-center bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#253629] rounded-full px-4 py-2 shadow-xs hover:shadow-sm focus-within:border-[#3E6248] dark:focus-within:border-[#4ADE80] focus-within:ring-2 focus-within:ring-[#3E6248]/20 transition-all gap-2.5"
               >
-                <Search size={15} className="text-[#85877B] shrink-0" />
+                <Search size={15} className="text-[#62685E] dark:text-[#A3B899] shrink-0" />
                 <input
                   type="text"
                   aria-label="Search papers, researchers, topics, and grants"
                   placeholder="Search 250M+ papers, researchers, topics, grants..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-transparent border-none outline-none text-xs text-[#202920] dark:text-[#EDEAE2] placeholder-[#85877B] font-sans"
+                  className="w-full bg-transparent border-none outline-none text-xs text-[#202920] dark:text-[#EDEAE2] placeholder-[#62685E] dark:placeholder-[#A3B899] font-sans"
                 />
                 {searchQuery ? (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="text-xs text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-0.5"
+                    className="text-xs text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-0.5"
                     title="Clear search"
                   >
                     ✕
                   </button>
                 ) : (
-                  <kbd className="font-mono text-[10px] text-[#85877B] bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] px-1.5 py-0.5 rounded shrink-0">
+                  <kbd className="font-mono text-[10px] text-[#62685E] dark:text-[#A3B899] bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] px-1.5 py-0.5 rounded shrink-0">
                     ⌘K
                   </kbd>
                 )}
@@ -1530,7 +1549,7 @@ function WorkspaceSection() {
                   </div>
                   <div className="text-left">
                     <div className="text-xs font-bold text-[#202920] dark:text-[#EDEAE2] leading-tight">Imthiyas</div>
-                    <div className="text-[10px] text-[#85877B] font-mono leading-tight">MIT CSAIL · Postdoc</div>
+                    <div className="text-[10px] text-[#62685E] dark:text-[#A3B899] font-mono leading-tight">MIT CSAIL · Postdoc</div>
                   </div>
                 </div>
               </div>
@@ -1649,7 +1668,7 @@ function WorkspaceSection() {
                       <h4 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                         Needs your attention
                       </h4>
-                      <p className="text-xs text-[#85877B] dark:text-[#8FA89B] m-0 mt-0.5">
+                      <p className="text-xs text-[#62685E] dark:text-[#A3B899] m-0 mt-0.5">
                         High-confidence matches for your active research vectors
                       </p>
                     </div>
@@ -1702,7 +1721,7 @@ function WorkspaceSection() {
                                     e.stopPropagation()
                                     toggleSave(card.id)
                                   }}
-                                  className="text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 cursor-pointer"
+                                  className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 cursor-pointer"
                                   title={isSaved ? 'Saved' : 'Save'}
                                 >
                                   <Bookmark size={13} className={isSaved ? 'fill-[#3E6248] text-[#3E6248] dark:fill-[#4ADE80] dark:text-[#4ADE80]' : ''} />
@@ -1722,13 +1741,13 @@ function WorkspaceSection() {
                           </div>
 
                           {/* Card Footer */}
-                          <div className="pt-3 border-t border-[#FAF7F0] dark:border-[#233327] flex items-center justify-between text-[11px] font-sans text-[#85877B]">
+                          <div className="pt-3 border-t border-[#FAF7F0] dark:border-[#233327] flex items-center justify-between text-[11px] font-sans text-[#62685E] dark:text-[#A3B899]">
                             {card.footer ? (
                               <span>{card.footer}</span>
                             ) : (
                               <div>
-                                <div className="text-[11px] text-[#85877B]">{card.footerLine1}</div>
-                                <div className="text-[10px] text-[#85877B]">{card.footerLine2}</div>
+                                <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">{card.footerLine1}</div>
+                                <div className="text-[10px] text-[#62685E] dark:text-[#A3B899]">{card.footerLine2}</div>
                               </div>
                             )}
                             <Link
@@ -1745,7 +1764,7 @@ function WorkspaceSection() {
                 </div>
 
                 {/* Sub-bar synchronization ledger */}
-                <div className="pt-4 mt-4 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center justify-between text-[11px] text-[#85877B]">
+                <div className="pt-4 mt-4 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center justify-between text-[11px] text-[#62685E] dark:text-[#A3B899]">
                   <span>Scholarly Ledger synchronized with MIT CSAIL, NSF, and arXiv registries</span>
                   <Link href="/dashboard" className="text-[#3E6248] dark:text-[#4ADE80] hover:text-[#202920] dark:hover:text-[#EDEAE2] font-semibold no-underline">
                     Open Full Live Research Desk (/dashboard) ↗
@@ -1767,7 +1786,7 @@ function WorkspaceSection() {
                         className={`text-[11px] no-underline font-medium px-1.5 py-0.5 rounded transition-all ${
                           tourStep === 'calendar'
                             ? 'text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7] dark:bg-[#1D2D21] ring-1 ring-[#4ADE80]'
-                            : 'text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2]'
+                            : 'text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2]'
                         }`}
                       >
                         Calendar →
@@ -1782,12 +1801,12 @@ function WorkspaceSection() {
                       ].map((d) => (
                         <div key={d.title} className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#253629] rounded-lg p-2.5 flex items-center gap-3 shadow-2xs hover:border-[#3E6248] dark:hover:border-[#4ADE80] transition-colors">
                           <div className="w-9 h-11 bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[9px] font-mono font-bold text-[#85877B] leading-none">{d.month}</span>
+                            <span className="text-[9px] font-mono font-bold text-[#62685E] dark:text-[#A3B899] leading-none">{d.month}</span>
                             <span className="text-sm font-bold text-[#202920] dark:text-[#EDEAE2] leading-none mt-0.5">{d.day}</span>
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="text-xs font-semibold text-[#202920] dark:text-[#EDEAE2] truncate">{d.title}</div>
-                            <div className="text-[10.5px] text-[#85877B]">{d.time}</div>
+                            <div className="text-[10.5px] text-[#62685E] dark:text-[#A3B899]">{d.time}</div>
                           </div>
                           <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 ${d.badgeBg} ${d.badgeColor}`}>
                             {d.badge}
@@ -1803,7 +1822,7 @@ function WorkspaceSection() {
                       <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
                         SCHOLARS YOU MAY KNOW
                       </span>
-                      <Link href="/community" className="text-[11px] text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline font-medium">
+                      <Link href="/community" className="text-[11px] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline font-medium">
                         Explore →
                       </Link>
                     </div>
@@ -1823,7 +1842,7 @@ function WorkspaceSection() {
                               </div>
                               <div className="min-w-0">
                                 <div className="text-xs font-bold text-[#202920] dark:text-[#EDEAE2] truncate">{s.name}</div>
-                                <div className="text-[10px] text-[#85877B] truncate">{s.role}</div>
+                                <div className="text-[10px] text-[#62685E] dark:text-[#A3B899] truncate">{s.role}</div>
                               </div>
                             </div>
                             <button
@@ -1859,7 +1878,7 @@ function WorkspaceSection() {
                           className="text-xs text-[#202920] dark:text-[#EDEAE2] hover:text-[#3E6248] dark:hover:text-[#4ADE80] py-1 px-2 rounded hover:bg-white dark:hover:bg-[#18231B] flex items-center justify-between transition-colors no-underline group"
                         >
                           <span className="truncate">{v.label}</span>
-                          <ExternalLink size={12} className="text-[#85877B] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] shrink-0" />
+                          <ExternalLink size={12} className="text-[#62685E] dark:text-[#A3B899] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] shrink-0" />
                         </Link>
                       ))}
                     </div>
@@ -1881,6 +1900,7 @@ function WorkspaceSection() {
                 </div>
               </aside>
             </div>
+          </div>
           </div>
         </ScrollReveal>
       </div>
@@ -1946,7 +1966,7 @@ function CommunitySection() {
               <div className="w-9 h-9 rounded-full bg-[#4A6B8A] flex items-center justify-center text-white text-xs font-bold shrink-0">AR</div>
               <div>
                 <div className="text-sm font-semibold text-[#202920] dark:text-[#EDEAE2]">Dr. Arjun Rao</div>
-                <div className="text-xs text-[#85877B] dark:text-[#7E8B7B] mt-0.5">Machine Learning Researcher · IISc · 2h ago</div>
+                <div className="text-xs text-[#62685E] dark:text-[#A3B899] mt-0.5">Machine Learning Researcher · IISc · 2h ago</div>
               </div>
             </div>
             <p className="text-[14.5px] text-[#62685E] dark:text-[#A3B899] leading-relaxed mb-3.5">
@@ -2206,7 +2226,12 @@ function OpportunitiesSection() {
         </ScrollReveal>
 
         {/* Tabs Bar on Dark Forest Background */}
-        <div className="flex items-center justify-between border-b border-white/15 mb-9 overflow-x-auto gap-6">
+        <div
+          role="region"
+          aria-label="Opportunity categories"
+          tabIndex={0}
+          className="flex items-center justify-between border-b border-white/15 mb-9 overflow-x-auto gap-6"
+        >
           <div className="flex gap-7">
             {tabs.map((tab) => (
               <button
@@ -2251,7 +2276,7 @@ function OpportunitiesSection() {
                       </span>
                       <button
                         onClick={() => toggleSave(opp.title)}
-                        className="text-[#85877B] dark:text-[#7E8B7B] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 cursor-pointer transition-colors"
+                        className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 cursor-pointer transition-colors"
                         title={isSaved ? 'Saved' : 'Save'}
                       >
                         <Bookmark size={15} className={isSaved ? 'fill-[#3E6248] text-[#3E6248] dark:fill-[#4ADE80] dark:text-[#4ADE80]' : ''} />
@@ -2301,7 +2326,7 @@ function OpportunitiesSection() {
                     )}
                     <button
                       onClick={() => toggleSave(opp.title)}
-                      className="text-[#85877B] dark:text-[#7E8B7B] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer font-medium"
+                      className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer font-medium"
                     >
                       {isSaved ? 'Saved ✓' : 'Save'}
                     </button>
@@ -2348,7 +2373,7 @@ function PaperSection() {
                       className="text-xs font-semibold px-2.5 py-1 rounded bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] hover:border-[#3E6248] dark:hover:border-[#4ADE80] cursor-pointer inline-flex items-center gap-1.5 transition-colors"
                       title={isSaved ? 'Saved to Library' : 'Save to Library'}
                     >
-                      <Bookmark size={13} className={isSaved ? 'fill-[#3E6248] dark:fill-[#4ADE80] text-[#3E6248] dark:text-[#4ADE80]' : 'text-[#85877B] dark:text-[#88998A]'} />
+                      <Bookmark size={13} className={isSaved ? 'fill-[#3E6248] dark:fill-[#4ADE80] text-[#3E6248] dark:text-[#4ADE80]' : 'text-[#62685E] dark:text-[#A3B899]'} />
                       <span>{isSaved ? 'Saved ✓' : 'Save'}</span>
                     </button>
                     <Link
@@ -2393,7 +2418,7 @@ function PaperSection() {
               <div className="border-t border-[#E4DCCB] dark:border-[#233327] pt-4.5">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                   <div className="text-[13px] font-semibold text-[#202920] dark:text-[#EDEAE2]">Research Connections</div>
-                  <span className="text-[11px] text-[#85877B] dark:text-[#88998A]">Click to inspect lineage</span>
+                  <span className="text-[11px] text-[#62685E] dark:text-[#A3B899]">Click to inspect lineage</span>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
@@ -2505,7 +2530,7 @@ function CollaborationSection() {
                       <div>
                         <div className="text-[15px] font-bold text-[#202920] tracking-tight">{r.name}</div>
                         <div className="text-xs text-[#62685E] mt-0.5">{r.role}</div>
-                        <div className="text-[11px] text-[#85877B]">{r.org}</div>
+                        <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">{r.org}</div>
                       </div>
                     </div>
                     <span className="text-[10.5px] font-bold px-2 py-0.5 bg-[#DCE6D7] text-[#3E6248] rounded">
@@ -2522,11 +2547,11 @@ function CollaborationSection() {
                   <div className="flex gap-5 py-3 border-t border-b border-[#E4DCCB] mb-4.5">
                     <div>
                       <div className="text-base font-bold text-[#202920]">{r.shared}</div>
-                      <div className="text-[11px] text-[#85877B]">Shared interests</div>
+                      <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">Shared interests</div>
                     </div>
                     <div>
                       <div className="text-base font-bold text-[#202920]">{r.mutual}</div>
-                      <div className="text-[11px] text-[#85877B]">Mutual topics</div>
+                      <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">Mutual topics</div>
                     </div>
                   </div>
                 </div>
@@ -3484,14 +3509,14 @@ function TestimonialsSection() {
                   <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button
                       onClick={() => handleCopy(quote, idx)}
-                      className="p-1 rounded-md text-[#85877B] dark:text-[#7E8B7B] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#FAF7F0] dark:hover:bg-[#131C15] text-[11px] font-mono transition-colors cursor-pointer"
+                      className="p-1 rounded-md text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#FAF7F0] dark:hover:bg-[#131C15] text-[11px] font-mono transition-colors cursor-pointer"
                       title="Copy Quote"
                     >
                       {copiedIndex === idx ? 'Copied ✓' : 'Copy'}
                     </button>
                     <button
                       onClick={() => toggleLike(idx)}
-                      className="p-1 rounded-md text-[#85877B] dark:text-[#7E8B7B] hover:text-[#3E6248] dark:hover:text-[#4ADE80] hover:bg-[#FAF7F0] dark:hover:bg-[#131C15] text-[12px] transition-colors cursor-pointer"
+                      className="p-1 rounded-md text-[#62685E] dark:text-[#A3B899] hover:text-[#3E6248] dark:hover:text-[#4ADE80] hover:bg-[#FAF7F0] dark:hover:bg-[#131C15] text-[12px] transition-colors cursor-pointer"
                       title={likedCard[idx] ? 'Liked' : 'Like'}
                     >
                       {likedCard[idx] ? '♥' : '♡'}
@@ -3517,7 +3542,7 @@ function TestimonialsSection() {
                   <div className="text-sm font-bold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
                     {name}
                   </div>
-                  <div className="text-xs text-[#85877B] dark:text-[#7E8B7B] truncate">
+                  <div className="text-xs text-[#62685E] dark:text-[#A3B899] truncate">
                     {role}
                   </div>
                 </div>
@@ -3527,7 +3552,7 @@ function TestimonialsSection() {
           ))}
         </div>
 
-        <p className="text-center font-sans text-xs text-[#85877B] mt-8">
+        <p className="text-center font-sans text-xs text-[#62685E] dark:text-[#A3B899] mt-8">
           Personas shown are illustrative and not claims of real customers.
         </p>
       </div>
@@ -3838,7 +3863,7 @@ function Footer() {
             <span className="font-serif text-[15px] font-semibold text-[#202920] dark:text-[#EDEAE2]">
               Cambium Research
             </span>
-            <span className="text-[#85877B] dark:text-[#7E8B7B]">© 2026</span>
+            <span className="text-[#62685E] dark:text-[#A3B899]">© 2026</span>
           </div>
           <div className="flex flex-wrap gap-8">
             {[
@@ -3879,24 +3904,67 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    return runReducedMotionSafeGsap(mainRef.current, () => {
-      const chips = mainRef.current?.querySelectorAll('[data-editorial-chip]');
-      if (!chips || chips.length === 0) return;
-      gsap.set(chips, { opacity: 0.15, y: 14 });
-      ScrollTrigger.batch(chips, {
-        start: 'top 90%',
-        once: true,
-        onEnter: (batch) =>
-          gsap.to(batch, {
-            opacity: 1,
-            y: 0,
-            duration: 0.48,
-            stagger: 0.045,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
-          }),
+    const root = mainRef.current;
+    if (!root) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const chips = Array.from(root.querySelectorAll<HTMLElement>('[data-editorial-chip]'));
+    if (chips.length === 0) return;
+
+    if (typeof IntersectionObserver === 'undefined') return;
+
+    const revealed = new Set<HTMLElement>();
+    let batchQueue: HTMLElement[] = [];
+    let rafId: number | null = null;
+
+    const flushBatch = () => {
+      rafId = null;
+      const batch = batchQueue;
+      batchQueue = [];
+      batch.forEach((el, idx) => {
+        el.animate(
+          [
+            { opacity: 0.15, transform: 'translateY(14px)' },
+            { opacity: 1, transform: 'translateY(0px)' },
+          ],
+          {
+            duration: 480,
+            delay: idx * 45,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'backwards',
+          },
+        );
       });
-    });
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const el = entry.target as HTMLElement;
+            if (!revealed.has(el)) {
+              revealed.add(el);
+              observer.unobserve(el);
+              batchQueue.push(el);
+            }
+          }
+        });
+        if (batchQueue.length > 0 && rafId === null) {
+          rafId = requestAnimationFrame(flushBatch);
+        }
+      },
+      { rootMargin: '0px 0px -10% 0px', threshold: 0.01 },
+    );
+
+    chips.forEach((chip) => observer.observe(chip));
+
+    return () => {
+      observer.disconnect();
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   return (

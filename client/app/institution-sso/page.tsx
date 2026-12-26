@@ -189,7 +189,7 @@ export default function InstitutionalSsoPage() {
       </header>
 
       {/* Main Container */}
-      <main className="max-w-5xl mx-auto px-6 py-12 sm:py-16">
+      <main id="main-content" tabIndex={-1} className="max-w-5xl mx-auto px-6 py-12 sm:py-16 outline-none">
         {/* Page Heading */}
         <div className="max-w-2xl mb-10">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/60 dark:bg-[#1F2E23] border border-[#66866A]/30 dark:border-[#233327] mb-4">
@@ -212,30 +212,39 @@ export default function InstitutionalSsoPage() {
           {/* Left Column: ROR Search and Directory (7 cols) */}
           <div className="lg:col-span-7 space-y-4">
             <div className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs">
-              <label className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] block mb-2">
+              <label htmlFor="ror-search-input" className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] block mb-2">
                 1. Search Institutional Registry (ROR Typeahead)
               </label>
               <div className="relative">
-                <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#85877B] dark:text-[#7E8B7B]" />
+                <Search size={16} aria-hidden="true" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#62685E] dark:text-[#A3B899]" />
                 <input
+                  id="ror-search-input"
                   type="text"
+                  aria-label="Search institutional registry"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Type university, hospital, or institute name..."
-                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-xs font-sans text-[#202920] dark:text-[#EDEAE2] outline-none focus:border-[#3E6248] dark:focus:border-[#4ADE80] focus:ring-2 focus:ring-[#3E6248]/10 transition-all placeholder:text-[#85877B]"
+                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-xs font-sans text-[#202920] dark:text-[#EDEAE2] focus-visible:border-[#3E6248] dark:focus-visible:border-[#4ADE80] transition-all placeholder:text-[#62685E] dark:placeholder:text-[#A3B899]"
                 />
               </div>
             </div>
 
             {/* Institutions List */}
-            <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+            <div
+              role="region"
+              aria-label="Matching institutions"
+              tabIndex={0}
+              className="space-y-2 max-h-[360px] overflow-y-auto pr-1"
+            >
               {filteredInstitutions.map((inst) => {
                 const isSelected = selectedInst?.id === inst.id;
                 return (
-                  <div
+                  <button
                     key={inst.id}
+                    type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedInst(inst)}
-                    className={`p-4 rounded-xl border transition-all cursor-pointer ${
+                    className={`w-full text-left p-4 rounded-xl border transition-all cursor-pointer ${
                       isSelected
                         ? "bg-[#DCE6D7]/40 dark:bg-[#1F2E23]/60 border-[#3E6248] dark:border-[#4ADE80] shadow-xs"
                         : "bg-white dark:bg-[#131C15] border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248]/40 dark:hover:border-[#4ADE80]/40 hover:bg-[#FAF7F0] dark:hover:bg-[#18231B]"
@@ -250,17 +259,17 @@ export default function InstitutionalSsoPage() {
                               : "bg-[#FAF7F0] dark:bg-[#18231B] text-[#3E6248] dark:text-[#4ADE80] border-[#E4DCCB] dark:border-[#233327]"
                           }`}
                         >
-                          <Building2 size={16} />
+                          <Building2 size={16} aria-hidden="true" />
                         </div>
                         <div className="min-w-0">
-                          <h4 className="font-serif text-sm font-medium text-[#202920] dark:text-[#EDEAE2] m-0 truncate">
+                          <span className="block font-serif text-sm font-medium text-[#202920] dark:text-[#EDEAE2] m-0 truncate">
                             {inst.name}
-                          </h4>
+                          </span>
                           <div className="flex items-center gap-2 mt-1">
                             <span className="font-mono text-[10px] text-[#62685E] dark:text-[#A3B899]">
                               {inst.city}, {inst.country}
                             </span>
-                            <span className="text-[#85877B] text-[10px]">·</span>
+                            <span className="text-[#62685E] dark:text-[#A3B899] text-[10px]" aria-hidden="true">·</span>
                             <span className="font-mono text-[10px] text-[#3E6248] dark:text-[#4ADE80]">
                               {inst.federation}
                             </span>
@@ -269,10 +278,10 @@ export default function InstitutionalSsoPage() {
                       </div>
 
                       {isSelected && (
-                        <CheckCircle2 size={16} className="text-[#3E6248] dark:text-[#4ADE80] shrink-0 mt-0.5" />
+                        <CheckCircle2 size={16} aria-hidden="true" className="text-[#3E6248] dark:text-[#4ADE80] shrink-0 mt-0.5" />
                       )}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -285,9 +294,9 @@ export default function InstitutionalSsoPage() {
                 <span className="font-mono text-[10.5px] uppercase tracking-wider font-bold text-[#3E6248] dark:text-[#4ADE80] block mb-1">
                   2. Federated Identity Dispatch
                 </span>
-                <h3 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
+                <h2 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                   {selectedInst ? selectedInst.name : "Select an institution"}
-                </h3>
+                </h2>
               </div>
 
               {selectedInst && (
@@ -322,16 +331,19 @@ export default function InstitutionalSsoPage() {
 
                   <form onSubmit={handleInitiateSso} className="space-y-4 pt-2">
                     <div className="space-y-1.5">
-                      <label className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
+                      <label htmlFor="sso-academic-email" className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
                         Institutional Email Address
                       </label>
                       <input
+                        id="sso-academic-email"
                         type="email"
                         required
+                        aria-required="true"
+                        aria-label="Institutional email address"
                         value={academicEmail}
                         onChange={(e) => setAcademicEmail(e.target.value)}
                         placeholder={`scholar@${selectedInst.verifiedDomains[0]}`}
-                        className="w-full h-11 px-3.5 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-xs font-sans text-[#202920] dark:text-[#EDEAE2] outline-none focus:border-[#3E6248] dark:focus:border-[#4ADE80] focus:ring-2 focus:ring-[#3E6248]/10 transition-all placeholder:text-[#85877B]"
+                        className="w-full h-11 px-3.5 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-xs font-sans text-[#202920] dark:text-[#EDEAE2] focus-visible:border-[#3E6248] dark:focus-visible:border-[#4ADE80] transition-all placeholder:text-[#62685E] dark:placeholder:text-[#A3B899]"
                       />
                     </div>
 
@@ -365,7 +377,7 @@ export default function InstitutionalSsoPage() {
                   )}
 
                   <div className="pt-2 border-t border-[#E4DCCB] dark:border-[#233327] text-center">
-                    <p className="text-[11px] font-mono text-[#85877B] dark:text-[#7E8B7B] m-0">
+                    <p className="text-[11px] font-mono text-[#62685E] dark:text-[#A3B899] m-0">
                       SP Metadata XML: /api/v1/auth/saml/metadata
                     </p>
                   </div>

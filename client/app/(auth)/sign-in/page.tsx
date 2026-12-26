@@ -442,7 +442,6 @@ export default function SignInPage() {
           className="auth-submit-btn"
           disabled={loading}
           style={loading ? { opacity: 0.6, cursor: "not-allowed" } : undefined}
-          aria-label="Sign in"
         >
           {loading ? "Signing in…" : "Sign in to Cambium"}
         </button>

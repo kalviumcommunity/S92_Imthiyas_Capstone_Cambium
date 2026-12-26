@@ -97,7 +97,7 @@ export default function PricingPage() {
     <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans flex flex-col selection:bg-[#3E6248]/20 selection:text-[#173F35] transition-colors duration-200">
       <PublicHeader />
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-6 py-16 sm:py-24 space-y-16">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl mx-auto w-full px-6 py-16 sm:py-24 space-y-16 outline-none">
         {/* Header Hero */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/70 dark:bg-[#1A281E] border border-[#66866A]/30 dark:border-[#4ADE80]/30">
@@ -192,9 +192,9 @@ export default function PricingPage() {
 
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
+                  <h2 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                     {p.name}
-                  </h3>
+                  </h2>
                   {!p.highlight && (
                     <span className="font-mono text-[10px] text-[#62685E] dark:text-[#A3B899] px-2 py-0.5 rounded-full bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
                       {p.badge}
