@@ -638,7 +638,10 @@ function RecordMilestoneModal({
 }) {
   const [title, setTitle] = useState("");
   const [eventType, setEventType] = useState<ContributionEventType>("EXPERIMENT_MILESTONE");
-  const [occurredAtDate, setOccurredAtDate] = useState(new Date().toISOString().slice(0, 10));
+  const [occurredAtDate, setOccurredAtDate] = useState("");
+  useEffect(() => {
+    setOccurredAtDate(new Date().toISOString().slice(0, 10));
+  }, []);
   const [outputRef, setOutputRef] = useState("");
   const [evidenceUrl, setEvidenceUrl] = useState("");
   const [selectedRoles, setSelectedRoles] = useState<string[]>(["Investigation", "Methodology"]);
@@ -662,7 +665,9 @@ function RecordMilestoneModal({
     setSubmitError(null);
 
     try {
-      const occurredAtISO = new Date(`${occurredAtDate}T12:00:00.000Z`).toISOString();
+      const occurredAtISO = new Date(
+        `${occurredAtDate || new Date().toISOString().slice(0, 10)}T12:00:00.000Z`
+      ).toISOString();
       await createManualContribution({
         title: title.trim(),
         eventType,

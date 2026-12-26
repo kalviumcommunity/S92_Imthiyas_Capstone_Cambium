@@ -314,7 +314,7 @@ function statusChip(status: string) {
 function SectionHeading({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between mb-4">
-      <h2 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono">
+      <h2 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono dark:text-[#A3B899]">
         {children}
       </h2>
       {action}
@@ -380,29 +380,29 @@ function ShareModal({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl border border-[#E4DCCB] p-7 w-full max-w-[440px] shadow-2xl"
+        className="bg-white rounded-2xl border border-[#E4DCCB] p-7 w-full max-w-[440px] shadow-2xl dark:bg-[#151F17] dark:border-[#28382C]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-2">
-          <h2 id="share-title" className="font-serif text-xl font-normal text-[#202920]">
+          <h2 id="share-title" className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2]">
             Share Research Portfolio
           </h2>
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#3E6248] bg-[#DCE6D7] border border-[#66866A]/30 px-2.5 py-0.5 rounded-full font-mono">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#3E6248] bg-[#DCE6D7] border border-[#66866A]/30 px-2.5 py-0.5 rounded-full font-mono dark:bg-[#1F2E23] dark:text-[#4ADE80]">
             Public SSOT
           </span>
         </div>
-        <p className="text-xs text-[#62685E] mb-5 leading-relaxed font-sans">
+        <p className="text-xs text-[#62685E] mb-5 leading-relaxed font-sans dark:text-[#A3B899]">
           Share your academic identity, verified publication matrix, and project codebases with collaborators and funding agencies.
         </p>
 
-        <div className="bg-[#FAF7F0] border border-[#E4DCCB] rounded-xl p-4 mb-4">
-          <div className="font-serif text-base font-semibold text-[#202920] leading-tight">
+        <div className="bg-[#FAF7F0] border border-[#E4DCCB] rounded-xl p-4 mb-4 dark:bg-[#18231B] dark:border-[#28382C]">
+          <div className="font-serif text-base font-semibold text-[#202920] leading-tight dark:text-[#EDEAE2]">
             {scholarName}
           </div>
-          <div className="text-xs text-[#62685E] mt-0.5 font-sans">
+          <div className="text-xs text-[#62685E] mt-0.5 font-sans dark:text-[#A3B899]">
             {user?.role || "Researcher"}
           </div>
-          <div className="text-[11px] text-[#85877B] mt-0.5 font-sans">
+          <div className="text-[11px] text-[#62685E] mt-0.5 font-sans dark:text-[#A3B899]">
             {scholarAffiliation}
           </div>
         </div>
@@ -417,21 +417,21 @@ function ShareModal({ onClose }: { onClose: () => void }) {
             }`}
           >
             <span>{copied ? "Link copied to clipboard!" : "Copy portfolio link"}</span>
-            {copied ? <Check size={14} className="text-[#3E6248]" /> : <Copy size={14} className="text-[#85877B]" />}
+            {copied ? <Check size={14} className="text-[#3E6248] dark:text-[#4ADE80]" /> : <Copy size={14} className="text-[#62685E] dark:text-[#A3B899]" />}
           </button>
           <button
             type="button"
             onClick={handleDownloadDossier}
-            className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold border border-[#E4DCCB] rounded-xl text-[#202920] hover:bg-[#FAF7F0] transition-all cursor-pointer"
+            className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold border border-[#E4DCCB] rounded-xl text-[#202920] hover:bg-[#FAF7F0] transition-all cursor-pointer dark:border-[#28382C] dark:text-[#EDEAE2]"
           >
             <span>{downloaded ? "Research Dossier Exported ✓" : "Download Research Dossier (JSON)"}</span>
-            {downloaded ? <Check size={14} className="text-[#3E6248]" /> : <Download size={14} className="text-[#85877B]" />}
+            {downloaded ? <Check size={14} className="text-[#3E6248] dark:text-[#4ADE80]" /> : <Download size={14} className="text-[#62685E] dark:text-[#A3B899]" />}
           </button>
         </div>
 
         <button
           onClick={onClose}
-          className="w-full text-center text-xs font-medium text-[#85877B] hover:text-[#202920] transition-colors cursor-pointer py-1"
+          className="w-full text-center text-xs font-medium text-[#62685E] hover:text-[#202920] transition-colors cursor-pointer py-1 dark:text-[#A3B899]"
         >
           Close
         </button>
@@ -466,19 +466,19 @@ function _unusedOld() {
   ];
 
   return (
-    <div className="bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-2xs">
+    <div className="bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
       <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
         <div>
-          <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+          <h3 className="font-serif text-lg font-normal text-[#202920] m-0 dark:text-[#EDEAE2]">
             Research Cadence & Contribution Heatmap
           </h3>
-          <p className="text-xs text-[#62685E] font-sans mt-0.5 m-0">
+          <p className="text-xs text-[#62685E] font-sans mt-0.5 m-0 dark:text-[#A3B899]">
             1,482 verified scholarly actions (manuscript iterations, experiment checkpoints, peer reviews) in the past 52 weeks
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs font-mono">
-          <span className="text-[#3E6248] bg-[#DCE6D7] px-3 py-1 rounded-full border border-[#66866A]/30 font-semibold text-[11px] flex items-center gap-1.5">
-            <Flame size={12} className="text-[#3E6248]" />
+          <span className="text-[#3E6248] bg-[#DCE6D7] px-3 py-1 rounded-full border border-[#66866A]/30 font-semibold text-[11px] flex items-center gap-1.5 dark:bg-[#1F2E23] dark:text-[#4ADE80]">
+            <Flame size={12} className="text-[#3E6248] dark:text-[#4ADE80]" />
             18-Day Active Streak
           </span>
         </div>
@@ -488,7 +488,7 @@ function _unusedOld() {
       <div className="overflow-x-auto pb-2">
         <div className="inline-flex flex-col gap-1 min-w-[760px]">
           {/* Month labels */}
-          <div className="flex text-[10px] font-mono text-[#85877B] pl-7 justify-between pr-4 mb-1">
+          <div className="flex text-[10px] font-mono text-[#62685E] pl-7 justify-between pr-4 mb-1 dark:text-[#A3B899]">
             <span>Oct</span>
             <span>Nov</span>
             <span>Dec</span>
@@ -505,7 +505,7 @@ function _unusedOld() {
 
           <div className="flex gap-2 items-center">
             {/* Day of week labels */}
-            <div className="flex flex-col justify-between text-[9px] font-mono text-[#85877B] h-[92px] pr-1">
+            <div className="flex flex-col justify-between text-[9px] font-mono text-[#62685E] h-[92px] pr-1 dark:text-[#A3B899]">
               <span>Mon</span>
               <span>Wed</span>
               <span>Fri</span>
@@ -533,7 +533,7 @@ function _unusedOld() {
       </div>
 
       {/* Footer legend */}
-      <div className="flex items-center justify-between text-xs text-[#85877B] mt-4 pt-3 border-t border-[#E4DCCB]">
+      <div className="flex items-center justify-between text-xs text-[#62685E] mt-4 pt-3 border-t border-[#E4DCCB] dark:border-[#28382C] dark:text-[#A3B899]">
         <span>Verified research activity record</span>
         <div className="flex items-center gap-1.5 text-[11px] font-mono">
           <span>Less</span>
@@ -603,12 +603,12 @@ export default function ResearchPortfolioPage() {
   }
 
   return (
-    <main className="flex-1 min-h-screen overflow-y-auto bg-[#FAF7F0] font-sans pb-24" tabIndex={-1}>
+    <main className="flex-1 min-h-dvh overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] font-sans pb-24" tabIndex={-1}>
       <div className="max-w-[1180px] mx-auto px-6 sm:px-8 pt-6">
 
         {/* ── Top Breadcrumb Badge ── */}
         <div className="mb-4 flex items-center justify-between">
-          <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold tracking-wider uppercase text-[#3E6248]">
+          <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold tracking-wider uppercase text-[#3E6248] dark:text-[#4ADE80]">
             <span className="w-2 h-2 rounded-full bg-[#66866A] animate-pulse" />
             Research Identity &amp; Portfolio
           </div>
@@ -617,7 +617,7 @@ export default function ResearchPortfolioPage() {
               href={`https://orcid.org/${portfolioOrcid}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[11px] font-mono text-[#3E6248] hover:underline hidden sm:inline-flex items-center gap-1.5"
+              className="text-[11px] font-mono text-[#3E6248] hover:underline hidden sm:inline-flex items-center gap-1.5 dark:text-[#4ADE80]"
               title="View ORCID registry profile"
             >
               <span className="w-3.5 h-3.5 rounded-sm bg-[#A6CE39] text-white flex items-center justify-center font-bold text-[8px]">
@@ -626,14 +626,14 @@ export default function ResearchPortfolioPage() {
               <span>ORCID: {portfolioOrcid}</span>
             </a>
           ) : (
-            <span className="text-[11px] font-mono text-[#85877B] hidden sm:inline-flex items-center gap-1.5">
+            <span className="text-[11px] font-mono text-[#62685E] hidden sm:inline-flex items-center gap-1.5 dark:text-[#A3B899]">
               ORCID not linked
             </span>
           )}
         </div>
 
         {/* ── LinkedIn-Style Cover Banner & Overlapping Profile Card ── */}
-        <div className="bg-white border border-[#E4DCCB] rounded-3xl overflow-hidden shadow-2xs mb-8">
+        <div className="bg-white border border-[#E4DCCB] rounded-3xl overflow-hidden shadow-2xs mb-8 dark:bg-[#151F17] dark:border-[#28382C]">
           {/* Cover Banner (Rich Scholarly Geometric Art) */}
           <div className="h-44 sm:h-56 w-full relative overflow-hidden bg-gradient-to-r from-[#202920] via-[#2F4534] to-[#1E3827]">
             {/* Topological Manifold Lattice SVG Pattern */}
@@ -664,7 +664,7 @@ export default function ResearchPortfolioPage() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-16 sm:-mt-20 mb-5">
               {/* Avatar Overlap */}
               <div className="relative shrink-0">
-                <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden ring-4 ring-white bg-[#F2EBDD] shadow-md">
+                <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden ring-4 ring-white bg-[#F2EBDD] shadow-md dark:bg-[#18231B]">
                   <img
                     src="/Profile.png"
                     alt={portfolioName}
@@ -693,21 +693,21 @@ export default function ResearchPortfolioPage() {
                 </button>
                 <Link
                   href="/messages"
-                  className="px-4 py-2 rounded-full text-xs font-semibold border border-[#E4DCCB] text-[#202920] bg-white hover:bg-[#FAF7F0] transition-colors cursor-pointer flex items-center gap-1.5 no-underline"
+                  className="px-4 py-2 rounded-full text-xs font-semibold border border-[#E4DCCB] text-[#202920] bg-white hover:bg-[#FAF7F0] transition-colors cursor-pointer flex items-center gap-1.5 no-underline dark:bg-[#151F17] dark:border-[#28382C] dark:text-[#EDEAE2]"
                 >
-                  <Mail size={13} className="text-[#3E6248]" />
+                  <Mail size={13} className="text-[#3E6248] dark:text-[#4ADE80]" />
                   <span>Message</span>
                 </Link>
                 <Link
                   href="/workspace"
-                  className="px-4 py-2 rounded-full text-xs font-semibold border border-[#E4DCCB] text-[#202920] bg-white hover:bg-[#FAF7F0] transition-colors cursor-pointer flex items-center gap-1.5 no-underline"
+                  className="px-4 py-2 rounded-full text-xs font-semibold border border-[#E4DCCB] text-[#202920] bg-white hover:bg-[#FAF7F0] transition-colors cursor-pointer flex items-center gap-1.5 no-underline dark:bg-[#151F17] dark:border-[#28382C] dark:text-[#EDEAE2]"
                 >
-                  <Users size={13} className="text-[#3E6248]" />
+                  <Users size={13} className="text-[#3E6248] dark:text-[#4ADE80]" />
                   <span>Collaborate</span>
                 </Link>
                 <button
                   onClick={() => setShareOpen(true)}
-                  className="p-2 rounded-full text-[#62685E] hover:text-[#202920] hover:bg-[#FAF7F0] border border-[#E4DCCB] transition-colors cursor-pointer"
+                  className="p-2 rounded-full text-[#62685E] hover:text-[#202920] hover:bg-[#FAF7F0] border border-[#E4DCCB] transition-colors cursor-pointer dark:border-[#28382C] dark:text-[#A3B899]"
                   title="Share Profile"
                 >
                   <Share2 size={16} />
@@ -719,20 +719,20 @@ export default function ResearchPortfolioPage() {
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] leading-tight m-0">
+                  <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] leading-tight m-0 dark:text-[#EDEAE2]">
                     {portfolioName}
                   </h1>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3E6248] bg-[#DCE6D7] border border-[#66866A]/30 px-2.5 py-0.5 rounded-full font-mono">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3E6248] bg-[#DCE6D7] border border-[#66866A]/30 px-2.5 py-0.5 rounded-full font-mono dark:bg-[#1F2E23] dark:text-[#4ADE80]">
                     <ShieldCheck size={13} />
                     {user?.role || "Researcher"}
                   </span>
                 </div>
 
-                <p className="text-sm sm:text-base text-[#202920] font-sans font-medium mt-1.5 leading-snug">
+                <p className="text-sm sm:text-base text-[#202920] font-sans font-medium mt-1.5 leading-snug dark:text-[#EDEAE2]">
                   {portfolioInstitution}
                 </p>
 
-                <p className="text-xs text-[#62685E] mt-1 font-sans">
+                <p className="text-xs text-[#62685E] mt-1 font-sans dark:text-[#A3B899]">
                   {portfolioOrcid ? `ORCID: ${portfolioOrcid}` : "Link an ORCID iD in Settings to display your scholarly identifier."}
                 </p>
 
@@ -752,7 +752,7 @@ export default function ResearchPortfolioPage() {
                       onClick={(e) => {
                         if (link.href === "#") e.preventDefault();
                       }}
-                      className="text-xs font-medium text-[#3E6248] hover:underline underline-offset-2 transition-colors inline-flex items-center gap-1"
+                      className="text-xs font-medium text-[#3E6248] hover:underline underline-offset-2 transition-colors inline-flex items-center gap-1 dark:text-[#4ADE80]"
                     >
                       <span>{link.label}</span>
                       <ExternalLink size={10} className="text-[#3E6248]/70" />
@@ -763,24 +763,24 @@ export default function ResearchPortfolioPage() {
               </div>
 
               {/* Quick Institutional Summary Box */}
-              <div className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E4DCCB] md:w-72 shrink-0">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-[#85877B] font-bold mb-2">
+              <div className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E4DCCB] md:w-72 shrink-0 dark:bg-[#18231B] dark:border-[#28382C]">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#62685E] font-bold mb-2 dark:text-[#A3B899]">
                   Primary Affiliation
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#3E6248]/10 text-[#3E6248] flex items-center justify-center font-bold font-mono text-xs border border-[#3E6248]/20">
+                  <div className="w-8 h-8 rounded-lg bg-[#3E6248]/10 text-[#3E6248] flex items-center justify-center font-bold font-mono text-xs border border-[#3E6248]/20 dark:text-[#4ADE80]">
                     AU
                   </div>
                   <div>
-                    <div className="text-xs font-semibold text-[#202920]">AMET University</div>
-                    <div className="text-[11px] text-[#62685E]">Dept. of Computer Science & AI</div>
+                    <div className="text-xs font-semibold text-[#202920] dark:text-[#EDEAE2]">AMET University</div>
+                    <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">Dept. of Computer Science & AI</div>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Quick Metrics Bar (GitHub & LinkedIn Style) */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6 pt-5 border-t border-[#E4DCCB]">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6 pt-5 border-t border-[#E4DCCB] dark:border-[#28382C]">
               {[
                 { label: "Distinct Works", value: String(summaryState?.metrics.distinctOutputs ?? 4), sub: "Unique artifacts & DOIs" },
                 { label: "Citations", value: "420+", sub: "Across Google Scholar" },
@@ -789,11 +789,11 @@ export default function ResearchPortfolioPage() {
                 { label: "Active Days", value: String(summaryState?.metrics.activeDays ?? 5), sub: "Verified activity" },
               ].map((m) => (
                 <div key={m.label} className="p-3 rounded-xl bg-[#FAF7F0]/60 border border-[#E4DCCB]/60 text-center">
-                  <div className="font-serif text-xl sm:text-2xl font-normal text-[#202920] m-0">
+                  <div className="font-serif text-xl sm:text-2xl font-normal text-[#202920] m-0 dark:text-[#EDEAE2]">
                     {m.value}
                   </div>
-                  <div className="text-[11px] font-semibold text-[#3E6248] font-sans mt-0.5">{m.label}</div>
-                  <div className="text-[10px] text-[#85877B] font-sans truncate">{m.sub}</div>
+                  <div className="text-[11px] font-semibold text-[#3E6248] font-sans mt-0.5 dark:text-[#4ADE80]">{m.label}</div>
+                  <div className="text-[10px] text-[#62685E] font-sans truncate dark:text-[#A3B899]">{m.sub}</div>
                 </div>
               ))}
             </div>
@@ -802,7 +802,7 @@ export default function ResearchPortfolioPage() {
 
         {/* ── Section: Pinned Research Artifacts (GitHub-Style Cards) ── */}
         <section className="mb-8">
-          <SectionHeading action={<Link href="/publications" className="text-xs text-[#3E6248] hover:underline font-semibold font-sans no-underline flex items-center gap-1">View all 12 artifacts <ArrowRight size={12} /></Link>}>
+          <SectionHeading action={<Link href="/publications" className="text-xs text-[#3E6248] hover:underline font-semibold font-sans no-underline flex items-center gap-1 dark:text-[#4ADE80]">View all 12 artifacts <ArrowRight size={12} /></Link>}>
             Pinned Research Outputs & Codebases
           </SectionHeading>
 
@@ -810,30 +810,30 @@ export default function ResearchPortfolioPage() {
             {PINNED_ARTIFACTS.map((item) => (
               <div
                 key={item.name}
-                className="p-5 rounded-2xl bg-white border border-[#E4DCCB] hover:border-[#66866A] hover:shadow-md transition-all flex flex-col justify-between group"
+                className="p-5 rounded-2xl bg-white border border-[#E4DCCB] hover:border-[#66866A] hover:shadow-md transition-all flex flex-col justify-between group dark:bg-[#151F17] dark:border-[#28382C]"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <div className="flex items-center gap-2">
-                      <BookOpen size={16} className="text-[#3E6248]" />
+                      <BookOpen size={16} className="text-[#3E6248] dark:text-[#4ADE80]" />
                       <Link
                         href={item.href}
-                        className="font-mono text-sm font-bold text-[#202920] group-hover:text-[#3E6248] transition-colors no-underline"
+                        className="font-mono text-sm font-bold text-[#202920] group-hover:text-[#3E6248] transition-colors no-underline dark:text-[#EDEAE2]"
                       >
                         {item.name}
                       </Link>
                     </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#FAF7F0] border border-[#E4DCCB] text-[#62685E]">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#FAF7F0] border border-[#E4DCCB] text-[#62685E] dark:bg-[#18231B] dark:border-[#28382C] dark:text-[#A3B899]">
                       {item.badge}
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#62685E] font-sans leading-relaxed mb-4">
+                  <p className="text-xs text-[#62685E] font-sans leading-relaxed mb-4 dark:text-[#A3B899]">
                     {item.desc}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-[#85877B] pt-3 border-t border-[#E4DCCB]/60 flex-wrap gap-2">
+                <div className="flex items-center justify-between text-xs text-[#62685E] pt-3 border-t border-[#E4DCCB]/60 flex-wrap gap-2 dark:text-[#A3B899]">
                   <div className="flex items-center gap-3">
                     <span className="flex items-center gap-1 text-[11px] font-mono">
                       <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.langColor }} />
@@ -848,7 +848,7 @@ export default function ResearchPortfolioPage() {
                       {item.replications}
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono text-[#85877B]">{item.license}</span>
+                  <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899]">{item.license}</span>
                 </div>
               </div>
             ))}
@@ -862,34 +862,34 @@ export default function ResearchPortfolioPage() {
 
         {/* ── Section: Cambium Research Calendar Milestones ── */}
         <section className="mb-8">
-          <div className="bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-2xs">
+          <div className="bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Calendar size={18} className="text-[#3E6248]" />
-                <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                <Calendar size={18} className="text-[#3E6248] dark:text-[#4ADE80]" />
+                <h2 className="font-serif text-lg font-normal text-[#202920] m-0 dark:text-[#EDEAE2]">
                   Upcoming Scholarly Milestones & Calendar Deadlines
-                </h3>
+                </h2>
               </div>
-              <Link href="/os" className="text-xs font-semibold text-[#3E6248] hover:underline font-mono uppercase">
+              <Link href="/os" className="text-xs font-semibold text-[#3E6248] hover:underline font-mono uppercase dark:text-[#4ADE80]">
                 Open Personal OS Calendar →
               </Link>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {UPCOMING_CALENDAR.map((cal) => (
-                <div key={cal.title} className="p-4 rounded-xl bg-[#FAF7F0] border border-[#E4DCCB] flex flex-col justify-between">
+                <div key={cal.title} className="p-4 rounded-xl bg-[#FAF7F0] border border-[#E4DCCB] flex flex-col justify-between dark:bg-[#18231B] dark:border-[#28382C]">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px] font-mono font-bold text-[#3E6248] uppercase tracking-wider">
+                      <span className="text-[10px] font-mono font-bold text-[#3E6248] uppercase tracking-wider dark:text-[#4ADE80]">
                         {cal.badge}
                       </span>
-                      <span className="text-[10px] font-mono text-[#85877B]">{cal.date}</span>
+                      <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899]">{cal.date}</span>
                     </div>
-                    <div className="text-xs font-semibold text-[#202920] font-sans leading-snug">
+                    <div className="text-xs font-semibold text-[#202920] font-sans leading-snug dark:text-[#EDEAE2]">
                       {cal.title}
                     </div>
                   </div>
-                  <div className="mt-3 pt-2 border-t border-[#E4DCCB]/60 text-[10px] text-[#62685E] font-mono flex items-center gap-1">
+                  <div className="mt-3 pt-2 border-t border-[#E4DCCB]/60 text-[10px] text-[#62685E] font-mono flex items-center gap-1 dark:text-[#A3B899]">
                     <Clock size={10} />
                     <span>Synchronized with Personal OS</span>
                   </div>
@@ -925,24 +925,24 @@ export default function ResearchPortfolioPage() {
             </section>
 
             {/* Current Active Research */}
-            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-2xs">
+            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
               <div className="flex items-center justify-between mb-3">
-                <div className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono">
+                <div className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono dark:text-[#A3B899]">
                   Current Primary Research
                 </div>
-                <span className="text-[10px] px-2.5 py-0.5 bg-[#DCE6D7] text-[#3E6248] border border-[#66866A]/30 rounded-full font-bold uppercase tracking-wider font-mono">
+                <span className="text-[10px] px-2.5 py-0.5 bg-[#DCE6D7] text-[#3E6248] border border-[#66866A]/30 rounded-full font-bold uppercase tracking-wider font-mono dark:bg-[#1F2E23] dark:text-[#4ADE80]">
                   Active
                 </span>
               </div>
-              <h3 className="font-serif text-2xl font-normal text-[#202920] leading-snug mb-2">
+              <h2 className="font-serif text-2xl font-normal text-[#202920] leading-snug mb-2 dark:text-[#EDEAE2]">
                 Low-Resource Medical Image Segmentation
-              </h3>
-              <p className="text-sm text-[#62685E] leading-relaxed mb-5 font-sans">
+              </h2>
+              <p className="text-sm text-[#62685E] leading-relaxed mb-5 font-sans dark:text-[#A3B899]">
                 Developing lightweight vision transformer segmentation models for clinical tomography in environments with limited labeled radiologic data.
               </p>
 
               <div className="mb-4">
-                <div className="text-[10px] font-bold tracking-[0.12em] uppercase text-[#85877B] font-mono mb-2">
+                <div className="text-[10px] font-bold tracking-[0.12em] uppercase text-[#62685E] font-mono mb-2 dark:text-[#A3B899]">
                   Active Hypotheses
                 </div>
                 <div className="space-y-2">
@@ -951,8 +951,8 @@ export default function ResearchPortfolioPage() {
                     "Can federated learning improve privacy while maintaining clinical calibration?",
                   ].map((q, i) => (
                     <div key={i} className="flex gap-2.5">
-                      <span className="text-[#3E6248] shrink-0 font-bold">—</span>
-                      <span className="font-serif text-sm text-[#202920] italic leading-snug">
+                      <span className="text-[#3E6248] shrink-0 font-bold dark:text-[#4ADE80]">—</span>
+                      <span className="font-serif text-sm text-[#202920] italic leading-snug dark:text-[#EDEAE2]">
                         {q}
                       </span>
                     </div>
@@ -969,24 +969,24 @@ export default function ResearchPortfolioPage() {
                 ].map((m) => (
                   <span
                     key={m}
-                    className="text-xs px-2.5 py-0.5 bg-[#FAF7F0] text-[#62685E] rounded-md border border-[#E4DCCB]"
+                    className="text-xs px-2.5 py-0.5 bg-[#FAF7F0] text-[#62685E] rounded-md border border-[#E4DCCB] dark:bg-[#18231B] dark:border-[#28382C] dark:text-[#A3B899]"
                   >
                     {m}
                   </span>
                 ))}
               </div>
 
-              <div className="flex items-center gap-4 pt-4 border-t border-[#E4DCCB] text-xs">
+              <div className="flex items-center gap-4 pt-4 border-t border-[#E4DCCB] text-xs dark:border-[#28382C]">
                 <Link
                   href="/workspace"
-                  className="text-[#3E6248] font-semibold hover:underline underline-offset-2 no-underline"
+                  className="text-[#3E6248] font-semibold hover:underline underline-offset-2 no-underline dark:text-[#4ADE80]"
                 >
                   View Workspace Drafts →
                 </Link>
                 <span className="text-[#E4DCCB] select-none">·</span>
                 <Link
                   href="/publications"
-                  className="text-[#62685E] hover:text-[#202920] hover:underline underline-offset-2 no-underline"
+                  className="text-[#62685E] hover:text-[#202920] hover:underline underline-offset-2 no-underline dark:text-[#A3B899]"
                 >
                   Associated Publications
                 </Link>
@@ -995,33 +995,33 @@ export default function ResearchPortfolioPage() {
 
             {/* Selected Publications Matrix */}
             <section>
-              <SectionHeading action={<Link href="/publications" className="text-xs text-[#3E6248] hover:underline font-semibold font-sans no-underline">View full bibliography →</Link>}>
+              <SectionHeading action={<Link href="/publications" className="text-xs text-[#3E6248] hover:underline font-semibold font-sans no-underline dark:text-[#4ADE80]">View full bibliography →</Link>}>
                 Selected Publications
               </SectionHeading>
               <div className="space-y-3.5">
                 {PUBLICATIONS.map((pub, i) => (
                   <article
                     key={i}
-                    className="bg-white border border-[#E4DCCB] rounded-2xl p-5 hover:border-[#66866A] transition-all duration-200 shadow-2xs"
+                    className="bg-white border border-[#E4DCCB] rounded-2xl p-5 hover:border-[#66866A] transition-all duration-200 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]"
                   >
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1.5">
-                          <span className="text-xs font-mono font-bold text-[#3E6248]">{pub.year}</span>
-                          <span className="text-[#85877B] text-xs">·</span>
-                          <span className="text-xs font-medium text-[#62685E] italic">{pub.venue}</span>
+                          <span className="text-xs font-mono font-bold text-[#3E6248] dark:text-[#4ADE80]">{pub.year}</span>
+                          <span className="text-[#62685E] text-xs dark:text-[#A3B899]">·</span>
+                          <span className="text-xs font-medium text-[#62685E] italic dark:text-[#A3B899]">{pub.venue}</span>
                         </div>
-                        <h4 className="font-serif text-lg font-normal text-[#202920] leading-snug mb-1.5">
+                        <h3 className="font-serif text-lg font-normal text-[#202920] leading-snug mb-1.5 dark:text-[#EDEAE2]">
                           {pub.title}
-                        </h4>
-                        <p className="text-xs text-[#85877B] font-sans mb-3">
+                        </h3>
+                        <p className="text-xs text-[#62685E] font-sans mb-3 dark:text-[#A3B899]">
                           {pub.authors.join(", ")}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {pub.tags.map((tag) => (
                             <span
                               key={tag}
-                              className="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF7F0] border border-[#E4DCCB] text-[#62685E]"
+                              className="text-[10px] px-2 py-0.5 rounded-full bg-[#FAF7F0] border border-[#E4DCCB] text-[#62685E] dark:bg-[#18231B] dark:border-[#28382C] dark:text-[#A3B899]"
                             >
                               {tag}
                             </span>
@@ -1033,8 +1033,8 @@ export default function ResearchPortfolioPage() {
                         className={`p-2 rounded-xl border transition-colors cursor-pointer ${
                           savedPubs.has(i)
                             ? "bg-[#DCE6D7] border-[#66866A] text-[#3E6248]"
-                            : "border-[#E4DCCB] text-[#85877B] hover:text-[#202920] hover:bg-[#FAF7F0]"
-                        }`}
+                            : "border-[#E4DCCB] text-[#62685E] hover:text-[#202920] hover:bg-[#FAF7F0]"
+                        } dark:text-[#A3B899]`}
                         title={savedPubs.has(i) ? "Saved to workspace" : "Save to workspace"}
                       >
                         <Bookmark size={15} fill={savedPubs.has(i) ? "currentColor" : "none"} />
@@ -1048,17 +1048,17 @@ export default function ResearchPortfolioPage() {
             {/* Research Journey / Career Timeline */}
             <section>
               <SectionHeading>Academic Milestones & Experience</SectionHeading>
-              <div className="relative pl-6 bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-2xs">
+              <div className="relative pl-6 bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
                 <div className="absolute left-[31px] top-8 bottom-8 w-px bg-[#E4DCCB]" />
                 <div className="space-y-6">
                   {TIMELINE.map((item, i) => (
                     <div key={i} className="relative flex items-start gap-4">
-                      <div className="w-3.5 h-3.5 rounded-full bg-white border-2 border-[#3E6248] mt-1 shrink-0 z-10" />
+                      <div className="w-3.5 h-3.5 rounded-full bg-white border-2 border-[#3E6248] mt-1 shrink-0 z-10 dark:bg-[#151F17]" />
                       <div className="flex-1 min-w-0">
-                        <div className="text-xs font-mono font-bold text-[#3E6248] tracking-wider mb-0.5">
+                        <div className="text-xs font-mono font-bold text-[#3E6248] tracking-wider mb-0.5 dark:text-[#4ADE80]">
                           {item.year}
                         </div>
-                        <div className="text-xs text-[#202920] font-medium leading-snug">
+                        <div className="text-xs text-[#202920] font-medium leading-snug dark:text-[#EDEAE2]">
                           {item.event}
                         </div>
                       </div>
@@ -1075,16 +1075,16 @@ export default function ResearchPortfolioPage() {
                 {QUESTIONS.map((q, i) => (
                   <div
                     key={i}
-                    className="bg-white border border-[#E4DCCB] rounded-2xl p-5 hover:border-[#66866A] transition-colors shadow-2xs"
+                    className="bg-white border border-[#E4DCCB] rounded-2xl p-5 hover:border-[#66866A] transition-colors shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]"
                   >
-                    <p className="font-serif text-base text-[#202920] leading-relaxed italic mb-3">
+                    <p className="font-serif text-base text-[#202920] leading-relaxed italic mb-3 dark:text-[#EDEAE2]">
                       &ldquo;{q.text}&rdquo;
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {q.links.map((link) => (
                         <button
                           key={link}
-                          className="text-xs font-semibold text-[#3E6248] bg-[#DCE6D7] border border-[#66866A]/30 px-2.5 py-0.5 rounded-full hover:underline transition-colors cursor-pointer"
+                          className="text-xs font-semibold text-[#3E6248] bg-[#DCE6D7] border border-[#66866A]/30 px-2.5 py-0.5 rounded-full hover:underline transition-colors cursor-pointer dark:bg-[#1F2E23] dark:text-[#4ADE80]"
                         >
                           {link}
                         </button>
@@ -1100,8 +1100,8 @@ export default function ResearchPortfolioPage() {
           <div className="space-y-6">
 
             {/* Contributions Breakdown */}
-            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs">
-              <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono mb-4">
+            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
+              <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono mb-4 dark:text-[#A3B899]">
                 Research Ledger Summary
               </h3>
               <div className="space-y-2.5">
@@ -1114,19 +1114,19 @@ export default function ResearchPortfolioPage() {
                   { label: "Experiments & milestones", count: summaryState?.byType?.EXPERIMENT_MILESTONE ?? 1 },
                 ].map((item) => (
                   <div key={item.label} className="flex items-center justify-between text-xs">
-                    <span className="text-[#62685E]">{item.label}</span>
-                    <span className="font-mono font-bold text-[#202920]">{item.count}</span>
+                    <span className="text-[#62685E] dark:text-[#A3B899]">{item.label}</span>
+                    <span className="font-mono font-bold text-[#202920] dark:text-[#EDEAE2]">{item.count}</span>
                   </div>
                 ))}
               </div>
             </section>
 
             {/* Expertise Tabs */}
-            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs">
-              <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono mb-3">
+            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
+              <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono mb-3 dark:text-[#A3B899]">
                 Expertise & Protocols
               </h3>
-              <div className="flex gap-1 mb-3 bg-[#FAF7F0] p-1 rounded-xl border border-[#E4DCCB]">
+              <div className="flex gap-1 mb-3 bg-[#FAF7F0] p-1 rounded-xl border border-[#E4DCCB] dark:bg-[#18231B] dark:border-[#28382C]">
                 {Object.keys(EXPERTISE).map((tab) => (
                   <button
                     key={tab}
@@ -1134,8 +1134,8 @@ export default function ResearchPortfolioPage() {
                     className={`flex-1 text-[11px] py-1 rounded-lg text-center transition-colors cursor-pointer font-sans ${
                       expertiseTab === tab
                         ? "bg-white text-[#3E6248] font-bold shadow-2xs"
-                        : "text-[#85877B] hover:text-[#202920]"
-                    }`}
+                        : "text-[#62685E] hover:text-[#202920]"
+                    } dark:text-[#A3B899]`}
                   >
                     {tab}
                   </button>
@@ -1145,7 +1145,7 @@ export default function ResearchPortfolioPage() {
                 {EXPERTISE[expertiseTab].map((skill) => (
                   <span
                     key={skill}
-                    className="text-xs px-2.5 py-1 bg-[#FAF7F0] text-[#202920] rounded-lg border border-[#E4DCCB] font-medium"
+                    className="text-xs px-2.5 py-1 bg-[#FAF7F0] text-[#202920] rounded-lg border border-[#E4DCCB] font-medium dark:bg-[#18231B] dark:border-[#28382C] dark:text-[#EDEAE2]"
                   >
                     {skill}
                   </span>
@@ -1154,8 +1154,8 @@ export default function ResearchPortfolioPage() {
             </section>
 
             {/* Research Network & Collaborators (with Tooltip) */}
-            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs">
-              <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono mb-4">
+            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
+              <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono mb-4 dark:text-[#A3B899]">
                 Research Network
               </h3>
               <div className="space-y-3">
@@ -1166,31 +1166,31 @@ export default function ResearchPortfolioPage() {
                     onMouseEnter={() => setHoveredNetwork(i)}
                     onMouseLeave={() => setHoveredNetwork(null)}
                   >
-                    <div className="w-8 h-8 rounded-full bg-[#DCE6D7] text-[#3E6248] text-xs font-bold flex items-center justify-center shrink-0 border border-[#66866A]/30">
+                    <div className="w-8 h-8 rounded-full bg-[#DCE6D7] text-[#3E6248] text-xs font-bold flex items-center justify-center shrink-0 border border-[#66866A]/30 dark:bg-[#1F2E23] dark:text-[#4ADE80]">
                       {person.initials}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="text-xs font-semibold text-[#202920] truncate group-hover:text-[#3E6248] transition-colors">
+                      <div className="text-xs font-semibold text-[#202920] truncate group-hover:text-[#3E6248] transition-colors dark:text-[#EDEAE2]">
                         {person.name}
                       </div>
-                      <div className="text-[11px] text-[#85877B] truncate">
+                      <div className="text-[11px] text-[#62685E] truncate dark:text-[#A3B899]">
                         {person.role}
                       </div>
                     </div>
-                    <span className="shrink-0 text-[10px] px-2 py-0.5 bg-[#FAF7F0] text-[#62685E] rounded-md border border-[#E4DCCB]">
+                    <span className="shrink-0 text-[10px] px-2 py-0.5 bg-[#FAF7F0] text-[#62685E] rounded-md border border-[#E4DCCB] dark:bg-[#18231B] dark:border-[#28382C] dark:text-[#A3B899]">
                       {person.relation}
                     </span>
 
                     {/* Hover tooltip */}
                     {hoveredNetwork === i && (
-                      <div className="absolute left-0 top-full mt-2 z-30 bg-white border border-[#E4DCCB] rounded-xl p-3.5 shadow-2xl w-64 pointer-events-none">
-                        <div className="text-xs font-semibold text-[#202920]">
+                      <div className="absolute left-0 top-full mt-2 z-30 bg-white border border-[#E4DCCB] rounded-xl p-3.5 shadow-2xl w-64 pointer-events-none dark:bg-[#151F17] dark:border-[#28382C]">
+                        <div className="text-xs font-semibold text-[#202920] dark:text-[#EDEAE2]">
                           {person.name}
                         </div>
-                        <div className="text-[11px] text-[#85877B] mt-0.5">
+                        <div className="text-[11px] text-[#62685E] mt-0.5 dark:text-[#A3B899]">
                           {person.institution}
                         </div>
-                        <div className="text-[11px] text-[#3E6248] mt-1.5 leading-snug">
+                        <div className="text-[11px] text-[#3E6248] mt-1.5 leading-snug dark:text-[#4ADE80]">
                           Shared: {person.shared}
                         </div>
                       </div>
@@ -1201,22 +1201,22 @@ export default function ResearchPortfolioPage() {
             </section>
 
             {/* Research Identity Strength */}
-            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs">
+            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono m-0">
+                <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono m-0 dark:text-[#A3B899]">
                   Identity Verification
                 </h3>
-                <span className="text-xs font-bold font-mono text-[#3E6248]">
+                <span className="text-xs font-bold font-mono text-[#3E6248] dark:text-[#4ADE80]">
                   94% Verified
                 </span>
               </div>
-              <div className="w-full h-1.5 bg-[#FAF7F0] border border-[#E4DCCB] rounded-full overflow-hidden mb-3">
+              <div className="w-full h-1.5 bg-[#FAF7F0] border border-[#E4DCCB] rounded-full overflow-hidden mb-3 dark:bg-[#18231B] dark:border-[#28382C]">
                 <div
                   className="h-full bg-[#3E6248] rounded-full transition-all duration-500"
                   style={{ width: "94%" }}
                 />
               </div>
-              <p className="text-xs text-[#62685E] leading-relaxed mb-3">
+              <p className="text-xs text-[#62685E] leading-relaxed mb-3 dark:text-[#A3B899]">
                 Your profile is verified with your connected ORCID record and institutional email domain.
               </p>
               <div className="space-y-1.5">
@@ -1225,7 +1225,7 @@ export default function ResearchPortfolioPage() {
                     <Link
                       key={s}
                       href="/settings"
-                      className="block text-xs font-semibold text-[#3E6248] hover:underline underline-offset-2 transition-colors no-underline"
+                      className="block text-xs font-semibold text-[#3E6248] hover:underline underline-offset-2 transition-colors no-underline dark:text-[#4ADE80]"
                     >
                       {s} →
                     </Link>
@@ -1235,8 +1235,8 @@ export default function ResearchPortfolioPage() {
             </section>
 
             {/* Export & Actions */}
-            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs">
-              <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono mb-3">
+            <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
+              <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono mb-3 dark:text-[#A3B899]">
                 Export & Dossier
               </h3>
               <div className="space-y-2">
@@ -1250,14 +1250,14 @@ export default function ResearchPortfolioPage() {
                     key={option}
                     type="button"
                     onClick={() => handlePortfolioExport(option)}
-                    className="w-full text-left text-xs font-medium text-[#62685E] hover:text-[#3E6248] transition-colors cursor-pointer py-1 bg-transparent border-0"
+                    className="w-full text-left text-xs font-medium text-[#62685E] hover:text-[#3E6248] transition-colors cursor-pointer py-1 bg-transparent border-0 dark:text-[#A3B899]"
                   >
                     {option} →
                   </button>
                 ))}
               </div>
               {exportNotice && (
-                <p role="status" className="mt-3 text-[11px] font-mono text-[#3E6248]">
+                <p role="status" className="mt-3 text-[11px] font-mono text-[#3E6248] dark:text-[#4ADE80]">
                   {exportNotice}
                 </p>
               )}

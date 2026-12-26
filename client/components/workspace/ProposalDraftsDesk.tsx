@@ -28,6 +28,7 @@ import { getProposals, updateProposal } from "@/lib/api";
 import { PresenceBar } from "./PresenceBar";
 import { LockOverlay } from "./LockOverlay";
 import { CursorLayer } from "./CursorLayer";
+import { DestructiveModal } from "@/components/ui/destructive-modal";
 
 export interface DraftComment {
   id: string;
@@ -126,7 +127,7 @@ Specific Aim 2: Uncover tumor-microenvironment resistance niches through spatial
 Specific Aim 3: Validate predicted therapeutic targets using patient-derived glioblastoma organoid perturbation assays.`,
     significance: `Glioblastoma heterogeneity remains the primary obstacle to durable immunotherapy. Existing spatial pipelines analyze gene expression in isolation from histological morphology. Our multi-modal foundation model enables joint latent inference, pinpointing invasive margin niches that escape surgical resection.`,
     methodology: `We leverage a masked autoencoder architecture trained on over 4.2 million spatial transcriptomic spots. Downstream validation is performed in collaboration with the Department of Neurosurgery and validated against clinical progression-free survival records.`,
-    budgetBreakdown: `• Principal Investigators (MPI Imthiyas & Rostova, 25% calendar): $160,000/yr
+    budgetBreakdown: `• Principal Investigators (Sample MPI team, 25% calendar): $160,000/yr
 • Postdoctoral Computational Biologist & Staff Bioinformatician: $240,000/yr
 • Sequencing & Spatial Consumables (10x Genomics Visium CytAssist): $450,000
 • Laboratory Animal Organoid Perturbations: $280,000
@@ -167,6 +168,7 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
   const [activeTab, setActiveTab] = useState<"aims" | "significance" | "methodology" | "budget">("aims");
   const [copiedSection, setCopiedSection] = useState(false);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  const [pendingDeleteDraft, setPendingDeleteDraft] = useState<ProposalDraft | null>(null);
 
   // New Draft Modal state
   const [newTitle, setNewTitle] = useState("");
@@ -886,9 +888,11 @@ ${activeDraft.budgetBreakdown}
 
                 <button
                   type="button"
-                  onClick={() => handleDeleteDraft(activeDraft.id)}
-                  className="p-2 rounded-lg text-[#85877B] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
-                  title="Delete proposal draft"
+                  onClick={() => setPendingDeleteDraft(activeDraft)}
+                  disabled={drafts.length <= 1}
+                  className="p-2 rounded-lg text-[#62685E] dark:text-[#A3B899] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  title={drafts.length <= 1 ? "At least one proposal draft is required" : "Delete proposal draft"}
+                  aria-label={`Delete proposal draft ${activeDraft.title}`}
                 >
                   <Trash2 size={14} />
                 </button>
@@ -1220,6 +1224,24 @@ ${activeDraft.budgetBreakdown}
           </div>
         </div>
       )}
+      {/* Confirm Draft Deletion (FE-CAN-08) */}
+      <DestructiveModal
+        isOpen={Boolean(pendingDeleteDraft)}
+        onClose={() => setPendingDeleteDraft(null)}
+        onConfirm={() => {
+          if (pendingDeleteDraft) {
+            handleDeleteDraft(pendingDeleteDraft.id);
+          }
+        }}
+        title="Delete proposal draft?"
+        description={
+          pendingDeleteDraft
+            ? `This will permanently remove "${pendingDeleteDraft.title}" from your workspace drafts.`
+            : ""
+        }
+        confirmButtonText="Delete Draft"
+        cancelButtonText="Cancel"
+      />
     </div>
   );
 }

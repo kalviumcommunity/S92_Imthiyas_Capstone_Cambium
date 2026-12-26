@@ -434,7 +434,7 @@ export default function ProfileCalibrationPage() {
       <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 backdrop-blur-md px-6 sm:px-10">
         <div className="flex items-center gap-3">
           <CambiumLogo size="sm" href="/dashboard" />
-          <span className="text-[#85877B] dark:text-[#7E8B7B] text-xs">/</span>
+          <span className="text-[#62685E] dark:text-[#7E8B7B] text-xs">/</span>
           <span className="font-mono text-xs uppercase tracking-wider font-semibold text-[#3E6248] dark:text-[#4ADE80]">
             Academic Identity Calibration
           </span>
@@ -454,7 +454,7 @@ export default function ProfileCalibrationPage() {
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-[#85877B] dark:text-[#7E8B7B]">
+          <div className="hidden sm:flex items-center gap-2 text-xs font-mono text-[#62685E] dark:text-[#7E8B7B]">
             <span className="w-2 h-2 rounded-full bg-[#66866A] dark:bg-[#4ADE80] animate-pulse" />
             <span>{isSaving ? "Saving changes..." : lastSaved}</span>
           </div>
@@ -551,7 +551,7 @@ export default function ProfileCalibrationPage() {
                 <span className="text-xs font-mono uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7] dark:bg-[#1F2E23] px-2.5 py-0.5 rounded-full font-bold">
                   {profile.position || "Senior Researcher"}
                 </span>
-                <span className="text-xs font-mono text-[#85877B] dark:text-[#7E8B7B] bg-[#FAF7F0] dark:bg-[#131C15] px-2.5 py-0.5 rounded-full border border-[#E4DCCB] dark:border-[#233327]">
+                <span className="text-xs font-mono text-[#62685E] dark:text-[#7E8B7B] bg-[#FAF7F0] dark:bg-[#131C15] px-2.5 py-0.5 rounded-full border border-[#E4DCCB] dark:border-[#233327]">
                   {profile.academicLevel || "Senior Investigator"}
                 </span>
               </div>
@@ -564,7 +564,7 @@ export default function ProfileCalibrationPage() {
                 {profile.headline}
               </p>
 
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-y-1.5 gap-x-4 pt-1 text-xs font-mono text-[#85877B] dark:text-[#7E8B7B]">
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-y-1.5 gap-x-4 pt-1 text-xs font-mono text-[#62685E] dark:text-[#7E8B7B]">
                 <div className="flex items-center gap-1.5">
                   <Building2 size={14} className="text-[#3E6248] dark:text-[#4ADE80]" />
                   <span>{profile.institution}</span>
@@ -588,7 +588,7 @@ export default function ProfileCalibrationPage() {
                 <span className="text-xl font-bold text-[#3E6248] dark:text-[#4ADE80] block">
                   {completeness}%
                 </span>
-                <span className="text-[10px] text-[#85877B] dark:text-[#7E8B7B] uppercase tracking-wider">
+                <span className="text-[10px] text-[#62685E] dark:text-[#7E8B7B] uppercase tracking-wider">
                   Identity Score
                 </span>
               </div>
@@ -597,7 +597,7 @@ export default function ProfileCalibrationPage() {
                 <span className="text-xl font-bold text-[#202920] dark:text-[#EDEAE2] block">
                   {profile.interests.length}
                 </span>
-                <span className="text-[10px] text-[#85877B] dark:text-[#7E8B7B] uppercase tracking-wider">
+                <span className="text-[10px] text-[#62685E] dark:text-[#7E8B7B] uppercase tracking-wider">
                   Active Vectors
                 </span>
               </div>
@@ -618,7 +618,7 @@ export default function ProfileCalibrationPage() {
                 </p>
                 {profile.researchDescription && (
                   <div className="pt-3 border-t border-[#E4DCCB]/60 dark:border-[#233327]/60">
-                    <span className="font-mono text-[10px] text-[#85877B] dark:text-[#7E8B7B] uppercase tracking-wider block mb-1">
+                    <span className="font-mono text-[10px] text-[#62685E] dark:text-[#7E8B7B] uppercase tracking-wider block mb-1">
                       Methodological Framework
                     </span>
                     <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0">
@@ -700,7 +700,7 @@ export default function ProfileCalibrationPage() {
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] space-y-1">
-                  <span className="text-[10px] font-mono text-[#85877B] dark:text-[#7E8B7B] uppercase block">
+                  <span className="text-[10px] font-mono text-[#62685E] dark:text-[#7E8B7B] uppercase block">
                     Verified ORCID Identifier
                   </span>
                   <a
@@ -715,7 +715,7 @@ export default function ProfileCalibrationPage() {
                 </div>
 
                 <div className="space-y-2 pt-2">
-                  <span className="text-[10px] font-mono text-[#85877B] dark:text-[#7E8B7B] uppercase block">
+                  <span className="text-[10px] font-mono text-[#62685E] dark:text-[#7E8B7B] uppercase block">
                     Academic Mesh Endpoints
                   </span>
                   {Object.entries(profile.links)
@@ -729,7 +729,7 @@ export default function ProfileCalibrationPage() {
                         className="flex items-center justify-between p-2.5 rounded-lg bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB]/60 dark:border-[#233327]/60 text-xs text-[#202920] dark:text-[#EDEAE2] hover:border-[#3E6248] dark:hover:border-[#4ADE80] transition-colors"
                       >
                         <span className="font-sans font-medium">{platform}</span>
-                        <ExternalLink size={12} className="text-[#85877B] dark:text-[#7E8B7B]" />
+                        <ExternalLink size={12} className="text-[#62685E] dark:text-[#7E8B7B]" />
                       </a>
                     ))}
                 </div>
@@ -742,25 +742,25 @@ export default function ProfileCalibrationPage() {
                 </span>
                 <div className="space-y-2">
                   <div className="flex justify-between py-1.5 border-b border-[#E4DCCB]/60 dark:border-[#233327]/60">
-                    <span className="text-[#85877B] dark:text-[#7E8B7B]">Department:</span>
+                    <span className="text-[#62685E] dark:text-[#7E8B7B]">Department:</span>
                     <span className="text-right font-medium text-[#202920] dark:text-[#EDEAE2] truncate max-w-[180px]">
                       {profile.department}
                     </span>
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-[#E4DCCB]/60 dark:border-[#233327]/60">
-                    <span className="text-[#85877B] dark:text-[#7E8B7B]">Laboratory:</span>
+                    <span className="text-[#62685E] dark:text-[#7E8B7B]">Laboratory:</span>
                     <span className="text-right font-medium text-[#202920] dark:text-[#EDEAE2]">
                       {profile.researchLab}
                     </span>
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-[#E4DCCB]/60 dark:border-[#233327]/60">
-                    <span className="text-[#85877B] dark:text-[#7E8B7B]">Start Year:</span>
+                    <span className="text-[#62685E] dark:text-[#7E8B7B]">Start Year:</span>
                     <span className="font-medium text-[#202920] dark:text-[#EDEAE2]">
                       {profile.startYear}
                     </span>
                   </div>
                   <div className="flex justify-between py-1.5">
-                    <span className="text-[#85877B] dark:text-[#7E8B7B]">Appointment:</span>
+                    <span className="text-[#62685E] dark:text-[#7E8B7B]">Appointment:</span>
                     <span className="font-medium text-[#3E6248] dark:text-[#4ADE80]">
                       {profile.graduation}
                     </span>
@@ -810,11 +810,11 @@ export default function ProfileCalibrationPage() {
                           ? "bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#202920] dark:text-[#EDEAE2] font-semibold shadow-2xs"
                           : isDone
                           ? "text-[#62685E] dark:text-[#A3B899] hover:bg-[#FAF7F0] dark:hover:bg-[#131C15]"
-                          : "text-[#85877B] dark:text-[#7E8B7B] hover:bg-[#FAF7F0] dark:hover:bg-[#131C15]"
+                          : "text-[#62685E] dark:text-[#7E8B7B] hover:bg-[#FAF7F0] dark:hover:bg-[#131C15]"
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="font-mono text-[10px] text-[#85877B] dark:text-[#7E8B7B]">
+                        <span className="font-mono text-[10px] text-[#62685E] dark:text-[#7E8B7B]">
                           {s.num}
                         </span>
                         <span>{s.label}</span>
@@ -864,7 +864,7 @@ export default function ProfileCalibrationPage() {
                     <span className="font-mono text-xs font-semibold text-[#202920] dark:text-[#EDEAE2] block">
                       Scholar Photograph
                     </span>
-                    <span className="text-[11px] text-[#85877B] dark:text-[#7E8B7B] block mt-0.5 font-sans">
+                    <span className="text-[11px] text-[#62685E] dark:text-[#7E8B7B] block mt-0.5 font-sans">
                       PNG, JPG or WebP. Automatically synchronized across all views.
                     </span>
                     <input
@@ -1255,11 +1255,11 @@ export default function ProfileCalibrationPage() {
                         </div>
                         <div className="flex items-center gap-3 text-right">
                           <div>
-                            <span className="font-mono text-[10px] text-[#85877B] dark:text-[#7E8B7B] block uppercase">h-index</span>
+                            <span className="font-mono text-[10px] text-[#62685E] dark:text-[#7E8B7B] block uppercase">h-index</span>
                             <span className="font-mono text-xs font-bold text-[#3E6248] dark:text-[#4ADE80]">{syncedOrcidData.hIndex}</span>
                           </div>
                           <div>
-                            <span className="font-mono text-[10px] text-[#85877B] dark:text-[#7E8B7B] block uppercase">Citations</span>
+                            <span className="font-mono text-[10px] text-[#62685E] dark:text-[#7E8B7B] block uppercase">Citations</span>
                             <span className="font-mono text-xs font-bold text-[#202920] dark:text-[#EDEAE2]">{syncedOrcidData.totalCitations.toLocaleString()}</span>
                           </div>
                         </div>
@@ -1378,7 +1378,7 @@ export default function ProfileCalibrationPage() {
           {/* Right: Live Scholarly Profile Card Preview (4 Cols) */}
           <div className="lg:col-span-4 sticky top-24 space-y-4">
             <div className="flex items-center justify-between px-1">
-              <span className="font-mono text-[10.5px] uppercase tracking-widest font-bold text-[#85877B] dark:text-[#7E8B7B]">
+              <span className="font-mono text-[10.5px] uppercase tracking-widest font-bold text-[#62685E] dark:text-[#7E8B7B]">
                 Live Peer Preview
               </span>
               <span className="font-mono text-[10px] text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7] dark:bg-[#1F2E23] px-2 py-0.5 rounded-full font-semibold">
@@ -1409,7 +1409,7 @@ export default function ProfileCalibrationPage() {
                   {profile.headline}
                 </p>
 
-                <div className="mt-2 text-[11px] font-mono text-[#85877B] dark:text-[#7E8B7B] flex items-center gap-1.5">
+                <div className="mt-2 text-[11px] font-mono text-[#62685E] dark:text-[#7E8B7B] flex items-center gap-1.5">
                   <span>{profile.institution}</span>
                   <span>·</span>
                   <span>{profile.city}</span>
@@ -1420,22 +1420,22 @@ export default function ProfileCalibrationPage() {
               <div className="grid grid-cols-3 gap-2 py-3 border-y border-[#E4DCCB] dark:border-[#233327] text-center font-mono">
                 <div>
                   <span className="text-base font-bold text-[#202920] dark:text-[#EDEAE2] block">48</span>
-                  <span className="text-[9.5px] text-[#85877B] dark:text-[#7E8B7B] uppercase">Papers</span>
+                  <span className="text-[9.5px] text-[#62685E] dark:text-[#7E8B7B] uppercase">Papers</span>
                 </div>
                 <div className="border-x border-[#E4DCCB] dark:border-[#233327]">
                   <span className="text-base font-bold text-[#3E6248] dark:text-[#4ADE80] block">1,842</span>
-                  <span className="text-[9.5px] text-[#85877B] dark:text-[#7E8B7B] uppercase">Citations</span>
+                  <span className="text-[9.5px] text-[#62685E] dark:text-[#7E8B7B] uppercase">Citations</span>
                 </div>
                 <div>
                   <span className="text-base font-bold text-[#202920] dark:text-[#EDEAE2] block">19</span>
-                  <span className="text-[9.5px] text-[#85877B] dark:text-[#7E8B7B] uppercase">h-index</span>
+                  <span className="text-[9.5px] text-[#62685E] dark:text-[#7E8B7B] uppercase">h-index</span>
                 </div>
               </div>
 
               {/* Narrative Excerpt */}
               {profile.bio && (
                 <div>
-                  <span className="font-mono text-[9.5px] font-bold uppercase text-[#85877B] dark:text-[#7E8B7B] tracking-wider block mb-1">
+                  <span className="font-mono text-[9.5px] font-bold uppercase text-[#62685E] dark:text-[#7E8B7B] tracking-wider block mb-1">
                     Inquiry Abstract
                   </span>
                   <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0 line-clamp-3">
@@ -1447,7 +1447,7 @@ export default function ProfileCalibrationPage() {
               {/* Research Vector Badges */}
               {profile.interests.length > 0 && (
                 <div>
-                  <span className="font-mono text-[9.5px] font-bold uppercase text-[#85877B] dark:text-[#7E8B7B] tracking-wider block mb-1.5">
+                  <span className="font-mono text-[9.5px] font-bold uppercase text-[#62685E] dark:text-[#7E8B7B] tracking-wider block mb-1.5">
                     Research Vectors
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -1460,7 +1460,7 @@ export default function ProfileCalibrationPage() {
                       </span>
                     ))}
                     {profile.interests.length > 4 && (
-                      <span className="text-[10px] font-mono text-[#85877B] dark:text-[#7E8B7B]">
+                      <span className="text-[10px] font-mono text-[#62685E] dark:text-[#7E8B7B]">
                         +{profile.interests.length - 4} more
                       </span>
                     )}

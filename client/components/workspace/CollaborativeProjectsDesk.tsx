@@ -29,6 +29,8 @@ import {
 import { useSocket } from "@/lib/hooks/useSocket";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { PresenceBar } from "./PresenceBar";
+import { DestructiveModal } from "@/components/ui/destructive-modal";
+import { useToast } from "@/components/ui/toast";
 import {
   getProjectComments,
   addProjectComment,
@@ -95,10 +97,10 @@ const INITIAL_PROJECTS: CollaborativeProject[] = [
     },
     members: [
       {
-        name: "Imthiyas",
-        institution: "MIT CSAIL & Cambium Labs",
+        name: "Principal Investigator (Sample)",
+        institution: "Sample Institution",
         role: "Lead PI",
-        initials: "IM",
+        initials: "PI",
         avatarColor: "#202920",
         status: "ACCEPTED",
       },
@@ -148,13 +150,13 @@ const INITIAL_PROJECTS: CollaborativeProject[] = [
       },
       {
         time: "Yesterday",
-        actor: "Imthiyas",
+        actor: "Principal Investigator (Sample)",
         action: "LINKED_DOI",
         details: "Indexed Nature MI benchmark DOI 10.1016/j.cels.2025.04.002 into Literature Vault.",
       },
       {
         time: "Oct 28",
-        actor: "Imthiyas",
+        actor: "Principal Investigator (Sample)",
         action: "WORKSPACE_INIT",
         details: "Initialized workspace repository with 14-role CRediT authorship governance.",
       },
@@ -183,10 +185,10 @@ const INITIAL_PROJECTS: CollaborativeProject[] = [
         status: "ACCEPTED",
       },
       {
-        name: "Imthiyas",
-        institution: "Cambium Labs",
+        name: "Co-Author (Sample)",
+        institution: "Sample Laboratory",
         role: "Co-Author",
-        initials: "IM",
+        initials: "CA",
         avatarColor: "#202920",
         status: "ACCEPTED",
       },
@@ -223,8 +225,12 @@ export function CollaborativeProjectsDesk() {
     }
     return INITIAL_PROJECTS;
   });
+  const { toast } = useToast();
   const [selectedProjectId, setSelectedProjectId] = useState<string>("proj-1");
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [pendingRevoke, setPendingRevoke] = useState<{
+    member: ProjectMemberDisplay;
+    index: number;
+  } | null>(null);
 
   // BroadcastChannel for live cross-tab synchrony
   useEffect(() => {
@@ -274,7 +280,7 @@ export function CollaborativeProjectsDesk() {
   // User identity for real-time collaboration
   const currentUser = useAuthStore((s) => s.user);
   const currentUserId = currentUser?.id || "scholar-lead-pi";
-  const currentUserName = currentUser?.fullName || currentUser?.name || "Imthiyas";
+  const currentUserName = currentUser?.fullName || currentUser?.name || "Researcher";
 
   // Real-time socket & presence
   const { joinRoom, leaveRoom, onEvent, reconnectCount } = useSocket({ namespace: "/chat" });
@@ -422,9 +428,11 @@ export function CollaborativeProjectsDesk() {
     }
   };
 
-  const triggerToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 2500);
+  const triggerToast = (
+    msg: string,
+    variant: "success" | "error" | "info" | "warning" = "info",
+  ) => {
+    toast({ title: msg, variant });
   };
 
   const handleExportProposalPackage = () => {
@@ -912,10 +920,10 @@ Proposal repository verified under institutional provenance protocols.
                           {member.role !== "Lead PI" && member.userId !== currentUserId && (
                             <button
                               type="button"
-                              onClick={() => handleRevokeCollaborator(member, i)}
+                              onClick={() => setPendingRevoke({ member, index: i })}
                               aria-label={`Revoke ${member.name}`}
                               title={`Revoke ${member.name}`}
-                              className="p-0.5 rounded text-[#85877B] hover:text-[#B33D35] hover:bg-[#FBF2F0] transition-colors bg-transparent border-0 cursor-pointer"
+                              className="p-0.5 rounded text-[#62685E] hover:text-[#B33D35] hover:bg-[#FBF2F0] transition-colors bg-transparent border-0 cursor-pointer"
                             >
                               <X size={12} />
                             </button>
@@ -1424,13 +1432,24 @@ Proposal repository verified under institutional provenance protocols.
         </div>
       )}
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#202920] text-[#FAF7F0] px-4 py-2.5 rounded-xl text-xs font-mono shadow-xl border border-white/10 flex items-center gap-2">
-          <Sparkles size={14} className="text-[#4ADE80]" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {/* Confirm Collaborator Revocation (FE-CAN-08) */}
+      <DestructiveModal
+        isOpen={Boolean(pendingRevoke)}
+        onClose={() => setPendingRevoke(null)}
+        onConfirm={() => {
+          if (pendingRevoke) {
+            void handleRevokeCollaborator(pendingRevoke.member, pendingRevoke.index);
+          }
+        }}
+        title="Revoke collaborator access?"
+        description={
+          pendingRevoke
+            ? `This will remove ${pendingRevoke.member.name} (${pendingRevoke.member.role}) from "${activeProject.title}".`
+            : ""
+        }
+        confirmButtonText="Revoke Access"
+        cancelButtonText="Cancel"
+      />
     </div>
   );
 }
