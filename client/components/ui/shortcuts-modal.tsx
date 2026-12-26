@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import { Keyboard, X, Search, Command } from "lucide-react";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 interface ShortcutGroup {
   category: string;
@@ -93,6 +94,7 @@ export function ShortcutsModal() {
 function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const [search, setSearch] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useAccessibleModal(true, onClose);
 
   useEffect(() => {
     const timer = setTimeout(() => inputRef.current?.focus(), 60);
@@ -118,8 +120,10 @@ function ShortcutsDialog({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-2xl bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-150"
+        className="relative w-[calc(100%-2rem)] sm:w-full max-w-2xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88dvh] animate-in zoom-in-95 duration-150"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-[#E4DCCB] bg-white">

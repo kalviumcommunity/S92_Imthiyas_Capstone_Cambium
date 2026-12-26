@@ -145,6 +145,23 @@ export default function GlobalSidebar() {
     }, 180);
   };
 
+  const handleFocusCapture = () => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    setIsHovered(true);
+  };
+
+  const handleBlurCapture = (e: React.FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setIsHovered(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    };
+  }, []);
+
   const isOpen = isPinned || isHovered;
 
   const isActive = (href: string) => {
@@ -175,7 +192,9 @@ export default function GlobalSidebar() {
     <aside
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`relative h-[calc(100vh-20px)] my-2.5 ml-2.5 hidden md:flex flex-col justify-between select-none z-30 flex-shrink-0 bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-[26px] shadow-[0_4px_24px_rgba(32,41,32,0.06)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.5)] transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      onFocusCapture={handleFocusCapture}
+      onBlurCapture={handleBlurCapture}
+      className={`relative h-[calc(100dvh-20px)] my-2.5 ml-2.5 hidden md:flex flex-col justify-between select-none z-30 flex-shrink-0 bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-[26px] shadow-[0_4px_24px_rgba(32,41,32,0.06)] dark:shadow-[0_4px_24px_rgba(0,0,0,0.5)] transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isOpen ? "w-[250px]" : "w-[68px]"
       }`}
       aria-label="Enterprise Scholarly Navigation"
@@ -197,14 +216,17 @@ export default function GlobalSidebar() {
           {/* Pin Toggle Button (Visible when open) */}
           {isOpen && (
             <button
+              type="button"
               onClick={togglePin}
+              aria-label={isPinned ? "Unpin sidebar" : "Pin sidebar open"}
+              aria-pressed={isPinned}
               title={isPinned ? "Unpin sidebar (collapse to strip)" : "Pin sidebar open"}
               className="p-1.5 rounded-lg text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#18231B] transition-colors border-0 bg-transparent cursor-pointer"
             >
               {isPinned ? (
                 <Pin className="w-3.5 h-3.5 text-[#3E6248] dark:text-[#4ADE80] fill-[#3E6248] dark:fill-[#4ADE80]" />
               ) : (
-                <PinOff className="w-3.5 h-3.5 text-[#85877B] dark:text-[#7E8B7B]" />
+                <PinOff className="w-3.5 h-3.5 text-[#62685E] dark:text-[#A3B899]" />
               )}
             </button>
           )}
@@ -261,6 +283,8 @@ export default function GlobalSidebar() {
                 } catch {}
               }}
               title={item.label}
+              aria-label={item.label}
+              aria-current={active ? "page" : undefined}
               className={`flex items-center rounded-xl text-[13.5px] transition-colors duration-200 group no-underline relative overflow-hidden ${
                 isOpen ? "px-3 py-2.5 justify-between" : "w-11 h-11 mx-auto justify-center"
               } ${
@@ -350,11 +374,13 @@ export default function GlobalSidebar() {
             } catch {}
           }}
           title={!isOpen ? "Help Center" : undefined}
+          aria-label="Help & Support"
+          aria-current={isActive("/help") ? "page" : undefined}
           className={`flex items-center rounded-xl text-[13px] transition-all duration-200 text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#18231B] font-medium no-underline ${
             isOpen ? "px-3 py-2 gap-3" : "w-11 h-11 mx-auto justify-center"
           }`}
         >
-          <HelpCircle size={18} className="shrink-0 text-[#85877B] dark:text-[#7E8B7B]" />
+          <HelpCircle size={18} className="shrink-0 text-[#62685E] dark:text-[#A3B899]" />
           {isOpen && <span className="truncate">{t("nav.help", "Help & Support")}</span>}
         </Link>
 
@@ -373,6 +399,8 @@ export default function GlobalSidebar() {
             } catch {}
           }}
           title={!isOpen ? "Settings" : undefined}
+          aria-label="Settings"
+          aria-current={isActive("/settings") ? "page" : undefined}
           className={`flex items-center rounded-xl text-[13px] transition-all duration-200 text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#18231B] font-medium no-underline ${
             isActive("/settings")
               ? "bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#202920] dark:text-[#EDEAE2] font-semibold"
@@ -381,7 +409,7 @@ export default function GlobalSidebar() {
             isOpen ? "px-3 py-2 gap-3" : "w-11 h-11 mx-auto justify-center"
           }`}
         >
-          <Settings size={18} className="shrink-0 text-[#85877B] dark:text-[#7E8B7B]" />
+          <Settings size={18} className="shrink-0 text-[#62685E] dark:text-[#A3B899]" />
           {isOpen && <span className="truncate">{t("nav.settings", "Settings")}</span>}
         </Link>
 
@@ -430,26 +458,31 @@ export default function GlobalSidebar() {
         {/* Divider above Profile */}
         <div className="h-[1px] bg-[#E4DCCB]/80 dark:bg-[#233327]/80 my-1 mx-1" />
 
-        {/* Profile Avatar & Info Card */}
-        <Link
-          href="/profile"
-          prefetch={true}
-          onMouseEnter={() => {
-            try {
-              router.prefetch("/profile");
-            } catch {}
-          }}
-          onTouchStart={() => {
-            try {
-              router.prefetch("/profile");
-            } catch {}
-          }}
-          title={!isOpen ? displayName : undefined}
-          className={`flex items-center rounded-xl transition-all duration-200 hover:bg-[#F2EBDD] dark:hover:bg-[#18231B] group no-underline ${
-            isOpen ? "p-2 gap-2.5 justify-between" : "w-11 h-11 mx-auto justify-center"
+        {/* Profile Avatar & Info Card (Sign out kept as sibling to avoid nested interactive controls) */}
+        <div
+          className={`flex items-center rounded-xl transition-all duration-200 hover:bg-[#F2EBDD] dark:hover:bg-[#18231B] group ${
+            isOpen ? "p-2 gap-1.5 justify-between" : "w-11 h-11 mx-auto justify-center"
           }`}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <Link
+            href="/profile"
+            prefetch={true}
+            onMouseEnter={() => {
+              try {
+                router.prefetch("/profile");
+              } catch {}
+            }}
+            onTouchStart={() => {
+              try {
+                router.prefetch("/profile");
+              } catch {}
+            }}
+            title={!isOpen ? displayName : undefined}
+            aria-label={displayName}
+            className={`flex items-center gap-2.5 min-w-0 no-underline ${
+              isOpen ? "flex-1" : "w-full h-full justify-center"
+            }`}
+          >
             {/* Avatar Circle with user?.photo or fallback */}
             <div
               style={{ width: 32, height: 32, minWidth: 32, minHeight: 32, maxWidth: 32, maxHeight: 32 }}
@@ -475,36 +508,38 @@ export default function GlobalSidebar() {
                 <span className="text-[13px] font-semibold text-[#202920] dark:text-[#EDEAE2] truncate leading-tight group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
                   {displayName}
                 </span>
-                <span className="text-[11px] text-[#85877B] dark:text-[#7E8B7B] truncate leading-tight mt-0.5 font-sans">
+                <span className="text-[11px] text-[#62685E] dark:text-[#A3B899] truncate leading-tight mt-0.5 font-sans">
                   {displaySubtitle}
                 </span>
               </div>
             )}
-          </div>
+          </Link>
 
           {isOpen && (
             <div className="flex items-center gap-1 shrink-0 ml-1">
               <button
                 type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
+                onClick={() => {
                   logout();
                   router.push("/sign-in");
                 }}
                 title="Sign out of Cambium"
-                className="p-1 rounded-md text-[#85877B] hover:text-[#C84B31] dark:hover:text-[#F87171] hover:bg-[#FBEAE8] dark:hover:bg-[#2A1515] transition-colors cursor-pointer border-0 bg-transparent"
+                className="p-1 rounded-md text-[#62685E] dark:text-[#A3B899] hover:text-[#B33D35] dark:hover:text-[#F87171] hover:bg-[#FBEAE8] dark:hover:bg-[#2A1515] transition-colors cursor-pointer border-0 bg-transparent"
                 aria-label="Sign out"
               >
                 <LogOut size={13} />
               </button>
-              <ChevronRight
-                size={14}
-                className="text-[#85877B] dark:text-[#7E8B7B] group-hover:text-[#202920] dark:group-hover:text-[#EDEAE2] transition-colors shrink-0"
-              />
+              <Link
+                href="/profile"
+                aria-hidden="true"
+                tabIndex={-1}
+                className="flex items-center text-[#62685E] dark:text-[#A3B899] group-hover:text-[#202920] dark:group-hover:text-[#EDEAE2] transition-colors shrink-0 no-underline"
+              >
+                <ChevronRight size={14} />
+              </Link>
             </div>
           )}
-        </Link>
+        </div>
       </div>
     </aside>
   );

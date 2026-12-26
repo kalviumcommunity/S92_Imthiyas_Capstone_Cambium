@@ -26,6 +26,7 @@ import { queryRagEngine, RagResponse } from "@/lib/ai/rag-engine";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { useBrowserStorageValue, writeBrowserStorageValue } from "@/lib/hooks/use-browser-storage";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export type PaletteCategory =
   | "all"
@@ -445,6 +446,8 @@ export function CommandPalette() {
     setActiveCategory("all");
   }, []);
 
+  const dialogRef = useAccessibleModal(isOpen, closePalette);
+
   // Global hotkey: Cmd+K / Ctrl+K and custom event
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -695,10 +698,12 @@ export function CommandPalette() {
       onClick={closePalette}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Command Palette"
-        className="w-full max-w-2xl bg-[#FAF7F0] border border-[#E4DCCB] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82vh] animate-in zoom-in-95 duration-150"
+        className="w-[calc(100%-2rem)] sm:w-full max-w-2xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[82dvh] animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
@@ -771,7 +776,10 @@ export function CommandPalette() {
 
         {/* Results Scroll Area */}
         <div
+          id="command-palette-results"
           ref={listRef}
+          role="listbox"
+          aria-label="Command search results"
           className="flex-1 overflow-y-auto p-2 divide-y divide-transparent space-y-1"
         >
           {/* Live API Search Results */}
@@ -889,6 +897,8 @@ export function CommandPalette() {
             return (
               <div
                 key={item.id}
+                role="option"
+                aria-selected={isSelected}
                 onClick={() => handleExecute(item)}
                 onMouseEnter={() => setSelectedIndex(index)}
                 className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl cursor-pointer transition-all ${

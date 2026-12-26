@@ -136,6 +136,21 @@ export function PublicHeader() {
           </div>
         </div>
 
+        {/* Solid backdrop scrim behind mobile drawer */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <m.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setMobileMenuOpen(false)}
+              aria-hidden="true"
+              className="md:hidden fixed inset-0 top-14 z-40 bg-[#0E140F]/55 dark:bg-black/75 backdrop-blur-sm"
+            />
+          )}
+        </AnimatePresence>
+
         {/* Animated Mobile Drawer Menu */}
         <AnimatePresence>
           {mobileMenuOpen && (
@@ -145,7 +160,7 @@ export function PublicHeader() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="md:hidden border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] px-6 py-5 flex flex-col gap-3"
+              className="md:hidden relative z-50 border-b border-[#D9CEBA] dark:border-[#2C3F30] bg-[#FAF7F0] dark:bg-[#0E140F] shadow-2xl px-6 py-5 flex flex-col gap-3"
             >
               {navLinks.map(({ label, href }) => {
                 const isActive = pathname === href;

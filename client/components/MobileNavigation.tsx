@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 import {
   Menu,
   X,
@@ -39,11 +40,17 @@ export default function MobileNavigation() {
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawerOpen = drawerPath === pathname;
 
-  const setDrawerOpen = (open: boolean) => {
-    setDrawerPath(open ? pathname : null);
-  };
+  const setDrawerOpen = useCallback(
+    (open: boolean) => {
+      setDrawerPath(open ? pathname : null);
+    },
+    [pathname],
+  );
 
-  // Lock body scroll and close on Escape when drawer is open
+  const handleCloseDrawer = useCallback(() => setDrawerPath(null), []);
+  const drawerRef = useAccessibleModal<HTMLDivElement>(drawerOpen, handleCloseDrawer);
+
+  // Lock body scroll when drawer is open (Escape, focus trap, focus return handled by useAccessibleModal)
   useEffect(() => {
     if (!drawerOpen) {
       document.body.style.overflow = "";
@@ -51,15 +58,8 @@ export default function MobileNavigation() {
     }
 
     document.body.style.overflow = "hidden";
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setDrawerPath(null);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = "";
-      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [drawerOpen]);
 
@@ -133,6 +133,8 @@ export default function MobileNavigation() {
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open navigation menu"
+            aria-expanded={drawerOpen}
+            aria-controls="mobile-nav-drawer"
             className="w-11 h-11 rounded-xl flex items-center justify-center text-[#202920] dark:text-[#EDEAE2] hover:bg-[#E4DCCB]/40 dark:hover:bg-[#233327]/50 transition-colors border-0 bg-transparent cursor-pointer ml-1"
           >
             <Menu size={22} />
@@ -151,7 +153,15 @@ export default function MobileNavigation() {
           />
 
           {/* Drawer Content */}
-          <div className="relative w-[86vw] max-w-[340px] h-full bg-[#FAF7F0] dark:bg-[#131C15] border-r border-[#E4DCCB] dark:border-[#233327] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-250 ease-out">
+          <div
+            ref={drawerRef}
+            id="mobile-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            tabIndex={-1}
+            className="relative w-[86vw] max-w-[340px] h-full bg-[#FAF7F0] dark:bg-[#131C15] border-r border-[#E4DCCB] dark:border-[#233327] shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-250 ease-out outline-none"
+          >
             {/* Drawer Header */}
             <div className="h-16 px-4 border-b border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between">
               <CambiumLogo size="sm" href="/dashboard" />
@@ -293,13 +303,13 @@ export default function MobileNavigation() {
       {/* ── Mobile Bottom Navigation Dock (Fixed bottom, md:hidden) ─────── */}
       <nav
         aria-label="Mobile quick actions"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 bg-[#FAF7F0]/95 dark:bg-[#131C15]/95 backdrop-blur-md border-t border-[#E4DCCB] dark:border-[#233327] flex items-center justify-around px-2"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[calc(3.5rem+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] bg-[#FAF7F0]/95 dark:bg-[#131C15]/95 backdrop-blur-md border-t border-[#E4DCCB] dark:border-[#233327] flex items-center justify-around px-1"
       >
         {filterNavItemsByRole(
           [
-            { label: "Dashboard", href: "/dashboard", icon: Home },
+            { label: "Home", href: "/dashboard", icon: Home },
             { label: "Discover", href: "/discover", icon: Compass },
-            { label: "Opportunities", href: "/opportunities", icon: Sparkles },
+            { label: "Grants", href: "/opportunities", icon: Sparkles },
             { label: "Reader", href: "/agent-reader", icon: Bot },
             { label: "Workspace", href: "/workspace", icon: Layers },
           ] as NavItem[],
@@ -316,7 +326,7 @@ export default function MobileNavigation() {
               className={`relative flex flex-col items-center justify-center flex-1 h-full min-h-[44px] no-underline transition-colors ${
                 active
                   ? "text-[#3E6248] dark:text-[#4ADE80]"
-                  : "text-[#85877B] dark:text-[#7E8B7B] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
+                  : "text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
               }`}
             >
               {active && (
@@ -328,7 +338,7 @@ export default function MobileNavigation() {
                 />
               )}
               <Icon size={18} className={active ? "scale-110 transition-transform duration-150" : "transition-transform duration-150"} />
-              <span className="text-[10px] font-sans font-medium mt-0.5 tracking-tight truncate max-w-[64px]">
+              <span className="text-[10px] font-sans font-medium mt-0.5 tracking-tight whitespace-nowrap">
                 {tab.label}
               </span>
             </Link>
@@ -339,7 +349,10 @@ export default function MobileNavigation() {
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
-          className="flex flex-col items-center justify-center flex-1 h-full min-h-[44px] text-[#85877B] dark:text-[#7E8B7B] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent border-0 cursor-pointer"
+          aria-expanded={drawerOpen}
+          aria-controls="mobile-nav-drawer"
+          aria-label="Open full navigation menu"
+          className="flex flex-col items-center justify-center flex-1 h-full min-h-[44px] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent border-0 cursor-pointer"
         >
           <Menu size={18} />
           <span className="text-[10px] font-sans font-medium mt-0.5 tracking-tight">More</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +19,7 @@ import { sanitizeInternalRedirect } from "@/lib/auth-redirect";
 import { isInstitutionalSsoSandboxEnabled } from "@/lib/auth-helpers";
 import { useToast } from "@/components/ui/toast";
 import { useHydrated } from "@/lib/hooks/use-hydrated";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 export interface InstitutionalSsoModalProps {
   isOpen: boolean;
@@ -50,14 +51,7 @@ export function InstitutionalSsoModal({
   const [isVerifying, setIsVerifying] = useState(false);
   const [ssoError, setSsoError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, onClose]);
+  const modalRef = useAccessibleModal<HTMLDivElement>(isOpen && mounted, onClose);
 
   if (!isOpen || !mounted) return null;
 
@@ -108,11 +102,13 @@ export function InstitutionalSsoModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="sso-modal-title"
-      className="fixed inset-0 w-screen h-screen z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#141A14]/75 dark:bg-[#070B08]/85 backdrop-blur-md"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-[#141A14]/75 dark:bg-[#070B08]/85 backdrop-blur-md"
     >
       <div
+        ref={modalRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl shadow-2xl overflow-hidden font-sans relative z-10"
+        className="w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl shadow-2xl font-sans relative z-10 outline-none"
       >
         <div className="px-6 py-5 border-b border-[#E4DCCB] dark:border-[#233327] bg-[#F2EBDD]/40 dark:bg-[#18231B]/50 flex items-center justify-between">
           <div className="flex items-center gap-3">

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { UploadCloud, FileText, CheckCircle2, Loader2, Sparkles, X, ShieldCheck } from "lucide-react";
+import { UploadCloud, FileText, CheckCircle2, Loader2, Sparkles, X, ShieldCheck, FolderOpen } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 
 export interface ArtifactDropzoneProps {
@@ -48,11 +48,11 @@ export function ArtifactDropzone({
       if (onFileIngested) onFileIngested(meta);
 
       toast({
-        title: "Artifact Registered",
-        description: `${file.name} (${sizeStr}) verified with SHA-256 air-gap checksum.`,
+        title: "Artifact Selected",
+        description: `${file.name} (${sizeStr}) queued for processing.`,
         variant: "success",
       });
-    }, 1200);
+    }, 600);
   };
 
   const handleDrop = (e: React.DragEvent) => {
@@ -76,85 +76,87 @@ export function ArtifactDropzone({
         accept={acceptedFormats.join(",")}
         onChange={handleFileInputChange}
         className="hidden"
+        aria-label="Choose research file to upload"
       />
 
       <div
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={() => !isIngesting && fileInputRef.current?.click()}
-        className={`relative p-8 rounded-2xl border-2 border-dashed transition-all duration-200 cursor-pointer flex flex-col items-center justify-center text-center ${
+        className={`relative p-8 rounded-2xl border-2 border-dashed transition-all duration-200 flex flex-col items-center justify-center text-center ${
           isDragging
-            ? "border-[#3E6248] bg-[#DCE6D7]/30 scale-[1.01] shadow-md ring-4 ring-[#3E6248]/15"
+            ? "border-[#3E6248] dark:border-[#4ADE80] bg-[#DCE6D7]/30 dark:bg-[#1E2E22] scale-[1.01] shadow-md ring-4 ring-[#3E6248]/15 dark:ring-[#4ADE80]/20"
             : ingestedFile
-            ? "border-[#3E6248]/60 bg-white shadow-xs"
-            : "border-[#E4DCCB] hover:border-[#3E6248] hover:bg-[#F2EBDD]/40 bg-[#FAF7F0]/60"
+            ? "border-[#3E6248]/60 dark:border-[#4ADE80]/50 bg-white dark:bg-[#18231B] shadow-xs"
+            : "border-[#E4DCCB] dark:border-[#28382C] hover:border-[#3E6248] dark:hover:border-[#4ADE80] bg-[#FAF7F0]/60 dark:bg-[#131C15]"
         }`}
       >
         {isIngesting ? (
-          /* Rotating Ingestion State */
-          <div className="flex flex-col items-center space-y-3 py-2 animate-in fade-in duration-150">
+          <div className="flex flex-col items-center space-y-3 py-2 animate-in fade-in duration-150" role="status" aria-live="polite">
             <div className="relative w-12 h-12 flex items-center justify-center">
-              <Loader2 className="w-10 h-10 text-[#3E6248] animate-spin" />
-              <FileText className="w-5 h-5 text-[#3E6248] absolute inset-auto" />
+              <Loader2 className="w-10 h-10 text-[#3E6248] dark:text-[#4ADE80] animate-spin" />
+              <FileText className="w-5 h-5 text-[#3E6248] dark:text-[#4ADE80] absolute inset-auto" />
             </div>
             <div>
-              <div className="text-[13.5px] font-semibold text-[#202920]">
-                Ingesting Research Manuscript…
+              <div className="text-[13.5px] font-semibold text-[#202920] dark:text-[#EDEAE2]">
+                Reading Research File…
               </div>
-              <div className="text-[11px] font-mono text-[#85877B] mt-0.5">
-                Computing SHA-256 Checksum & Extracting Semantic Chunks
+              <div className="text-[11px] font-mono text-[#62685E] dark:text-[#A3B899] mt-0.5">
+                Preparing local file metadata
               </div>
             </div>
           </div>
         ) : ingestedFile ? (
-          /* Ingested Success State */
-          <div className="flex items-center justify-between w-full max-w-md p-3 rounded-xl bg-[#FAF7F0] border border-[#E4DCCB]">
+          <div className="flex items-center justify-between w-full max-w-md p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#28382C]">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-lg bg-[#DCE6D7] text-[#3E6248] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-[#DCE6D7] dark:bg-[#203326] text-[#3E6248] dark:text-[#4ADE80] flex items-center justify-center shrink-0">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
               <div className="text-left min-w-0">
-                <div className="text-[13px] font-semibold text-[#202920] truncate">
+                <div className="text-[13px] font-semibold text-[#202920] dark:text-[#EDEAE2] truncate">
                   {ingestedFile.name}
                 </div>
-                <div className="text-[11px] font-mono text-[#62685E]">
-                  {ingestedFile.size} · Verified Air-Gap Partition
+                <div className="text-[11px] font-mono text-[#62685E] dark:text-[#A3B899]">
+                  {ingestedFile.size} · Ready locally
                 </div>
               </div>
             </div>
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setIngestedFile(null);
-              }}
-              className="p-1 rounded-md text-[#85877B] hover:text-[#B33D35] hover:bg-[#FBF1F0] transition-colors bg-transparent border-0 cursor-pointer"
+              onClick={() => setIngestedFile(null)}
+              aria-label={`Remove ${ingestedFile.name}`}
+              className="p-1.5 rounded-md text-[#62685E] dark:text-[#A3B899] hover:text-[#9E312A] dark:hover:text-[#FCA5A5] hover:bg-[#FBF1F0] dark:hover:bg-[#3A1E1C] transition-colors bg-transparent border-0 cursor-pointer shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         ) : (
-          /* Idle State */
           <div className="flex flex-col items-center space-y-3">
-            <div className="w-14 h-14 rounded-2xl bg-white border border-[#E4DCCB] text-[#3E6248] flex items-center justify-center shadow-xs transition-transform hover:scale-110">
+            <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] text-[#3E6248] dark:text-[#4ADE80] flex items-center justify-center shadow-xs">
               <UploadCloud className="w-7 h-7" />
             </div>
             <div>
-              <div className="text-[14px] font-semibold text-[#202920]">
+              <div className="text-[14px] font-semibold text-[#202920] dark:text-[#EDEAE2]">
                 {label}
               </div>
-              <div className="text-[12px] text-[#62685E] mt-1">
+              <div className="text-[12px] text-[#62685E] dark:text-[#A3B899] mt-1">
                 Accepted formats: {acceptedFormats.join(", ")} up to {maxSizeMb}MB
               </div>
             </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#E4DCCB] text-[11px] font-mono text-[#85877B]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#3E6248]" />
-              <span>Secure Ingestion Pipeline · SHA-256 Checksum Verified</span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] text-[11px] font-mono text-[#62685E] dark:text-[#A3B899]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#3E6248] dark:text-[#4ADE80]" />
+              <span>Supported file types validated before upload</span>
             </div>
 
-            {/* Quick Demo Simulator Trigger */}
-            <div className="pt-2" onClick={(e) => e.stopPropagation()}>
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#38C86E] text-[#FAF7F0] dark:text-[#0E140F] text-xs font-sans font-semibold transition-colors cursor-pointer border-0 shadow-xs"
+              >
+                <FolderOpen size={14} />
+                <span>Browse Files</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -162,10 +164,10 @@ export function ArtifactDropzone({
                   const mockFile = new File([mockBlob], "BioRxiv_Genomics_2026_Preprint.pdf", { type: "application/pdf" });
                   processFile(mockFile);
                 }}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#DCE6D7] hover:bg-[#c9dac4] text-[#293E30] text-[11px] font-mono uppercase font-semibold transition-colors cursor-pointer border border-[#66866A]/30 shadow-2xs"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#DCE6D7] hover:bg-[#c9dac4] dark:bg-[#203326] dark:hover:bg-[#2A4231] text-[#293E30] dark:text-[#86EFAC] text-[11px] font-mono uppercase font-semibold transition-colors cursor-pointer border border-[#3E6248]/25 dark:border-[#4ADE80]/30 shadow-2xs"
               >
-                <Sparkles size={12} className="text-[#3E6248]" />
-                <span>Simulate Sample Ingestion (.pdf)</span>
+                <Sparkles size={12} className="text-[#3E6248] dark:text-[#4ADE80]" />
+                <span>Load Sample (.pdf)</span>
               </button>
             </div>
           </div>

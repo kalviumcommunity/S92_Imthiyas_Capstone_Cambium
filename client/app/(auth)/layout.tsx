@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ReactNode } from "react";
+import { GoogleOAuthProvider } from "@react-oauth/google";
 import CambiumLogo from "@/components/CambiumLogo";
 import { ArrowLeft } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -17,12 +18,12 @@ export const metadata: Metadata = {
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <MotionProvider>
-      <div className="min-h-[100svh] grid grid-cols-1 md:h-[100svh] md:min-h-0 md:grid-cols-[minmax(440px,45%)_1fr] overflow-hidden bg-[#F2EBDD] dark:bg-[#131C15] font-sans text-[#202920] dark:text-[#EDEAE2] transition-colors duration-200">
-        {/* Left Column — Rounded Elevated Form Surface (100% mobile, 45% desktop, zero vertical scroll) */}
+      <div className="min-h-dvh grid grid-cols-1 lg:h-dvh lg:min-h-0 lg:grid-cols-[minmax(440px,45%)_1fr] overflow-x-hidden bg-[#F2EBDD] dark:bg-[#131C15] font-sans text-[#202920] dark:text-[#EDEAE2] transition-colors duration-200">
+        {/* Left Column — Rounded Elevated Form Surface (100% mobile/tablet, 45% desktop) */}
         <main
           id="main-content"
           tabIndex={-1}
-          className="flex flex-col justify-between min-h-[100svh] md:h-[calc(100svh-24px)] md:min-h-0 md:my-3 md:ml-3 md:rounded-2xl md:border md:border-[#E4DCCB] md:dark:border-[#233327] md:shadow-[0_14px_40px_rgba(32,41,32,0.06)] dark:md:shadow-[0_14px_40px_rgba(0,0,0,0.45)] px-6 sm:px-9 lg:px-11 pt-7 pb-5 overflow-y-auto md:overflow-hidden bg-[#FAF7F0] dark:bg-[#0E140F] relative outline-none z-10"
+          className="flex flex-col justify-between min-h-dvh lg:h-[calc(100dvh-24px)] lg:min-h-0 lg:my-3 lg:ml-3 lg:rounded-2xl lg:border lg:border-[#E4DCCB] lg:dark:border-[#233327] lg:shadow-[0_14px_40px_rgba(32,41,32,0.06)] dark:lg:shadow-[0_14px_40px_rgba(0,0,0,0.45)] px-6 sm:px-9 lg:px-11 pt-7 pb-5 overflow-y-auto md:overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] relative outline-none z-10"
         >
           {/* Balanced, slightly lowered top bar aligned with form hierarchy */}
           <div className="w-full max-w-[400px] mx-auto flex items-center justify-between gap-3 shrink-0 pt-1">
@@ -38,7 +39,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
                 />
                 <span>Home</span>
               </Link>
-              <div className="md:hidden">
+              <div className="lg:hidden">
                 <ThemeToggle variant="minimal" />
               </div>
             </div>
@@ -46,11 +47,17 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
           {/* Centered Form Slot */}
           <div className="w-full max-w-[400px] mx-auto my-auto py-2">
-            {children}
+            {process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ? (
+              <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}>
+                {children}
+              </GoogleOAuthProvider>
+            ) : (
+              children
+            )}
           </div>
 
           {/* Compact Footer */}
-          <div className="w-full max-w-[400px] mx-auto pt-1 text-[11px] font-mono text-[#85877B] dark:text-[#7D9175] flex items-center justify-between shrink-0">
+          <div className="w-full max-w-[400px] mx-auto pt-1 text-[11px] font-mono text-[#62685E] dark:text-[#A3B899] flex items-center justify-between shrink-0">
             <span>Cambium Research OS</span>
             <Link href="/privacy" className="hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline">
               Privacy &amp; Terms
@@ -58,10 +65,10 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </div>
         </main>
 
-        {/* Right Column — Route-Aware Visual Showcase + Top-Right Theme Toggle (Hidden on mobile, 55% desktop) */}
+        {/* Right Column — Route-Aware Visual Showcase + Top-Right Theme Toggle (Hidden below lg, 55% desktop) */}
         <aside
           aria-label="Cambium Research Platform Context"
-          className="hidden md:flex flex-col justify-center h-full bg-[#F2EBDD] dark:bg-[#131C15] px-10 lg:px-14 py-8 overflow-hidden relative"
+          className="hidden lg:flex flex-col justify-center h-full bg-[#F2EBDD] dark:bg-[#131C15] px-10 lg:px-14 py-8 overflow-hidden relative"
         >
           <div className="absolute top-6 right-7 z-30">
             <ThemeToggle variant="minimal" />

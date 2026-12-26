@@ -3,7 +3,7 @@ import { PageHeaderSkeleton, TableSkeleton, Skeleton } from "@/components/ui/ske
 
 export default function AuditLoading() {
   return (
-    <div className="flex-1 min-w-0 h-screen overflow-y-auto bg-[#FAF7F0] p-6 sm:p-10 font-sans">
+    <div role="status" aria-label="Loading..." className="flex-1 min-w-0 h-dvh overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] p-6 sm:p-10 font-sans">
       <div className="max-w-7xl mx-auto space-y-8">
         <PageHeaderSkeleton badgeWidth="w-72" titleWidth="w-96" />
 

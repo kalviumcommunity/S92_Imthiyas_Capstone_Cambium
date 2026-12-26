@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -30,7 +31,8 @@ const buttonVariants = cva(
       size: {
         sm: "h-7 rounded-sm px-3 text-xs",
         default: "h-9 rounded-md px-4 py-2",
-        lg: "h-10 rounded-md px-5 text-sm",
+        lg: "h-11 rounded-md px-6 text-sm",
+        action: "h-11 rounded-md px-5 text-sm",
         icon: "h-9 w-9 rounded-md",
         "icon-sm": "h-7 w-7 rounded-sm",
       },
@@ -46,17 +48,31 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
+  isLoading?: boolean;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, isLoading = false, disabled, children, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
+    const isDisabled = disabled || isLoading;
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
+        disabled={!asChild ? isDisabled : undefined}
+        aria-disabled={asChild && isDisabled ? true : undefined}
+        aria-busy={isLoading || undefined}
         {...props}
-      />
+      >
+        {asChild ? (
+          children
+        ) : (
+          <>
+            {isLoading && <Loader2 className="animate-spin" aria-hidden="true" />}
+            {children}
+          </>
+        )}
+      </Comp>
     );
   }
 );

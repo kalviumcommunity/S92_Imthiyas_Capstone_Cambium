@@ -27,6 +27,7 @@ export function ThemeToggle({
   const [isFocused, setIsFocused] = useState(false);
 
   const isExpanded = isHovered || isFocused;
+  const radioRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   if (!mounted) {
     if (variant === "minimal") {
@@ -96,6 +97,25 @@ export function ThemeToggle({
     );
   }
 
+  const handleRadioKeyDown = (e: React.KeyboardEvent, idx: number) => {
+    let nextIdx = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      nextIdx = (idx + 1) % options.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      nextIdx = (idx - 1 + options.length) % options.length;
+    } else if (e.key === "Home") {
+      nextIdx = 0;
+    } else if (e.key === "End") {
+      nextIdx = options.length - 1;
+    }
+    if (nextIdx !== -1) {
+      e.preventDefault();
+      const targetOpt = options[nextIdx];
+      setTheme(targetOpt.id);
+      requestAnimationFrame(() => radioRefs.current[nextIdx]?.focus());
+    }
+  };
+
   return (
     <div
       role="radiogroup"
@@ -113,19 +133,24 @@ export function ThemeToggle({
         isExpanded ? "gap-1 px-1.5" : "gap-0 px-1"
       } ${className}`}
     >
-      {options.map((opt) => {
+      {options.map((opt, idx) => {
         const isActive = theme === opt.id;
         const isVisible = isExpanded || isActive;
 
         return (
           <button
             key={opt.id}
+            ref={(el) => {
+              radioRefs.current[idx] = el;
+            }}
             type="button"
             role="radio"
             suppressHydrationWarning
             aria-checked={isActive}
-            tabIndex={isVisible ? 0 : -1}
+            aria-label={`${opt.label} theme: ${opt.tooltip}`}
+            tabIndex={isActive ? 0 : -1}
             onClick={() => setTheme(opt.id)}
+            onKeyDown={(e) => handleRadioKeyDown(e, idx)}
             title={opt.tooltip}
             className={`group relative flex items-center justify-center rounded-full text-xs font-sans font-medium transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer select-none ${
               isVisible
@@ -223,7 +248,7 @@ export function UniversalThemeGearbox() {
     <div
       ref={dropdownRef}
       suppressHydrationWarning
-      className="fixed bottom-6 right-6 z-50 flex flex-col items-end print:hidden select-none"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 md:bottom-6 md:left-6 z-50 isolate flex flex-col items-start print:hidden select-none"
     >
       {/* Popover Gearbox Menu */}
       {isOpen && (
@@ -298,7 +323,7 @@ export function UniversalThemeGearbox() {
             })}
           </div>
 
-          <div className="mt-2.5 pt-2 border-t border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between text-[10px] font-mono text-[#85877B] dark:text-[#7E8B7B]">
+          <div className="mt-2.5 pt-2 border-t border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between text-[10px] font-mono text-[#62685E] dark:text-[#A3B899]">
             <span>Active: {resolvedTheme.toUpperCase()}</span>
             <span>W3C DTCG / WCAG 2.2</span>
           </div>

@@ -2,13 +2,24 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ShieldCheck, X } from "lucide-react";
 import { recordPrivacyConsent } from "@/lib/api";
 
 export const CONSENT_NOTICE_VERSION = "v2026-11";
 
+const AUTH_ROUTES = new Set([
+  "/sign-in",
+  "/sign-up",
+  "/forgot-password",
+  "/verify-otp",
+  "/reset-password",
+]);
+
 export function CookieConsent() {
   const [isVisible, setIsVisible] = useState(false);
+  const pathname = usePathname();
+  const isAuthRoute = pathname ? AUTH_ROUTES.has(pathname) : false;
 
   useEffect(() => {
     try {
@@ -51,60 +62,72 @@ export function CookieConsent() {
     <aside
       role="region"
       aria-label="Privacy and Cookie Preferences"
-      className="fixed bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:max-w-sm z-40 animate-in fade-in slide-in-from-bottom-4 duration-300 print:hidden"
+      className={
+        isAuthRoute
+          ? "fixed bottom-4 left-4 right-4 md:left-auto md:right-6 md:max-w-sm z-[60] isolate animate-in fade-in slide-in-from-bottom-4 duration-300 print:hidden"
+          : "fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 md:bottom-4 md:left-1/2 md:right-auto md:-translate-x-1/2 md:w-[calc(100%-3rem)] md:max-w-3xl z-[60] isolate animate-in fade-in slide-in-from-bottom-4 duration-300 print:hidden"
+      }
     >
-      <div className="bg-[#FAF7F0] dark:bg-[#18241B] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl p-5 shadow-xl text-[#202920] dark:text-[#EDEAE2]">
-        <div className="flex items-start gap-3">
-          <div className="p-2 rounded-xl bg-[#DCE6D7] dark:bg-[#233527] text-[#3E6248] dark:text-[#4ADE80] shrink-0 mt-0.5">
-            <ShieldCheck size={18} />
-          </div>
-          <div className="space-y-1.5 flex-1 min-w-0">
-            <h3 className="font-serif text-[15px] font-semibold text-[#202920] dark:text-[#EDEAE2] m-0">
-              Privacy & Cookie Notice ({CONSENT_NOTICE_VERSION})
-            </h3>
-            <p className="text-xs text-[#62685E] dark:text-[#9DA39A] leading-relaxed m-0 font-sans">
-              Essential cookies are required for authentication security. Optional product analytics remain off unless you opt in below. You can change or withdraw this anytime in Settings.
-            </p>
-            <div className="pt-0.5 flex items-center gap-3">
-              <Link
-                href="/privacy"
-                className="text-[11px] font-mono text-[#3E6248] dark:text-[#4ADE80] hover:underline"
-              >
-                Privacy Policy →
-              </Link>
-              <Link
-                href="/settings"
-                className="text-[11px] font-mono text-[#62685E] dark:text-[#9DA39A] hover:underline"
-              >
-                Privacy Controls
-              </Link>
+      <div className="bg-[#FAF7F0] dark:bg-[#18241B] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl p-4 shadow-xl text-[#202920] dark:text-[#EDEAE2]">
+        <div
+          className={
+            isAuthRoute
+              ? "flex flex-col gap-3"
+              : "flex flex-col md:flex-row md:items-center md:justify-between gap-3"
+          }
+        >
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="p-1.5 rounded-lg bg-[#DCE6D7] dark:bg-[#233527] text-[#3E6248] dark:text-[#4ADE80] shrink-0 mt-0.5">
+              <ShieldCheck size={16} />
             </div>
+            <div className="space-y-1 flex-1 min-w-0">
+              <h2 className="font-serif text-[14px] font-semibold text-[#202920] dark:text-[#EDEAE2] m-0 leading-snug">
+                Privacy &amp; Cookie Notice ({CONSENT_NOTICE_VERSION})
+              </h2>
+              <p className="text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0 font-sans">
+                Essential cookies keep sign-in secure. Optional analytics stay off unless you opt in.{" "}
+                <Link
+                  href="/privacy"
+                  className="font-mono text-[11px] text-[#3E6248] dark:text-[#4ADE80] hover:underline whitespace-nowrap"
+                >
+                  Privacy Policy →
+                </Link>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleConsent("essential")}
+              className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 rounded-lg transition-colors cursor-pointer border-0 bg-transparent shrink-0 md:hidden"
+              aria-label="Close cookie banner"
+            >
+              <X size={16} />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleConsent("essential")}
-            className="text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 rounded-lg transition-colors cursor-pointer border-0 bg-transparent shrink-0"
-            aria-label="Close cookie banner"
-          >
-            <X size={16} />
-          </button>
-        </div>
 
-        <div className="mt-4 pt-3 border-t border-[#E4DCCB]/60 dark:border-[#28382C]/60 flex items-center justify-end gap-2.5">
-          <button
-            type="button"
-            onClick={() => void handleConsent("essential")}
-            className="px-3 py-1.5 rounded-lg text-xs font-sans font-medium text-[#62685E] dark:text-[#9DA39A] hover:text-[#202920] dark:hover:text-white hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors cursor-pointer border-0 bg-transparent"
-          >
-            Essential Only
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleConsent("all")}
-            className="px-3.5 py-1.5 rounded-lg text-xs font-sans font-semibold bg-[#3E6248] hover:bg-[#2E4B36] dark:bg-[#4ADE80] dark:hover:bg-[#38C86E] text-white dark:text-[#121B13] transition-colors cursor-pointer border-0 shadow-xs"
-          >
-            Accept Optional Analytics
-          </button>
+          <div className="flex items-center justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleConsent("essential")}
+              className="px-3 py-1.5 rounded-lg text-xs font-sans font-medium text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors cursor-pointer border border-[#E4DCCB] dark:border-[#28382C] bg-transparent whitespace-nowrap"
+            >
+              Essential Only
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleConsent("all")}
+              className="px-3.5 py-1.5 rounded-lg text-xs font-sans font-semibold bg-[#3E6248] hover:bg-[#2E4B36] dark:bg-[#4ADE80] dark:hover:bg-[#38C86E] text-[#FAF7F0] dark:text-[#0E140F] transition-colors cursor-pointer border-0 shadow-xs whitespace-nowrap"
+            >
+              Accept Analytics
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleConsent("essential")}
+              className="hidden md:inline-flex text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 rounded-lg transition-colors cursor-pointer border-0 bg-transparent shrink-0"
+              aria-label="Close cookie banner"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
       </div>
     </aside>

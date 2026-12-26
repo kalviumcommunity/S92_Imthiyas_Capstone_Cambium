@@ -1,6 +1,12 @@
 "use client";
 
 export default function RootLoading() {
-  // Render matching dark background instantly so nothing appears between clicking the link and the intro page
-  return <div className="fixed inset-0 z-[10000] bg-[#141A14]" />;
+  // Render matching theme background instantly during initial route transition
+  return (
+    <div
+      role="status"
+      aria-label="Loading..."
+      className="fixed inset-0 z-[10000] bg-[#FAF7F0] dark:bg-[#0E140F]"
+    />
+  );
 }
