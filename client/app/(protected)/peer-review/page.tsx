@@ -58,8 +58,14 @@ export default function PeerReviewAdminPage() {
   const [comments, setComments] = useState<string>("");
   const [reviewVerdict, setReviewVerdict] = useState<"accept" | "minor" | "major" | "reject" | null>(null);
   const [isSavingReview, setIsSavingReview] = useState(false);
-  const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
-  const [matrixFeedback, setMatrixFeedback] = useState<string | null>(null);
+  const [reviewFeedback, setReviewFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [matrixFeedback, setMatrixFeedback] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
   const [matrixState, setMatrixState] = useState<Record<string, "lead" | "supporting" | "none">>({});
 
   const authorSlots = [
@@ -120,7 +126,7 @@ export default function PeerReviewAdminPage() {
           setReproducibilityScore(Number(ev.reproducibility_score ?? 0));
           setThoroughnessScore(Number(ev.thoroughness_score ?? 0));
           setComments(ev.comments || "");
-          setReviewFeedback("Loaded saved evaluation.");
+          setReviewFeedback({ type: "success", message: "Loaded saved evaluation." });
         } else if (!cancelled) {
           setReviewVerdict(null);
           setOriginalityScore(0);
@@ -178,13 +184,22 @@ export default function PeerReviewAdminPage() {
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setReviewFeedback(json?.message || `Failed to save evaluation (HTTP ${res.status}).`);
+        setReviewFeedback({
+          type: "error",
+          message: json?.message || `Failed to save evaluation (HTTP ${res.status}).`,
+        });
         return;
       }
-      setReviewFeedback(`Saved evaluation (${reviewVerdict}) for ${selectedRef}.`);
+      setReviewFeedback({
+        type: "success",
+        message: `Saved evaluation (${reviewVerdict}) for ${selectedRef}.`,
+      });
       loadAssignments();
     } catch {
-      setReviewFeedback("Network error while saving evaluation.");
+      setReviewFeedback({
+        type: "error",
+        message: "Network error while saving evaluation.",
+      });
     } finally {
       setIsSavingReview(false);
     }
@@ -200,17 +215,26 @@ export default function PeerReviewAdminPage() {
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setMatrixFeedback(json?.message || "Failed to save CRediT matrix.");
+        setMatrixFeedback({
+          type: "error",
+          message: json?.message || "Failed to save CRediT matrix.",
+        });
         return;
       }
-      setMatrixFeedback(`CRediT matrix saved for ${selectedRef}.`);
+      setMatrixFeedback({
+        type: "success",
+        message: `CRediT matrix saved for ${selectedRef}.`,
+      });
     } catch {
-      setMatrixFeedback("Network error while saving CRediT matrix.");
+      setMatrixFeedback({
+        type: "error",
+        message: "Network error while saving CRediT matrix.",
+      });
     }
   };
 
   return (
-    <div className="flex-1 min-w-0 h-screen overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans p-6 sm:p-10 selection:bg-[#3E6248]/20 selection:text-[#173F35]">
+    <div className="flex-1 min-w-0 h-dvh overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans p-6 sm:p-10 selection:bg-[#3E6248]/20 selection:text-[#173F35]">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E4DCCB] dark:border-[#233327] pb-6">
@@ -276,7 +300,7 @@ export default function PeerReviewAdminPage() {
           </div>
         ) : assignments.length === 0 ? (
           <div className="bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl p-10 text-center space-y-3">
-            <FileText size={28} className="mx-auto text-[#85877B] opacity-60" />
+            <FileText size={28} className="mx-auto text-[#62685E] opacity-60 dark:text-[#A3B899]" />
             <h2 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
               No manuscripts currently assigned
             </h2>
@@ -312,7 +336,7 @@ export default function PeerReviewAdminPage() {
                     <span className="font-mono text-xs uppercase font-bold text-[#3E6248] dark:text-[#4ADE80]">
                       Manuscript ID: {activeAssignment.manuscript_ref}
                     </span>
-                    <span className="font-mono text-[11px] text-[#85877B] bg-[#FAF7F0] dark:bg-[#18231B] px-2 py-0.5 rounded border border-[#E4DCCB] dark:border-[#233327]">
+                    <span className="font-mono text-[11px] text-[#62685E] bg-[#FAF7F0] dark:bg-[#18231B] px-2 py-0.5 rounded border border-[#E4DCCB] dark:border-[#233327] dark:text-[#A3B899]">
                       Status: {activeAssignment.status}
                     </span>
                   </div>
@@ -437,7 +461,16 @@ export default function PeerReviewAdminPage() {
                     {isSavingReview ? "Saving Evaluation..." : "Submit Evaluation"}
                   </button>
                   {reviewFeedback && (
-                    <p className="text-xs font-mono text-[#3E6248] dark:text-[#4ADE80] m-0">{reviewFeedback}</p>
+                    <p
+                      role={reviewFeedback.type === "error" ? "alert" : "status"}
+                      className={`text-xs font-mono m-0 px-3 py-2 rounded-lg border ${
+                        reviewFeedback.type === "error"
+                          ? "text-[#B33D35] dark:text-[#FCA5A5] bg-[#FBF1F0] dark:bg-[#3A1E1C] border-[#D9A7A3] dark:border-[#6B2D29]"
+                          : "text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7]/50 dark:bg-[#1F2E23] border-[#66866A]/30"
+                      }`}
+                    >
+                      {reviewFeedback.message}
+                    </p>
                   )}
                 </div>
               </div>
@@ -472,7 +505,16 @@ export default function PeerReviewAdminPage() {
                   </div>
                 </div>
                 {matrixFeedback && (
-                  <p className="text-xs font-mono text-[#3E6248] dark:text-[#4ADE80] m-0">{matrixFeedback}</p>
+                  <p
+                    role={matrixFeedback.type === "error" ? "alert" : "status"}
+                    className={`text-xs font-mono m-0 px-3 py-2 rounded-lg border ${
+                      matrixFeedback.type === "error"
+                        ? "text-[#B33D35] dark:text-[#FCA5A5] bg-[#FBF1F0] dark:bg-[#3A1E1C] border-[#D9A7A3] dark:border-[#6B2D29]"
+                        : "text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7]/50 dark:bg-[#1F2E23] border-[#66866A]/30"
+                    }`}
+                  >
+                    {matrixFeedback.message}
+                  </p>
                 )}
 
                 <div className="overflow-x-auto">
@@ -507,8 +549,8 @@ export default function PeerReviewAdminPage() {
                                       ? "bg-[#3E6248] text-white border-[#3E6248]"
                                       : state === "supporting"
                                       ? "bg-[#DCE6D7] text-[#293E30] border-[#66866A]"
-                                      : "bg-transparent text-[#85877B] border-[#E4DCCB] dark:border-[#233327]"
-                                  }`}
+                                      : "bg-transparent text-[#62685E] border-[#E4DCCB] dark:border-[#233327]"
+                                  } dark:text-[#A3B899]`}
                                   title={`Toggle contribution for ${role}`}
                                 >
                                   {state === "lead" ? "L" : state === "supporting" ? "S" : "—"}

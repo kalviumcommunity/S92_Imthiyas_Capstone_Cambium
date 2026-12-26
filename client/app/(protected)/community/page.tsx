@@ -12,6 +12,9 @@ import {
   CommunityReportReason,
 } from "@/lib/api";
 import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
+import { DestructiveModal } from "@/components/ui/destructive-modal";
+import { ReactiveNullState } from "@/components/ui/reactive-null-state";
+import { useToast } from "@/components/ui/toast";
 import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
 import { useRealtimeEvents } from "@/lib/realtime/useRealtimeEvents";
 import {
@@ -242,8 +245,13 @@ export default function CommunityPage() {
   const [connectionsMap, setConnectionsMap] = useState<Record<string, boolean>>({});
   const [savedPosts, setSavedPosts] = useState<Record<string, boolean>>({});
   const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
+  const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
-  const [showToast, setShowToast] = useState<string | null>(null);
+  const [isUsingSamplePosts, setIsUsingSamplePosts] = useState(true);
+  const [pendingModAction, setPendingModAction] = useState<{
+    report: CommunityReportItem;
+    decision: "QUARANTINE" | "DISMISS" | "RESTORE";
+  } | null>(null);
   const [reportModalPost, setReportModalPost] = useState<AcademicPost | null>(null);
   const [reportReason, setReportReason] = useState<CommunityReportReason>("MISINFORMATION");
   const [reportDetails, setReportDetails] = useState("");
@@ -315,6 +323,7 @@ export default function CommunityPage() {
         const json = await res.json().catch(() => null);
         const rows = Array.isArray(json?.data) ? json.data : [];
         if (rows.length > 0) {
+          setIsUsingSamplePosts(false);
           setPosts(
             rows.map((r: any) => {
               const name = r.author?.fullName || r.author?.username || "Scholar";
@@ -422,6 +431,19 @@ export default function CommunityPage() {
   const [activeCommentPost, setActiveCommentPost] = useState<AcademicPost | null>(null);
   const [newCommentText, setNewCommentText] = useState("");
 
+  const composerDialogRef = useAccessibleModal(isComposerOpen, () =>
+    setIsComposerOpen(false)
+  );
+  const connectDialogRef = useAccessibleModal(Boolean(connectModalAuthor), () =>
+    setConnectModalAuthor(null)
+  );
+  const interestDialogRef = useAccessibleModal(Boolean(interestModalPost), () =>
+    setInterestModalPost(null)
+  );
+  const commentsDrawerRef = useAccessibleModal(Boolean(activeCommentPost), () =>
+    setActiveCommentPost(null)
+  );
+
   // Structured Review State
   const [reviewModalPost, setReviewModalPost] = useState<AcademicPost | null>(null);
   const [reviewsMap, setReviewsMap] = useState<Record<string, StructuredPeerReviewSubmission[]>>({
@@ -430,7 +452,7 @@ export default function CommunityPage() {
         postId: "post-2",
         postTitle: "Preprint Release: Neuro-Symbolic Deductive Inference for Biological Cell Atlas Segmentation",
         reviewerName: "Dr. Elena Vance",
-        reviewerInstitution: "Harvard Medical School",
+        reviewerInstitution: "Stanford University · Bio-X",
         methodologyScore: 5,
         statisticalScore: 4,
         reproducibilityScore: 5,
@@ -452,9 +474,11 @@ export default function CommunityPage() {
     triggerToast(`Structured review published for "${review.postTitle}" (Score: ${review.averageScore}/5.0) ★`);
   };
 
-  const triggerToast = (msg: string) => {
-    setShowToast(msg);
-    setTimeout(() => setShowToast(null), 2500);
+  const triggerToast = (
+    msg: string,
+    variant: "success" | "error" | "info" | "warning" = "info",
+  ) => {
+    toast({ title: msg, variant });
   };
 
   const toggleFollow = (authorName: string) => {
@@ -640,7 +664,33 @@ export default function CommunityPage() {
       setModReports((prev) => prev.filter((r) => r.id !== reportId));
       triggerToast(`Report resolved (${decision})`);
     } catch (err) {
-      triggerToast(err instanceof Error ? err.message : "Failed to resolve report");
+      triggerToast(err instanceof Error ? err.message : "Failed to resolve report", "error");
+    }
+  };
+
+  const handleCopyBibtex = async (post: AcademicPost) => {
+    const citeKey = post.id.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const year = post.paperMetadata?.year || new Date().getFullYear();
+    const bibtex = [
+      `@article{${citeKey},`,
+      `  title = {${post.title}},`,
+      `  author = {${post.author.name}},`,
+      `  year = {${year}},`,
+      post.paperMetadata?.venue ? `  journal = {${post.paperMetadata.venue}},` : null,
+      post.doiReference ? `  doi = {${post.doiReference}},` : null,
+      `}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      if (!navigator?.clipboard?.writeText) {
+        throw new Error("Clipboard API unavailable");
+      }
+      await navigator.clipboard.writeText(bibtex);
+      triggerToast("BibTeX citation copied to clipboard.", "success");
+    } catch {
+      triggerToast("Unable to copy BibTeX citation. Check clipboard permissions.", "error");
     }
   };
 
@@ -803,54 +853,56 @@ export default function CommunityPage() {
   }, [postsForFeed, searchQuery, activeTab, followingMap, communityIndex]);
 
   return (
-    <div className="flex-1 min-w-0 h-screen overflow-y-auto overflow-x-hidden bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans">
+    <div className="flex-1 min-w-0 h-dvh overflow-y-auto overflow-x-hidden bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans">
       {/* Top Header */}
       <div className="px-4 sm:px-6 lg:px-8 py-4 sm:py-5 border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/95 dark:bg-[#131C15]/95 sticky top-0 z-20 backdrop-blur-md flex flex-col md:flex-row md:items-center md:justify-between gap-4 min-w-0">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-[#DCE6D7] border border-[#66866A]/30 text-[#3E6248]">
+          <div className="p-2.5 rounded-xl bg-[#DCE6D7] dark:bg-[#1F2E23] border border-[#66866A]/30 dark:border-[#4ADE80]/30 text-[#3E6248] dark:text-[#4ADE80]">
             <Users size={22} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-serif text-2xl font-normal text-[#202920] tracking-tight m-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] tracking-tight m-0">
                 Academic Community & Discourse Network
               </h1>
               <span
                 className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium border flex items-center gap-1.5 ${
                   isSocketConnected
-                    ? "bg-[#DCE6D7] text-[#3E6248] border-[#66866A]/30"
-                    : "bg-[#F2EBDD] text-[#85877B] border-[#E4DCCB]"
+                    ? "bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] border-[#66866A]/30 dark:border-[#4ADE80]/30"
+                    : "bg-[#F2EBDD] dark:bg-[#18231B] text-[#62685E] dark:text-[#A3B899] border-[#E4DCCB] dark:border-[#233327]"
                 }`}
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    isSocketConnected ? "bg-[#3E6248] animate-pulse" : "bg-[#85877B]"
+                    isSocketConnected ? "bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" : "bg-[#62685E] dark:bg-[#A3B899]"
                   }`}
                 />
                 {isSocketConnected ? "Scholarly Mesh Active" : "In-Memory Session"}
               </span>
             </div>
-            <p className="text-xs text-[#62685E] font-sans mt-0.5">
+            <p className="text-xs text-[#62685E] dark:text-[#A3B899] font-sans mt-0.5">
               4 structured academic primitives: collaboration calls, preprint releases, grant consortia, and technical inquiries.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#62685E]" size={14} />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#62685E] dark:text-[#A3B899]" size={14} />
             <input
               type="text"
+              aria-label="Search concepts, DOIs, and authors"
               placeholder="Search concepts, DOIs, authors..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-8 py-2 rounded-full border border-[#E4DCCB] bg-white dark:bg-[#1D261D] text-xs font-sans text-[#202920] dark:text-[#EAE5D9] outline-none focus:border-[#3E6248] focus:ring-2 focus:ring-[#3E6248]/20 w-64 sm:w-72 md:w-80 shadow-xs hover:shadow-sm transition-all"
+              className="pl-9 pr-8 py-2 rounded-full border border-[#E4DCCB] dark:border-[#28382C] bg-white dark:bg-[#18231B] text-xs font-sans text-[#202920] dark:text-[#EDEAE2] outline-none focus:border-[#3E6248] dark:focus:border-[#4ADE80] focus:ring-2 focus:ring-[#3E6248]/20 w-64 sm:w-72 md:w-80 shadow-xs hover:shadow-sm transition-all"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#62685E] hover:text-[#202920] dark:hover:text-[#FAF7F0] p-0.5"
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-0.5 bg-transparent border-0 cursor-pointer"
                 title="Clear search"
               >
                 ✕
@@ -860,15 +912,16 @@ export default function CommunityPage() {
 
           <Link
             href="/messages"
-            className="px-3.5 py-1.5 rounded-lg border border-[#E4DCCB] bg-white hover:bg-[#FAF7F0] text-xs font-mono font-medium text-[#202920] flex items-center gap-1.5 transition-colors no-underline shadow-xs"
+            className="px-3.5 py-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#28382C] bg-white dark:bg-[#18231B] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23] text-xs font-mono font-medium text-[#202920] dark:text-[#EDEAE2] flex items-center gap-1.5 transition-colors no-underline shadow-xs"
           >
-            <MessageSquare size={13} className="text-[#3E6248]" />
+            <MessageSquare size={13} className="text-[#3E6248] dark:text-[#4ADE80]" />
             Direct Messages ↗
           </Link>
 
           <button
+            type="button"
             onClick={() => setIsComposerOpen(true)}
-            className="px-4 py-1.5 rounded-lg bg-[#3E6248] hover:bg-[#173F35] text-white text-xs font-mono font-medium flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+            className="px-4 py-1.5 rounded-lg bg-[#3E6248] hover:bg-[#173F35] dark:bg-[#4ADE80] dark:hover:bg-[#38C86E] text-white dark:text-[#0E140F] text-xs font-mono font-medium flex items-center gap-1.5 transition-all shadow-xs cursor-pointer border-0"
           >
             <Plus size={14} />
             Publish Post
@@ -879,8 +932,22 @@ export default function CommunityPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_330px] gap-6 xl:gap-8 min-w-0 w-full">
         {/* Main Feed Column */}
         <div className="min-w-0 w-full space-y-6">
+          {isUsingSamplePosts && (
+            <div
+              role="status"
+              className="px-4 py-2.5 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] text-xs text-[#62685E] dark:text-[#A3B899] font-sans flex items-center justify-between gap-3 flex-wrap"
+            >
+              <span>
+                <strong className="text-[#202920] dark:text-[#EDEAE2] font-semibold">Sample preview feed:</strong> Showing example discussions while no live community posts are loaded from the API.
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] border border-[#66866A]/30 dark:border-[#4ADE80]/30">
+                Preview Data
+              </span>
+            </div>
+          )}
+
           {/* Feed Filter Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#E4DCCB] pb-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-3 border-b border-[#E4DCCB] dark:border-[#233327]">
             {[
               "All Discussions",
               "Collaboration Calls",
@@ -890,12 +957,13 @@ export default function CommunityPage() {
               "Following Feed",
             ].map((tab) => (
               <button
+                type="button"
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-mono transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === tab
-                    ? "bg-[#202920] text-white font-semibold shadow-xs"
-                    : "bg-white text-[#62685E] border border-[#E4DCCB] hover:text-[#202920]"
+                    ? "bg-[#202920] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] font-semibold shadow-xs border border-transparent"
+                    : "bg-white dark:bg-[#151F17] text-[#62685E] dark:text-[#A3B899] border border-[#E4DCCB] dark:border-[#28382C] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
                 }`}
               >
                 {tab}
@@ -905,7 +973,17 @@ export default function CommunityPage() {
 
           {/* Posts Feed */}
           <div className="space-y-6">
-            {filteredPosts.map((post) => {
+            {filteredPosts.length === 0 ? (
+              <ReactiveNullState
+                title="No matching discussions found"
+                description="Try adjusting your search query or switching back to All Discussions to see available posts."
+                actionLabel="Clear filters"
+                onAction={() => {
+                  setSearchQuery("");
+                  setActiveTab("All Discussions");
+                }}
+              />
+            ) : filteredPosts.map((post) => {
               const isFollowing = followingMap[post.author.name];
               const isConnected = connectionsMap[post.author.name];
               const isSaved = savedPosts[post.id];
@@ -914,14 +992,14 @@ export default function CommunityPage() {
               return (
                 <div
                   key={post.id}
-                  className={`bg-white border rounded-2xl p-6 transition-all shadow-xs hover:shadow-md ${
+                  className={`bg-white dark:bg-[#151F17] border rounded-2xl p-6 transition-all shadow-xs hover:shadow-md ${
                     post.type === "collaboration_call"
-                      ? "border-[#3E6248]/50 border-t-4 border-t-[#3E6248]"
+                      ? "border-[#3E6248]/50 dark:border-[#4ADE80]/40 border-t-4 border-t-[#3E6248] dark:border-t-[#4ADE80]"
                       : post.type === "grant_consortium"
                       ? "border-[#D97706]/50 border-t-4 border-t-[#D97706]"
                       : post.type === "paper_release"
                       ? "border-[#2563EB]/50 border-t-4 border-t-[#2563EB]"
-                      : "border-[#E4DCCB]"
+                      : "border-[#E4DCCB] dark:border-[#28382C]"
                   }`}
                 >
                   {/* Author Header */}
@@ -938,41 +1016,43 @@ export default function CommunityPage() {
                         )}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-[#202920]">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-sm text-[#202920] dark:text-[#EDEAE2]">
                             {post.author.name}
                           </span>
                           {post.author.orcid && (
-                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#FAF7F0] border border-[#E4DCCB] text-[#62685E]">
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] text-[#62685E] dark:text-[#A3B899]">
                               ORCID: {post.author.orcid}
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-[#62685E] mt-0.5">
+                        <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-0.5">
                           {post.author.role} · {post.author.institution}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-mono text-[#85877B]">{post.timeAgo}</span>
+                    <div className="flex items-center gap-2 flex-wrap justify-end">
+                      <span className="text-[11px] font-mono text-[#62685E] dark:text-[#A3B899]">{post.timeAgo}</span>
                       <button
+                        type="button"
                         onClick={() => toggleFollow(post.author.name)}
                         className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-medium border transition-colors cursor-pointer ${
                           isFollowing
-                            ? "bg-[#DCE6D7] text-[#3E6248] border-[#66866A]/30"
-                            : "bg-white text-[#62685E] border-[#E4DCCB] hover:text-[#202920]"
+                            ? "bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] border-[#66866A]/30 dark:border-[#4ADE80]/30"
+                            : "bg-white dark:bg-[#18231B] text-[#62685E] dark:text-[#A3B899] border-[#E4DCCB] dark:border-[#28382C] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
                         }`}
                       >
                         {isFollowing ? "Following" : "+ Follow"}
                       </button>
                       <button
+                        type="button"
                         onClick={() => setConnectModalAuthor(post.author)}
                         disabled={isConnected}
                         className={`px-2.5 py-1 rounded-md text-[11px] font-mono font-medium border transition-colors cursor-pointer ${
                           isConnected
-                            ? "bg-[#FAF7F0] text-[#85877B] border-[#E4DCCB]"
-                            : "bg-[#3E6248]/10 text-[#3E6248] border-[#3E6248]/30 hover:bg-[#3E6248] hover:text-white"
+                            ? "bg-[#FAF7F0] dark:bg-[#18231B] text-[#62685E] dark:text-[#A3B899] border-[#E4DCCB] dark:border-[#28382C]"
+                            : "bg-[#3E6248]/10 dark:bg-[#4ADE80]/15 text-[#3E6248] dark:text-[#4ADE80] border-[#3E6248]/30 dark:border-[#4ADE80]/30 hover:bg-[#3E6248] dark:hover:bg-[#4ADE80] hover:text-white dark:hover:text-[#0E140F]"
                         }`}
                       >
                         {isConnected ? "Pending" : "Connect"}
@@ -981,34 +1061,34 @@ export default function CommunityPage() {
                   </div>
 
                   {/* Post Badge & Title */}
-                  <div className="mb-2.5 flex items-center gap-2">
+                  <div className="mb-2.5 flex items-center gap-2 flex-wrap">
                     {post.type === "collaboration_call" && (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#DCE6D7] text-[#3E6248] border border-[#66866A]/20">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] border border-[#66866A]/20 dark:border-[#4ADE80]/30">
                         Collaboration Call
                       </span>
                     )}
                     {post.type === "paper_release" && (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#EFF6FF] text-[#1D4ED8] border border-[#93C5FD]/30">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#EFF6FF] dark:bg-[#16253A] text-[#1D4ED8] dark:text-[#93C5FD] border border-[#93C5FD]/30">
                         Preprint / Paper Release
                       </span>
                     )}
                     {post.type === "grant_consortium" && (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#FEF3C7] text-[#B45309] border border-[#FCD34D]/40">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#FEF3C7] dark:bg-[#342812] text-[#B45309] dark:text-[#FCD34D] border border-[#FCD34D]/40">
                         Grant Consortium Formation
                       </span>
                     )}
                     {post.type === "scientific_inquiry" && (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#F3E8FF] text-[#7E22CE] border border-[#D8B4FE]/30">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase bg-[#F3E8FF] dark:bg-[#2C1D3A] text-[#7E22CE] dark:text-[#D8B4FE] border border-[#D8B4FE]/30">
                         Scientific Inquiry
                       </span>
                     )}
-                    <h3 className="font-serif text-lg font-bold text-[#202920] tracking-tight m-0">
+                    <h2 className="font-serif text-lg font-bold text-[#202920] dark:text-[#EDEAE2] tracking-tight m-0">
                       {post.title}
-                    </h3>
+                    </h2>
                   </div>
 
                   {/* Main Content Body */}
-                  <p className="text-xs text-[#202920] font-sans leading-relaxed mb-4">
+                  <p className="text-xs text-[#202920] dark:text-[#EDEAE2]/90 font-sans leading-relaxed mb-4">
                     {post.content}
                   </p>
 
@@ -1152,31 +1232,34 @@ export default function CommunityPage() {
                   </div>
 
                   {/* Action Bar */}
-                  <div className="flex items-center justify-between pt-3 border-t border-[#E4DCCB]/60 text-xs font-mono text-[#62685E]">
+                  <div className="flex items-center justify-between pt-3 border-t border-[#E4DCCB]/60 dark:border-[#233327] text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
                     <div className="flex items-center gap-4">
                       <button
+                        type="button"
                         onClick={() => toggleLike(post.id)}
                         className={`flex items-center gap-1.5 cursor-pointer transition-colors ${
-                          isLiked ? "text-[#B33D35]" : "hover:text-[#202920]"
+                          isLiked ? "text-[#B33D35] dark:text-[#FCA5A5]" : "hover:text-[#202920] dark:hover:text-[#EDEAE2]"
                         }`}
                       >
-                        <Heart size={14} className={isLiked ? "fill-[#B33D35]" : ""} />
+                        <Heart size={14} className={isLiked ? "fill-[#B33D35] dark:fill-[#FCA5A5]" : ""} />
                         <span>{post.metrics.likes} Endorsements</span>
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => setActiveCommentPost(post)}
-                        className="flex items-center gap-1.5 hover:text-[#202920] cursor-pointer"
+                        className="flex items-center gap-1.5 hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer"
                       >
                         <MessageSquare size={14} />
                         <span>{post.metrics.comments} Peer Comments</span>
                       </button>
 
                       <button
+                        type="button"
                         onClick={() => {
-                          triggerToast("Citation payload copied to clipboard in BibTeX format ✓");
+                          void handleCopyBibtex(post);
                         }}
-                        className="flex items-center gap-1.5 hover:text-[#202920] cursor-pointer hidden sm:flex"
+                        className="flex items-center gap-1.5 hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer hidden sm:flex"
                       >
                         <Share2 size={14} />
                         <span>Cite</span>
@@ -1240,7 +1323,7 @@ export default function CommunityPage() {
                         <span className="font-mono text-[10px] uppercase font-bold text-[#B33D35]">
                           {rep.reason}
                         </span>
-                        <span className="font-mono text-[10px] text-[#85877B]">
+                        <span className="font-mono text-[10px] text-[#62685E] dark:text-[#A3B899]">
                           {rep.status}
                         </span>
                       </div>
@@ -1253,22 +1336,22 @@ export default function CommunityPage() {
                       <div className="flex items-center gap-1.5 pt-1">
                         <button
                           type="button"
-                          onClick={() => handleResolveReport(rep.id, "QUARANTINE")}
-                          className="px-2 py-1 rounded bg-[#B33D35] text-white text-[10px] font-mono border-0 cursor-pointer"
+                          onClick={() => setPendingModAction({ report: rep, decision: "QUARANTINE" })}
+                          className="px-2 py-1 rounded bg-[#B33D35] hover:bg-[#96312A] text-white text-[10px] font-mono border-0 cursor-pointer"
                         >
                           Quarantine
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleResolveReport(rep.id, "DISMISS")}
-                          className="px-2 py-1 rounded bg-white border border-[#E4DCCB] text-[#202920] text-[10px] font-mono cursor-pointer"
+                          onClick={() => setPendingModAction({ report: rep, decision: "DISMISS" })}
+                          className="px-2 py-1 rounded bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] text-[#202920] dark:text-[#EDEAE2] text-[10px] font-mono cursor-pointer"
                         >
                           Dismiss
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleResolveReport(rep.id, "RESTORE")}
-                          className="px-2 py-1 rounded bg-[#3E6248] text-white text-[10px] font-mono border-0 cursor-pointer"
+                          onClick={() => setPendingModAction({ report: rep, decision: "RESTORE" })}
+                          className="px-2 py-1 rounded bg-[#3E6248] hover:bg-[#293E30] text-white text-[10px] font-mono border-0 cursor-pointer"
                         >
                           Restore
                         </button>
@@ -1282,12 +1365,12 @@ export default function CommunityPage() {
 
           {/* Active Scholar Radar */}
           <div className="bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl p-5 shadow-xs space-y-4 w-full max-w-full overflow-hidden">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-bold font-mono uppercase tracking-wider text-[#202920] dark:text-[#EDEAE2] m-0">
                 Co-Author Radar
               </h2>
-              <span className="text-[10px] font-mono text-[#3E6248] font-semibold">
-                High Vector Match
+              <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899] font-semibold">
+                Sample Preview
               </span>
             </div>
 
@@ -1295,7 +1378,7 @@ export default function CommunityPage() {
               {[
                 {
                   name: "Dr. Elena Vance",
-                  role: "Stanford Bio-AI",
+                  role: "Stanford University · Bio-X",
                   match: "96% Vector Fit",
                   field: "Multimodal MRI",
                   color: "#3E6248",
@@ -1327,15 +1410,15 @@ export default function CommunityPage() {
                       {scholar.initials}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#202920] truncate">
+                      <div className="text-xs font-bold text-[#202920] dark:text-[#EDEAE2] truncate">
                         {scholar.name}
                       </div>
-                      <div className="text-[11px] text-[#62685E] truncate">{scholar.role}</div>
+                      <div className="text-[11px] text-[#62685E] dark:text-[#A3B899] truncate">{scholar.role}</div>
                     </div>
                   </div>
                   <Link
                     href="/messages"
-                    className="px-2.5 py-1 rounded text-[11px] font-mono bg-[#FAF7F0] border border-[#E4DCCB] hover:border-[#3E6248] text-[#202920] no-underline shrink-0"
+                    className="px-2.5 py-1 rounded text-[11px] font-mono bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] hover:border-[#3E6248] dark:hover:border-[#4ADE80] text-[#202920] dark:text-[#EDEAE2] no-underline shrink-0"
                   >
                     Message
                   </Link>
@@ -1343,10 +1426,10 @@ export default function CommunityPage() {
               ))}
             </div>
 
-            <div className="pt-2 border-t border-[#E4DCCB]">
+            <div className="pt-2 border-t border-[#E4DCCB] dark:border-[#233327]">
               <Link
                 href="/graph"
-                className="text-xs font-mono text-[#3E6248] hover:underline flex items-center gap-1"
+                className="text-xs font-mono text-[#3E6248] dark:text-[#4ADE80] hover:underline flex items-center gap-1"
               >
                 Inspect Co-Author Graph Topology ↗
               </Link>
@@ -1355,34 +1438,44 @@ export default function CommunityPage() {
 
           {/* Academic Governance Box */}
           <div className="bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl p-5 shadow-xs space-y-3 w-full max-w-full overflow-hidden">
-            <h4 className="text-xs font-bold text-[#202920] flex items-center gap-1.5">
-              <Award size={14} className="text-[#3E6248]" />
-              Scholarly Verification Guarantee
-            </h4>
-            <p className="text-xs text-[#62685E] leading-relaxed">
-              Every post in Cambium is tethered to verified ORCID records, active institutional email domains, and reproducible DOI proofs.
+            <h2 className="text-xs font-bold text-[#202920] dark:text-[#EDEAE2] flex items-center gap-1.5 m-0">
+              <Award size={14} className="text-[#3E6248] dark:text-[#4ADE80]" />
+              Scholarly Trust Signals
+            </h2>
+            <p className="text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0">
+              Posts display ORCID identifiers and DOI references when linked by the author. Unverified profiles and sample previews are labeled accordingly.
             </p>
-            <div className="text-[11px] font-mono text-[#3E6248] bg-[#DCE6D7]/60 p-2 rounded-lg border border-[#66866A]/20">
-              PRD Scope: Non-Generic Academic Discourse Protocol Enforced.
-            </div>
           </div>
         </div>
       </div>
 
       {/* ─── Modal 1: Publish Academic Post Composer ─── */}
       {isComposerOpen && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E4DCCB] max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4DCCB]">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setIsComposerOpen(false)}
+        >
+          <div
+            ref={composerDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="composer-modal-title"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#131C15] rounded-2xl border border-[#E4DCCB] dark:border-[#233327] max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-[#E4DCCB] dark:border-[#233327]">
               <div className="flex items-center gap-2">
-                <Sparkles size={16} className="text-[#3E6248]" />
-                <h3 className="font-serif text-lg font-bold text-[#202920] m-0">
+                <Sparkles size={16} className="text-[#3E6248] dark:text-[#4ADE80]" />
+                <h2 id="composer-modal-title" className="font-serif text-lg font-bold text-[#202920] dark:text-[#EDEAE2] m-0">
                   Publish Academic Dispatch
-                </h3>
+                </h2>
               </div>
               <button
+                type="button"
+                aria-label="Close composer dialog"
                 onClick={() => setIsComposerOpen(false)}
-                className="text-[#85877B] hover:text-[#202920] cursor-pointer"
+                className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer bg-transparent border-0"
               >
                 <X size={18} />
               </button>
@@ -1552,15 +1645,28 @@ export default function CommunityPage() {
 
       {/* ─── Modal 2: 2-Way Connection Request Modal ─── */}
       {connectModalAuthor && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E4DCCB] max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#E4DCCB]">
-              <h3 className="font-serif text-base font-bold text-[#202920] m-0">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setConnectModalAuthor(null)}
+        >
+          <div
+            ref={connectDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="connect-modal-title"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#131C15] rounded-2xl border border-[#E4DCCB] dark:border-[#233327] max-w-md w-full p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-[#E4DCCB] dark:border-[#233327]">
+              <h2 id="connect-modal-title" className="font-serif text-base font-bold text-[#202920] dark:text-[#EDEAE2] m-0">
                 Connect with {connectModalAuthor.name}
-              </h3>
+              </h2>
               <button
+                type="button"
+                aria-label="Close connection dialog"
                 onClick={() => setConnectModalAuthor(null)}
-                className="text-[#85877B] hover:text-[#202920] cursor-pointer"
+                className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer bg-transparent border-0"
               >
                 <X size={18} />
               </button>
@@ -1607,15 +1713,28 @@ export default function CommunityPage() {
 
       {/* ─── Modal 3: Express Interest to Co-Author Modal ─── */}
       {interestModalPost && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E4DCCB] max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-[#E4DCCB]">
-              <h3 className="font-serif text-base font-bold text-[#202920] m-0">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setInterestModalPost(null)}
+        >
+          <div
+            ref={interestDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="interest-modal-title"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-[#131C15] rounded-2xl border border-[#E4DCCB] dark:border-[#233327] max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-[#E4DCCB] dark:border-[#233327]">
+              <h2 id="interest-modal-title" className="font-serif text-base font-bold text-[#202920] dark:text-[#EDEAE2] m-0">
                 Apply for Co-Authorship Role
-              </h3>
+              </h2>
               <button
+                type="button"
+                aria-label="Close co-authorship dialog"
                 onClick={() => setInterestModalPost(null)}
-                className="text-[#85877B] hover:text-[#202920] cursor-pointer"
+                className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer bg-transparent border-0"
               >
                 <X size={18} />
               </button>
@@ -1666,20 +1785,33 @@ export default function CommunityPage() {
 
       {/* ─── Drawer: Peer Discussion & Comments ─── */}
       {activeCommentPost && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end">
-          <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col border-l border-[#E4DCCB]">
-            <div className="p-4 border-b border-[#E4DCCB] flex items-center justify-between">
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end"
+          onClick={() => setActiveCommentPost(null)}
+        >
+          <div
+            ref={commentsDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="comments-drawer-title"
+            tabIndex={-1}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white dark:bg-[#131C15] h-dvh shadow-2xl flex flex-col border-l border-[#E4DCCB] dark:border-[#233327]"
+          >
+            <div className="p-4 border-b border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between">
               <div>
-                <h3 className="font-serif text-base font-bold text-[#202920] m-0">
+                <h2 id="comments-drawer-title" className="font-serif text-base font-bold text-[#202920] dark:text-[#EDEAE2] m-0">
                   Peer Review Discussion
-                </h3>
-                <span className="text-xs text-[#62685E] truncate block max-w-xs">
+                </h2>
+                <span className="text-xs text-[#62685E] dark:text-[#A3B899] truncate block max-w-xs">
                   {activeCommentPost.title}
                 </span>
               </div>
               <button
+                type="button"
+                aria-label="Close comments drawer"
                 onClick={() => setActiveCommentPost(null)}
-                className="text-[#85877B] hover:text-[#202920] cursor-pointer"
+                className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer bg-transparent border-0"
               >
                 <X size={18} />
               </button>
@@ -1688,7 +1820,7 @@ export default function CommunityPage() {
             {/* Comment List */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {(!activeCommentPost.comments || activeCommentPost.comments.length === 0) && (
-                <div className="text-center py-12 text-xs text-[#85877B] font-mono">
+                <div className="text-center py-12 text-xs text-[#62685E] font-mono dark:text-[#A3B899]">
                   No comments yet. Start the scholarly debate!
                 </div>
               )}
@@ -1705,7 +1837,7 @@ export default function CommunityPage() {
                       </div>
                       <span className="font-bold text-[#202920]">{c.author.name}</span>
                     </div>
-                    <span className="text-[10px] font-mono text-[#85877B]">{c.timeAgo}</span>
+                    <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899]">{c.timeAgo}</span>
                   </div>
                   <p className="text-[#202920]">{c.content}</p>
                   <div className="text-[10.5px] font-mono text-[#3E6248] flex items-center gap-1 pt-1">
@@ -1761,7 +1893,7 @@ export default function CommunityPage() {
                 type="button"
                 onClick={() => setReportModalPost(null)}
                 aria-label="Close report dialog"
-                className="text-[#85877B] hover:text-[#202920] bg-transparent border-0 cursor-pointer"
+                className="text-[#62685E] hover:text-[#202920] bg-transparent border-0 cursor-pointer dark:text-[#A3B899]"
               >
                 <X size={18} />
               </button>
@@ -1833,13 +1965,34 @@ export default function CommunityPage() {
         />
       )}
 
-      {/* Toast Notification */}
-      {showToast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#202920] text-[#FAF7F0] px-4 py-2.5 rounded-xl text-xs font-mono shadow-xl border border-white/10 flex items-center gap-2">
-          <Sparkles size={14} className="text-[#4ADE80]" />
-          <span>{showToast}</span>
-        </div>
-      )}
+      {/* Moderator Decision Confirmation Modal (FE-CAN-08) */}
+      <DestructiveModal
+        isOpen={Boolean(pendingModAction)}
+        onClose={() => setPendingModAction(null)}
+        onConfirm={() => {
+          if (pendingModAction) {
+            void handleResolveReport(pendingModAction.report.id, pendingModAction.decision);
+          }
+        }}
+        title={
+          pendingModAction
+            ? `${pendingModAction.decision === "QUARANTINE" ? "Quarantine" : pendingModAction.decision === "DISMISS" ? "Dismiss" : "Restore"} reported post?`
+            : ""
+        }
+        description={
+          pendingModAction
+            ? `This will record a ${pendingModAction.decision.toLowerCase()} moderation decision for report reason ${pendingModAction.report.reason}${pendingModAction.report.post?.title ? ` ("${pendingModAction.report.post.title}")` : ""}.`
+            : ""
+        }
+        confirmButtonText={
+          pendingModAction?.decision === "QUARANTINE"
+            ? "Quarantine Post"
+            : pendingModAction?.decision === "DISMISS"
+            ? "Dismiss Report"
+            : "Restore Post"
+        }
+        cancelButtonText="Cancel"
+      />
     </div>
   );
 }
