@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { m, AnimatePresence } from "framer-motion";
 import { MotionProvider } from "@/components/motion/MotionProvider";
+import { ToastProvider, useToast } from "@/components/ui/toast";
 import {
   ArrowLeft,
   Bookmark,
@@ -156,7 +157,8 @@ const FRAMES: { id: Frame; label: string }[] = [
 
 // ─── Main Page Component ──────────────────────────────────────────────────────
 
-export default function ReaderPage() {
+function ReaderPageContent() {
+  const { toast } = useToast();
   // Frame state controls
   const [activeFrame, setActiveFrame] = useState<Frame>("default");
   const [showMobilePreview, setShowMobilePreview] = useState(false);
@@ -170,7 +172,6 @@ export default function ReaderPage() {
   const [panelOpen, setPanelOpen] = useState(true);
   const [showCiteMenu, setShowCiteMenu] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Highlighting & selection state
   const [selectionActive, setSelectionActive] = useState(false);
@@ -217,10 +218,12 @@ export default function ReaderPage() {
     }
   };
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 2500);
-  }, []);
+  const showToast = useCallback(
+    (msg: string, variant: "success" | "error" | "info" | "warning" = "success") => {
+      toast({ title: msg, variant });
+    },
+    [toast]
+  );
 
   // Handle native user text selection
   const handleMouseUp = () => {
@@ -262,10 +265,14 @@ export default function ReaderPage() {
   const handleCopyQuote = (customText?: string) => {
     const textTarget = customText || selectedText;
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(textTarget);
+      navigator.clipboard
+        .writeText(textTarget)
+        .then(() => showToast("Quote copied to clipboard"))
+        .catch(() => showToast("Could not copy quote to clipboard", "error"));
+    } else {
+      showToast("Clipboard unavailable", "error");
     }
     setSelectionActive(false);
-    showToast("Quote copied to clipboard");
   };
 
   const handleToggleHighlight = () => {
@@ -292,8 +299,7 @@ export default function ReaderPage() {
   const effectiveSaved = activeFrame === "saved" ? true : isSaved;
 
   return (
-    <MotionProvider>
-    <div className="min-h-screen bg-surface-base text-ink-primary font-sans flex flex-col select-text relative">
+    <main id="main-content" tabIndex={-1} className="min-h-dvh bg-surface-base text-ink-primary font-sans flex flex-col select-text relative outline-none">
       {/* ── Frame Switcher Demo Toolbar ── */}
       <div className="bg-[#17201D] text-white border-b border-[#2a3530] px-4 py-2 flex items-center justify-between gap-3 flex-wrap text-xs select-none z-40">
         <div className="flex items-center gap-2">
@@ -625,11 +631,22 @@ export default function ReaderPage() {
                                 In this work we propose the Transformer, a model architecture eschewing
                                 recurrence and instead relying entirely on an{" "}
                                 <span
+                                  role="button"
+                                  tabIndex={0}
                                   onClick={() => {
                                     setSelectedText(
                                       "attention mechanism to draw global dependencies between input and output"
                                     );
                                     setSelectionActive(true);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      setSelectedText(
+                                        "attention mechanism to draw global dependencies between input and output"
+                                      );
+                                      setSelectionActive(true);
+                                    }
                                   }}
                                   className={`px-1 py-0.5 rounded cursor-pointer transition-colors relative ${
                                     isHighlighted || activeFrame === "selection"
@@ -740,15 +757,15 @@ export default function ReaderPage() {
               )}
             </AnimatePresence>
 
-            {/* ── Collapsible Right Research Panel (380px) ── */}
+            {/* ── Collapsible Right Research Panel (transform-only, responsive width) ── */}
             <AnimatePresence>
               {panelOpen && !isError && (
                 <m.aside
-                  initial={{ width: 0, opacity: 0 }}
-                  animate={{ width: 380, opacity: 1 }}
-                  exit={{ width: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="w-[380px] shrink-0 bg-surface-raised flex flex-col overflow-hidden select-text border-l border-edge-default"
+                  initial={{ x: "100%", opacity: 0 }}
+                  animate={{ x: 0, opacity: 1 }}
+                  exit={{ x: "100%", opacity: 0 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-y-0 right-0 z-30 md:static w-full max-w-[380px] md:w-[340px] xl:w-[380px] shrink-0 bg-surface-raised flex flex-col overflow-hidden select-text border-l border-edge-default shadow-xl md:shadow-none"
                 >
                   {/* Panel Tab Navigation */}
                   <div className="flex items-center justify-between border-b border-edge-default px-5 shrink-0 bg-surface-raised">
@@ -1068,9 +1085,11 @@ export default function ReaderPage() {
               <button
                 onClick={() => {
                   const shareUrl = `${typeof window !== "undefined" ? window.location.origin : "https://cambium-research.vercel.app"}/reader?doi=${encodeURIComponent(PAPER_DATA.doi)}`;
-                  navigator.clipboard?.writeText(shareUrl);
+                  navigator.clipboard
+                    ?.writeText(shareUrl)
+                    .then(() => showToast("Link copied to clipboard"))
+                    .catch(() => showToast("Could not copy link", "error"));
                   setShowShareModal(false);
-                  showToast("Link copied to clipboard");
                 }}
                 className="px-2.5 py-1 bg-moss-600 hover:bg-moss-700 text-white rounded text-xs font-semibold shrink-0 transition-colors"
               >
@@ -1081,21 +1100,16 @@ export default function ReaderPage() {
         </div>
       )}
 
-      {/* ── Toast Feedback Notification ── */}
-      <AnimatePresence>
-        {toastMessage && (
-          <m.div
-            initial={{ opacity: 0, y: 12, x: "-50%" }}
-            animate={{ opacity: 1, y: 0, x: "-50%" }}
-            exit={{ opacity: 0, y: 12, x: "-50%" }}
-            className="fixed bottom-6 left-1/2 z-50 px-4 py-2 bg-[#17201D] text-white rounded-lg shadow-xl text-xs font-medium flex items-center gap-2 border border-edge-hover"
-          >
-            <Check size={14} className="text-moss-300" />
-            <span>{toastMessage}</span>
-          </m.div>
-        )}
-      </AnimatePresence>
-    </div>
+    </main>
+  );
+}
+
+export default function ReaderPage() {
+  return (
+    <MotionProvider>
+      <ToastProvider>
+        <ReaderPageContent />
+      </ToastProvider>
     </MotionProvider>
   );
 }
@@ -1164,8 +1178,14 @@ function CiteMenuDropdown({
         <button
           key={f.name}
           onClick={() => {
-            navigator.clipboard?.writeText(f.cite);
-            onCopy();
+            if (navigator.clipboard) {
+              navigator.clipboard
+                .writeText(f.cite)
+                .then(() => onCopy())
+                .catch(() => onCopy());
+            } else {
+              onCopy();
+            }
           }}
           className="w-full text-left px-2.5 py-1.5 text-xs text-ink-primary hover:bg-surface-sunken rounded-md transition-colors flex items-center justify-between"
         >
@@ -1252,11 +1272,12 @@ function MobileReaderView({
   showToast: (m: string) => void;
 }) {
   return (
-    <div className="w-[390px] h-[800px] bg-surface-base rounded-3xl border-4 border-[#2a3530] shadow-2xl flex flex-col overflow-hidden relative font-sans select-none">
+    <div className="w-full max-w-[390px] h-[800px] max-h-[85dvh] bg-surface-base rounded-3xl border-4 border-[#2a3530] shadow-2xl flex flex-col overflow-hidden relative font-sans select-none">
       {/* Mobile Top Bar */}
       <div className="h-14 bg-surface-raised border-b border-edge-default px-4 flex items-center justify-between gap-3 shrink-0">
         <Link
           href="/discover"
+          aria-label="Back to Explorer"
           className="p-1.5 rounded-md border border-edge-default text-ink-secondary"
         >
           <ArrowLeft size={15} />
@@ -1265,6 +1286,8 @@ function MobileReaderView({
           {paper.title}
         </span>
         <button
+          type="button"
+          aria-label={isSaved ? "Remove from saved papers" : "Save paper"}
           onClick={onToggleSave}
           className={`p-1.5 rounded-md border transition-colors ${
             isSaved ? "bg-moss-600 text-white border-moss-600" : "border-edge-default text-ink-secondary"

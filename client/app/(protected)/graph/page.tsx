@@ -705,19 +705,20 @@ function SemanticGraphContent() {
                       setIsSearchFocused(false);
                     }
                   }}
-                  className="flex-1 bg-transparent text-xs font-sans text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#85877B] dark:placeholder:text-[#6E7D72] outline-none border-0"
+                  className="flex-1 bg-transparent text-xs font-sans text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#62685E] dark:placeholder:text-[#A3B899] outline-none border-0"
                 />
                 {searchQuery && (
                   <button
                     type="button"
+                    aria-label="Clear search query"
                     onClick={() => setSearchQuery("")}
-                    className="p-0.5 rounded-full text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer border-0 bg-transparent shrink-0 mr-1"
+                    className="p-0.5 rounded-full text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer border-0 bg-transparent shrink-0 mr-1"
                     title="Clear search"
                   >
                     <X size={13} />
                   </button>
                 )}
-                <span className="text-[10px] font-mono text-[#85877B] bg-[#F2EBDD] dark:bg-[#1E2B21] px-1.5 py-0.2 rounded-md shrink-0">
+                <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899] bg-[#F2EBDD] dark:bg-[#1E2B21] px-1.5 py-0.2 rounded-md shrink-0">
                   ↵
                 </span>
               </div>
@@ -725,13 +726,13 @@ function SemanticGraphContent() {
               {/* Instant Constellation Matches Dropdown */}
               {isSearchFocused && searchQuery.trim().length >= 1 && (
                 <div className="absolute left-0 top-full mt-2 w-80 sm:w-96 z-50 rounded-2xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] shadow-2xl overflow-hidden p-2 text-xs font-sans animate-in fade-in slide-in-from-top-1 duration-150">
-                  <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-[#85877B] font-semibold flex items-center justify-between border-b border-[#E4DCCB]/60 dark:border-[#28382C]">
+                  <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-semibold flex items-center justify-between border-b border-[#E4DCCB]/60 dark:border-[#28382C]">
                     <span>Matching Nodes ({matchingNodes.length})</span>
                     <span>Press ↵ to sync OpenAlex</span>
                   </div>
                   <div className="py-1 space-y-1 max-h-56 overflow-y-auto">
                     {matchingNodes.length === 0 ? (
-                      <div className="px-3 py-2 text-xs text-[#85877B] italic">
+                      <div className="px-3 py-2 text-xs text-[#62685E] dark:text-[#A3B899] italic">
                         No local nodes found. Press Enter to query OpenAlex 250M+ live publications.
                       </div>
                     ) : (
@@ -754,7 +755,7 @@ function SemanticGraphContent() {
                             <div className="font-semibold text-xs text-[#202920] dark:text-[#EDEAE2] truncate group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80]">
                               {node.title}
                             </div>
-                            <div className="text-[10px] text-[#85877B] truncate">
+                            <div className="text-[10px] text-[#62685E] dark:text-[#A3B899] truncate">
                               {node.authors} · {node.citations} citations
                             </div>
                           </div>
@@ -1039,10 +1040,11 @@ function SemanticGraphContent() {
                     const neighbor = nodes.find((n) => n.id === otherId);
                     if (!neighbor) return null;
                     return (
-                      <div
-                        key={idx}
+                      <button
+                        type="button"
+                        key={`${link.source}-${link.target}-${link.type}`}
                         onClick={() => setSelectedNode(neighbor)}
-                        className="p-2.5 rounded-lg border border-[#E4DCCB] hover:border-[#3E6248] hover:bg-[#FAF7F0] transition-all cursor-pointer flex items-center justify-between group"
+                        className="w-full text-left p-2.5 rounded-lg border border-[#E4DCCB] hover:border-[#3E6248] hover:bg-[#FAF7F0] bg-transparent transition-all cursor-pointer flex items-center justify-between group"
                       >
                         <div className="min-w-0 pr-2">
                           <div className="text-xs font-serif font-medium text-[#202920] truncate group-hover:text-[#3E6248]">
@@ -1055,7 +1057,7 @@ function SemanticGraphContent() {
                           </div>
                         </div>
                         <ChevronRight size={14} className="text-[#62685E] shrink-0" />
-                      </div>
+                      </button>
                     );
                   })}
                 </div>
@@ -1065,7 +1067,7 @@ function SemanticGraphContent() {
               <div className="pt-2 space-y-2">
                 <Link
                   href={`/agent-reader?title=${encodeURIComponent(selectedNode.title)}&abstract=${encodeURIComponent(selectedNode.abstract || "")}`}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#3E6248] hover:bg-[#173F35] text-white font-mono text-xs uppercase tracking-wider font-semibold transition-all flex items-center justify-center gap-2 shadow-xs no-underline"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#3E6248] dark:bg-[#4ADE80] hover:bg-[#173F35] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] font-mono text-xs uppercase tracking-wider font-semibold transition-all flex items-center justify-center gap-2 shadow-xs no-underline"
                 >
                   <Sparkles size={14} />
                   Open in Agentic Reader
@@ -1119,7 +1121,7 @@ export default function SemanticGraphPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#85877B]">
+        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
           Loading Relational Knowledge Constellation...
         </div>
       }

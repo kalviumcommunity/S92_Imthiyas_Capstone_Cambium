@@ -42,6 +42,7 @@ import {
 } from "@/lib/scholarly-api";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { toggleBookmark, removeBookmarkByOpportunity } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
 
 // ─── Design tokens (SSOT: Cambium Master Living Materials System) ─────────────
 const C = {
@@ -58,7 +59,7 @@ const C = {
   canopy: "#3E6248",
   deepMoss: "#293E30",
   barkGrey: "#62685E",
-  quietStone: "#85877B",
+  quietStone: "#62685E",
   surfaceRaised: "#FFFFFF",
   amberBorder: "#E2C898",
   amberSurface: "#FBF5E8",
@@ -379,37 +380,50 @@ function SearchBar({
 }) {
   return (
     <div className="w-full flex items-center justify-between gap-3 px-5 py-3.5 rounded-full bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] text-[#62685E] dark:text-[#A3B899] shadow-sm hover:border-[#8FA89B] dark:hover:border-[#3E7750] hover:shadow-md transition-all duration-200">
-      <div className="flex items-center gap-3 min-w-0 flex-1 cursor-text" onClick={onFocus}>
+      <button
+        type="button"
+        onClick={onFocus}
+        className="flex items-center gap-3 min-w-0 flex-1 cursor-text text-left bg-transparent border-0 p-0"
+      >
         <Search className="w-4 h-4 text-[#3E6248] dark:text-[#4ADE80] shrink-0" />
         {activeQuery ? (
           <div className="flex items-center gap-2 text-sm text-[#202920] dark:text-[#EDEAE2] truncate">
-            <span className="text-[#85877B] dark:text-[#6E7D72]">Filtering by:</span>
+            <span className="text-[#62685E] dark:text-[#A3B899]">Filtering by:</span>
             <span className="font-semibold text-[#3E6248] dark:text-[#4ADE80] bg-[#FAF7F0] dark:bg-[#121B14] px-2.5 py-0.5 rounded-full border border-[#3E6248]/20 truncate">
               {activeQuery}
             </span>
           </div>
         ) : (
-          <span className="text-[14px] text-[#85877B] dark:text-[#6E7D72] truncate font-sans">
+          <span className="text-[14px] text-[#62685E] dark:text-[#A3B899] truncate font-sans">
             Search papers, researchers, topics, labs, datasets across the network...
           </span>
         )}
-      </div>
+      </button>
       <div className="flex items-center gap-2 shrink-0">
         {activeQuery && onClear && (
           <button
             type="button"
+            aria-label="Clear filter"
             onClick={(e) => {
               e.stopPropagation();
               onClear();
             }}
-            className="p-1 rounded-full text-[#85877B] hover:text-[#202920] dark:hover:text-white hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors border-0 bg-transparent cursor-pointer"
+            className="p-1 rounded-full text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-white hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors border-0 bg-transparent cursor-pointer"
             title="Clear filter"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         )}
         <kbd
+          role="button"
+          tabIndex={0}
           onClick={onFocus}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              onFocus();
+            }
+          }}
           className="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-mono font-medium text-[#62685E] dark:text-[#A3B899] bg-[#F2EBDD] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#28382C] rounded-full cursor-pointer"
         >
           ⌘ K
@@ -500,12 +514,14 @@ function SearchOverlay({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-50 bg-[#202920]/45 dark:bg-black/60 backdrop-blur-xs flex items-start justify-center pt-20 px-4"
       onClick={onClose}
-      aria-modal="true"
-      role="dialog"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Discover search"
         className="w-full max-w-2xl bg-[#FAF7F0] dark:bg-[#121B14] border border-[#E4DCCB] dark:border-[#28382C] rounded-[28px] shadow-2xl p-4 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
@@ -520,13 +536,13 @@ function SearchOverlay({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search papers, researchers, topics, labs, datasets..."
-            className="flex-1 bg-transparent border-0 outline-none text-[15px] text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#85877B] dark:placeholder:text-[#6E7D72] font-sans"
+            className="flex-1 bg-transparent border-0 outline-none text-[15px] text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#62685E] dark:placeholder:text-[#A3B899] font-sans"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="p-1 rounded-full text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors border-0 bg-transparent cursor-pointer"
+              className="p-1 rounded-full text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors border-0 bg-transparent cursor-pointer"
               title="Clear text"
             >
               <X className="w-4 h-4" />
@@ -535,7 +551,7 @@ function SearchOverlay({
           <button
             type="submit"
             disabled={!query.trim()}
-            className="px-4 py-1.5 rounded-full bg-[#3E6248] dark:bg-[#2D583B] text-white text-xs font-sans font-semibold hover:bg-[#204033] dark:hover:bg-[#386D49] transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs"
+            className="px-4 py-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] text-xs font-sans font-semibold hover:bg-[#204033] dark:hover:bg-[#22C55E] transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1.5 shrink-0 shadow-xs"
           >
             <span>Search</span>
             <span className="font-mono text-[10px] opacity-75">↵</span>
@@ -543,7 +559,7 @@ function SearchOverlay({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors border-0 bg-transparent cursor-pointer"
+            className="p-1.5 rounded-full text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors border-0 bg-transparent cursor-pointer"
             title="Close (Esc)"
           >
             <X className="w-4 h-4" />
@@ -555,7 +571,7 @@ function SearchOverlay({
           {!query ? (
             <>
               <div>
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#85877B] font-semibold mb-2">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-semibold mb-2">
                   Recent Searches
                 </div>
                 <div className="space-y-1">
@@ -569,7 +585,7 @@ function SearchOverlay({
                       }}
                       className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-sm text-[#62685E] hover:text-[#202920] hover:bg-[#F2EBDD] transition-colors border-0 bg-transparent cursor-pointer"
                     >
-                      <Clock className="w-3.5 h-3.5 text-[#85877B]" />
+                      <Clock className="w-3.5 h-3.5 text-[#62685E] dark:text-[#A3B899]" />
                       <span>{s}</span>
                     </button>
                   ))}
@@ -577,7 +593,7 @@ function SearchOverlay({
               </div>
 
               <div>
-                <div className="text-[11px] font-mono uppercase tracking-wider text-[#85877B] font-semibold mb-2">
+                <div className="text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-semibold mb-2">
                   Suggested Explorations
                 </div>
                 <div className="space-y-1">
@@ -602,7 +618,7 @@ function SearchOverlay({
             <div className="space-y-3">
               {instantMatches.length > 0 && (
                 <div className="space-y-1.5">
-                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#85877B] font-semibold">
+                  <div className="text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-semibold">
                     Instant Inverted Index Matches ({instantMatches.length})
                   </div>
                   {instantMatches.map(({ item, score }) => (
@@ -638,14 +654,15 @@ function SearchOverlay({
                 </div>
               )}
 
-              <div
+              <button
+                type="button"
                 onClick={() => handleSubmit()}
-                className="text-center py-4 px-3 text-[#62685E] text-xs font-sans cursor-pointer hover:bg-white rounded-xl transition-colors border border-dashed border-[#E4DCCB]"
+                className="w-full text-center py-4 px-3 text-[#62685E] text-xs font-sans cursor-pointer hover:bg-white rounded-xl transition-colors border border-dashed border-[#E4DCCB] bg-transparent"
               >
                 Press Enter or click to search for &ldquo;
                 <span className="font-semibold text-[#202920]">{query}</span>
                 &rdquo; across 250M+ OpenAlex research papers...
-              </div>
+              </button>
             </div>
           )}
         </div>
@@ -687,7 +704,7 @@ function FilterDropdown({
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#131C15] text-[12px] font-sans font-medium text-[#62685E] dark:text-[#A4B3A2] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:border-[#3E6248] dark:hover:border-[#4ADE80] transition-colors cursor-pointer"
       >
         <span>{label}</span>
-        <ChevronDown className="w-3 h-3 text-[#85877B] dark:text-[#7A8C78]" />
+        <ChevronDown className="w-3 h-3 text-[#62685E] dark:text-[#A3B899]" />
       </button>
 
       {open && (
@@ -815,40 +832,54 @@ function PaperCardComponent({
 
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={() => onOpen(data)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(data);
+        }
+      }}
       className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#66866A] dark:hover:border-[#4ADE80]/50 shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer group flex flex-col gap-3 relative"
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Tag label="Paper" variant="green" />
-          <span className="font-mono text-[11px] text-[#85877B] dark:text-[#7A8C78]">
+          <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
             {data.venue} · {data.date}
           </span>
         </div>
 
-        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <div role="presentation" className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <button
+            type="button"
+            aria-label={saved ? `Remove ${data.title} from reading list` : `Save paper ${data.title}`}
             onClick={() => onSave(data.id)}
             title={saved ? "Saved in Reading List" : "Save paper"}
             className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
               saved
                 ? "bg-[#DCE6D7] dark:bg-[#1F2E23] border-[#66866A]/50 text-[#3E6248] dark:text-[#4ADE80]"
-                : "border-[#E4DCCB] dark:border-[#233327] text-[#85877B] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23]"
+                : "border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23]"
             }`}
           >
             <Bookmark className={`w-3.5 h-3.5 ${saved ? "fill-[#3E6248] dark:fill-[#4ADE80]" : ""}`} />
           </button>
           <button
+            type="button"
+            aria-label={`Share citation for ${data.title}`}
             onClick={() => {
               if (navigator.clipboard) {
-                navigator.clipboard.writeText(
-                  `${data.title} — ${(data as any).doiUrl || window.location.href}`
-                );
+                navigator.clipboard
+                  .writeText(`${data.title} — ${(data as any).doiUrl || window.location.href}`)
+                  .then(() => onShare?.())
+                  .catch(() => onShare?.());
+              } else {
+                onShare?.();
               }
-              onShare?.();
             }}
             title="Share citation & link"
-            className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#85877B] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] transition-colors cursor-pointer bg-white dark:bg-[#18231B]"
+            className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] transition-colors cursor-pointer bg-white dark:bg-[#18231B]"
           >
             <Share2 className="w-3.5 h-3.5" />
           </button>
@@ -876,7 +907,7 @@ function PaperCardComponent({
 
       <div className="pt-2 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center justify-between">
         <ReasonChip text={data.reason || "Semantic relevance match"} />
-        <span className="font-mono text-[11px] text-[#85877B] dark:text-[#7A8C78]">
+        <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
           {citations.toLocaleString()} citations
         </span>
       </div>
@@ -910,7 +941,15 @@ function ResearcherCardComponent({
 
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={() => onOpen(data)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(data);
+        }
+      }}
       className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#66866A] dark:hover:border-[#4ADE80]/50 shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 group"
     >
       <div>
@@ -920,10 +959,10 @@ function ResearcherCardComponent({
               {initials}
             </div>
             <div>
-              <h4 className="font-serif text-[16px] font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors m-0">
+              <h3 className="font-serif text-[16px] font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors m-0">
                 {data.name}
-              </h4>
-              <p className="text-[12px] text-[#85877B] dark:text-[#7A8C78] font-sans m-0">
+              </h3>
+              <p className="text-[12px] text-[#62685E] dark:text-[#A3B899] font-sans m-0">
                 {data.institution}
               </p>
             </div>
@@ -942,8 +981,8 @@ function ResearcherCardComponent({
         </div>
       </div>
 
-      <div className="pt-3 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
-        <div className="font-mono text-[11px] text-[#85877B] dark:text-[#7A8C78]">
+      <div role="presentation" className="pt-3 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
+        <div className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
           {paperCount} papers · h-index {data.hIndex}
         </div>
         <button
@@ -976,7 +1015,15 @@ function TopicCardComponent({
 }) {
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={() => onOpen(data)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(data);
+        }
+      }}
       className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#66866A] dark:hover:border-[#4ADE80]/50 shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 group"
     >
       <div>
@@ -986,16 +1033,16 @@ function TopicCardComponent({
             <TrendingUp className="w-3 h-3" /> Trending
           </span>
         </div>
-        <h4 className="font-serif text-[17px] font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors m-0">
+        <h3 className="font-serif text-[17px] font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors m-0">
           {data.name}
-        </h4>
+        </h3>
         <p className="text-[12.5px] text-[#62685E] dark:text-[#A4B3A2] font-sans leading-relaxed mt-2 m-0">
           {data.description}
         </p>
       </div>
 
-      <div className="pt-3 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
-        <span className="font-mono text-[11px] text-[#85877B] dark:text-[#7A8C78]">
+      <div role="presentation" className="pt-3 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center justify-between" onClick={(e) => e.stopPropagation()}>
+        <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
           {data.relatedPapers.toLocaleString()} papers · {data.researchers.toLocaleString()} scholars
         </span>
         <button
@@ -1024,7 +1071,15 @@ function LabCardComponent({
 }) {
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={() => onOpen(data)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(data);
+        }
+      }}
       className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#66866A] dark:hover:border-[#4ADE80]/50 shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex items-center justify-between gap-4 group"
     >
       <div className="flex items-center gap-4">
@@ -1033,12 +1088,12 @@ function LabCardComponent({
         </div>
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h4 className="font-serif text-[16px] font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors m-0">
+            <h3 className="font-serif text-[16px] font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors m-0">
               {data.name}
-            </h4>
+            </h3>
             <Tag label="Institutional Node" variant="sand" />
           </div>
-          <p className="text-[12px] text-[#85877B] dark:text-[#7A8C78] font-sans m-0">
+          <p className="text-[12px] text-[#62685E] dark:text-[#A3B899] font-sans m-0">
             {data.institution} · {data.researcherCount} active researchers · {data.recentPublications} recent publications
           </p>
         </div>
@@ -1072,7 +1127,15 @@ function BookCardComponent({
 }) {
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={() => onOpen(data)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(data);
+        }
+      }}
       className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#66866A] dark:hover:border-[#4ADE80]/50 shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer group flex flex-col md:flex-row gap-4 relative"
     >
       {data.coverUrl ? (
@@ -1096,32 +1159,40 @@ function BookCardComponent({
           <div className="flex items-center justify-between gap-3 mb-1.5">
             <div className="flex items-center gap-2">
               <Tag label="Open Book" variant="amber" />
-              <span className="font-mono text-[11px] text-[#85877B] dark:text-[#7A8C78]">
+              <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
                 {data.publisher || "Academic Press"} · {data.year}
               </span>
             </div>
 
-            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+            <div role="presentation" className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
               <button
+                type="button"
+                aria-label={saved ? `Remove ${data.title} from reading list` : `Save book ${data.title}`}
                 onClick={() => onSave(data.id)}
                 title={saved ? "Saved in Reading List" : "Save book"}
                 className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
                   saved
                     ? "bg-[#DCE6D7] dark:bg-[#1F2E23] border-[#66866A]/50 text-[#3E6248] dark:text-[#4ADE80]"
-                    : "border-[#E4DCCB] dark:border-[#233327] text-[#85877B] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23]"
+                    : "border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23]"
                 }`}
               >
                 <Bookmark className={`w-3.5 h-3.5 ${saved ? "fill-[#3E6248] dark:fill-[#4ADE80]" : ""}`} />
               </button>
               <button
+                type="button"
+                aria-label={`Share link for ${data.title}`}
                 onClick={() => {
                   if (navigator.clipboard) {
-                    navigator.clipboard.writeText(`${data.title} — ${data.openUrl}`);
+                    navigator.clipboard
+                      .writeText(`${data.title} — ${data.openUrl}`)
+                      .then(() => onShare?.())
+                      .catch(() => onShare?.());
+                  } else {
+                    onShare?.();
                   }
-                  onShare?.();
                 }}
                 title="Share link"
-                className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#85877B] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] transition-colors cursor-pointer bg-white dark:bg-[#18231B]"
+                className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] transition-colors cursor-pointer bg-white dark:bg-[#18231B]"
               >
                 <Share2 className="w-3.5 h-3.5" />
               </button>
@@ -1180,7 +1251,15 @@ function ArtifactCardComponent({
 }) {
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={() => onOpen(data)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOpen(data);
+        }
+      }}
       className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#66866A] dark:hover:border-[#4ADE80]/50 shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer group flex flex-col gap-3 relative"
     >
       <div className="flex items-center justify-between gap-3">
@@ -1189,32 +1268,40 @@ function ArtifactCardComponent({
             label={data.resourceType || "Dataset"}
             variant={data.type === "software" ? "green" : "blue"}
           />
-          <span className="font-mono text-[11px] text-[#85877B] dark:text-[#7A8C78]">
+          <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
             Zenodo (CERN) · {data.publicationDate}
           </span>
         </div>
 
-        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <div role="presentation" className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <button
+            type="button"
+            aria-label={saved ? `Remove ${data.title} from reading list` : `Save artifact ${data.title}`}
             onClick={() => onSave(data.id)}
             title={saved ? "Saved in Reading List" : "Save artifact"}
             className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
               saved
                 ? "bg-[#DCE6D7] dark:bg-[#1F2E23] border-[#66866A]/50 text-[#3E6248] dark:text-[#4ADE80]"
-                : "border-[#E4DCCB] dark:border-[#233327] text-[#85877B] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23]"
+                : "border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23]"
             }`}
           >
             <Bookmark className={`w-3.5 h-3.5 ${saved ? "fill-[#3E6248] dark:fill-[#4ADE80]" : ""}`} />
           </button>
           <button
+            type="button"
+            aria-label={`Share DOI for ${data.title}`}
             onClick={() => {
               if (navigator.clipboard) {
-                navigator.clipboard.writeText(`${data.title} — ${data.doiUrl}`);
+                navigator.clipboard
+                  .writeText(`${data.title} — ${data.doiUrl}`)
+                  .then(() => onShare?.())
+                  .catch(() => onShare?.());
+              } else {
+                onShare?.();
               }
-              onShare?.();
             }}
             title="Share DOI & link"
-            className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#85877B] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] transition-colors cursor-pointer bg-white dark:bg-[#18231B]"
+            className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] transition-colors cursor-pointer bg-white dark:bg-[#18231B]"
           >
             <Share2 className="w-3.5 h-3.5" />
           </button>
@@ -1288,7 +1375,7 @@ function MomentumSection({
             className="p-4 flex items-center justify-between gap-4 hover:bg-[#FAF7F0] dark:hover:bg-[#18231B] transition-colors"
           >
             <div className="flex items-center gap-4 min-w-0">
-              <span className="font-mono text-xs font-semibold text-[#85877B] dark:text-[#7A8C78] w-6 shrink-0">
+              <span className="font-mono text-xs font-semibold text-[#62685E] dark:text-[#A3B899] w-6 shrink-0">
                 {String(idx + 1).padStart(2, "0")}
               </span>
               <div className="min-w-0">
@@ -1361,7 +1448,7 @@ function ConnectionsViz() {
                   className={`w-2.5 h-2.5 rounded-full transition-transform ${
                     active === node.id
                       ? "bg-[#3E6248] dark:bg-[#4ADE80] scale-125"
-                      : "bg-[#85877B] dark:text-[#7A8C78]"
+                      : "bg-[#62685E] dark:bg-[#A3B899]"
                   }`}
                 />
                 <span
@@ -1374,7 +1461,7 @@ function ConnectionsViz() {
                   {node.name}
                 </span>
               </div>
-              <span className="font-mono text-[11px] text-[#85877B] dark:text-[#7A8C78]">
+              <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
                 {node.papers} papers · {node.researchers} scholars
               </span>
             </button>
@@ -1384,12 +1471,12 @@ function ConnectionsViz() {
         {/* Selected Node Card */}
         <div className="md:col-span-4 p-5 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] flex flex-col justify-between gap-4">
           <div>
-            <div className="font-mono text-[10px] text-[#85877B] dark:text-[#7A8C78] uppercase tracking-wider font-semibold mb-1">
+            <div className="font-mono text-[10px] text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider font-semibold mb-1">
               Field Focus
             </div>
-            <h4 className="font-serif text-[18px] font-bold text-[#202920] dark:text-[#EDEAE2] m-0">
+            <h3 className="font-serif text-[18px] font-bold text-[#202920] dark:text-[#EDEAE2] m-0">
               {activeNode.name}
-            </h4>
+            </h3>
             <p className="text-[12px] text-[#62685E] dark:text-[#A4B3A2] font-sans mt-2 mb-0">
               High cross-citation density connecting computational vision algorithms with clinical diagnostic trials.
             </p>
@@ -1400,13 +1487,13 @@ function ConnectionsViz() {
               <div className="font-serif text-[16px] font-bold text-[#202920] dark:text-[#EDEAE2]">
                 {activeNode.papers}
               </div>
-              <div className="font-sans text-[10px] text-[#85877B] dark:text-[#7A8C78] uppercase">Papers</div>
+              <div className="font-sans text-[10px] text-[#62685E] dark:text-[#A3B899] uppercase">Papers</div>
             </div>
             <div className="p-2.5 rounded-lg bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
               <div className="font-serif text-[16px] font-bold text-[#202920] dark:text-[#EDEAE2]">
                 {activeNode.researchers}
               </div>
-              <div className="font-sans text-[10px] text-[#85877B] dark:text-[#7A8C78] uppercase">Scholars</div>
+              <div className="font-sans text-[10px] text-[#62685E] dark:text-[#A3B899] uppercase">Scholars</div>
             </div>
           </div>
         </div>
@@ -1441,7 +1528,7 @@ function UnexpectedSection() {
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <Tag label={uc.yourInterest} variant="sand" />
-                <span className="text-[#85877B] dark:text-[#7A8C78] text-xs">→</span>
+                <span className="text-[#62685E] dark:text-[#A3B899] text-xs">→</span>
                 <Tag label={uc.connectedField} variant="green" />
               </div>
               <p className="text-[13px] text-[#62685E] dark:text-[#A4B3A2] font-sans leading-relaxed m-0">
@@ -1453,7 +1540,7 @@ function UnexpectedSection() {
               <div className="font-semibold text-[#202920] dark:text-[#EDEAE2] truncate">
                 {uc.relatedPaper}
               </div>
-              <div className="text-[#85877B] dark:text-[#7A8C78] font-mono text-[11px]">
+              <div className="text-[#62685E] dark:text-[#A3B899] font-mono text-[11px]">
                 {uc.researcher} · {uc.topic}
               </div>
             </div>
@@ -1511,7 +1598,7 @@ function RightRail({
           <h3 className="font-serif text-[15px] font-semibold text-[#202920] dark:text-[#EDEAE2] m-0">
             Scholars to Explore
           </h3>
-          <p className="text-[11px] text-[#85877B] dark:text-[#7A8C78] font-sans m-0 mt-0.5">
+          <p className="text-[11px] text-[#62685E] dark:text-[#A3B899] font-sans m-0 mt-0.5">
             Matching your citation network
           </p>
         </div>
@@ -1530,7 +1617,7 @@ function RightRail({
                   <div className="text-[13px] font-semibold text-[#202920] dark:text-[#EDEAE2] truncate font-sans">
                     {r.name}
                   </div>
-                  <div className="text-[11px] text-[#85877B] dark:text-[#7A8C78] truncate font-sans">
+                  <div className="text-[11px] text-[#62685E] dark:text-[#A3B899] truncate font-sans">
                     {r.area}
                   </div>
                 </div>
@@ -1630,10 +1717,14 @@ function DetailPanel({
 
   return (
     <div
+      role="presentation"
       className="fixed inset-0 z-50 bg-[#202920]/40 dark:bg-black/60 backdrop-blur-xs flex justify-end"
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className="w-full max-w-lg bg-[#FAF7F0] dark:bg-[#131C15] h-full shadow-2xl border-l border-[#E4DCCB] dark:border-[#233327] flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200"
         onClick={(e) => e.stopPropagation()}
       >
@@ -1651,7 +1742,7 @@ function DetailPanel({
             />
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#85877B] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] cursor-pointer bg-transparent"
+              className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] cursor-pointer bg-transparent"
             >
               <X className="w-4 h-4" />
             </button>
@@ -1685,7 +1776,7 @@ function DetailPanel({
 
           {itemType === "paper" && (
             <div className="p-4 rounded-xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] space-y-2">
-              <div className="font-mono text-[10px] text-[#85877B] dark:text-[#7A8C78] uppercase tracking-wider font-semibold">
+              <div className="font-mono text-[10px] text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider font-semibold">
                 Abstract
               </div>
               <p className="text-[13px] text-[#62685E] dark:text-[#A4B3A2] font-sans leading-relaxed m-0">
@@ -1696,14 +1787,14 @@ function DetailPanel({
 
           {itemType === "book" && (
             <div className="p-4 rounded-xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] space-y-2">
-              <div className="font-mono text-[10px] text-[#85877B] dark:text-[#7A8C78] uppercase tracking-wider font-semibold">
+              <div className="font-mono text-[10px] text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider font-semibold">
                 Monograph Overview
               </div>
               <p className="text-[13px] text-[#62685E] dark:text-[#A4B3A2] font-sans leading-relaxed m-0">
                 {(item as any).abstract}
               </p>
               {(item as any).isbn && (
-                <div className="pt-2 font-mono text-xs text-[#85877B] dark:text-[#7A8C78]">
+                <div className="pt-2 font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
                   ISBN: {(item as any).isbn}
                 </div>
               )}
@@ -1712,7 +1803,7 @@ function DetailPanel({
 
           {(itemType === "dataset" || itemType === "software") && (
             <div className="p-4 rounded-xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] space-y-2">
-              <div className="font-mono text-[10px] text-[#85877B] dark:text-[#7A8C78] uppercase tracking-wider font-semibold">
+              <div className="font-mono text-[10px] text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider font-semibold">
                 Artifact Documentation
               </div>
               <p className="text-[13px] text-[#62685E] dark:text-[#A4B3A2] font-sans leading-relaxed m-0">
@@ -1805,17 +1896,6 @@ function DetailPanel({
   );
 }
 
-// ─── Toast Notification ──────────────────────────────────────────────────────
-
-function Toast({ message, visible }: { message: string; visible: boolean }) {
-  if (!visible) return null;
-  return (
-    <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#202920] text-[#FAF7F0] text-xs font-mono shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-150">
-      {message}
-    </div>
-  );
-}
-
 // ─── Main Discover Page ───────────────────────────────────────────────────────
 
 function DiscoverContent() {
@@ -1840,7 +1920,7 @@ function DiscoverContent() {
     return new Set();
   });
   const [followedItems, setFollowedItems] = useState<Set<string>>(new Set());
-  const [toast, setToast] = useState({ message: "", visible: false });
+  const { toast } = useToast();
   const [showProfileBanner, setShowProfileBanner] = useState(false);
   const [citationItem, setCitationItem] = useState<CitationItem | null>(null);
   const [showCitationModal, setShowCitationModal] = useState(false);
@@ -1893,9 +1973,8 @@ function DiscoverContent() {
   const user = useAuthStore((state) => state.user);
 
   const showToast = useCallback((message: string) => {
-    setToast({ message, visible: true });
-    setTimeout(() => setToast((t) => ({ ...t, visible: false })), 2400);
-  }, []);
+    toast({ title: message, variant: "success" });
+  }, [toast]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -2068,7 +2147,7 @@ function DiscoverContent() {
                         sessionStorage.setItem("cambium_dismiss_profile_prompt", "true");
                       } catch {}
                     }}
-                    className="p-1 rounded-lg text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors cursor-pointer border-0 bg-transparent"
+                    className="p-1 rounded-lg text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors cursor-pointer border-0 bg-transparent"
                     aria-label="Dismiss banner"
                   >
                     <X size={14} />
@@ -2084,7 +2163,7 @@ function DiscoverContent() {
             </p>
 
             <div className="flex items-center justify-between flex-wrap gap-2 pt-1">
-              <span className="text-xs font-mono text-[#85877B] dark:text-[#7E8B7B]">
+              <span className="text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
                 Live OpenAlex & Crossref Federation
               </span>
               <Link
@@ -2274,8 +2353,6 @@ function DiscoverContent() {
         onClose={() => setShowCitationModal(false)}
         item={citationItem}
       />
-
-      <Toast message={toast.message} visible={toast.visible} />
     </div>
   );
 }
@@ -2284,7 +2361,7 @@ export default function DiscoverPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#85877B]">
+        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
           Loading Discover Console...
         </div>
       }

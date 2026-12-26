@@ -19,6 +19,7 @@ import {
 } from "@/lib/api";
 import { m } from "framer-motion";
 import { panelVariants } from "@/lib/motion/variants";
+import { useToast } from "@/components/ui/toast";
 
 // ─── Utility ──────────────────────────────────────────────────────────────────
 
@@ -513,8 +514,8 @@ function OpportunityCard({
           </button>
           {expanded && (
             <ul className="mt-2.5 space-y-1.5 pl-3 border-l-2 border-accent-light animate-fade-in">
-              {opp.matchPoints.map((point, i) => (
-                <li key={i} className="text-xs text-muted leading-relaxed">{point}</li>
+              {opp.matchPoints.map((point) => (
+                <li key={point} className="text-xs text-muted leading-relaxed">{point}</li>
               ))}
             </ul>
           )}
@@ -581,7 +582,15 @@ function CompactRow({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => onView(opp.id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onView(opp.id);
+        }
+      }}
       className="flex items-center gap-4 py-3 border-b border-soft group hover:bg-surface rounded-sm -mx-2 px-2 transition-colors cursor-pointer"
     >
       <div className="flex-1 min-w-0">
@@ -790,8 +799,8 @@ function DetailPanel({
                   <p className="text-sm text-ink2 italic mb-3 leading-relaxed">{opp.matchReason}</p>
                 )}
                 <ul className="space-y-2">
-                  {opp.matchPoints.map((point, i) => (
-                    <li key={i} className="flex items-start gap-2.5">
+                  {opp.matchPoints.map((point) => (
+                    <li key={point} className="flex items-start gap-2.5">
                       <span className="w-4 h-4 rounded-full bg-accent flex items-center justify-center shrink-0 mt-0.5 text-white">
                         <IconCheck />
                       </span>
@@ -815,8 +824,8 @@ function DetailPanel({
               <div>
                 <p className="text-[11px] font-semibold text-faint uppercase tracking-widest mb-2.5">Requirements</p>
                 <ul className="space-y-2">
-                  {opp.requirements.map((req, i) => (
-                    <li key={i} className="flex items-start gap-2.5">
+                  {opp.requirements.map((req) => (
+                    <li key={req} className="flex items-start gap-2.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-faint mt-2 shrink-0" />
                       <span className="text-sm text-muted leading-relaxed">{req}</span>
                     </li>
@@ -831,7 +840,7 @@ function DetailPanel({
                 <p className="text-[11px] font-semibold text-faint uppercase tracking-widest mb-3">Timeline</p>
                 <div className="space-y-3">
                   {opp.timeline.map((item, i) => (
-                    <div key={i} className="flex items-start gap-3">
+                    <div key={`${item.date}-${item.label}`} className="flex items-start gap-3">
                       <div className="flex flex-col items-center">
                         <span className="w-2.5 h-2.5 rounded-full bg-accent mt-1 shrink-0" />
                         {i < opp.timeline!.length - 1 && <span className="w-px flex-1 bg-border min-h-[22px] mt-1" />}
@@ -852,7 +861,7 @@ function DetailPanel({
                 <p className="text-[11px] font-semibold text-faint uppercase tracking-widest mb-2.5">Application process</p>
                 <ol className="space-y-2">
                   {opp.applicationProcess.map((step, i) => (
-                    <li key={i} className="flex items-start gap-3">
+                    <li key={step} className="flex items-start gap-3">
                       <span className="text-[11px] font-bold text-accent w-4 shrink-0 mt-0.5">{i + 1}.</span>
                       <span className="text-sm text-muted leading-relaxed">{step}</span>
                     </li>
@@ -885,17 +894,18 @@ function DetailPanel({
                 <p className="text-[11px] font-semibold text-faint uppercase tracking-widest mb-3">Related opportunities</p>
                 <div className="space-y-2">
                   {related.map((rel) => (
-                    <div
+                    <button
+                      type="button"
                       key={rel.id}
                       onClick={() => onSelectRelated(rel.id)}
-                      className="flex items-center gap-3 p-3 bg-bg rounded-md hover:bg-soft transition-colors cursor-pointer group border border-soft"
+                      className="w-full text-left flex items-center gap-3 p-3 bg-bg rounded-md hover:bg-soft transition-colors cursor-pointer group border border-soft"
                     >
                       <div className="flex-1 min-w-0">
                         <p className="text-xs font-medium text-ink group-hover:text-accent transition-colors truncate">{rel.title}</p>
                         <p className="text-[11px] text-faint">{rel.org} · {rel.kind}</p>
                       </div>
                       {rel.matchScore && <span className="text-[11px] font-semibold text-accent shrink-0">{rel.matchScore}%</span>}
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -961,7 +971,7 @@ function DetailPanel({
 
             <button
               onClick={handleDraftProposal}
-              className="flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-2 rounded-md bg-[#3E6248] text-white hover:bg-[#293E30] transition-colors cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 text-xs font-mono font-semibold px-2.5 py-2 rounded-md bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] hover:bg-[#293E30] dark:hover:bg-[#22C55E] transition-colors cursor-pointer shadow-xs"
               title="Draft Proposal in Workspace"
             >
               <FileEdit size={13} />
@@ -982,9 +992,13 @@ function DetailPanel({
             <button
               onClick={() => {
                 if (typeof navigator !== "undefined" && navigator.clipboard) {
-                  navigator.clipboard.writeText(window.location.href);
+                  navigator.clipboard
+                    .writeText(window.location.href)
+                    .then(() => onToast("Opportunity link copied to clipboard."))
+                    .catch(() => onToast("Unable to copy opportunity link."));
+                } else {
+                  onToast("Clipboard unavailable.");
                 }
-                onToast("Opportunity link copied to clipboard.");
               }}
               className="flex items-center gap-1.5 text-sm text-muted hover:text-ink px-3 py-2.5 rounded hover:bg-soft transition-colors cursor-pointer"
             >
@@ -1148,11 +1162,16 @@ function RightRail({
             <button className="text-xs text-accent hover:text-accent2 transition-colors cursor-pointer">View calendar</button>
           </div>
           <div className="space-y-3">
-            {DEADLINES.map((d, i) => (
-              <div key={i} className="flex items-start gap-3 group cursor-pointer" onClick={() => {
-                const match = ALL_OPPS.find((o) => o.title.toLowerCase().includes(d.title.toLowerCase().slice(0, 8)));
-                if (match) onSelectOpp(match.id);
-              }}>
+            {DEADLINES.map((d) => (
+              <button
+                type="button"
+                key={`${d.title}-${d.date}`}
+                className="w-full text-left flex items-start gap-3 group cursor-pointer bg-transparent border-0 p-0"
+                onClick={() => {
+                  const match = ALL_OPPS.find((o) => o.title.toLowerCase().includes(d.title.toLowerCase().slice(0, 8)));
+                  if (match) onSelectOpp(match.id);
+                }}
+              >
                 <div className={cn("w-[52px] shrink-0 text-center py-1 rounded", deadlineBgClass(d.daysLeft))}>
                   <p className="text-[10px] font-bold uppercase tracking-wide leading-none py-0.5">{d.date}</p>
                 </div>
@@ -1160,7 +1179,7 @@ function RightRail({
                   <p className="text-xs font-medium text-ink leading-snug group-hover:text-accent transition-colors">{d.title}</p>
                   <p className={cn("text-[11px] mt-0.5", deadlineDimClass(d.daysLeft))}>{d.daysLeft} days</p>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -1176,10 +1195,11 @@ function RightRail({
             {APP_ITEMS.map((app) => {
               const live = trackedIds.get(app.id);
               return (
-                <div
+                <button
+                  type="button"
                   key={app.id}
                   onClick={() => onSelectOpp(app.id)}
-                  className="flex items-center gap-2 group cursor-pointer hover:bg-soft -mx-1 px-1 py-1 rounded transition-colors"
+                  className="w-full text-left flex items-center gap-2 group cursor-pointer hover:bg-soft -mx-1 px-1 py-1 rounded transition-colors bg-transparent border-0"
                 >
                   <p className="text-xs font-medium text-ink flex-1 truncate group-hover:text-accent transition-colors">{app.title}</p>
                   <span className={cn(
@@ -1188,7 +1208,7 @@ function RightRail({
                   )}>
                     {live ?? app.status}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -1199,8 +1219,8 @@ function RightRail({
         <section>
           <h2 className="text-[13px] font-semibold text-ink mb-4">Research opportunity signals</h2>
           <ul className="space-y-3">
-            {SIGNALS.map((signal, i) => (
-              <li key={i} className="flex gap-2.5">
+            {SIGNALS.map((signal) => (
+              <li key={signal} className="flex gap-2.5">
                 <IconDot className="bg-accent mt-[5px]" />
                 <p className="text-xs text-muted leading-relaxed">{signal}</p>
               </li>
@@ -1219,8 +1239,8 @@ function RightRail({
             <button className="text-xs text-accent hover:text-accent2 transition-colors cursor-pointer">Manage</button>
           </div>
           <div className="space-y-1">
-            {SAVED_SEARCHES.map((s, i) => (
-              <div key={i} className="flex items-center gap-2 py-2 group cursor-pointer rounded hover:bg-soft -mx-1.5 px-1.5 transition-colors">
+            {SAVED_SEARCHES.map((s) => (
+              <div key={s.label} className="flex items-center gap-2 py-2 group cursor-pointer rounded hover:bg-soft -mx-1.5 px-1.5 transition-colors">
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium text-ink group-hover:text-accent transition-colors">{s.label}</p>
                   <p className="text-[11px] text-faint">Updated {s.updated}</p>
@@ -1237,25 +1257,6 @@ function RightRail({
 
       </div>
     </aside>
-  );
-}
-
-// ─── Toast ────────────────────────────────────────────────────────────────────
-
-function Toast({ message, onDismiss }: { message: string; onDismiss: () => void }) {
-  useEffect(() => {
-    const t = setTimeout(onDismiss, 3200);
-    return () => clearTimeout(t);
-  }, [onDismiss]);
-
-  return (
-    <div className="animate-fade-in fixed bottom-6 right-6 bg-ink text-surface text-sm font-medium px-4 py-3 rounded-md shadow-xl flex items-center gap-3 z-50">
-      <IconDot className="bg-accent" />
-      {message}
-      <button onClick={onDismiss} className="text-faint hover:text-surface transition-colors ml-1 cursor-pointer" aria-label="Dismiss">
-        <IconX size={12} />
-      </button>
-    </div>
   );
 }
 
@@ -1290,12 +1291,11 @@ function OpportunityHubContent() {
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
   const [activeFilters, setActiveFilters] = useState<Record<string, Set<string>>>({});
   const [activeOppId, setActiveOppId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ msg: string; key: number } | null>(null);
+  const { toast } = useToast();
   const [citationItem, setCitationItem] = useState<CitationItem | null>(null);
   const [showCitationModal, setShowCitationModal] = useState(false);
   const [eligibilityOpp, setEligibilityOpp] = useState<GrantOpportunitySummary | null>(null);
   const [showEligibilityModal, setShowEligibilityModal] = useState(false);
-  const toastKey = useRef(0);
   const { t } = useLanguage();
 
   const handleCheckEligibility = useCallback((opp: Opportunity) => {
@@ -1409,9 +1409,8 @@ function OpportunityHubContent() {
   const totalFilters = Object.values(activeFilters).reduce((sum, s) => sum + s.size, 0);
 
   const handleToast = useCallback((msg: string) => {
-    toastKey.current += 1;
-    setToast({ msg, key: toastKey.current });
-  }, []);
+    toast({ title: msg, variant: "success" });
+  }, [toast]);
 
   const handleSave = useCallback((id: string) => {
     setSavedIds((prev) => {
@@ -1684,7 +1683,7 @@ function OpportunityHubContent() {
         .text-ink { color: #202920; }
         .text-ink2 { color: #62685E; }
         .text-muted { color: #62685E; }
-        .text-faint { color: #85877B; }
+        .text-faint { color: #62685E; }
         .text-accent { color: #3E6248; }
         .text-accent2 { color: #293E30; }
         .text-urgent { color: #B33D35; }
@@ -1797,7 +1796,7 @@ function OpportunityHubContent() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t("opp.search_placeholder", "Search grants, fellowships, conferences, scholarships...")}
-                className="flex-1 bg-transparent border-0 outline-none text-sm text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#85877B] dark:placeholder:text-[#6E7D72] font-sans"
+                className="flex-1 bg-transparent border-0 outline-none text-sm text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#62685E] dark:placeholder:text-[#A3B899] font-sans"
                 aria-label="Search opportunities"
               />
               {searchQuery && (
@@ -1820,7 +1819,7 @@ function OpportunityHubContent() {
                           )
                         );
                     }}
-                    className="mr-2 px-3 py-1 rounded-full border border-[#3E6248]/30 dark:border-[#4ADE80]/30 bg-[#DCE6D7]/70 dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] text-[11px] font-mono font-semibold hover:bg-[#3E6248] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                    className="mr-2 px-3 py-1 rounded-full border border-[#3E6248]/30 dark:border-[#4ADE80]/30 bg-[#DCE6D7]/70 dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] text-[11px] font-mono font-semibold hover:bg-[#3E6248] hover:text-white dark:hover:bg-[#4ADE80] dark:hover:text-[#0E140F] transition-colors cursor-pointer whitespace-nowrap"
                     aria-label="Save current search"
                   >
                     Save search
@@ -1828,7 +1827,7 @@ function OpportunityHubContent() {
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
-                    className="p-1 rounded-full text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] cursor-pointer border-0 bg-transparent transition-colors"
+                    className="p-1 rounded-full text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] cursor-pointer border-0 bg-transparent transition-colors"
                     aria-label="Clear search"
                   >
                     <IconX size={14} />
@@ -1840,7 +1839,7 @@ function OpportunityHubContent() {
 
           {/* Quick Toggle to Literature Discover */}
           <div className="flex items-center justify-between flex-wrap gap-2 mb-6 px-1">
-            <span className="text-xs font-mono text-[#85877B] dark:text-[#7E8B7B]">
+            <span className="text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
               Federal Grants & Foundation CFPs Indexed
             </span>
             <Link
@@ -2116,15 +2115,6 @@ function OpportunityHubContent() {
           handleToast("Eligibility attestation injected into active proposal draft ✓");
         }}
       />
-
-      {/* Toast notifications */}
-      {toast && (
-        <Toast
-          key={toast.key}
-          message={toast.msg}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </div>
   );
 }
@@ -2133,7 +2123,7 @@ export default function OpportunityHub() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#85877B]">
+        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
           Loading Research Opportunities & Grants...
         </div>
       }

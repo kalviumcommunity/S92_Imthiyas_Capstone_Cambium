@@ -354,7 +354,7 @@ function ResearchAnswer({ onSave }: { onSave: () => void }) {
           const isExp = expanded === i;
           return (
             <div
-              key={i}
+              key={gap.num}
               className="border border-edge-default hover:border-edge-strong rounded-lg overflow-hidden bg-surface-raised transition-colors shadow-xs"
             >
               <div
@@ -502,7 +502,7 @@ function LoadingState() {
       <div className="flex flex-col gap-3">
         {steps.map((s, i) => (
           <div
-            key={i}
+            key={s}
             className={`flex items-center gap-3 transition-opacity duration-300 ${
               i <= step ? "opacity-100" : "opacity-30"
             }`}
@@ -554,8 +554,17 @@ function SourcesPanel() {
         const isSelected = active === i;
         return (
           <div
-            key={i}
+            key={s.n}
+            role="button"
+            tabIndex={0}
+            aria-expanded={isSelected}
             onClick={() => setActive(isSelected ? null : i)}
+            onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setActive(isSelected ? null : i);
+              }
+            }}
             className={`p-3 rounded-lg border transition-all cursor-pointer ${
               isSelected
                 ? "bg-surface-sunken border-moss-300 shadow-xs"
@@ -614,7 +623,7 @@ function InsightsPanel() {
 
   return (
     <div className="space-y-2.5">
-      {INSIGHTS_LIST.map((ins, i) => {
+      {INSIGHTS_LIST.map((ins) => {
         const conf = tagColors[ins.tag] || {
           bg: "bg-surface-sunken",
           text: "text-ink-secondary",
@@ -622,7 +631,7 @@ function InsightsPanel() {
         };
         return (
           <div
-            key={i}
+            key={ins.title}
             className="p-3 rounded-lg border border-edge-default hover:border-edge-strong bg-surface-raised transition-colors shadow-xs"
           >
             <span
@@ -680,9 +689,9 @@ function ResearchGraph() {
         className="absolute inset-0 w-full h-full pointer-events-none"
         aria-hidden="true"
       >
-        {edges.map(([a, b], i) => (
+        {edges.map(([a, b]) => (
           <line
-            key={i}
+            key={`${a}-${b}`}
             x1={nodes[a].x}
             y1={nodes[a].y + 12}
             x2={nodes[b].x}
@@ -693,9 +702,9 @@ function ResearchGraph() {
           />
         ))}
       </svg>
-      {nodes.map((n, i) => (
+      {nodes.map((n) => (
         <div
-          key={i}
+          key={n.label}
           style={{ left: n.x - 58, top: n.y }}
           className={`absolute w-[116px] rounded-md px-1.5 py-1 text-[10.5px] text-center truncate cursor-default transition-all shadow-xs ${
             n.primary
@@ -1043,9 +1052,9 @@ export default function ResearchIntelligencePage() {
                 )}
               </div>
               <div className="space-y-0.5">
-                {filteredHistory.map((h, i) => (
+                {filteredHistory.map((h) => (
                   <button
-                    key={i}
+                    key={h}
                     type="button"
                     onClick={() => {
                       setQuery(h);
