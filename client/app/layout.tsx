@@ -1,17 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope, Plus_Jakarta_Sans, Newsreader, JetBrains_Mono } from "next/font/google";
 import { QueryProvider } from "@/lib/query-provider";
-import { GoogleOAuthProvider } from "@react-oauth/google";
 import { ThemeProvider } from "@/lib/theme-provider";
 import { LanguageProvider } from "@/lib/i18n/LanguageContext";
-import OfflineSyncBanner from "@/components/OfflineSyncBanner";
 import { CookieConsent } from "@/components/CookieConsent";
 import { WebVitalsReporter } from "@/components/WebVitalsReporter";
 import "./globals.css";
 
 const manrope = Manrope({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["500", "800"],
   variable: "--font-brand",
   display: "swap",
 });
@@ -34,7 +32,7 @@ const newsreader = Newsreader({
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
-  variable: "--font-data",
+  variable: "--font-mono",
   display: "swap",
 });
 
@@ -183,21 +181,9 @@ export default function RootLayout({
         <QueryProvider>
           <LanguageProvider>
             <ThemeProvider>
-              {process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ? (
-                <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}>
-                  {children}
-                  <OfflineSyncBanner />
-                  <CookieConsent />
-                  <WebVitalsReporter />
-                </GoogleOAuthProvider>
-              ) : (
-                <>
-                  {children}
-                  <OfflineSyncBanner />
-                  <CookieConsent />
-                  <WebVitalsReporter />
-                </>
-              )}
+              {children}
+              <CookieConsent />
+              <WebVitalsReporter />
             </ThemeProvider>
           </LanguageProvider>
         </QueryProvider>

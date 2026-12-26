@@ -254,7 +254,7 @@ function BottomNav({
             className={`flex items-center justify-center gap-1.5 px-6 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all shadow-xs ${
               continueDisabled
                 ? "bg-edge-default text-ink-tertiary cursor-not-allowed"
-                : "bg-moss-600 hover:bg-moss-700 text-white cursor-pointer"
+                : "bg-moss-600 hover:bg-moss-700 text-white dark:text-[#0E140F] cursor-pointer"
             }`}
           >
             {continueLabel}
@@ -295,6 +295,7 @@ function StepIndicator({
                   type="button"
                   onClick={() => isClickable && onStepClick && onStepClick(i)}
                   disabled={!isClickable}
+                  aria-current={isCurrent ? "step" : undefined}
                   className={`flex items-center gap-1.5 sm:gap-2 border-0 bg-transparent p-0 ${
                     isClickable ? "cursor-pointer" : "cursor-default"
                   }`}
@@ -303,9 +304,9 @@ function StepIndicator({
                   <div
                     className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-mono font-bold transition-all shrink-0 ${
                       isCompleted
-                        ? "bg-moss-600 text-white"
+                        ? "bg-moss-600 text-white dark:text-[#0E140F]"
                         : isCurrent
-                        ? "bg-moss-600 text-white shadow-xs ring-2 ring-moss-600/30"
+                        ? "bg-moss-600 text-white dark:text-[#0E140F] shadow-xs ring-2 ring-moss-600/30"
                         : "border border-edge-default text-ink-tertiary bg-surface-raised"
                     }`}
                   >
@@ -368,7 +369,7 @@ function ExitConfirmModal({
           <Link
             href="/dashboard"
             onClick={onConfirm}
-            className="w-full py-2.5 px-4 rounded-lg bg-moss-600 hover:bg-moss-700 text-white font-semibold text-xs sm:text-sm text-center transition-colors shadow-xs"
+            className="w-full py-2.5 px-4 rounded-lg bg-moss-600 hover:bg-moss-700 text-white dark:text-[#0E140F] font-semibold text-xs sm:text-sm text-center transition-colors shadow-xs"
           >
             Exit to Dashboard
           </Link>
@@ -482,57 +483,53 @@ function SetupWelcome({
               return (
                 <div
                   key={s.id}
-                  onClick={() => handleToggleCard(s.id)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleToggleCard(s.id);
-                    }
-                  }}
-                  className={`flex items-center gap-4 border rounded-2xl p-4 shadow-xs transition-all cursor-pointer group hover:shadow-md ${
+                  className={`flex items-center gap-3 border rounded-2xl p-3 sm:p-4 shadow-xs transition-all group hover:shadow-md ${
                     isChecked
                       ? "border-moss-600/50 hover:border-moss-600 bg-surface-raised"
                       : "border-edge-default hover:border-edge-strong bg-surface-sunken/40"
                   }`}
                 >
-                  <div className="w-10 h-10 rounded-xl bg-moss-50 border border-moss-200/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                    {s.icon}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold text-ink-primary group-hover:text-moss-700 transition-colors">
-                      {s.label}
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={isChecked}
+                    aria-label={`Include ${s.label} in setup`}
+                    onClick={() => handleToggleCard(s.id)}
+                    className="flex items-center gap-4 flex-1 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-moss-50 border border-moss-200/60 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      {s.icon}
                     </div>
-                    <div className="text-xs text-ink-tertiary mt-0.5 truncate font-sans">
-                      {s.desc}
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-semibold text-ink-primary group-hover:text-moss-700 transition-colors">
+                        {s.label}
+                      </div>
+                      <div className="text-xs text-ink-tertiary mt-0.5 truncate font-sans">
+                        {s.desc}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (onJumpToStep) onJumpToStep(s.id);
-                      }}
-                      className="text-[11px] font-mono text-moss-700 font-semibold opacity-80 group-hover:opacity-100 transition-opacity flex items-center gap-1 hover:underline bg-moss-50 border border-moss-200/60 px-2 py-0.5 rounded-md cursor-pointer"
-                      title={`Configure ${s.label}`}
-                    >
-                      <span>Setup</span>
-                      <ArrowRight size={11} />
-                    </button>
-                    <div
-                      role="checkbox"
-                      aria-checked={isChecked}
-                      className={`w-5 h-5 rounded-full flex items-center justify-center transition-all ${
+                    <span
+                      aria-hidden="true"
+                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-all ${
                         isChecked
-                          ? "bg-moss-600 text-white shadow-2xs"
+                          ? "bg-moss-600 text-white dark:text-[#0E140F] shadow-2xs"
                           : "border border-edge-default bg-surface-raised"
                       }`}
                     >
                       {isChecked ? <Check size={11} strokeWidth={3} /> : null}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onJumpToStep) onJumpToStep(s.id);
+                    }}
+                    className="text-[11px] font-mono text-moss-700 font-semibold opacity-80 group-hover:opacity-100 transition-opacity flex items-center gap-1 hover:underline bg-moss-50 border border-moss-200/60 px-2 py-1 rounded-md cursor-pointer shrink-0"
+                    aria-label={`Configure ${s.label}`}
+                  >
+                    <span>Setup</span>
+                    <ArrowRight size={11} aria-hidden="true" />
+                  </button>
                 </div>
               );
             })}
@@ -543,7 +540,7 @@ function SetupWelcome({
             <button
               type="button"
               onClick={handleStartSetup}
-              className="flex items-center justify-center gap-2 px-7 py-3 rounded-lg bg-moss-600 hover:bg-moss-700 text-white font-semibold text-sm transition-all shadow-xs cursor-pointer"
+              className="flex items-center justify-center gap-2 px-7 py-3 rounded-lg bg-moss-600 hover:bg-moss-700 text-white dark:text-[#0E140F] font-semibold text-sm transition-all shadow-xs cursor-pointer"
             >
               Start setup
               <ArrowRight size={15} />
@@ -653,9 +650,9 @@ function ConnectORCID({
                 iD
               </div>
               <div>
-                <h3 className="text-base font-bold text-ink-primary mb-0.5">
+                <h2 className="text-base font-bold text-ink-primary mb-0.5">
                   ORCID
-                </h3>
+                </h2>
                 <p className="text-xs text-ink-tertiary">
                   Open Researcher and Contributor ID
                 </p>
@@ -691,7 +688,7 @@ function ConnectORCID({
                 <button
                   type="button"
                   onClick={handleConnect}
-                  className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-moss-600 hover:bg-moss-700 text-white font-semibold text-xs sm:text-sm transition-colors shadow-xs"
+                  className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-moss-600 hover:bg-moss-700 text-white dark:text-[#0E140F] font-semibold text-xs sm:text-sm transition-colors shadow-xs"
                 >
                   Connect ORCID account
                   <ExternalLink size={13} />
@@ -828,7 +825,7 @@ function ResearchInterests({
         {/* Selected count header */}
         {selected.length > 0 && (
           <div className="flex items-center gap-2 mb-4">
-            <span className="bg-moss-600 text-white rounded-full px-2.5 py-0.5 text-[11px] font-bold">
+            <span className="bg-moss-600 text-white dark:text-[#0E140F] rounded-full px-2.5 py-0.5 text-[11px] font-bold">
               {selected.length} selected
             </span>
             <button
@@ -980,7 +977,7 @@ function ResearchTopics({
             <button
               type="button"
               onClick={addCustom}
-              className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 bg-moss-600 hover:bg-moss-700 text-white text-xs font-semibold rounded"
+              className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 bg-moss-600 hover:bg-moss-700 text-white dark:text-[#0E140F] text-xs font-semibold rounded"
             >
               Add
             </button>
@@ -1113,9 +1110,9 @@ function ImportPublications({
 
         {!setupData.orcidConnected && (
           <div className="p-6 rounded-xl border border-edge-default bg-surface-raised mb-6">
-            <h3 className="text-sm font-bold text-ink-primary mb-1">
+            <h2 className="text-sm font-bold text-ink-primary mb-1">
               No ORCID account connected
-            </h3>
+            </h2>
             <p className="text-xs text-ink-secondary mb-4 leading-relaxed">
               Connect your ORCID to auto-fetch your publication registry, or skip this step to add literature later manually.
             </p>
@@ -1123,7 +1120,7 @@ function ImportPublications({
               <button
                 type="button"
                 onClick={onBack}
-                className="px-4 py-2 rounded-lg bg-moss-600 hover:bg-moss-700 text-white text-xs font-semibold"
+                className="px-4 py-2 rounded-lg bg-moss-600 hover:bg-moss-700 text-white dark:text-[#0E140F] text-xs font-semibold"
               >
                 Go back & connect ORCID
               </button>
@@ -1162,15 +1159,15 @@ function ImportPublications({
             {/* Publication List Card */}
             <div className="bg-surface-raised border border-edge-default rounded-xl overflow-hidden mb-6 divide-y divide-edge-default shadow-xs">
               {pubs.map((pub) => (
-                <div
+                <label
                   key={pub.id}
-                  onClick={() => togglePub(pub.id)}
                   className="p-4 flex items-start gap-3 hover:bg-surface-sunken/50 cursor-pointer select-none transition-colors"
                 >
                   <input
                     type="checkbox"
                     checked={pub.selected}
-                    onChange={() => {}}
+                    onChange={() => togglePub(pub.id)}
+                    aria-label={`Select ${pub.title}`}
                     className="mt-1 h-4 w-4 rounded border-edge-default text-moss-600 focus:ring-moss-600 cursor-pointer"
                   />
                   <div className="flex-1 min-w-0">
@@ -1189,7 +1186,7 @@ function ImportPublications({
                       Imported
                     </span>
                   )}
-                </div>
+                </label>
               ))}
             </div>
 
@@ -1208,7 +1205,7 @@ function ImportPublications({
                 disabled={selectedCount === 0 || importing}
                 className={`w-full py-3 rounded-lg text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs ${
                   selectedCount > 0 && !importing
-                    ? "bg-moss-600 hover:bg-moss-700 text-white cursor-pointer"
+                    ? "bg-moss-600 hover:bg-moss-700 text-white dark:text-[#0E140F] cursor-pointer"
                     : "bg-edge-default text-ink-tertiary cursor-not-allowed"
                 }`}
               >
@@ -1477,7 +1474,7 @@ function SetupComplete({
       <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
         <div className="max-w-lg w-full">
           {/* Hero checkmark icon */}
-          <div className="w-14 h-14 rounded-2xl bg-moss-600 text-white flex items-center justify-center mb-6 shadow-xs">
+          <div className="w-14 h-14 rounded-2xl bg-moss-600 text-white dark:text-[#0E140F] flex items-center justify-center mb-6 shadow-xs">
             <Check size={28} />
           </div>
 
@@ -1524,7 +1521,7 @@ function SetupComplete({
             <button
               type="button"
               onClick={onFinish}
-              className="flex items-center justify-center gap-2 px-8 py-3 rounded-lg bg-moss-600 hover:bg-moss-700 text-white font-semibold text-sm transition-all shadow-xs text-center cursor-pointer border-0"
+              className="flex items-center justify-center gap-2 px-8 py-3 rounded-lg bg-moss-600 hover:bg-moss-700 text-white dark:text-[#0E140F] font-semibold text-sm transition-all shadow-xs text-center cursor-pointer border-0"
             >
               Go to Dashboard
               <ArrowRight size={15} />
@@ -1649,6 +1646,7 @@ export default function WelcomeOnboardingPage() {
         />
       )}
 
+      <main id="main-content" tabIndex={-1} className="outline-none">
       <AnimatePresence mode="wait">
         <m.div
           key={screen}
@@ -1725,6 +1723,7 @@ export default function WelcomeOnboardingPage() {
           )}
         </m.div>
       </AnimatePresence>
+      </main>
 
       <WorkspaceProvisioningModal
         isOpen={isProvisioning}

@@ -1,163 +1,122 @@
 /**
- * /app/profile loading skeleton — 3-column shimmer matching the full profile builder layout.
- * Renders instantly as a pure server component with inline styles.
+ * /profile loading skeleton — 3-column shimmer matching the full profile builder layout.
+ * Renders instantly as a pure server component with dark-mode aware tokens.
  */
 export default function ProfileLoading() {
   return (
     <div
-      style={{
-        display: "flex",
-        width: "100%",
-        minHeight: "100vh",
-        background: "#F6F4EF",
-      }}
+      role="status"
       aria-label="Loading profile builder"
+      className="flex w-full min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] animate-pulse"
     >
       {/* Left rail skeleton — 240px */}
-      <div
-        style={{
-          width: "240px",
-          flexShrink: 0,
-          background: "#F2F0EB",
-          borderRight: "1px solid #DEDAD2",
-          padding: "32px 24px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "24px",
-        }}
-      >
-        {/* Logo block */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-          <div style={{ height: "16px", width: "80px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite" }} />
-          <div style={{ height: "10px", width: "140px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite 0.05s" }} />
+      <div className="hidden md:flex w-[240px] shrink-0 bg-[#F2EBDD]/60 dark:bg-[#131C15] border-r border-[#E4DCCB] dark:border-[#233327] px-6 py-8 flex-col gap-6">
+        <div className="flex flex-col gap-1.5">
+          <div className="h-4 w-20 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+          <div className="h-2.5 w-36 rounded bg-[#E4DCCB]/70 dark:bg-[#18231B]" />
         </div>
 
-        {/* Strength bar skeleton */}
-        <div style={{ padding: "16px", background: "#FFFFFF", border: "1px solid #DEDAD2", borderRadius: "4px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-            <div style={{ height: "11px", width: "80px", borderRadius: "3px", background: "#EEECE6", animation: "pulse 1.5s ease-in-out infinite" }} />
-            <div style={{ height: "11px", width: "28px", borderRadius: "3px", background: "#EEECE6", animation: "pulse 1.5s ease-in-out infinite" }} />
+        <div className="p-4 bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-md">
+          <div className="flex justify-between mb-2">
+            <div className="h-2.5 w-20 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+            <div className="h-2.5 w-7 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
           </div>
-          <div style={{ height: "4px", background: "#DEDAD2", borderRadius: "999px" }}>
-            <div style={{ height: "100%", width: "55%", background: "#C6DDB9", borderRadius: "999px" }} />
+          <div className="h-1 bg-[#E4DCCB] dark:bg-[#233327] rounded-full">
+            <div className="h-full w-[55%] bg-[#3E6248]/40 dark:bg-[#4ADE80]/40 rounded-full" />
           </div>
         </div>
 
-        {/* Step nav skeletons */}
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <div
             key={i}
-            style={{
-              display: "flex", alignItems: "center", gap: "12px",
-              padding: "12px", borderRadius: "3px",
-              background: i === 0 ? "#FFFFFF" : "transparent",
-              border: i === 0 ? "1px solid #DEDAD2" : "1px solid transparent",
-              animation: `pulse 1.5s ease-in-out infinite ${i * 0.06}s`,
-            }}
+            className={`flex items-center gap-3 p-3 rounded border ${
+              i === 0
+                ? "bg-white dark:bg-[#18231B] border-[#E4DCCB] dark:border-[#233327]"
+                : "bg-transparent border-transparent"
+            }`}
           >
-            <div style={{ width: "20px", height: "20px", borderRadius: "50%", background: i === 0 ? "#1A1A18" : "#DEDAD2", flexShrink: 0 }} />
-            <div style={{ height: "13px", width: `${60 + i * 8}px`, borderRadius: "3px", background: "#EEECE6" }} />
+            <div
+              className={`w-5 h-5 rounded-full shrink-0 ${
+                i === 0
+                  ? "bg-[#3E6248]/60 dark:bg-[#4ADE80]/60"
+                  : "bg-[#E4DCCB] dark:bg-[#1F2E23]"
+              }`}
+            />
+            <div
+              style={{ width: `${60 + i * 8}px` }}
+              className="h-3 rounded bg-[#E4DCCB]/80 dark:bg-[#1F2E23]"
+            />
           </div>
         ))}
       </div>
 
       {/* Center content skeleton — flex-1 */}
-      <main style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        {/* Header */}
-        <div style={{ padding: "40px 40px 32px", borderBottom: "1px solid #DEDAD2", display: "flex", flexDirection: "column", gap: "10px" }}>
-          <div style={{ height: "11px", width: "120px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite" }} />
-          <div style={{ height: "34px", width: "320px", borderRadius: "4px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite 0.05s" }} />
-          <div style={{ height: "15px", width: "440px", borderRadius: "3px", background: "#EEECE6", animation: "pulse 1.5s ease-in-out infinite 0.1s" }} />
+      <div className="flex-1 flex flex-col min-w-0">
+        <div className="px-6 sm:px-10 pt-10 pb-8 border-b border-[#E4DCCB] dark:border-[#233327] flex flex-col gap-2.5">
+          <div className="h-2.5 w-32 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+          <div className="h-8 w-80 max-w-full rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+          <div className="h-3.5 w-[440px] max-w-full rounded bg-[#E4DCCB]/70 dark:bg-[#18231B]" />
         </div>
 
-        {/* Step body */}
-        <div style={{ flex: 1, padding: "32px 40px", display: "flex", flexDirection: "column", gap: "32px" }}>
-          {/* Step header */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <div style={{ height: "11px", width: "160px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite" }} />
-            <div style={{ height: "26px", width: "240px", borderRadius: "4px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite 0.05s" }} />
-            <div style={{ height: "14px", width: "200px", borderRadius: "3px", background: "#EEECE6", animation: "pulse 1.5s ease-in-out infinite 0.1s" }} />
+        <div className="flex-1 px-6 sm:px-10 py-8 flex flex-col gap-8">
+          <div className="flex flex-col gap-2">
+            <div className="h-2.5 w-40 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+            <div className="h-6 w-60 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+            <div className="h-3.5 w-48 rounded bg-[#E4DCCB]/70 dark:bg-[#18231B]" />
           </div>
 
-          {/* Photo row */}
-          <div style={{ display: "flex", alignItems: "flex-start", gap: "20px" }}>
-            <div style={{ width: "88px", height: "88px", borderRadius: "50%", background: "#DEDAD2", flexShrink: 0, animation: "pulse 1.5s ease-in-out infinite" }} />
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", paddingTop: "4px" }}>
-              <div style={{ height: "32px", width: "110px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite" }} />
-              <div style={{ height: "12px", width: "180px", borderRadius: "3px", background: "#EEECE6", animation: "pulse 1.5s ease-in-out infinite" }} />
+          <div className="flex items-start gap-5">
+            <div className="w-[88px] h-[88px] rounded-full bg-[#E4DCCB] dark:bg-[#1F2E23] shrink-0" />
+            <div className="flex flex-col gap-2 pt-1">
+              <div className="h-8 w-28 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+              <div className="h-3 w-44 rounded bg-[#E4DCCB]/70 dark:bg-[#18231B]" />
             </div>
           </div>
 
-          {/* Fields */}
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <div style={{ height: "11px", width: "80px", borderRadius: "3px", background: "#DEDAD2", animation: `pulse 1.5s ease-in-out infinite ${i * 0.07}s` }} />
-              <div style={{ height: "40px", borderRadius: "4px", border: "1px solid #DEDAD2", background: "#F7F6F1", animation: `pulse 1.5s ease-in-out infinite ${i * 0.07 + 0.04}s` }} />
+            <div key={i} className="flex flex-col gap-1.5">
+              <div className="h-2.5 w-20 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+              <div className="h-10 rounded border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B]" />
             </div>
           ))}
         </div>
 
-        {/* Bottom action bar skeleton */}
-        <div
-          style={{
-            padding: "20px 40px",
-            borderTop: "1px solid #DEDAD2",
-            background: "#F6F4EF",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <div style={{ height: "36px", width: "80px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite" }} />
-          <div style={{ display: "flex", gap: "12px" }}>
-            <div style={{ height: "36px", width: "140px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite 0.05s" }} />
-            <div style={{ height: "36px", width: "100px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite 0.1s" }} />
+        <div className="px-6 sm:px-10 py-5 border-t border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-between">
+          <div className="h-9 w-20 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+          <div className="flex gap-3">
+            <div className="h-9 w-36 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+            <div className="h-9 w-24 rounded bg-[#3E6248]/30 dark:bg-[#4ADE80]/25" />
           </div>
         </div>
-      </main>
+      </div>
 
       {/* Right preview skeleton — 340px */}
-      <div
-        style={{
-          width: "340px",
-          flexShrink: 0,
-          background: "#F2F0EB",
-          borderLeft: "1px solid #DEDAD2",
-          padding: "28px 24px",
-          display: "flex",
-          flexDirection: "column",
-          gap: "20px",
-        }}
-      >
-        {/* Preview header */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "4px", paddingBottom: "16px", borderBottom: "1px solid #DEDAD2" }}>
-          <div style={{ height: "10px", width: "70px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite" }} />
-          <div style={{ height: "11px", width: "120px", borderRadius: "3px", background: "#EEECE6", animation: "pulse 1.5s ease-in-out infinite" }} />
+      <div className="hidden xl:flex w-[340px] shrink-0 bg-[#F2EBDD]/60 dark:bg-[#131C15] border-l border-[#E4DCCB] dark:border-[#233327] px-6 py-7 flex-col gap-5">
+        <div className="flex flex-col gap-1 pb-4 border-b border-[#E4DCCB] dark:border-[#233327]">
+          <div className="h-2.5 w-16 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+          <div className="h-3 w-28 rounded bg-[#E4DCCB]/70 dark:bg-[#18231B]" />
         </div>
 
-        {/* Profile card */}
-        <div style={{ background: "#FFFFFF", border: "1px solid #DEDAD2", borderRadius: "4px", padding: "20px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
-          <div style={{ width: "64px", height: "64px", borderRadius: "50%", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite" }} />
-          <div style={{ height: "18px", width: "100px", borderRadius: "3px", background: "#DEDAD2", animation: "pulse 1.5s ease-in-out infinite" }} />
-          <div style={{ height: "12px", width: "140px", borderRadius: "3px", background: "#EEECE6", animation: "pulse 1.5s ease-in-out infinite" }} />
-          <div style={{ height: "12px", width: "110px", borderRadius: "3px", background: "#EEECE6", animation: "pulse 1.5s ease-in-out infinite" }} />
+        <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-md p-5 flex flex-col items-center gap-2.5">
+          <div className="w-16 h-16 rounded-full bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+          <div className="h-4 w-24 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]" />
+          <div className="h-3 w-36 rounded bg-[#E4DCCB]/70 dark:bg-[#18231B]" />
+          <div className="h-3 w-28 rounded bg-[#E4DCCB]/70 dark:bg-[#18231B]" />
         </div>
 
-        {/* Cards */}
         {[100, 80, 120].map((w, i) => (
-          <div key={i} style={{ background: "#FFFFFF", border: "1px solid #DEDAD2", borderRadius: "4px", padding: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
-            <div style={{ height: "10px", width: `${w}px`, borderRadius: "3px", background: "#DEDAD2", animation: `pulse 1.5s ease-in-out infinite ${i * 0.07}s` }} />
-            <div style={{ height: "36px", borderRadius: "3px", background: "#EEECE6", animation: `pulse 1.5s ease-in-out infinite ${i * 0.07 + 0.05}s` }} />
+          <div
+            key={i}
+            className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-md p-4 flex flex-col gap-2"
+          >
+            <div
+              style={{ width: `${w}px` }}
+              className="h-2.5 rounded bg-[#E4DCCB] dark:bg-[#1F2E23]"
+            />
+            <div className="h-9 rounded bg-[#E4DCCB]/70 dark:bg-[#131C15]" />
           </div>
         ))}
       </div>
-
-      <style>{`
-        @keyframes pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.5; }
-        }
-      `}</style>
     </div>
   );
 }

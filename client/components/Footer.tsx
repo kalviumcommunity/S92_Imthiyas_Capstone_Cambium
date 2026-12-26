@@ -78,7 +78,7 @@ export default function Footer() {
 
         {/* Bottom bar */}
         <div className="flex flex-col sm:flex-row justify-between items-center pt-6 border-t border-[#E4DCCB] dark:border-[#233327] flex-wrap gap-4">
-          <span className="font-mono text-xs text-[#85877B] dark:text-[#7E8B7B]">
+          <span className="font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
             © 2026 Cambium Research. All rights reserved.
           </span>
           <div className="flex flex-wrap items-center gap-6">

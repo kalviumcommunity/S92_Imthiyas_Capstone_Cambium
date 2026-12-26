@@ -8,69 +8,85 @@
      * Cambium Master Design System — Living Materials & Editorial Typography
      * 01 Mineral Sand (#F2EBDD) · 02 Living Algae (#66866A)
      * 03 Rootwood (#805B43) · 04 Forest Ink (#202920)
+     * Font variables (--font-brand, --font-sans, --font-serif, --font-mono)
+     * are provided directly by next/font/google on <html>.
      * ------------------------------------------------------------------------- */
-    --font-brand: 'Manrope', var(--font-sans);
-    --font-serif: 'Newsreader', Georgia, serif;
-    --font-sans: 'Instrument Sans', 'Plus Jakarta Sans', system-ui, sans-serif;
-    --font-mono: 'IBM Plex Mono', 'JetBrains Mono', monospace;
-    --font-editorial: var(--font-serif);
-    --font-interface: var(--font-sans);
-    --font-data: var(--font-mono);
+    --font-editorial: var(--font-serif), 'Newsreader', Georgia, serif;
+    --font-interface: var(--font-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-data: var(--font-mono), 'JetBrains Mono', monospace;
 
-    /* Living Materials Extended Palette */
-    --color-parchment: #FAF7F0;     /* Primary Canvas */
-    --color-mineral-sand: #F2EBDD;  /* Warm Section Foundation */
-    --color-limestone: #E4DCCB;     /* Subtle Surface & Dividers */
-    --color-sage-mist: #DCE6D7;     /* Selected States & Highlights */
+    /* Immutable Primitive Palette (never overridden in .dark) */
+    --prim-parchment: #FAF7F0;
+    --prim-mineral-sand: #F2EBDD;
+    --prim-limestone: #E4DCCB;
+    --prim-sage-mist: #DCE6D7;
+    --prim-living-algae: #66866A;
+    --prim-living-algae-accessible: #365F42;
+    --prim-canopy: #3E6248;
+    --prim-deep-moss: #293E30;
+    --prim-rootwood: #805B43;
+    --prim-loam: #B89A78;
+    --prim-forest-ink: #202920;
+    --prim-bark-grey: #62685E;
+    --prim-quiet-stone: #85877B;
+    --prim-pure-white: #FFFFFF;
+    --prim-abyssal-pine: #0E140F;
+    --prim-deep-peat: #131C15;
+    --prim-conifer-moss: #18231B;
+    --prim-pine-bark: #233327;
+    --prim-radiant-emerald: #4ADE80;
+    --prim-emerald-glow: #86EFAC;
+    --prim-emerald-hover: #22C55E;
+    --prim-luminescent-bone: #EDEAE2;
+    --prim-silvery-sage: #A3B899;
+    --prim-shadow-lichen: #7E8B7B;
+    --prim-provenance-copper: #C49B7A;
+    --prim-dark-loam: #D4B28C;
+
+    /* Living Materials Extended Palette (semantic, swapped cleanly in .dark) */
+    --color-parchment: var(--prim-parchment);     /* Primary Canvas */
+    --color-mineral-sand: var(--prim-mineral-sand);  /* Warm Section Foundation */
+    --color-limestone: var(--prim-limestone);     /* Subtle Surface & Dividers */
+    --color-sage-mist: var(--prim-sage-mist);     /* Selected States & Highlights */
 
     /* Living Algae & Contrast-Hardened Botanical Accents (WCAG 2.2 AA & APCA Verified) */
-    --color-living-algae: #66866A;  /* Brand Accent: RESTRICTED to Display text (≥18pt/24px) & non-text UI */
-    --color-living-algae-accessible: #365F42; /* WCAG 2.2 AA Pass (4.65:1 on Parchment, 4.52:1 on Sand) */
-    --color-text-accent: #3E6248;   /* Canopy: Primary accessible text accent (6.44:1, APCA Lc 73.2) */
-    --color-text-accent-hover: #293E30; /* Deep Moss: High-contrast hover (10.75:1, APCA Lc 86.1) */
-    --color-brand-algae-display: #66866A; /* Display elements & graphical badges only */
+    --color-living-algae: var(--prim-living-algae);  /* Brand Accent: RESTRICTED to Display text (≥18pt/24px) & non-text UI */
+    --color-living-algae-accessible: var(--prim-living-algae-accessible); /* WCAG 2.2 AA Pass (4.65:1 on Parchment, 4.52:1 on Sand) */
+    --color-text-accent: var(--prim-canopy);   /* Canopy: Primary accessible text accent (6.44:1, APCA Lc 73.2) */
+    --color-text-accent-hover: var(--prim-deep-moss); /* Deep Moss: High-contrast hover (10.75:1, APCA Lc 86.1) */
+    --color-brand-algae-display: var(--prim-living-algae); /* Display elements & graphical badges only */
 
-    --color-canopy: #3E6248;        /* Primary Action & Strong Accent (WCAG AA: 6.44:1) */
-    --color-deep-moss: #293E30;     /* Dark Botanical Surface (WCAG AA: 10.75:1) */
-    --color-rootwood: #805B43;      /* Secondary Accent & Provenance (WCAG AA: 5.62:1) */
-    --color-loam: #B89A78;          /* Charts & Supporting Detail */
-    --color-forest-ink: #202920;    /* Primary Text & Headings (WCAG AA: 14.03:1, APCA Lc: 92.4) */
-    --color-bark-grey: #62685E;     /* Secondary Text (WCAG AA: 5.36:1, APCA Lc: 63.8) */
-    --color-quiet-stone: #85877B;   /* Tertiary Metadata (RESTRICTED from continuous reading copy) */
+    --color-canopy: var(--prim-canopy);        /* Primary Action & Strong Accent (WCAG AA: 6.44:1) */
+    --color-deep-moss: var(--prim-deep-moss);     /* Dark Botanical Surface (WCAG AA: 10.75:1) */
+    --color-rootwood: var(--prim-rootwood);      /* Secondary Accent & Provenance (WCAG AA: 5.62:1) */
+    --color-loam: var(--prim-loam);          /* Charts & Supporting Detail */
+    --color-forest-ink: var(--prim-forest-ink);    /* Primary Text & Headings (WCAG AA: 14.03:1, APCA Lc: 92.4) */
+    --color-bark-grey: var(--prim-bark-grey);     /* Secondary Text (WCAG AA: 5.36:1, APCA Lc: 63.8) */
+    --color-quiet-stone: var(--prim-quiet-stone);   /* Tertiary Metadata (RESTRICTED from continuous reading copy) */
 
     /* Semantic Status Tokens (All WCAG 2.2 AA Verified) */
     --color-status-success: #326B49; /* 5.89:1 */
     --color-status-warning: #8A5A12; /* 5.53:1 */
     --color-status-error: #B33D35;   /* 5.40:1 */
     --color-status-info: #365F8D;    /* 6.18:1 */
-    --color-status-neutral: #62685E; /* 5.36:1 */
+    --color-status-neutral: var(--prim-bark-grey); /* 5.36:1 */
+    --color-semantic-success: var(--color-status-success);
+    --color-semantic-warning: var(--color-status-warning);
+    --color-semantic-error: var(--color-status-error);
+    --color-semantic-info: var(--color-status-info);
 
-    /* Base UI Mappings */
-    --background: var(--color-parchment);
-    --foreground: var(--color-forest-ink);
-    --card: #FFFFFF;
-    --card-foreground: var(--color-forest-ink);
-    --primary: var(--color-canopy);
-    --primary-foreground: #FAF7F0;
-    --secondary: var(--color-canopy);
-    --secondary-display: var(--color-living-algae);
-    --secondary-foreground: #FFFFFF;
-    --muted: var(--color-mineral-sand);
-    --muted-foreground: var(--color-bark-grey);
-    --accent: var(--color-sage-mist);
-    --accent-foreground: var(--color-canopy);
-    --border: var(--color-limestone);
-    --input: var(--color-limestone);
-    --ring: var(--color-canopy);
-    --radius: 0.5rem;
-
-    /* Living Materials Extended Aliases for UI & Tailwind */
+    /* Semantic Surface, Ink, Brand & Edge Aliases for UI & Tailwind */
     --color-surface-base: var(--color-parchment);
-    --color-surface-raised: #FFFFFF;
+    --color-surface-raised: var(--prim-pure-white);
     --color-surface-sunken: var(--color-mineral-sand);
+    --color-surface-inverse: var(--prim-deep-moss);
     --color-ink-primary: var(--color-forest-ink);
     --color-ink-secondary: var(--color-bark-grey);
     --color-ink-tertiary: var(--color-quiet-stone);
+    --color-ink-inverse: var(--prim-parchment);
+    --color-brand-primary: var(--prim-canopy);
+    --color-brand-display: var(--prim-living-algae);
+    --color-brand-provenance: var(--prim-rootwood);
     --color-edge-default: var(--color-limestone);
     --color-edge-strong: var(--color-living-algae);
     --color-edge-hover: var(--color-canopy);
@@ -83,29 +99,27 @@
     --color-moss-600: var(--color-canopy);
     --color-moss-700: var(--color-deep-moss);
 
-
+    /* Base UI Mappings (single authoritative definition — zero duplicates) */
+    --background: var(--color-surface-base);
+    --foreground: var(--color-ink-primary);
+    --card: var(--color-surface-raised);
+    --card-foreground: var(--color-ink-primary);
     --popover: var(--color-surface-raised);
     --popover-foreground: var(--color-ink-primary);
-
-    --primary: var(--color-moss-600);
-    --primary-foreground: var(--color-surface-base);
-
-    --secondary: var(--color-moss-500);
-    --secondary-foreground: var(--color-surface-raised);
-
+    --primary: var(--color-canopy);
+    --primary-foreground: var(--color-parchment);
+    --secondary: var(--color-canopy); /* 6.44:1 w/ #FFFFFF (AA Pass) */
+    --secondary-display: var(--color-living-algae);
+    --secondary-foreground: var(--prim-pure-white);
     --muted: var(--color-surface-sunken);
     --muted-foreground: var(--color-ink-secondary);
-
     --accent: var(--color-moss-100);
-    --accent-foreground: var(--color-moss-600);
-
-    --destructive: var(--color-semantic-error);
+    --accent-foreground: var(--color-canopy);
+    --destructive: var(--color-status-error); /* #B33D35 (5.40:1 w/ #FFFFFF) */
     --destructive-foreground: var(--color-surface-raised);
-
     --border: var(--color-edge-default);
     --input: var(--color-edge-default);
     --ring: var(--color-edge-focus);
-
     --radius: 0.5rem;
 
     /* Border Hierarchy */
@@ -154,32 +168,41 @@
     --color-status-error: #F87171;
     --color-status-info: #60A5FA;
     --color-status-neutral: #A3B899;
+    --color-semantic-success: var(--color-status-success);
+    --color-semantic-warning: var(--color-status-warning);
+    --color-semantic-error: var(--color-status-error);
+    --color-semantic-info: var(--color-status-info);
 
     /* Base UI Mappings */
-    --background: #0E140F;
-    --foreground: #EDEAE2;
-    --card: #18231B;
-    --card-foreground: #EDEAE2;
-    --primary: #4ADE80;
-    --primary-foreground: #0E140F;
+    --background: var(--prim-abyssal-pine);
+    --foreground: var(--prim-luminescent-bone);
+    --card: var(--prim-conifer-moss);
+    --card-foreground: var(--prim-luminescent-bone);
+    --primary: var(--prim-radiant-emerald);
+    --primary-foreground: var(--prim-abyssal-pine);
     --secondary: #1F2E23;
-    --secondary-display: #86EFAC;
-    --secondary-foreground: #EDEAE2;
-    --muted: #131C15;
-    --muted-foreground: #A3B899;
+    --secondary-display: var(--prim-emerald-glow);
+    --secondary-foreground: var(--prim-luminescent-bone);
+    --muted: var(--prim-deep-peat);
+    --muted-foreground: var(--prim-silvery-sage);
     --accent: #1F2E23;
-    --accent-foreground: #4ADE80;
-    --border: #233327;
-    --input: #233327;
-    --ring: #4ADE80;
+    --accent-foreground: var(--prim-radiant-emerald);
+    --border: var(--prim-pine-bark);
+    --input: var(--prim-pine-bark);
+    --ring: var(--prim-radiant-emerald);
 
-    /* Living Materials Extended Aliases for UI & Tailwind */
-    --color-surface-base: #0E140F;
-    --color-surface-raised: #18231B;
-    --color-surface-sunken: #131C15;
-    --color-ink-primary: #EDEAE2;
-    --color-ink-secondary: #A3B899;
-    --color-ink-tertiary: #7E8B7B;
+    /* Semantic Surface, Ink, Brand & Edge Aliases for UI & Tailwind */
+    --color-surface-base: var(--prim-abyssal-pine);
+    --color-surface-raised: var(--prim-conifer-moss);
+    --color-surface-sunken: var(--prim-deep-peat);
+    --color-surface-inverse: var(--prim-luminescent-bone);
+    --color-ink-primary: var(--prim-luminescent-bone);
+    --color-ink-secondary: var(--prim-silvery-sage);
+    --color-ink-tertiary: var(--prim-shadow-lichen);
+    --color-ink-inverse: var(--prim-abyssal-pine);
+    --color-brand-primary: var(--prim-radiant-emerald);
+    --color-brand-display: var(--prim-emerald-glow);
+    --color-brand-provenance: var(--prim-provenance-copper);
     --color-edge-default: #233327;
     --color-edge-strong: #365F42;
     --color-edge-hover: #4ADE80;
@@ -195,8 +218,8 @@
     --popover: #18231B;
     --popover-foreground: #EDEAE2;
 
-    --destructive: #F87171;
-    --destructive-foreground: #0E140F;
+    --destructive: var(--color-status-error);
+    --destructive-foreground: var(--prim-abyssal-pine);
 
     /* Border Hierarchy */
     --border-default: #233327;
@@ -436,18 +459,18 @@
 
   /* -------------------------------------------------------------------------
    * Editorial Typography & Utility Scale Helpers (Cambium Master Specification)
-   * 01 Newsreader (Editorial) · 02 Instrument Sans (Interface) · 03 IBM Plex Mono (Data)
+   * 01 Newsreader (Editorial) · 02 Plus Jakarta Sans (Interface) · 03 JetBrains Mono (Data)
    * ------------------------------------------------------------------------- */
   .font-editorial {
     font-family: var(--font-serif), 'Newsreader', Georgia, serif;
   }
 
   .font-interface {
-    font-family: var(--font-sans), 'Instrument Sans', system-ui, sans-serif;
+    font-family: var(--font-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
   }
 
   .font-data {
-    font-family: var(--font-mono), 'IBM Plex Mono', monospace;
+    font-family: var(--font-mono), 'JetBrains Mono', monospace;
   }
 
   .border-hairline {
@@ -502,35 +525,35 @@
   }
 
   .text-heading-4 {
-    font-family: var(--font-sans), 'Instrument Sans', system-ui, sans-serif;
+    font-family: var(--font-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
     font-size: 20px; /* 20px / 27px */
     font-weight: 600;
     line-height: 1.35;
   }
 
   .text-lead-para {
-    font-family: var(--font-sans), 'Instrument Sans', system-ui, sans-serif;
+    font-family: var(--font-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
     font-size: 19px; /* 19px / 30px */
     font-weight: 400;
     line-height: 1.58;
   }
 
   .text-body-default {
-    font-family: var(--font-sans), 'Instrument Sans', system-ui, sans-serif;
+    font-family: var(--font-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
     font-size: 16px; /* 16px / 25px */
     font-weight: 400;
     line-height: 1.56;
   }
 
   .text-body-sm {
-    font-family: var(--font-sans), 'Instrument Sans', system-ui, sans-serif;
+    font-family: var(--font-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
     font-size: 14px; /* 14px / 21px */
     font-weight: 400;
     line-height: 1.5;
   }
 
   .text-label-meta {
-    font-family: var(--font-sans), 'Instrument Sans', system-ui, sans-serif;
+    font-family: var(--font-sans), 'Plus Jakarta Sans', system-ui, sans-serif;
     font-size: 12px; /* 12px / 17px */
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -538,7 +561,7 @@
   }
 
   .text-research-data {
-    font-family: var(--font-mono), 'IBM Plex Mono', monospace;
+    font-family: var(--font-mono), 'JetBrains Mono', monospace;
     font-size: 13px; /* 12-13px / 19px */
     font-weight: 500;
     line-height: 1.46;
@@ -680,32 +703,9 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   50%      { transform: translateY(-5px) translateX(4px); }
 }
 
-@keyframes node-drift-1 {
-  0%, 100% { transform: translateY(0px) translateX(0px); }
-  33%      { transform: translateY(-7px) translateX(3px); }
-  66%      { transform: translateY(5px) translateX(-3px); }
-}
-@keyframes node-drift-2 {
-  0%, 100% { transform: translateY(0px) translateX(0px); }
-  33%      { transform: translateY(6px) translateX(-4px); }
-  66%      { transform: translateY(-7px) translateX(3px); }
-}
-@keyframes node-drift-3 {
-  0%, 100% { transform: translateY(0px) translateX(0px); }
-  50%      { transform: translateY(-8px) translateX(-4px); }
-}
-@keyframes node-drift-4 {
-  0%, 100% { transform: translateY(0px) translateX(0px); }
-  50%      { transform: translateY(7px) translateX(4px); }
-}
-
 .animate-float-a { animation: float-a 4s ease-in-out infinite; }
 .animate-float-b { animation: float-b 5s ease-in-out infinite; }
 .animate-float-c { animation: float-c 4.5s ease-in-out infinite; }
-.animate-drift-1 { animation: node-drift-1 6s ease-in-out infinite; }
-.animate-drift-2 { animation: node-drift-2 7s ease-in-out infinite; }
-.animate-drift-3 { animation: node-drift-3 8s ease-in-out infinite; }
-.animate-drift-4 { animation: node-drift-4 6.5s ease-in-out infinite; }
 
 /* ── General animation helpers ─────────────────────────────────────────── */
 .animate-fade-up {
@@ -739,7 +739,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   font-family: var(--font-sans);
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
-.auth-input::placeholder { color: var(--color-quiet-stone, #85877B); }
+.auth-input::placeholder { color: var(--color-bark-grey, #62685E); }
 .auth-input:focus {
   border-color: var(--color-canopy, #3E6248);
   box-shadow: 0 0 0 3px rgba(62, 98, 72, 0.15);
@@ -863,7 +863,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   transition: border-color 0.15s, box-shadow 0.15s;
   outline: none;
 }
-.profile-input::placeholder { color: #C0BDB5; }
+.profile-input::placeholder { color: var(--color-bark-grey, #62685E); }
 .profile-input:focus {
   border-color: #2E5E1E;
   box-shadow: 0 0 0 2px rgba(46,94,30,0.10);
@@ -883,7 +883,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   resize: none;
   line-height: 1.6;
 }
-.profile-textarea::placeholder { color: #C0BDB5; }
+.profile-textarea::placeholder { color: var(--color-bark-grey, #62685E); }
 .profile-textarea:focus {
   border-color: #2E5E1E;
   box-shadow: 0 0 0 2px rgba(46,94,30,0.10);
@@ -959,7 +959,7 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   outline: none;
   transition: border-color 0.15s;
 }
-.profile-link-input::placeholder { color: #C0BDB5; }
+.profile-link-input::placeholder { color: var(--color-bark-grey, #62685E); }
 .profile-link-input:focus { border-color: #2E5E1E; }
 
 /* ── Living Botanical Knowledge Graph Keyframes ───────────────────────────── */
@@ -1171,12 +1171,12 @@ html.dark:not(.light) img[src="/logo.svg"] {
 
 html.dark ::selection {
   background-color: #233527;
-  color: var(--color-emerald, #4ADE80);
+  color: var(--color-canopy, #4ADE80);
 }
 
 html.dark ::-moz-selection {
   background-color: #233527;
-  color: var(--color-emerald, #4ADE80);
+  color: var(--color-canopy, #4ADE80);
 }
 
 /* ── Full-bleed edge-to-edge canvas without reserved white gutter ─────────── */

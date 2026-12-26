@@ -248,7 +248,7 @@ export default function UploadPage() {
             <ArrowLeft className="w-4 h-4 text-[#3E6248] dark:text-[#4ADE80]" />
             <span>Return to Workspace</span>
           </Link>
-          <div className="flex items-center gap-2 font-mono text-xs text-[#85877B] dark:text-[#6E7D72]">
+          <div className="flex items-center gap-2 font-mono text-xs text-[#62685E] dark:text-[#6E7D72]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#3E6248] dark:text-[#4ADE80]" />
             <span>Air-Gap Ingestion Pipeline · Verified</span>
           </div>
@@ -302,7 +302,7 @@ export default function UploadPage() {
           <p className="font-sans text-xs text-[#62685E] dark:text-[#8FA89B] max-w-md mx-auto leading-relaxed mb-4">
             Supports PDF, DOCX, CSV, XLSX, BibTeX, or LaTeX source files (up to 50MB per artifact).
           </p>
-          <div className="inline-flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] text-[#85877B] dark:text-[#A3B899] bg-[#FAF7F0] dark:bg-[#111A13] px-3.5 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#28382C]">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] text-[#62685E] dark:text-[#A3B899] bg-[#FAF7F0] dark:bg-[#111A13] px-3.5 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#28382C]">
             <span className="w-2 h-2 rounded-full bg-[#4ADE80] animate-pulse" />
             <span>Automatic 768-dim vector embedding &amp; citation graph indexing</span>
           </div>
@@ -359,12 +359,12 @@ export default function UploadPage() {
             className="space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-mono text-xs uppercase tracking-wider text-[#202920] dark:text-[#EDEAE2] font-semibold">
+              <h2 className="font-mono text-xs uppercase tracking-wider text-[#202920] dark:text-[#EDEAE2] font-semibold">
                 Queued Artifacts ({files.length})
-              </h3>
+              </h2>
               <button
                 onClick={() => setFiles([])}
-                className="text-xs text-[#85877B] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors cursor-pointer bg-transparent border-none"
+                className="text-xs text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors cursor-pointer bg-transparent border-none"
               >
                 Clear queue
               </button>
@@ -394,7 +394,7 @@ export default function UploadPage() {
                         <p className="text-sm font-medium text-[#202920] dark:text-[#EDEAE2] truncate m-0">
                           {file.name}
                         </p>
-                        <span className="font-mono text-[11px] text-[#85877B] dark:text-[#A3B899]">
+                        <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
                           {formatFileSize(file.size)}
                         </span>
                       </div>
@@ -405,7 +405,7 @@ export default function UploadPage() {
                         e.stopPropagation();
                         removeFile(index);
                       }}
-                      className="p-1.5 rounded-lg text-[#85877B] hover:text-[#B33D35] hover:bg-[#FBF2F0] dark:hover:bg-[#331818] transition-all duration-150 active:scale-95 border-none bg-transparent cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#62685E] hover:text-[#B33D35] hover:bg-[#FBF2F0] dark:hover:bg-[#331818] transition-all duration-150 active:scale-95 border-none bg-transparent cursor-pointer dark:text-[#A3B899]"
                       title="Remove artifact"
                       aria-label={`Remove ${file.name}`}
                     >
@@ -505,7 +505,7 @@ export default function UploadPage() {
                   <div className="flex items-center gap-2.5 truncate">
                     <FileText className="w-4 h-4 text-[#3E6248] dark:text-[#4ADE80] shrink-0" />
                     <span className="font-medium text-[#202920] dark:text-[#FAF7F0] truncate">{art.originalName}</span>
-                    <span className="text-[#85877B] dark:text-[#A3B899]">({art.sizeFormatted})</span>
+                    <span className="text-[#62685E] dark:text-[#A3B899]">({art.sizeFormatted})</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="px-2 py-0.5 rounded bg-[#FAF7F0] dark:bg-[#141C15] border border-[#E4DCCB] dark:border-[#28382C] text-[10px] text-[#62685E] dark:text-[#A3B899]">
@@ -568,13 +568,13 @@ export default function UploadPage() {
             {/* Quick Metrics */}
             <div className="flex items-center gap-3 text-xs font-mono">
               <div className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] shadow-2xs">
-                <span className="text-[#85877B] dark:text-[#6E7D72]">Total Volume: </span>
+                <span className="text-[#62685E] dark:text-[#6E7D72]">Total Volume: </span>
                 <span className="font-semibold text-[#202920] dark:text-[#EDEAE2]">{formatFileSize(totalBytes)}</span>
               </div>
               {historyArtifacts.length > 0 && (
                 <button
                   onClick={clearHistoricalArtifacts}
-                  className="px-3 py-1.5 rounded-xl border border-[#E4DCCB] dark:border-[#28382C] bg-white dark:bg-[#151F17] text-[#85877B] hover:text-[#B33D35] transition-colors cursor-pointer text-xs font-mono flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-xl border border-[#E4DCCB] dark:border-[#28382C] bg-white dark:bg-[#151F17] text-[#62685E] hover:text-[#B33D35] transition-colors cursor-pointer text-xs font-mono flex items-center gap-1.5 dark:text-[#A3B899]"
                   title="Clear ledger history"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -587,7 +587,7 @@ export default function UploadPage() {
           {/* Search & Filter Toolbar */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#85877B] dark:text-[#6E7D72]" size={14} />
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#62685E] dark:text-[#6E7D72]" size={14} />
               <input
                 type="text"
                 placeholder="Search past uploads by name or SHA-256..."
@@ -599,7 +599,7 @@ export default function UploadPage() {
                 <button
                   type="button"
                   onClick={() => setHistorySearch("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#85877B] hover:text-[#202920] p-0.5"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#62685E] hover:text-[#202920] p-0.5 dark:text-[#A3B899]"
                 >
                   ✕
                 </button>
@@ -641,11 +641,11 @@ export default function UploadPage() {
             </div>
           ) : filteredHistory.length === 0 ? (
             <div className="p-10 text-center rounded-2xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] space-y-2">
-              <Database className="w-8 h-8 mx-auto text-[#85877B] opacity-60" />
+              <Database className="w-8 h-8 mx-auto text-[#62685E] opacity-60 dark:text-[#A3B899]" />
               <p className="font-serif text-base text-[#202920] dark:text-[#EDEAE2] m-0">
                 No matching research artifacts found in ledger
               </p>
-              <p className="text-xs text-[#85877B] dark:text-[#6E7D72] max-w-sm mx-auto">
+              <p className="text-xs text-[#62685E] dark:text-[#6E7D72] max-w-sm mx-auto">
                 Try searching for another filename or drag &amp; drop a new preprint into the dropzone above.
               </p>
             </div>
@@ -673,7 +673,7 @@ export default function UploadPage() {
                           768-dim Vectorized
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 text-[11px] font-mono text-[#85877B] dark:text-[#6E7D72] flex-wrap">
+                      <div className="flex items-center gap-3 text-[11px] font-mono text-[#62685E] dark:text-[#6E7D72] flex-wrap">
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           <span>{formatTimeAgo(item.uploadedAt)}</span>
@@ -711,7 +711,7 @@ export default function UploadPage() {
                     <button
                       type="button"
                       onClick={() => removeHistoricalArtifact(item.id)}
-                      className="p-1.5 rounded-lg text-[#85877B] hover:text-[#B33D35] hover:bg-[#FBF2F0] dark:hover:bg-[#331818] transition-colors border border-transparent hover:border-[#B33D35]/20 bg-transparent cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#62685E] hover:text-[#B33D35] hover:bg-[#FBF2F0] dark:hover:bg-[#331818] transition-colors border border-transparent hover:border-[#B33D35]/20 bg-transparent cursor-pointer dark:text-[#A3B899]"
                       title="Remove from history"
                     >
                       <Trash2 size={14} />

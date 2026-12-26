@@ -187,7 +187,7 @@ export default function HelpPage() {
       </header>
 
       {/* Hero */}
-      <main className="max-w-5xl mx-auto px-6 pt-12 pb-20">
+      <div className="max-w-5xl mx-auto px-6 pt-12 pb-20">
         <div className="text-center mb-10">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#F2EBDD] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#3E6248] dark:text-[#4ADE80] text-[11px] font-mono tracking-wider uppercase mb-4 font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80]" />
@@ -204,7 +204,7 @@ export default function HelpPage() {
         {/* Search Bar */}
         <div className="flex justify-center mb-12">
           <div className="relative w-full max-w-2xl">
-            <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#85877B] dark:text-[#7E8B7B] flex items-center justify-center z-10">
+            <div className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#62685E] dark:text-[#A3B899] flex items-center justify-center z-10">
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="9" cy="9" r="6.25"/>
                 <path d="M14 14L18.5 18.5"/>
@@ -216,20 +216,21 @@ export default function HelpPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search guides, protocols, FAQs, or troubleshooting…"
-              className="w-full h-14 sm:h-16 pl-12 pr-12 rounded-full text-[15px] sm:text-base outline-none transition-all duration-200 bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] font-sans shadow-sm hover:shadow-md focus:border-[#3E6248] dark:focus:border-[#4ADE80] focus:ring-4 focus:ring-[#3E6248]/10 dark:focus:ring-[#4ADE80]/10 placeholder:text-[#85877B] dark:placeholder:text-[#7E8B7B]"
+              className="w-full h-14 sm:h-16 pl-12 pr-12 rounded-full text-[15px] sm:text-base outline-none transition-all duration-200 bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] font-sans shadow-sm hover:shadow-md focus:border-[#3E6248] dark:focus:border-[#4ADE80] focus:ring-4 focus:ring-[#3E6248]/10 dark:focus:ring-[#4ADE80]/10 placeholder:text-[#62685E] dark:placeholder:text-[#A3B899]"
               aria-label="Search help resources"
             />
 
             {query.length === 0 && (
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none hidden sm:flex items-center gap-1 font-mono text-[11px] text-[#85877B] dark:text-[#7E8B7B] bg-[#FAF7F0] dark:bg-[#131C15] px-2 py-0.5 rounded border border-[#E4DCCB] dark:border-[#233327]">
+              <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none hidden sm:flex items-center gap-1 font-mono text-[11px] text-[#62685E] dark:text-[#A3B899] bg-[#FAF7F0] dark:bg-[#131C15] px-2 py-0.5 rounded border border-[#E4DCCB] dark:border-[#233327]">
                 <span>⌘K</span>
               </div>
             )}
 
             {query.length > 0 && (
               <button
+                type="button"
                 onClick={() => setQuery("")}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 bg-transparent border-0 cursor-pointer"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 bg-transparent border-0 cursor-pointer"
                 aria-label="Clear search"
               >
                 ✕
@@ -244,15 +245,16 @@ export default function HelpPage() {
             {categories.map((cat) => (
               <button
                 key={cat.id}
+                type="button"
                 className="text-left p-6 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] hover:border-[#3E6248] dark:hover:border-[#4ADE80] hover:shadow-md transition-all duration-200 group cursor-pointer flex flex-col justify-between"
               >
                 <div>
                   <div className="mb-4 w-10 h-10 rounded-lg flex items-center justify-center bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#3E6248] dark:text-[#4ADE80] group-hover:bg-[#3E6248] group-hover:text-white dark:group-hover:bg-[#3E6248] dark:group-hover:text-white transition-colors duration-200 shrink-0">
                     {cat.icon}
                   </div>
-                  <h3 className="text-sm font-semibold mb-1.5 text-[#202920] dark:text-[#EDEAE2] font-sans group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
+                  <h2 className="text-sm font-semibold mb-1.5 text-[#202920] dark:text-[#EDEAE2] font-sans group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
                     {cat.title}
-                  </h3>
+                  </h2>
                   <p className="text-xs leading-relaxed mb-4 text-[#62685E] dark:text-[#A3B899] font-sans">
                     {cat.description}
                   </p>
@@ -271,6 +273,7 @@ export default function HelpPage() {
                 <p className="text-xs">
                   Try different keywords, or{" "}
                   <button
+                    type="button"
                     className="underline text-[#3E6248] dark:text-[#4ADE80] font-semibold bg-transparent border-none cursor-pointer p-0"
                     onClick={() => setModalOpen(true)}
                   >
@@ -284,15 +287,16 @@ export default function HelpPage() {
                 {filtered.map((cat) => (
                   <button
                     key={cat.id}
+                    type="button"
                     className="text-left p-6 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] hover:border-[#3E6248] dark:hover:border-[#4ADE80] hover:shadow-md transition-all duration-200 group cursor-pointer flex flex-col justify-between"
                   >
                     <div>
                       <div className="mb-4 w-10 h-10 rounded-lg flex items-center justify-center bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#3E6248] dark:text-[#4ADE80] group-hover:bg-[#3E6248] group-hover:text-white dark:group-hover:bg-[#3E6248] dark:group-hover:text-white transition-colors duration-200 shrink-0">
                         {cat.icon}
                       </div>
-                      <h3 className="text-sm font-semibold mb-1.5 text-[#202920] dark:text-[#EDEAE2] font-sans group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
+                      <h2 className="text-sm font-semibold mb-1.5 text-[#202920] dark:text-[#EDEAE2] font-sans group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
                         {cat.title}
-                      </h3>
+                      </h2>
                       <p className="text-xs leading-relaxed mb-4 text-[#62685E] dark:text-[#A3B899] font-sans">
                         {cat.description}
                       </p>
@@ -314,16 +318,17 @@ export default function HelpPage() {
               <h2 className="text-base font-serif font-normal text-[#202920] dark:text-[#EDEAE2]">
                 Frequently Consulted Protocols & Guides
               </h2>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[#85877B] dark:text-[#7E8B7B]">Curated Resources</span>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">Curated Resources</span>
             </div>
             <ul className="divide-y divide-[#E4DCCB]/60 dark:divide-[#233327]/60">
               {popularArticles.map((article, i) => (
                 <li key={i}>
                   <button
+                    type="button"
                     className="w-full text-left flex items-center justify-between py-3.5 text-xs sm:text-sm transition-colors text-[#202920] dark:text-[#EDEAE2] bg-transparent border-none cursor-pointer hover:text-[#3E6248] dark:hover:text-[#4ADE80] group font-sans"
                   >
                     <span className="group-hover:translate-x-1 transition-transform">{article}</span>
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="text-[#85877B] dark:text-[#7E8B7B] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors shrink-0 ml-2">
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" className="text-[#62685E] dark:text-[#A3B899] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors shrink-0 ml-2">
                       <path d="M3 7h8M8 4l3 3-3 3"/>
                     </svg>
                   </button>
@@ -339,13 +344,14 @@ export default function HelpPage() {
             Didn't find what you were looking for?
           </p>
           <button
+            type="button"
             onClick={() => setModalOpen(true)}
             className="text-xs font-mono uppercase tracking-wider font-semibold transition-colors text-[#3E6248] dark:text-[#4ADE80] bg-transparent border-none cursor-pointer hover:underline"
           >
             Contact our scholarly support team →
           </button>
         </div>
-      </main>
+      </div>
 
       {/* Modal */}
       {modalOpen && (
@@ -354,6 +360,9 @@ export default function HelpPage() {
           onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Scholarly Support Inquiry"
             className="w-full max-w-md rounded-2xl p-6 relative bg-[#FAF7F0] dark:bg-[#131C15] shadow-2xl border border-[#E4DCCB] dark:border-[#233327] animate-in fade-in zoom-in-95 duration-200"
           >
             {submitted ? (
@@ -387,8 +396,9 @@ export default function HelpPage() {
                   </div>
                   <button
                     type="button"
+                    aria-label="Close support dialog"
                     onClick={closeModal}
-                    className="w-7 h-7 flex items-center justify-center rounded-md transition-colors duration-100 text-[#85877B] hover:bg-[#E4DCCB]/60 dark:hover:bg-[#18231B] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent border-none cursor-pointer"
+                    className="w-7 h-7 flex items-center justify-center rounded-md transition-colors duration-100 text-[#62685E] dark:text-[#A3B899] hover:bg-[#E4DCCB]/60 dark:hover:bg-[#18231B] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent border-none cursor-pointer"
                   >
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                       <path d="M2 2l10 10M12 2L2 12"/>
@@ -398,11 +408,12 @@ export default function HelpPage() {
 
                 {/* Issue type */}
                 <div className="mb-4">
-                  <label className="block text-xs font-semibold mb-1.5 text-[#202920] dark:text-[#EDEAE2]">
+                  <label htmlFor="help-issue-type" className="block text-xs font-semibold mb-1.5 text-[#202920] dark:text-[#EDEAE2]">
                     Inquiry Classification
                   </label>
                   <div className="relative">
                     <select
+                      id="help-issue-type"
                       value={issueType}
                       onChange={(e) => setIssueType(e.target.value)}
                       required
@@ -414,7 +425,7 @@ export default function HelpPage() {
                         </option>
                       ))}
                     </select>
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#85877B] dark:text-[#7E8B7B]">
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#62685E] dark:text-[#A3B899]">
                       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
                         <path d="M2 4l4 4 4-4"/>
                       </svg>
@@ -424,16 +435,17 @@ export default function HelpPage() {
 
                 {/* Description */}
                 <div className="mb-4">
-                  <label className="block text-xs font-semibold mb-1.5 text-[#202920] dark:text-[#EDEAE2]">
+                  <label htmlFor="help-issue-description" className="block text-xs font-semibold mb-1.5 text-[#202920] dark:text-[#EDEAE2]">
                     Description & Context
                   </label>
                   <textarea
+                    id="help-issue-description"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Provide details, reproducible URLs, or methodology context…"
                     required
                     rows={4}
-                    className="w-full px-3 py-2.5 rounded-lg text-sm resize-none outline-none transition-all duration-150 border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2] font-sans h-28 focus:border-[#3E6248] dark:focus:border-[#4ADE80] focus:ring-2 focus:ring-[#3E6248]/15 dark:focus:ring-[#4ADE80]/15"
+                    className="w-full px-3 py-2.5 rounded-lg text-sm resize-none outline-none transition-all duration-150 border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#62685E] dark:placeholder:text-[#A3B899] font-sans h-28 focus:border-[#3E6248] dark:focus:border-[#4ADE80] focus:ring-2 focus:ring-[#3E6248]/15 dark:focus:ring-[#4ADE80]/15"
                   />
                 </div>
 
@@ -441,7 +453,7 @@ export default function HelpPage() {
                 <div className="mb-5">
                   <label className="block text-xs font-semibold mb-1.5 text-[#202920] dark:text-[#EDEAE2]">
                     Attachments{" "}
-                    <span className="text-[#85877B] dark:text-[#7E8B7B] font-normal">(optional)</span>
+                    <span className="text-[#62685E] dark:text-[#A3B899] font-normal">(optional)</span>
                   </label>
                   <div
                     className="rounded-lg p-4 text-center cursor-pointer transition-colors duration-150 border border-dashed border-[#E4DCCB] dark:border-[#233327] bg-white/70 dark:bg-[#18231B]/70 hover:bg-white dark:hover:bg-[#18231B] hover:border-[#3E6248] dark:hover:border-[#4ADE80]"
@@ -459,7 +471,7 @@ export default function HelpPage() {
                       onChange={handleFileInput}
                     />
                     <div className="flex flex-col items-center gap-1.5">
-                      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" className="text-[#85877B] dark:text-[#7E8B7B]" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" className="text-[#62685E] dark:text-[#A3B899]" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M3 12v3a1 1 0 001 1h10a1 1 0 001-1v-3"/>
                         <path d="M9 2v9M6 5l3-3 3 3"/>
                       </svg>
@@ -470,7 +482,7 @@ export default function HelpPage() {
                           </p>
                           <div className="flex flex-wrap gap-1 justify-center">
                             {files.map((f, i) => (
-                              <span key={i} className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#DCE6D7] text-[#3E6248]">
+                              <span key={i} className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80]">
                                 {f.name}
                               </span>
                             ))}

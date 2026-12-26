@@ -7,6 +7,7 @@ import { ReactiveNullState } from "@/components/ui/reactive-null-state";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/toast";
 import { useRealtimeEvents } from "@/lib/realtime/useRealtimeEvents";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 type Tab = "All" | "Unread" | "Mentions" | "System";
 
@@ -49,9 +50,8 @@ function NotificationCard({
 }) {
   return (
     <article
-      onClick={() => onSelect(notif)}
       className={cn(
-        "relative rounded-2xl p-6 sm:p-7 border transition-all duration-200 cursor-pointer shadow-2xs hover:shadow-md group",
+        "relative rounded-2xl p-6 sm:p-7 border transition-all duration-200 shadow-2xs hover:shadow-md group",
         notif.read
           ? "bg-white dark:bg-[#131C15] border-[#E4DCCB] dark:border-[#233327] hover:border-[#66866A] dark:hover:border-[#4ADE80]/50"
           : "bg-white dark:bg-[#18231B] border-[#66866A] dark:border-[#4ADE80] ring-1 ring-[#3E6248]/15 dark:ring-[#4ADE80]/20 border-l-[6px] border-l-[#3E6248] dark:border-l-[#4ADE80]"
@@ -94,7 +94,7 @@ function NotificationCard({
                 </span>
               )}
             </div>
-            <div className="text-xs text-[#85877B] dark:text-[#7A8C78] font-sans mt-0.5 truncate">
+            <div className="text-xs text-[#62685E] dark:text-[#7A8C78] font-sans mt-0.5 truncate">
               {notif.senderRole} · {notif.timestamp}
             </div>
           </div>
@@ -120,9 +120,15 @@ function NotificationCard({
       </div>
 
       {/* Main Subject & Headline */}
-      <h3 className="font-serif text-lg sm:text-[19px] font-semibold text-[#202920] dark:text-[#EDEAE2] leading-snug mb-2 group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
-        {notif.title}
-      </h3>
+      <h2 className="font-serif text-lg sm:text-[19px] font-semibold text-[#202920] dark:text-[#EDEAE2] leading-snug mb-2 group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors m-0">
+        <button
+          type="button"
+          onClick={() => onSelect(notif)}
+          className="text-left bg-transparent border-0 p-0 font-inherit text-inherit cursor-pointer hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3E6248] rounded"
+        >
+          {notif.title}
+        </button>
+      </h2>
 
       {/* Spacious Message Excerpt */}
       <p className="text-sm text-[#62685E] dark:text-[#A4B3A2] font-sans leading-relaxed mb-4 line-clamp-2">
@@ -130,16 +136,20 @@ function NotificationCard({
       </p>
 
       {/* Card Footer with Direct Action and Timestamp Details */}
-      <div className="flex items-center justify-between pt-3.5 border-t border-[#E4DCCB]/60 dark:border-[#233327] text-xs text-[#85877B] dark:text-[#7A8C78] font-sans flex-wrap gap-2">
+      <div className="flex items-center justify-between pt-3.5 border-t border-[#E4DCCB]/60 dark:border-[#233327] text-xs text-[#62685E] dark:text-[#A3B899] font-sans flex-wrap gap-2">
         <div className="flex items-center gap-2 text-xs font-mono">
           <span>{notif.dateStr}</span>
         </div>
 
         <div className="flex items-center gap-3">
-          <span className="text-[#3E6248] dark:text-[#4ADE80] font-semibold text-xs group-hover:underline flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onSelect(notif)}
+            className="text-[#3E6248] dark:text-[#4ADE80] font-semibold text-xs hover:underline flex items-center gap-1 bg-transparent border-0 p-0 cursor-pointer"
+          >
             <span>Read full dispatch</span>
-            <span>→</span>
-          </span>
+            <span aria-hidden="true">→</span>
+          </button>
         </div>
       </div>
     </article>
@@ -156,6 +166,9 @@ export default function NotificationsPage() {
   const [realtimeReadOverrides, setRealtimeReadOverrides] = useState<Record<string, boolean>>({});
   const [selectedNotif, setSelectedNotif] = useState<NotificationItem | null>(null);
   const { toast } = useToast();
+  const detailDialogRef = useAccessibleModal(Boolean(selectedNotif), () =>
+    setSelectedNotif(null)
+  );
 
   // Connect to real-time distributed SSE & Socket bus
   const { alerts, isSseConnected, markAlertRead, clearAlerts, refreshAlerts } = useRealtimeEvents();
@@ -266,7 +279,7 @@ export default function NotificationsPage() {
   const unreadCount = allNotifications.filter((n) => !n.read).length;
 
   return (
-    <div className="flex-1 min-h-screen overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] font-sans p-6 sm:p-10 pb-24">
+    <div className="flex-1 min-h-dvh overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] font-sans p-6 sm:p-10 pb-24">
       <div className="w-full max-w-4xl mx-auto space-y-7">
         {/* Header with Clear Purpose & Aligned Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-2 border-b border-[#E4DCCB]/60 dark:border-[#233327] pb-5">
@@ -280,7 +293,7 @@ export default function NotificationsPage() {
                   {unreadCount} new
                 </span>
               ) : (
-                <span className="text-[11px] font-medium text-[#85877B] dark:text-[#7A8C78] bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-full px-2.5 py-0.5 font-mono">
+                <span className="text-[11px] font-medium text-[#62685E] dark:text-[#7A8C78] bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-full px-2.5 py-0.5 font-mono">
                   All caught up
                 </span>
               )}
@@ -349,7 +362,7 @@ export default function NotificationsPage() {
                   "px-4 py-2 text-xs font-medium transition-all font-sans rounded-xl cursor-pointer",
                   isActive
                     ? "font-semibold bg-[#FAF7F0] dark:bg-[#1F2E23] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs text-[#3E6248] dark:text-[#4ADE80]"
-                    : "text-[#85877B] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#FAF7F0]/60 dark:hover:bg-[#18231B]"
+                    : "text-[#62685E] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#FAF7F0]/60 dark:hover:bg-[#18231B]"
                 )}
               >
                 {tab}
@@ -395,6 +408,11 @@ export default function NotificationsPage() {
           onClick={() => setSelectedNotif(null)}
         >
           <div
+            ref={detailDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="notif-detail-title"
+            tabIndex={-1}
             className="w-full max-w-[560px] md:max-w-[640px] bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl shadow-2xl overflow-hidden flex flex-col transition-all"
             style={{ width: "min(92vw, 620px)" }}
             onClick={(e) => e.stopPropagation()}
@@ -406,8 +424,8 @@ export default function NotificationsPage() {
                 <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80]">
                   {selectedNotif.category}
                 </span>
-                <span className="text-[#85877B] dark:text-[#7A8C78] text-xs">·</span>
-                <span className="font-mono text-xs text-[#85877B] dark:text-[#7A8C78]">
+                <span className="text-[#62685E] dark:text-[#7A8C78] text-xs">·</span>
+                <span className="font-mono text-xs text-[#62685E] dark:text-[#7A8C78]">
                   {selectedNotif.dateStr}
                 </span>
               </div>
@@ -434,10 +452,10 @@ export default function NotificationsPage() {
                   </div>
                 )}
                 <div>
-                  <h3 className="text-base font-semibold text-[#202920] dark:text-[#EDEAE2] font-sans">
+                  <p className="text-base font-semibold text-[#202920] dark:text-[#EDEAE2] font-sans m-0">
                     {selectedNotif.sender || "System Dispatch"}
-                  </h3>
-                  <p className="text-xs text-[#85877B] dark:text-[#7A8C78] font-mono">
+                  </p>
+                  <p className="text-xs text-[#62685E] dark:text-[#A3B899] font-mono m-0">
                     {selectedNotif.senderRole || "Cambium Research Operating System"}
                   </p>
                 </div>
@@ -445,7 +463,7 @@ export default function NotificationsPage() {
 
               {/* Message Title */}
               <div>
-                <h2 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] leading-snug">
+                <h2 id="notif-detail-title" className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] leading-snug m-0">
                   {selectedNotif.title}
                 </h2>
               </div>
@@ -459,7 +477,7 @@ export default function NotificationsPage() {
 
               {/* Action Buttons */}
               <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-                <span className="text-[11px] font-mono text-[#85877B] dark:text-[#7A8C78]">
+                <span className="text-[11px] font-mono text-[#62685E] dark:text-[#7A8C78]">
                   Verified Record · Cambium SSOT
                 </span>
                 <div className="flex items-center gap-2">

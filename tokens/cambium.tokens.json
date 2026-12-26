@@ -218,12 +218,17 @@
       },
       "interface": {
         "$type": "fontFamily",
-        "$value": ["Instrument Sans", "Plus Jakarta Sans", "system-ui", "sans-serif"],
+        "$value": ["Plus Jakarta Sans", "system-ui", "sans-serif"],
         "$description": "Contemporary clarity for UI controls, navigation, and data tables."
+      },
+      "brand": {
+        "$type": "fontFamily",
+        "$value": ["Manrope", "Plus Jakarta Sans", "system-ui", "sans-serif"],
+        "$description": "Geometric wordmark family used exclusively for Cambium brand identity."
       },
       "data": {
         "$type": "fontFamily",
-        "$value": ["IBM Plex Mono", "monospace"],
+        "$value": ["JetBrains Mono", "monospace"],
         "$description": "Monospace for DOIs, hashes, metrics, and machine-readable data."
       }
     },

@@ -12,7 +12,7 @@ import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
 const P = {
   ink: "#202920",          // Forest ink
   ink2: "#62685E",         // Bark grey
-  ink3: "#85877B",         // Quiet stone
+  ink3: "#62685E",         // Darkened quiet stone for AA contrast
   parchment: "#FAF7F0",    // Parchment canvas
   surface: "#FFFFFF",      // Surface raised
   surface2: "#F2EBDD",     // Mineral sand foundation
@@ -272,7 +272,15 @@ function PaperCard({
 
   return (
     <article
+      role="button"
+      tabIndex={0}
       onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect();
+        }
+      }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className="rounded cursor-pointer transition-all duration-150"
@@ -1056,7 +1064,7 @@ function PaperExplorer({
             <button
               type="button"
               onClick={() => setShowScopeMatcher(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3E6248] hover:bg-[#293E30] text-white font-mono text-xs font-semibold shadow-xs transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3E6248] dark:bg-[#4ADE80] hover:bg-[#293E30] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] font-mono text-xs font-semibold shadow-xs transition-all cursor-pointer"
             >
               <Sparkles size={13} />
               <span>Match Journal Scope</span>

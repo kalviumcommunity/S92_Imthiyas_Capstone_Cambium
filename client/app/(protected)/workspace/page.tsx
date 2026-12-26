@@ -487,12 +487,15 @@ function Sidebar({
       {/* Workspace Quick Search Pill */}
       {!collapsed && (
         <div style={{ padding: "0 12px 8px" }}>
-          <div
+          <button
+            type="button"
             onClick={() => window.dispatchEvent(new CustomEvent("open-command-palette"))}
             style={{
               display: "flex",
               alignItems: "center",
               gap: 8,
+              width: "100%",
+              textAlign: "left",
               padding: "6px 12px",
               borderRadius: 9999,
               border: `1px solid ${W.border}`,
@@ -501,6 +504,7 @@ function Sidebar({
               boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
             }}
             title="Search workspace documents & commands (⌘K)"
+            aria-label="Search workspace documents and commands"
           >
             <Icon d={icons.search} size={12} stroke={W.text3} strokeWidth={1.8} />
             <span style={{ fontSize: 11.5, color: W.text3, flex: 1 }}>Search workspace…</span>
@@ -517,7 +521,7 @@ function Sidebar({
             >
               ⌘K
             </span>
-          </div>
+          </button>
         </div>
       )}
 
@@ -2763,9 +2767,9 @@ function RightPanel({
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               {tasks.map((task) => (
-                <div
+                <label
                   key={task.id}
-                  onClick={() => toggleTask(task.id)}
+                  htmlFor={`workspace-task-${task.id}`}
                   style={{
                     display: "flex",
                     alignItems: "center",
@@ -2778,18 +2782,19 @@ function RightPanel({
                     transition: "all 120ms",
                   }}
                   onMouseEnter={(e) => {
-                    (e.currentTarget as HTMLDivElement).style.background = W.surface2;
-                    (e.currentTarget as HTMLDivElement).style.borderColor = W.border;
+                    (e.currentTarget as HTMLLabelElement).style.background = W.surface2;
+                    (e.currentTarget as HTMLLabelElement).style.borderColor = W.border;
                   }}
                   onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLDivElement).style.background = "transparent";
-                    (e.currentTarget as HTMLDivElement).style.borderColor = "transparent";
+                    (e.currentTarget as HTMLLabelElement).style.background = "transparent";
+                    (e.currentTarget as HTMLLabelElement).style.borderColor = "transparent";
                   }}
                 >
                   <input
+                    id={`workspace-task-${task.id}`}
                     type="checkbox"
                     checked={task.done}
-                    onChange={() => {}}
+                    onChange={() => toggleTask(task.id)}
                     style={{ width: 14, height: 14, accentColor: W.green, cursor: "pointer", flexShrink: 0 }}
                   />
                   <span
@@ -2806,7 +2811,7 @@ function RightPanel({
                     <div style={{ width: 7, height: 7, borderRadius: "50%", background: priorityColor[task.priority] }} />
                     <span style={{ fontSize: 11, color: W.text3, fontFamily: "monospace" }}>{task.deadline}</span>
                   </div>
-                </div>
+                </label>
               ))}
             </div>
             <div style={{ marginTop: 12, padding: "8px 0", borderTop: `1px solid ${W.borderSubtle}` }}>

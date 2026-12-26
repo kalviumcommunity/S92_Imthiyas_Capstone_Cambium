@@ -25,6 +25,7 @@ import { AnimatePresence, m as Motion } from "framer-motion";
 import { CAMBIUM_DURATION, CAMBIUM_EASING } from "@/lib/motion/motion-tokens";
 import { listItemVariants, modalVariants } from "@/lib/motion/variants";
 import { isReducedMotionPreferred } from "@/lib/motion/reduced-motion";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
 interface ChatMessage {
   id: string;
@@ -67,6 +68,8 @@ export function GlobalRagAssistant() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const handleSendRef = useRef<((customQuery?: string) => Promise<void>) | null>(null);
+  const handleCloseRag = useCallback(() => setIsOpen(false), []);
+  const dialogRef = useAccessibleModal<HTMLDivElement>(isOpen && !isMinimized, handleCloseRag);
 
   useEffect(() => {
     if (isOpen && !isMinimized) {
@@ -103,7 +106,7 @@ export function GlobalRagAssistant() {
   }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !isMinimized) return;
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setIsOpen(false);
@@ -111,7 +114,7 @@ export function GlobalRagAssistant() {
     };
     window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
-  }, [isOpen]);
+  }, [isOpen, isMinimized]);
 
   const handleSend = useCallback(async (customQuery?: string) => {
     const q = (customQuery || query).trim();
@@ -196,16 +199,19 @@ export function GlobalRagAssistant() {
         {isOpen && (
           <Motion.div
             key="rag-copilot-window"
-            role="region"
-            aria-label="Cambium RAG Copilot Chat Window"
+            ref={dialogRef}
+            role="dialog"
+            aria-modal={!isMinimized ? "true" : undefined}
+            aria-label="Research Assistant"
+            tabIndex={-1}
             variants={modalVariants}
             initial="hidden"
             animate="visible"
             exit="exit"
-            className={`fixed right-6 z-50 bg-[#FAF7F0] dark:bg-[#121B14] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl shadow-2xl overflow-hidden flex flex-col transition-[height,width] duration-200 max-sm:right-3 max-sm:left-3 ${
+            className={`fixed right-6 z-50 bg-[#FAF7F0] dark:bg-[#121B14] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl shadow-2xl overflow-hidden flex flex-col transition-[height,width] duration-200 max-sm:right-3 max-sm:left-3 outline-none ${
               isMinimized
                 ? "bottom-20 w-80 max-sm:w-auto h-14"
-                : "bottom-20 w-[420px] max-w-[94vw] h-[580px] max-h-[calc(100vh-100px)]"
+                : "bottom-20 w-[420px] max-w-[94vw] h-[580px] max-h-[calc(100dvh-100px)]"
             }`}
           >
           {/* Header Bar */}

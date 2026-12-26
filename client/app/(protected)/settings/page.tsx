@@ -48,6 +48,7 @@ import { useRouter } from "next/navigation";
 import { ArtifactDropzone } from "@/components/ui/artifact-dropzone";
 import { useTheme } from "@/lib/theme-provider";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { useToast } from "@/components/ui/toast";
 import {
   exportScholarArchiveJson,
   exportScholarBibtex,
@@ -88,37 +89,6 @@ function Toggle({
   );
 }
 
-// ─── Toast ────────────────────────────────────────────────────────────────────
-function Toast({
-  message,
-  visible,
-  onHide,
-}: {
-  message: string;
-  visible: boolean;
-  onHide: () => void;
-}) {
-  useEffect(() => {
-    if (visible) {
-      const t = setTimeout(onHide, 3200);
-      return () => clearTimeout(t);
-    }
-  }, [visible, onHide]);
-
-  return (
-    <div
-      className={`fixed bottom-8 right-8 z-50 flex items-center gap-2.5 rounded-full bg-[#202920] dark:bg-[#18231B] border border-[#3E6248]/40 dark:border-[#4ADE80]/40 px-5 py-3 text-xs font-mono tracking-wider text-white dark:text-[#EDEAE2] shadow-2xl transition-all duration-200 ${
-        visible
-          ? "translate-y-0 opacity-100 pointer-events-auto"
-          : "translate-y-4 opacity-0 pointer-events-none"
-      }`}
-    >
-      <Check size={14} className="text-[#66866A] dark:text-[#4ADE80]" />
-      {message}
-    </div>
-  );
-}
-
 // ─── Section heading ──────────────────────────────────────────────────────────
 function SectionTitle({ title, subtitle }: { title: string; subtitle?: string }) {
   return (
@@ -151,7 +121,7 @@ function FieldRow({
         {label}
       </label>
       {children}
-      {hint && <p className="text-xs text-[#85877B] dark:text-[#7E8B7B] m-0 leading-relaxed">{hint}</p>}
+      {hint && <p className="text-xs text-[#62685E] dark:text-[#A3B899] m-0 leading-relaxed">{hint}</p>}
     </div>
   );
 }
@@ -205,21 +175,21 @@ function IntegrationCard({
   onToggle: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-[#E4DCCB] bg-white shadow-sm hover:border-[#3E6248]/50 transition-colors">
+    <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] shadow-sm hover:border-[#3E6248]/50 dark:hover:border-[#4ADE80]/50 transition-colors">
       <div className="flex items-center gap-3.5 flex-1 min-w-0">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E4DCCB] bg-[#FAF7F0]">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#131C15] text-[#202920] dark:text-[#EDEAE2]">
           {logo}
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-[#202920]">{name}</span>
+            <span className="text-sm font-semibold text-[#202920] dark:text-[#EDEAE2]">{name}</span>
             {connected && (
-              <span className="rounded bg-[#3E6248]/10 border border-[#3E6248]/20 px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider font-semibold text-[#3E6248]">
+              <span className="rounded bg-[#3E6248]/10 dark:bg-[#1A281E] border border-[#3E6248]/20 dark:border-[#4ADE80]/30 px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider font-semibold text-[#3E6248] dark:text-[#4ADE80]">
                 Connected
               </span>
             )}
           </div>
-          <p className="mt-1 truncate text-xs leading-relaxed text-[#62685E]">
+          <p className="mt-1 truncate text-xs leading-relaxed text-[#62685E] dark:text-[#A3B899]">
             {description}
           </p>
         </div>
@@ -229,8 +199,8 @@ function IntegrationCard({
         onClick={onToggle}
         className={`text-xs font-mono uppercase tracking-wider px-3.5 py-1.5 rounded-full border transition-colors cursor-pointer ${
           connected
-            ? "border-[#E4DCCB] text-[#62685E] hover:bg-[#FAF7F0]"
-            : "border-[#3E6248] bg-[#3E6248] text-white hover:bg-[#293E30]"
+            ? "border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23]"
+            : "border-[#3E6248] dark:border-[#4ADE80] bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] hover:bg-[#293E30] dark:hover:bg-[#22C55E]"
         }`}
       >
         {connected ? "Disconnect" : "Connect"}
@@ -270,7 +240,8 @@ function ApiKeyInput({
         <button
           type="button"
           onClick={() => setShow((s) => !s)}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-[#85877B] hover:text-[#202920] bg-transparent border-none cursor-pointer transition-colors"
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent border-none cursor-pointer transition-colors"
+          aria-label={show ? "Hide API key" : "Reveal API key"}
           title={show ? "Hide key (auto-masks in 30s)" : "Reveal key"}
         >
           {show ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -345,9 +316,9 @@ function AccountSection({ showToast }: { showToast: (m: string) => void }) {
   const [nameOverride, setNameOverride] = useState<string | null>(null);
   const [emailOverride, setEmailOverride] = useState<string | null>(null);
   const [institutionOverride, setInstitutionOverride] = useState<string | null>(null);
-  const name = nameOverride ?? user?.name ?? "Shaik Mohamed Imthiyas T";
-  const email = emailOverride ?? user?.email ?? "scholar@cambium.edu";
-  const institution = institutionOverride ?? user?.institution ?? "MIT CSAIL & Broad Institute";
+  const name = nameOverride ?? user?.fullName ?? user?.name ?? "";
+  const email = emailOverride ?? user?.email ?? "";
+  const institution = institutionOverride ?? user?.institution ?? "";
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSave = async () => {
@@ -416,13 +387,13 @@ function AccountSection({ showToast }: { showToast: (m: string) => void }) {
       <Divider />
 
       <div className="mb-7">
-        <h2 className="font-serif text-lg font-normal text-[#202920] m-0 mb-1.5">
+        <h2 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0 mb-1.5">
           Billing & Subscriptions
         </h2>
-        <p className="font-sans text-xs text-[#62685E] leading-relaxed mb-4">
+        <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed mb-4">
           Manage your subscription plan, view institutional grants, and monitor synthetic cognition usage.
         </p>
-        <Button variant="outline" className="border-[#E4DCCB] text-[#202920] hover:bg-[#FAF7F0] rounded-full text-xs font-mono uppercase tracking-wider h-8" asChild>
+        <Button variant="outline" className="border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] hover:bg-[#FAF7F0] dark:hover:bg-[#18231B] rounded-full text-xs font-mono uppercase tracking-wider h-8" asChild>
           <Link href="/billing">
             View Billing & Usage →
           </Link>
@@ -491,7 +462,7 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
             value={orcid}
             onChange={(e) => setOrcid(e.target.value)}
             placeholder="0000-0000-0000-0000"
-            className="border-[#E4DCCB] bg-white text-[#202920] focus-visible:ring-[#3E6248]/20 focus-visible:border-[#3E6248]"
+            className="border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2] focus-visible:ring-[#3E6248]/20 dark:focus-visible:ring-[#4ADE80]/20 focus-visible:border-[#3E6248] dark:focus-visible:border-[#4ADE80]"
           />
           <Button
             variant="ghost"
@@ -504,8 +475,9 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
                 showToast("Enter a valid ORCID iD to open your profile.");
               }
             }}
+            aria-label={orcid ? "Open ORCID profile" : "No ORCID iD configured"}
             title={orcid ? "Open ORCID profile" : "No ORCID iD configured"}
-            className="text-[#85877B] hover:text-[#202920] disabled:opacity-40"
+            className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] disabled:opacity-40"
           >
             <ExternalLink size={16} />
           </Button>
@@ -516,36 +488,36 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
           value={interests}
           onChange={(e) => setInterests(e.target.value)}
           rows={3}
-          className="flex w-full rounded-lg border border-[#E4DCCB] bg-white px-3 py-2 text-sm text-[#202920] placeholder:text-[#85877B] outline-none focus:border-[#3E6248] focus:ring-2 focus:ring-[#3E6248]/15 transition-all resize-y leading-relaxed font-sans"
+          className="flex w-full rounded-lg border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] px-3 py-2 text-sm text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#62685E] dark:placeholder:text-[#A3B899] outline-none focus:border-[#3E6248] dark:focus:border-[#4ADE80] focus:ring-2 focus:ring-[#3E6248]/15 dark:focus:ring-[#4ADE80]/15 transition-all resize-y leading-relaxed font-sans"
         />
       </FieldRow>
       <Divider />
       <div className="mb-3.5">
-        <div className="mb-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#62685E]">
+        <div className="mb-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#62685E] dark:text-[#A3B899]">
           Publications
         </div>
         <div className="flex flex-col gap-2.5">
           {pubs.length === 0 ? (
-            <div className="p-4 rounded-xl border border-[#E4DCCB] bg-white text-xs text-[#62685E] font-sans">
+            <div className="p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] text-xs text-[#62685E] dark:text-[#A3B899] font-sans">
               No publications synced to this profile yet.
             </div>
           ) : (
             pubs.map((p, i) => (
               <div
                 key={i}
-                className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-[#E4DCCB] bg-white shadow-sm"
+                className="flex items-start justify-between gap-3 p-3.5 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] shadow-sm"
               >
                 <div>
-                  <div className="text-[13px] font-medium text-[#202920] leading-snug font-sans">
+                  <div className="text-[13px] font-medium text-[#202920] dark:text-[#EDEAE2] leading-snug font-sans">
                     {p.title}
                   </div>
-                  <div className="mt-1 text-xs text-[#85877B] font-mono">{p.year}</div>
+                  <div className="mt-1 text-xs text-[#62685E] dark:text-[#A3B899] font-mono">{p.year}</div>
                 </div>
                 <span
                   className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-mono font-semibold tracking-wider uppercase ${
                     p.source === "imported"
-                      ? "bg-[#3E6248]/10 text-[#3E6248] border border-[#3E6248]/20"
-                      : "bg-[#E4DCCB]/40 text-[#62685E]"
+                      ? "bg-[#3E6248]/10 dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] border border-[#3E6248]/20 dark:border-[#4ADE80]/30"
+                      : "bg-[#E4DCCB]/40 dark:bg-[#233327] text-[#62685E] dark:text-[#A3B899]"
                   }`}
                 >
                   {p.source === "imported" ? "Imported" : "Manual"}
@@ -560,7 +532,7 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
             size="sm"
             disabled
             title="Manual publication entry is not enabled in this release."
-            className="h-7 text-xs font-mono uppercase tracking-wider text-[#85877B] px-2 cursor-not-allowed"
+            className="h-7 text-xs font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] px-2 cursor-not-allowed"
           >
             + Add publication manually (Unavailable)
           </Button>
@@ -760,10 +732,11 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
 
   const handleExportArchive = () => {
     exportScholarArchiveJson({
-      name: user?.name || "Dr. Scholar",
-      email: user?.email || "scholar@cambium.mit.edu",
-      institution: user?.institution || "MIT CSAIL",
-      role: user?.role || "Principal Investigator",
+      name: user?.fullName || user?.name || "",
+      email: user?.email || "",
+      institution: user?.institution || "",
+      role: user?.role || "",
+      orcid: user?.orcid || "",
     });
     showToast("Scholarly archive exported (GDPR Article 20 compliant).");
   };
@@ -826,28 +799,28 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
       </div>
       <Divider />
       <div className="flex flex-col gap-4">
-        <div className="p-4 rounded-xl border border-[#E4DCCB] bg-white shadow-sm">
-          <div className="mb-1 text-sm font-semibold text-[#202920]">
+        <div className="p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] shadow-sm">
+          <div className="mb-1 text-sm font-semibold text-[#202920] dark:text-[#EDEAE2]">
             Export Your Research Corpus (GDPR Article 20)
           </div>
-          <div className="mb-3 text-xs leading-relaxed text-[#62685E]">
+          <div className="mb-3 text-xs leading-relaxed text-[#62685E] dark:text-[#A3B899]">
             Download a verified JSON/BibTeX archive of your Cambium corpus including notes, saved papers, synthesis drafts, and activity history.
           </div>
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportArchive}
-            className="border-[#E4DCCB] text-[#202920] hover:bg-[#FAF7F0] rounded-full text-xs font-mono uppercase tracking-wider h-8 cursor-pointer"
+            className="border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23] rounded-full text-xs font-mono uppercase tracking-wider h-8 cursor-pointer"
           >
-            <Download size={13} className="mr-1.5 text-[#3E6248]" />
+            <Download size={13} className="mr-1.5 text-[#3E6248] dark:text-[#4ADE80]" />
             Download Complete Archive (.json)
           </Button>
         </div>
-        <div className="p-4 rounded-xl border border-red-200 bg-red-50/40">
-          <div className="mb-1 text-sm font-semibold text-red-700">
+        <div className="p-4 rounded-xl border border-red-200 dark:border-[#6B2D29] bg-red-50/40 dark:bg-[#3A1E1C]/40">
+          <div className="mb-1 text-sm font-semibold text-red-700 dark:text-[#FCA5A5]">
             Decommission Scholar Account (GDPR Article 17)
           </div>
-          <div className="mb-3 text-xs leading-relaxed text-[#62685E]">
+          <div className="mb-3 text-xs leading-relaxed text-[#62685E] dark:text-[#A3B899]">
             Permanently removes your researcher identity and all associated private workspaces. This action cannot be reversed.
           </div>
           {!isConfirmingDelete ? (
@@ -855,23 +828,24 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
               variant="outline"
               size="sm"
               onClick={() => setIsConfirmingDelete(true)}
-              className="text-red-700 border-red-300 hover:bg-red-100 rounded-full text-xs font-mono uppercase tracking-wider h-8 cursor-pointer"
+              className="text-red-700 dark:text-[#FCA5A5] border-red-300 dark:border-[#6B2D29] hover:bg-red-100 dark:hover:bg-[#3A1E1C] rounded-full text-xs font-mono uppercase tracking-wider h-8 cursor-pointer"
             >
               <Trash size={13} className="mr-1.5" />
               Delete Scholar Account
             </Button>
           ) : (
-            <div className="mt-3 p-3 rounded-lg bg-white border border-red-300 space-y-2">
-              <p className="text-xs text-red-700 font-sans m-0">
+            <div className="mt-3 p-3 rounded-lg bg-white dark:bg-[#131C15] border border-red-300 dark:border-[#6B2D29] space-y-2">
+              <p className="text-xs text-red-700 dark:text-[#FCA5A5] font-sans m-0">
                 Type <strong>DELETE</strong> below to permanently erase your account and encrypted artifacts:
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <input
                   type="text"
                   value={deleteInput}
                   onChange={(e) => setDeleteInput(e.target.value)}
                   placeholder="Type DELETE"
-                  className="px-3 py-1.5 text-xs border border-red-300 rounded font-mono uppercase"
+                  aria-label="Type DELETE to confirm account deletion"
+                  className="px-3 py-1.5 text-xs border border-red-300 dark:border-[#6B2D29] bg-white dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2] rounded font-mono uppercase"
                 />
                 <Button
                   size="sm"
@@ -888,7 +862,7 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
                     setIsConfirmingDelete(false);
                     setDeleteInput("");
                   }}
-                  className="text-xs text-[#62685E] h-8 cursor-pointer"
+                  className="text-xs text-[#62685E] dark:text-[#A3B899] h-8 cursor-pointer"
                 >
                   Cancel
                 </Button>
@@ -971,17 +945,17 @@ function AISection({ showToast }: { showToast: (m: string) => void }) {
         title="AI Assistant & Document Indexing"
         subtitle="Manage how the AI assistant indexes and searches your workspace documents."
       />
-      <div className="mb-6 rounded-xl border border-[#E4DCCB] bg-white p-4 shadow-sm">
+      <div className="mb-6 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] p-4 shadow-sm">
         <div className="flex items-center gap-2 mb-1.5">
-          <span className="font-mono text-[10px] tracking-wider uppercase text-[#3E6248] font-semibold">
+          <span className="font-mono text-[10px] tracking-wider uppercase text-[#3E6248] dark:text-[#4ADE80] font-semibold">
             PRIVACY GUARANTEE
           </span>
         </div>
-        <div className="text-xs leading-relaxed text-[#62685E]">
+        <div className="text-xs leading-relaxed text-[#62685E] dark:text-[#A3B899]">
           Cambium uses AI assistance to surface relevant literature, draft synthesis summaries, and trace citations. Your data remains isolated to your private workspace.
         </div>
       </div>
-      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#62685E]">
+      <div className="mb-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#62685E] dark:text-[#A3B899]">
         Context Boundaries
       </div>
       <ToggleRow
@@ -1010,10 +984,10 @@ function AISection({ showToast }: { showToast: (m: string) => void }) {
       />
       <Divider />
       <div className="mb-5">
-        <div className="mb-1.5 font-serif text-base font-normal text-[#202920]">
+        <div className="mb-1.5 font-serif text-base font-normal text-[#202920] dark:text-[#EDEAE2]">
           Custom LLM Inference Providers
         </div>
-        <p className="mb-5 text-xs leading-relaxed text-[#62685E]">
+        <p className="mb-5 text-xs leading-relaxed text-[#62685E] dark:text-[#A3B899]">
           Optionally supply your own API keys to run inference on dedicated high-context models. Keys are stored encrypted and never logged.
         </p>
         <ApiKeyInput label="Anthropic" placeholder="sk-ant- ···" />
@@ -1411,9 +1385,9 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
         onChange={handleToggleTwoFa}
       />
       {(totpSetup || twoFa) && (
-        <div className="mt-3 p-4 rounded-xl border border-[#E4DCCB] bg-[#FAF7F0] space-y-2.5">
+        <div className="mt-3 p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#131C15] space-y-2.5">
           {totpSetup && (
-            <div className="text-xs font-mono text-[#202920] break-all">
+            <div className="text-xs font-mono text-[#202920] dark:text-[#EDEAE2] break-all">
               Setup key: <strong>{totpSetup.secret}</strong>
             </div>
           )}
@@ -1422,7 +1396,7 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
               value={totpCode}
               onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
               placeholder="6-digit code"
-              className="w-36 h-8 font-mono text-xs bg-white border-[#E4DCCB]"
+              className="w-36 h-8 font-mono text-xs bg-white dark:bg-[#18231B] border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2]"
               maxLength={6}
               inputMode="numeric"
             />
@@ -1442,25 +1416,25 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
       )}
       <Divider />
       <div>
-        <div className="mb-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#62685E]">
+        <div className="mb-3.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#62685E] dark:text-[#A3B899]">
           Active Research Sessions
         </div>
         <div className="flex flex-col gap-2.5">
           {sessionList.map((s, i) => (
             <div
               key={i}
-              className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#E4DCCB] bg-white shadow-sm"
+              className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] shadow-sm"
             >
               <div>
-                <div className="flex items-center gap-2 text-[13px] font-medium text-[#202920] font-sans">
+                <div className="flex items-center gap-2 text-[13px] font-medium text-[#202920] dark:text-[#EDEAE2] font-sans">
                   {s.device}
                   {s.current && (
-                    <span className="rounded bg-[#3E6248]/10 border border-[#3E6248]/20 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#3E6248]">
+                    <span className="rounded bg-[#3E6248]/10 dark:bg-[#1A281E] border border-[#3E6248]/20 dark:border-[#4ADE80]/30 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#3E6248] dark:text-[#4ADE80]">
                       This session
                     </span>
                   )}
                 </div>
-                <div className="mt-0.5 text-xs text-[#85877B] font-mono">
+                <div className="mt-0.5 text-xs text-[#62685E] dark:text-[#A3B899] font-mono">
                   {s.location} · {s.lastSeen}
                 </div>
               </div>
@@ -1696,20 +1670,20 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
         />
 
         {/* License Tier Card */}
-        <div className="p-5 rounded-2xl bg-white border border-[#E4DCCB] shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+        <div className="p-5 rounded-2xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#3E6248] bg-[#DCE6D7] px-2.5 py-0.5 rounded-full">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7] dark:bg-[#1A281E] px-2.5 py-0.5 rounded-full">
                 Institutional License Tier
               </span>
-              <span className="font-mono text-xs text-[#85877B]">
+              <span className="font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
                 EduGAIN / InCommon SSO
               </span>
             </div>
-            <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
+            <h2 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
               Organization Invites &amp; Roster
             </h2>
-            <p className="font-sans text-xs text-[#62685E] mt-1 m-0">
+            <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] mt-1 m-0">
               {members.length} recorded invitation{members.length === 1 ? "" : "s"} in PostgreSQL
             </p>
           </div>
@@ -1719,7 +1693,7 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
               variant="outline"
               disabled
               title="Seat allocation billing requests are not enabled in this release."
-              className="border-[#E4DCCB] text-[#85877B] rounded-full text-xs font-mono uppercase tracking-wider h-8 cursor-not-allowed"
+              className="border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] rounded-full text-xs font-mono uppercase tracking-wider h-8 cursor-not-allowed"
             >
               Request Seats (Unavailable)
             </Button>
@@ -1727,11 +1701,11 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
         </div>
 
         {/* Invite Member Box */}
-        <div className="p-6 rounded-2xl bg-[#FAF7F0] border border-[#E4DCCB] mb-8">
-          <h3 className="font-serif text-base font-normal text-[#202920] mb-2">
+        <div className="p-6 rounded-2xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] mb-8">
+          <h3 className="font-serif text-base font-normal text-[#202920] dark:text-[#EDEAE2] mb-2">
             Invite Scholar or Lab Collaborator
           </h3>
-          <p className="font-sans text-xs text-[#62685E] mb-4">
+          <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] mb-4">
             Invited members gain access to shared literature repositories, synthesis graphs, and collaborative notebook drafts.
           </p>
 
@@ -1741,12 +1715,12 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
               value={inviteEmail}
               onChange={(e) => setInviteEmail(e.target.value)}
               placeholder="collaborator@university.edu"
-              className="flex-1 bg-white border-[#E4DCCB] h-10 text-xs font-sans"
+              className="flex-1 bg-white dark:bg-[#18231B] border-[#E4DCCB] dark:border-[#233327] h-10 text-xs font-sans text-[#202920] dark:text-[#EDEAE2]"
             />
             <select
               value={inviteRole}
               onChange={(e) => setInviteRole(e.target.value)}
-              className="bg-white border border-[#E4DCCB] rounded-xl px-3 h-10 text-xs font-sans text-[#202920] focus:outline-none focus:border-[#3E6248]"
+              className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-xl px-3 h-10 text-xs font-sans text-[#202920] dark:text-[#EDEAE2] focus:outline-none focus:border-[#3E6248] dark:focus:border-[#4ADE80]"
             >
               <option value="Principal Investigator">Principal Investigator (Admin)</option>
               <option value="Senior Scientist">Senior Scientist (Editor)</option>
@@ -1755,7 +1729,7 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
             </select>
             <Button
               type="submit"
-              className="bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider rounded-xl px-5 h-10 shrink-0 border-none shadow-sm"
+              className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] text-xs font-mono uppercase tracking-wider rounded-xl px-5 h-10 shrink-0 border-none shadow-sm"
             >
               Send Invite →
             </Button>
@@ -1763,38 +1737,38 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
         </div>
 
         {/* Active Members Table */}
-        <div className="rounded-2xl border border-[#E4DCCB] bg-white overflow-hidden shadow-2xs mb-8">
-          <div className="px-6 py-4 border-b border-[#E4DCCB] bg-[#FAF7F0]/60 flex items-center justify-between">
-            <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#202920]">
+        <div className="rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] overflow-hidden shadow-2xs mb-8">
+          <div className="px-6 py-4 border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/60 dark:bg-[#131C15] flex items-center justify-between">
+            <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#202920] dark:text-[#EDEAE2]">
               Active Lab Members ({members.length})
             </span>
-            <span className="font-mono text-[11px] text-[#85877B]">
+            <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
               Role Matrix Enforced
             </span>
           </div>
 
-          <div className="divide-y divide-[#E4DCCB]/60">
+          <div className="divide-y divide-[#E4DCCB]/60 dark:divide-[#233327]">
             {members.map((member) => (
               <div
                 key={member.id}
-                className="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF7F0]/40 transition-colors"
+                className="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF7F0]/40 dark:hover:bg-[#1F2E23]/40 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-[#FAF7F0] border border-[#E4DCCB] flex items-center justify-center font-mono text-xs font-bold text-[#3E6248] shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] flex items-center justify-center font-mono text-xs font-bold text-[#3E6248] dark:text-[#4ADE80] shrink-0">
                     {member.initials}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-serif text-[15px] font-medium text-[#202920] truncate">
+                      <span className="font-serif text-[15px] font-medium text-[#202920] dark:text-[#EDEAE2] truncate">
                         {member.name}
                       </span>
                       {member.tfa && (
-                        <span className="font-mono text-[9px] uppercase tracking-wider font-semibold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                        <span className="font-mono text-[9px] uppercase tracking-wider font-semibold text-emerald-800 dark:text-[#4ADE80] bg-emerald-50 dark:bg-[#1A281E] px-1.5 py-0.5 rounded border border-emerald-200 dark:border-[#4ADE80]/30">
                           2FA Active
                         </span>
                       )}
                     </div>
-                    <p className="font-sans text-xs text-[#62685E] truncate m-0">
+                    <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] truncate m-0">
                       {member.email}
                     </p>
                   </div>
@@ -1829,18 +1803,18 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
         </div>
 
         {/* Granular Permission Matrix Reference */}
-        <div className="p-6 rounded-2xl bg-white border border-[#E4DCCB]">
-          <h3 className="font-serif text-base font-normal text-[#202920] mb-2">
+        <div className="p-6 rounded-2xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327]">
+          <h3 className="font-serif text-base font-normal text-[#202920] dark:text-[#EDEAE2] mb-2">
             Institutional RBAC Permission Matrix
           </h3>
-          <p className="font-sans text-xs text-[#62685E] mb-4">
+          <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] mb-4">
             Roles dictate write capabilities, publication signing authority, and billing access across the platform.
           </p>
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs font-sans text-left">
               <thead>
-                <tr className="border-b border-[#E4DCCB] text-[#85877B] font-mono text-[10px] uppercase tracking-wider">
+                <tr className="border-b border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] font-mono text-[10px] uppercase tracking-wider">
                   <th className="py-2 pr-4">Permission Capability</th>
                   <th className="py-2 px-3 text-center">PI (Admin)</th>
                   <th className="py-2 px-3 text-center">Sr. Scientist</th>
@@ -1848,34 +1822,34 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
                   <th className="py-2 px-3 text-center">Reviewer</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E4DCCB]/60 text-[#202920]">
+              <tbody className="divide-y divide-[#E4DCCB]/60 dark:divide-[#233327] text-[#202920] dark:text-[#EDEAE2]">
                 <tr>
                   <td className="py-2.5 pr-4 font-medium">Create & Edit Research Notebooks</td>
-                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">✓</td>
-                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">✓</td>
-                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">✓</td>
-                  <td className="py-2.5 px-3 text-center text-[#85877B]">—</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 dark:text-[#4ADE80] font-bold">✓</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 dark:text-[#4ADE80] font-bold">✓</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 dark:text-[#4ADE80] font-bold">✓</td>
+                  <td className="py-2.5 px-3 text-center text-[#62685E] dark:text-[#A3B899]">—</td>
                 </tr>
                 <tr>
                   <td className="py-2.5 pr-4 font-medium">Mutate Shared Knowledge Graph</td>
-                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">✓</td>
-                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">✓</td>
-                  <td className="py-2.5 px-3 text-center text-amber-700">Draft Only</td>
-                  <td className="py-2.5 px-3 text-center text-[#85877B]">—</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 dark:text-[#4ADE80] font-bold">✓</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 dark:text-[#4ADE80] font-bold">✓</td>
+                  <td className="py-2.5 px-3 text-center text-amber-700 dark:text-[#FCD34D]">Draft Only</td>
+                  <td className="py-2.5 px-3 text-center text-[#62685E] dark:text-[#A3B899]">—</td>
                 </tr>
                 <tr>
                   <td className="py-2.5 pr-4 font-medium">Submit Grants & Funding Opportunities</td>
-                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">✓</td>
-                  <td className="py-2.5 px-3 text-center text-amber-700">Review</td>
-                  <td className="py-2.5 px-3 text-center text-[#85877B]">—</td>
-                  <td className="py-2.5 px-3 text-center text-[#85877B]">—</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 dark:text-[#4ADE80] font-bold">✓</td>
+                  <td className="py-2.5 px-3 text-center text-amber-700 dark:text-[#FCD34D]">Review</td>
+                  <td className="py-2.5 px-3 text-center text-[#62685E] dark:text-[#A3B899]">—</td>
+                  <td className="py-2.5 px-3 text-center text-[#62685E] dark:text-[#A3B899]">—</td>
                 </tr>
                 <tr>
                   <td className="py-2.5 pr-4 font-medium">Manage Seats, SSO & Security Audit Logs</td>
-                  <td className="py-2.5 px-3 text-center text-emerald-700 font-bold">✓</td>
-                  <td className="py-2.5 px-3 text-center text-[#85877B]">—</td>
-                  <td className="py-2.5 px-3 text-center text-[#85877B]">—</td>
-                  <td className="py-2.5 px-3 text-center text-[#85877B]">—</td>
+                  <td className="py-2.5 px-3 text-center text-emerald-700 dark:text-[#4ADE80] font-bold">✓</td>
+                  <td className="py-2.5 px-3 text-center text-[#62685E] dark:text-[#A3B899]">—</td>
+                  <td className="py-2.5 px-3 text-center text-[#62685E] dark:text-[#A3B899]">—</td>
+                  <td className="py-2.5 px-3 text-center text-[#62685E] dark:text-[#A3B899]">—</td>
                 </tr>
               </tbody>
             </table>
@@ -1945,11 +1919,12 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
           {["all", "edits", "governance", "exports", "auth"].map((type) => (
             <button
               key={type}
+              type="button"
               onClick={() => setFilterType(type)}
               className={`px-3.5 py-1.5 rounded-full font-sans text-xs uppercase tracking-wider font-semibold transition-all cursor-pointer ${
                 filterType === type
-                  ? "bg-[#3E6248] text-white shadow-2xs"
-                  : "bg-white text-[#62685E] border border-[#E4DCCB] hover:text-[#202920]"
+                  ? "bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] shadow-2xs"
+                  : "bg-white dark:bg-[#18231B] text-[#62685E] dark:text-[#A3B899] border border-[#E4DCCB] dark:border-[#233327] hover:text-[#202920] dark:hover:text-[#EDEAE2]"
               }`}
             >
               {type === "all" ? "All Telemetry Events" : type}
@@ -1958,40 +1933,40 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
         </div>
 
         {/* Audit Log Table */}
-        <div className="rounded-2xl border border-[#E4DCCB] bg-white overflow-hidden shadow-2xs mb-8">
-          <div className="px-6 py-4 border-b border-[#E4DCCB] bg-[#FAF7F0]/60 flex items-center justify-between">
-            <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#202920]">
+        <div className="rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] overflow-hidden shadow-2xs mb-8">
+          <div className="px-6 py-4 border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/60 dark:bg-[#131C15] flex items-center justify-between">
+            <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#202920] dark:text-[#EDEAE2]">
               Chronological Audit Trail
             </span>
-            <span className="font-mono text-[11px] text-[#85877B]">
+            <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
               PostgreSQL Telemetry Ledger
             </span>
           </div>
 
-          <div className="divide-y divide-[#E4DCCB]/60">
+          <div className="divide-y divide-[#E4DCCB]/60 dark:divide-[#233327]">
             {auditEvents.length === 0 ? (
-              <div className="px-6 py-8 text-xs font-mono text-[#62685E]">
+              <div className="px-6 py-8 text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
                 {auditNotice || "No audit events recorded yet."}
               </div>
             ) : (
             auditEvents.map((evt) => (
               <div
                 key={evt.id}
-                className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF7F0]/40 transition-colors"
+                className="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF7F0]/40 dark:hover:bg-[#1F2E23]/40 transition-colors"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-[#202920]">
+                    <span className="font-mono text-xs font-bold text-[#202920] dark:text-[#EDEAE2]">
                       {evt.event}
                     </span>
-                    <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-[#FAF7F0] border border-[#E4DCCB] text-[#62685E]">
+                    <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899]">
                       {evt.badge}
                     </span>
                   </div>
-                  <p className="font-serif text-sm text-[#3E6248] font-medium m-0">
+                  <p className="font-serif text-sm text-[#3E6248] dark:text-[#4ADE80] font-medium m-0">
                     {evt.target}
                   </p>
-                  <div className="flex items-center gap-3 text-xs font-mono text-[#85877B]">
+                  <div className="flex items-center gap-3 text-xs font-mono text-[#62685E] dark:text-[#A3B899] flex-wrap">
                     <span>Actor: {evt.actor}</span>
                     {evt.ip && (
                       <>
@@ -2011,13 +1986,13 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
 
         {/* Side-by-Side Diff Viewer Card */}
         {selectedDiff && (
-          <div className="p-6 rounded-2xl bg-white border border-[#E4DCCB] shadow-md space-y-4 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4DCCB]">
+          <div className="p-6 rounded-2xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] shadow-md space-y-4 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E4DCCB] dark:border-[#233327]">
               <div>
-                <span className="font-mono text-[10px] font-bold text-[#3E6248] uppercase tracking-widest block">
+                <span className="font-mono text-[10px] font-bold text-[#3E6248] dark:text-[#4ADE80] uppercase tracking-widest block">
                   Side-by-Side Version Diff
                 </span>
-                <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                <h3 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                   RNA_Folding_Landscape.nb (v2.4 vs v2.3 Snapshot)
                 </h3>
               </div>
@@ -2031,8 +2006,10 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
                   Rollback (Unavailable)
                 </Button>
                 <button
+                  type="button"
+                  aria-label="Close diff viewer"
                   onClick={() => setSelectedDiff(false)}
-                  className="p-1 text-[#85877B] hover:text-[#202920] bg-transparent border-0 cursor-pointer"
+                  className="p-1 text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent border-0 cursor-pointer"
                 >
                   ✕
                 </button>
@@ -2074,7 +2051,7 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
 // ─── Section: Data Portability & Academic Import/Export ────────────────────────
 function DataPortabilitySection({ showToast }: { showToast: (m: string) => void }) {
   const user = useAuthStore((state) => state.user);
-  const scholarName = user?.name || "Dr. Scholar";
+  const scholarName = user?.fullName || user?.name || "";
 
   const handleExport = (type: string) => {
     if (type.includes("BibTeX")) {
@@ -2086,9 +2063,10 @@ function DataPortabilitySection({ showToast }: { showToast: (m: string) => void 
     } else {
       exportScholarArchiveJson({
         name: scholarName,
-        email: user?.email || "scholar@cambium.mit.edu",
-        institution: user?.institution || "MIT CSAIL",
-        role: user?.role || "Principal Investigator",
+        email: user?.email || "",
+        institution: user?.institution || "",
+        role: user?.role || "",
+        orcid: user?.orcid || "",
       });
       showToast("Exported complete Knowledge Graph & Scholar Corpus (.json).");
     }
@@ -2114,12 +2092,12 @@ function DataPortabilitySection({ showToast }: { showToast: (m: string) => void 
         </div>
 
         {/* Clean Export Actions (No Clunky Boxes) */}
-        <div className="pt-6 border-t border-[#E4DCCB] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="pt-6 border-t border-[#E4DCCB] dark:border-[#233327] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="font-serif text-base font-normal text-[#202920] m-0">
+            <h3 className="font-serif text-base font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
               Export Complete Scholar Corpus
             </h3>
-            <p className="font-sans text-xs text-[#62685E] mt-1 m-0">
+            <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] mt-1 m-0">
               Download your full workspace, citation graphs, and drafted notes in standard open formats.
             </p>
           </div>
@@ -2128,21 +2106,21 @@ function DataPortabilitySection({ showToast }: { showToast: (m: string) => void 
             <Button
               variant="outline"
               onClick={() => handleExport("BibTeX (.bib)")}
-              className="border-[#E4DCCB] text-[#202920] hover:bg-white text-xs font-mono uppercase tracking-wider h-9 px-4 rounded-full shadow-2xs"
+              className="border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] hover:bg-white dark:hover:bg-[#18231B] text-xs font-mono uppercase tracking-wider h-9 px-4 rounded-full shadow-2xs"
             >
               Export BibTeX (.bib)
             </Button>
             <Button
               variant="outline"
               onClick={() => handleExport("RIS (.ris)")}
-              className="border-[#E4DCCB] text-[#202920] hover:bg-white text-xs font-mono uppercase tracking-wider h-9 px-4 rounded-full shadow-2xs"
+              className="border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] hover:bg-white dark:hover:bg-[#18231B] text-xs font-mono uppercase tracking-wider h-9 px-4 rounded-full shadow-2xs"
             >
               Export RIS (.ris)
             </Button>
             <Button
               variant="outline"
               onClick={() => handleExport("Knowledge Graph (.json)")}
-              className="border-[#E4DCCB] text-[#202920] hover:bg-white text-xs font-mono uppercase tracking-wider h-9 px-4 rounded-full shadow-2xs"
+              className="border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] hover:bg-white dark:hover:bg-[#18231B] text-xs font-mono uppercase tracking-wider h-9 px-4 rounded-full shadow-2xs"
             >
               Export JSON Graph
             </Button>
@@ -2155,6 +2133,9 @@ function DataPortabilitySection({ showToast }: { showToast: (m: string) => void 
 
 // ─── Main App ─────────────────────────────────────────────────────────────────
 export default function SettingsPage() {
+  const user = useAuthStore((state) => state.user);
+  const { toast } = useToast();
+  const [avatarError, setAvatarError] = useState(false);
   const requestedTab = useSyncExternalStore(
     subscribeToSettingsTab,
     getSettingsTabSnapshot,
@@ -2163,9 +2144,12 @@ export default function SettingsPage() {
   const [activeOverride, setActiveOverride] = useState<string | null>(null);
   const active = activeOverride ?? requestedTab;
   const setActive = setActiveOverride;
-  const [toast, setToast] = useState({ visible: false, message: "" });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [user?.photo]);
 
   useEffect(() => {
     const handler = () => setIsMobile(window.innerWidth < 768);
@@ -2174,10 +2158,28 @@ export default function SettingsPage() {
     return () => window.removeEventListener("resize", handler);
   }, []);
 
-  const showToast = useCallback((message: string) => {
-    setToast({ visible: true, message });
-  }, []);
-  const hideToast = useCallback(() => setToast((p) => ({ ...p, visible: false })), []);
+  const showToast = useCallback(
+    (message: string) => {
+      const isError = /^(Failed|Unable|Network error|Server unreachable|Account erasure failed|Verification failed|Enter |Type |Please )/i.test(
+        message.trim()
+      );
+      toast({
+        title: message,
+        variant: isError ? "error" : "success",
+      });
+    },
+    [toast]
+  );
+
+  const userDisplayName = user?.fullName || user?.name || user?.email || "";
+  const userInitials = userDisplayName
+    ? userDisplayName
+        .split(/\s+|@/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? "")
+        .join("")
+    : "U";
 
   const activeNav = NAV.find((n) => n.id === active);
 
@@ -2211,13 +2213,16 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans overflow-hidden transition-colors duration-200">
+    <div className="flex flex-col flex-1 min-h-0 bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans overflow-hidden transition-colors duration-200">
       {/* Header */}
       <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 backdrop-blur-md px-6 shadow-sm">
         <div className="flex items-center gap-2.5">
           {isMobile && (
             <button
+              type="button"
               onClick={() => setMobileNavOpen((o) => !o)}
+              aria-label="Toggle settings navigation"
+              aria-expanded={mobileNavOpen}
               className="flex p-1 text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent border-none cursor-pointer"
             >
               <Menu size={18} />
@@ -2231,8 +2236,20 @@ export default function SettingsPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full overflow-hidden border border-[#E4DCCB] dark:border-[#233327] shadow-2xs">
-            <img src="/Profile.png" alt="Profile" className="w-full h-full object-cover" />
+          <div
+            className="flex h-8 w-8 items-center justify-center rounded-full overflow-hidden border border-[#E4DCCB] dark:border-[#233327] bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] font-mono text-[11px] font-bold shadow-2xs"
+            aria-label={userDisplayName ? `${userDisplayName} profile` : "User profile"}
+          >
+            {user?.photo && !avatarError ? (
+              <img
+                src={user.photo}
+                alt={userDisplayName || "User profile"}
+                onError={() => setAvatarError(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span aria-hidden="true">{userInitials}</span>
+            )}
           </div>
         </div>
       </header>
@@ -2251,6 +2268,7 @@ export default function SettingsPage() {
               {NAV.map((item) => (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => {
                     setActive(item.id);
                     setMobileNavOpen(false);
@@ -2264,7 +2282,7 @@ export default function SettingsPage() {
                   <div className="flex items-center gap-3">
                     <span
                       className={`${
-                        active === item.id ? "text-[#3E6248] dark:text-[#4ADE80]" : "text-[#85877B] dark:text-[#7E8B7B]"
+                        active === item.id ? "text-[#3E6248] dark:text-[#4ADE80]" : "text-[#62685E] dark:text-[#A3B899]"
                       }`}
                     >
                       {item.icon}
@@ -2283,17 +2301,17 @@ export default function SettingsPage() {
         )}
 
         {/* Content (stretched right side by an additional 10% to max-w-[1080px] for optimal alignment) */}
-        <main
+        <div
           className={`flex-1 min-w-0 overflow-y-auto w-full ${
             isMobile ? "p-6" : "p-10 max-w-[1080px]"
           }`}
         >
           {/* Mobile breadcrumb */}
           {isMobile && (
-            <div className="mb-5 flex items-center gap-1.5 text-xs text-[#85877B]">
+            <div className="mb-5 flex items-center gap-1.5 text-xs text-[#62685E] dark:text-[#A3B899]">
               <span>Settings</span>
-              <ChevronRight size={12} className="text-[#85877B]" />
-              <span className="font-medium text-[#202920]">
+              <ChevronRight size={12} className="text-[#62685E] dark:text-[#A3B899]" />
+              <span className="font-medium text-[#202920] dark:text-[#EDEAE2]">
                 {activeNav?.label}
               </span>
             </div>
@@ -2301,10 +2319,8 @@ export default function SettingsPage() {
           <div className="pb-20">
             {renderSection()}
           </div>
-        </main>
+        </div>
       </div>
-
-      <Toast message={toast.message} visible={toast.visible} onHide={hideToast} />
     </div>
   );
 }

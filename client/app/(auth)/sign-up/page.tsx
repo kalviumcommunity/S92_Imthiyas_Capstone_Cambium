@@ -401,7 +401,6 @@ export default function SignUpPage() {
           className="auth-submit-btn"
           disabled={loading}
           style={loading ? { opacity: 0.6, cursor: "not-allowed" } : undefined}
-          aria-label="Create your Cambium account"
         >
           {loading ? "Creating account…" : "Create Cambium account"}
         </button>

@@ -55,11 +55,6 @@ if (fs.existsSync(srcDir)) {
     { from: "cambium-logo-light.svg", to: "cambium-logo-light.svg" },
     { from: "cambium-logo-dark.svg", to: "cambium-logo-dark.svg" },
     { from: "cambium-logo-light.svg", to: "logo.svg" }, // Update legacy logo.svg to new design
-    { from: "cambium-emblem.png", to: "cambium-emblem.png" },
-    { from: "cambium-emblem-light.png", to: "cambium-emblem-light.png" },
-    { from: "cambium-emblem-circle.png", to: "cambium-emblem-circle.png" },
-    { from: "cambium-emblem-hd.png", to: "cambium-emblem-hd.png" },
-    { from: "cambium-emblem-transparent.png", to: "cambium-emblem-transparent.png" },
   ];
 
   for (const { from, to } of rootCopies) {

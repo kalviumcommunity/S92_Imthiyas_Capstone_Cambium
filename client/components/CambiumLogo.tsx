@@ -45,12 +45,18 @@ export function CambiumMark({
         <img
           src="/public_logo/cambium-logo-light.svg"
           alt="CAMBIUM RESEARCH Mark"
+          width={size}
+          height={size}
+          decoding="async"
           className="w-full h-full object-contain block transition-transform"
         />
       ) : isForcedDark ? (
         <img
           src="/public_logo/cambium-logo-dark.svg"
           alt="CAMBIUM RESEARCH Mark"
+          width={size}
+          height={size}
+          decoding="async"
           className="w-full h-full object-contain block transition-transform"
         />
       ) : (
@@ -58,11 +64,17 @@ export function CambiumMark({
           <img
             src="/public_logo/cambium-logo-light.svg"
             alt="CAMBIUM RESEARCH Mark"
+            width={size}
+            height={size}
+            decoding="async"
             className="w-full h-full object-contain block transition-transform dark:hidden"
           />
           <img
             src="/public_logo/cambium-logo-dark.svg"
             alt="CAMBIUM RESEARCH Mark"
+            width={size}
+            height={size}
+            decoding="async"
             className="w-full h-full object-contain hidden transition-transform dark:block"
           />
         </>

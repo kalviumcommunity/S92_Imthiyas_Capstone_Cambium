@@ -133,7 +133,7 @@ export default function GlobalError({
             margin-top: 28px;
             font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
             font-size: 10px;
-            color: #85877B;
+            color: #62685E;
             border-top: 1px solid #E4DCCB;
             padding-top: 16px;
           }
@@ -153,7 +153,7 @@ export default function GlobalError({
         `}} />
       </head>
       <body>
-        <div className="container">
+        <main id="main-content" tabIndex={-1} className="container">
           <div className="badge">
             <span className="badge-dot" />
             <span>Root Exception Guard Active</span>
@@ -178,7 +178,7 @@ export default function GlobalError({
           <div className="footer-note">
             CAMBIUM RESEARCH // ZERO-DATA-LOSS TELEMETRY // FAULT: RECOVERED
           </div>
-        </div>
+        </main>
       </body>
     </html>
   );

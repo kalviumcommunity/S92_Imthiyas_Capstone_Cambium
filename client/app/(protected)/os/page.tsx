@@ -382,7 +382,7 @@ function AgendaCalendar({ bookmarkEvents = [] }: { bookmarkEvents?: CalendarEven
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-mono text-[11px] text-[#85877B]">
+                  <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
                     {new Date(evt.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                   </span>
                   <a
@@ -928,9 +928,9 @@ function ResearchActivityHeatmap() {
       <div className="flex items-center justify-between flex-wrap gap-4 mb-5">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h4 className="font-serif text-base sm:text-lg font-normal text-[#202920] m-0">
+            <h3 className="font-serif text-base sm:text-lg font-normal text-[#202920] m-0">
               Scholarly Cadence & Output Momentum
-            </h4>
+            </h3>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#DCE6D7] text-[#3E6248] font-bold">
               Pointy-Topped Honeycomb
             </span>
@@ -1294,9 +1294,9 @@ export default function PersonalResearchOSPage() {
                   <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] animate-pulse" />
                   Scholarly Cadence & Output Ledger
                 </div>
-                <h3 className="font-serif text-xl sm:text-2xl font-normal text-[#202920] m-0">
+                <h2 className="font-serif text-xl sm:text-2xl font-normal text-[#202920] m-0">
                   Research Contribution & Activity Streak
-                </h3>
+                </h2>
                 <p className="text-xs text-[#62685E] font-sans mt-1 m-0">
                   Continuous record of laboratory output, hypotheses, citations, literature synthesis, and peer reviews.
                 </p>

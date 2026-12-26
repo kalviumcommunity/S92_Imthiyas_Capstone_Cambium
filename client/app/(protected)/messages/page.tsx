@@ -28,6 +28,7 @@ import { useRealtimeEvents } from "@/lib/realtime/useRealtimeEvents";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { apiFetch } from "@/lib/http-client";
 import { API_BASE } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
 
 interface ScholarContact {
   id: string;
@@ -75,8 +76,8 @@ export default function ScholarMessagesPage() {
   const [messages, setMessages] = useState<Record<string, ChatMessage[]>>(INITIAL_MESSAGES);
   const [searchQuery, setSearchQuery] = useState("");
   const [inputContent, setInputContent] = useState("");
+  const { toast } = useToast();
   const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isHistorySynced, setIsHistorySynced] = useState(false);
   const [isLoadingScholars, setIsLoadingScholars] = useState(true);
 
@@ -238,9 +239,11 @@ export default function ScholarMessagesPage() {
     scrollToBottom();
   }, [activeScholar?.id, activeConversation.length]);
 
-  const triggerToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 2500);
+  const triggerToast = (
+    msg: string,
+    variant: "success" | "error" | "info" | "warning" = "info",
+  ) => {
+    toast({ title: msg, variant });
   };
 
   const handleSendMessage = (e?: React.FormEvent, attachment?: ChatAttachment) => {
@@ -368,7 +371,7 @@ export default function ScholarMessagesPage() {
   );
 
   return (
-    <div className="flex-1 min-w-0 h-screen overflow-hidden bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans flex flex-col">
+    <div className="flex-1 min-w-0 h-dvh overflow-hidden bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans flex flex-col">
       {/* Top Header */}
       <div className="px-6 py-4 border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/95 dark:bg-[#0E140F]/95 backdrop-blur-md flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
@@ -384,7 +387,7 @@ export default function ScholarMessagesPage() {
                 className={`px-2 py-0.5 rounded-full text-[10.5px] font-mono font-medium border flex items-center gap-1.5 ${
                   isSocketConnected
                     ? "bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] border-[#66866A]/30 dark:border-[#4ADE80]/30"
-                    : "bg-[#F2EBDD] dark:bg-[#18231B] text-[#85877B] dark:text-[#7A8C78] border-[#E4DCCB] dark:border-[#233327]"
+                    : "bg-[#F2EBDD] dark:bg-[#18231B] text-[#62685E] dark:text-[#7A8C78] border-[#E4DCCB] dark:border-[#233327]"
                 }`}
               >
                 <span
@@ -430,7 +433,7 @@ export default function ScholarMessagesPage() {
           <div className="p-3.5 border-b border-[#E4DCCB] dark:border-[#233327] space-y-2.5">
             <div className="relative">
               <Search
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#85877B] dark:text-[#7A8C78]"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#62685E] dark:text-[#7A8C78]"
                 size={14}
               />
               <input
@@ -444,7 +447,7 @@ export default function ScholarMessagesPage() {
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#85877B] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-0.5"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#62685E] dark:text-[#7A8C78] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-0.5"
                   title="Clear search"
                 >
                   ✕
@@ -459,7 +462,7 @@ export default function ScholarMessagesPage() {
 
           <div className="flex-1 overflow-y-auto divide-y divide-[#E4DCCB]/50 dark:divide-[#233327]/50">
             {isLoadingScholars ? (
-              <div className="p-6 text-center text-xs font-mono text-[#85877B] dark:text-[#7A8C78]">
+              <div className="p-6 text-center text-xs font-mono text-[#62685E] dark:text-[#7A8C78]">
                 Loading connected scholars...
               </div>
             ) : filteredScholars.length === 0 ? (
@@ -513,7 +516,7 @@ export default function ScholarMessagesPage() {
                       <span className="text-xs font-bold text-[#202920] dark:text-[#EDEAE2] truncate">
                         {scholar.name}
                       </span>
-                      <span className="text-[10px] font-mono text-[#85877B] dark:text-[#7A8C78] shrink-0 ml-1">
+                      <span className="text-[10px] font-mono text-[#62685E] dark:text-[#7A8C78] shrink-0 ml-1">
                         {scholar.lastMessageTime}
                       </span>
                     </div>
@@ -540,7 +543,7 @@ export default function ScholarMessagesPage() {
         <div className="flex-1 flex flex-col min-w-0 bg-[#FAF7F0] dark:bg-[#0E140F]">
           {!activeScholar ? (
             <div className="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-3">
-              <MessageSquare size={32} className="text-[#85877B] opacity-50" />
+              <MessageSquare size={32} className="text-[#62685E] opacity-50 dark:text-[#A3B899]" />
               <h2 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                 No conversation selected
               </h2>
@@ -583,13 +586,17 @@ export default function ScholarMessagesPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono text-[#62685E] dark:text-[#A4B3A2] hidden sm:inline">
-                h-index: <strong className="text-[#202920] dark:text-[#EDEAE2]">{activeScholar.hIndex}</strong>
-              </span>
+              {activeScholar.hIndex > 0 && (
+                <span className="text-[11px] font-mono text-[#62685E] dark:text-[#A4B3A2] hidden sm:inline">
+                  h-index: <strong className="text-[#202920] dark:text-[#EDEAE2]">{activeScholar.hIndex}</strong>
+                </span>
+              )}
               <button
-                onClick={() => triggerToast(`Profile dossier exported for ${activeScholar.name}`)}
-                className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23] text-[#62685E] dark:text-[#A4B3A2] cursor-pointer"
-                title="Options"
+                type="button"
+                disabled
+                className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] opacity-50 cursor-not-allowed"
+                title="Profile dossier export is not available"
+                aria-label="Profile dossier export unavailable"
               >
                 <MoreVertical size={15} />
               </button>
@@ -599,7 +606,7 @@ export default function ScholarMessagesPage() {
           {/* Messages Scroll Area */}
           <div className="flex-1 overflow-y-auto p-6 space-y-4">
             <div className="text-center my-2">
-              <span className="px-3 py-1 rounded-full text-[10px] font-mono text-[#85877B] dark:text-[#7A8C78] bg-[#F2EBDD] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327]">
+              <span className="px-3 py-1 rounded-full text-[10px] font-mono text-[#62685E] dark:text-[#7A8C78] bg-[#F2EBDD] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327]">
                 {activeConversation.length === 0
                   ? "No messages in this conversation yet. Send the first message below."
                   : "Persisted Conversation · Authorized Participants Only"}
@@ -683,7 +690,7 @@ export default function ScholarMessagesPage() {
           </div>
 
           {/* Message Composer Dock */}
-          <div className="p-4 bg-white dark:bg-[#131C15] border-t border-[#E4DCCB] dark:border-[#233327] shrink-0 relative">
+          <div className="p-4 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-4 bg-white dark:bg-[#131C15] border-t border-[#E4DCCB] dark:border-[#233327] shrink-0 relative">
             <form onSubmit={handleSendMessage} className="flex items-center gap-2.5 relative">
               <div className="relative">
                 <button
@@ -707,7 +714,7 @@ export default function ScholarMessagesPage() {
                       onClick={() => setShowAttachmentMenu(false)}
                     />
                     <div className="absolute bottom-full mb-3 left-0 z-50 bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl shadow-2xl p-2.5 w-80 max-h-[calc(100vh-140px)] overflow-y-auto space-y-1.5 animate-in fade-in slide-in-from-bottom-2 duration-150">
-                      <div className="text-[10px] font-mono font-bold text-[#85877B] dark:text-[#7A8C78] px-2.5 py-1 uppercase tracking-wider border-b border-[#E4DCCB]/50 dark:border-[#233327] pb-1.5 mb-1">
+                      <div className="text-[10px] font-mono font-bold text-[#62685E] dark:text-[#7A8C78] px-2.5 py-1 uppercase tracking-wider border-b border-[#E4DCCB]/50 dark:border-[#233327] pb-1.5 mb-1">
                         Attach Academic Artifact
                       </div>
                       <button
@@ -809,18 +816,26 @@ export default function ScholarMessagesPage() {
                 {activeScholar.orcid || "Not linked"}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#62685E] dark:text-[#A4B3A2]">Citation H-Index:</span>
-              <span className="font-mono font-bold text-[#3E6248] dark:text-[#4ADE80]">
-                {activeScholar.hIndex}
-              </span>
-            </div>
+            {activeScholar.hIndex > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-[#62685E] dark:text-[#A4B3A2]">Citation H-Index:</span>
+                <span className="font-mono font-bold text-[#3E6248] dark:text-[#4ADE80]">
+                  {activeScholar.hIndex}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-[#62685E] dark:text-[#A4B3A2]">Network Status:</span>
-              <span className="font-mono text-[#4ADE80] font-semibold flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80]" />
-                Connected
-              </span>
+              {activeScholar.isOnline ? (
+                <span className="font-mono text-[#3E6248] dark:text-[#4ADE80] font-semibold flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80]" />
+                  Online
+                </span>
+              ) : (
+                <span className="font-mono text-[#62685E] dark:text-[#A3B899]">
+                  Mutual Connection
+                </span>
+              )}
             </div>
           </div>
 
@@ -854,13 +869,6 @@ export default function ScholarMessagesPage() {
         )}
       </div>
 
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#202920] text-[#FAF7F0] px-4 py-2.5 rounded-xl text-xs font-mono shadow-xl border border-white/10 flex items-center gap-2">
-          <Sparkles size={14} className="text-[#4ADE80]" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
     </div>
   );
 }

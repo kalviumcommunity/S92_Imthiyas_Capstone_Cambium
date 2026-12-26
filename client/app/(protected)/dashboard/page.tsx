@@ -276,7 +276,7 @@ function AttentionCard({ badge, title, description, match, meta, authors, href }
 
       {/* Footer */}
       <div className="flex flex-col gap-1 pt-2.5 border-t border-[#E4DCCB]/60">
-        {authors && <p className="text-xs text-[#85877B] font-sans truncate m-0">{authors}</p>}
+        {authors && <p className="text-xs text-[#62685E] dark:text-[#A3B899] font-sans truncate m-0">{authors}</p>}
         <div className="flex items-center justify-between">
           <p className="text-xs text-[#3E6248] font-sans font-medium m-0">{meta}</p>
           <span className="text-xs font-mono text-[#66866A] opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1">
@@ -304,21 +304,21 @@ function FeedItemCard({ initials, badgeLabel, author, role, date, title, body, l
             <span className="text-[10px] font-bold rounded-full px-2 py-0.5 uppercase tracking-wider bg-[#F2EBDD] text-[#3E6248] border border-[#E4DCCB] font-mono">
               {badgeLabel}
             </span>
-            <span className="text-xs text-[#85877B]">·</span>
-            <span className="text-xs text-[#85877B] font-mono">{date}</span>
+            <span className="text-xs text-[#62685E] dark:text-[#A3B899]">·</span>
+            <span className="text-xs text-[#62685E] dark:text-[#A3B899] font-mono">{date}</span>
           </div>
           <p className="text-xs font-semibold text-[#202920] font-sans mt-0.5 m-0">
             {author}{" "}
-            <span className="font-normal text-[#85877B]">· {role}</span>
+            <span className="font-normal text-[#62685E] dark:text-[#A3B899]">· {role}</span>
           </p>
         </div>
       </div>
 
       {/* Content */}
       <div className="pl-11">
-        <h4 className="font-serif text-[18px] font-semibold text-[#202920] leading-snug mb-2 m-0">
+        <h3 className="font-serif text-[18px] font-semibold text-[#202920] leading-snug mb-2 m-0">
           {title}
-        </h4>
+        </h3>
         <p className="text-[13.5px] text-[#62685E] leading-relaxed font-sans mb-3 m-0">
           {body}
         </p>
@@ -362,7 +362,7 @@ function FeedItemCard({ initials, badgeLabel, author, role, date, title, body, l
             disabled
             aria-label="Repost not enabled"
             title="Reposting is not enabled in this release"
-            className="flex items-center gap-1.5 text-xs text-[#85877B]/70 border-0 bg-transparent cursor-not-allowed"
+            className="flex items-center gap-1.5 text-xs text-[#62685E] dark:text-[#A3B899] opacity-80 border-0 bg-transparent cursor-not-allowed"
           >
             <Repeat2 size={15} strokeWidth={1.5} />
             {reposts}
@@ -440,14 +440,15 @@ function TopBar() {
             onFocus={() => setIsFocused(true)}
             onBlur={() => setTimeout(() => setIsFocused(false), 220)}
             placeholder="Search 240M+ papers, researchers, topics, grants…"
-            className="flex-1 bg-transparent text-sm text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#85877B] dark:placeholder:text-[#6E7D72] outline-none border-0 font-sans"
+            className="flex-1 bg-transparent text-sm text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#62685E] dark:placeholder:text-[#A3B899] outline-none border-0 font-sans"
             aria-label="Global Research Search"
           />
           {dashboardQuery && (
             <button
               type="button"
+              aria-label="Clear search query"
               onClick={() => setDashboardQuery("")}
-              className="p-1 rounded-full text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors cursor-pointer border-0 bg-transparent"
+              className="p-1 rounded-full text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors cursor-pointer border-0 bg-transparent"
               title="Clear text"
             >
               <X size={13} />
@@ -466,7 +467,7 @@ function TopBar() {
         {/* Live Suggestions Dropdown when typing */}
         {isFocused && dashboardQuery.trim().length >= 1 && (
           <div className="absolute left-0 right-0 top-full mt-2 z-50 rounded-2xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#28382C] shadow-2xl overflow-hidden p-2 text-xs font-sans animate-in fade-in slide-in-from-top-1 duration-150">
-            <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[#85877B] font-semibold border-b border-[#E4DCCB]/60 dark:border-[#28382C]">
+            <div className="px-3 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-semibold border-b border-[#E4DCCB]/60 dark:border-[#28382C]">
               Instant Scholarly Routing
             </div>
             <div className="py-1 space-y-1">
@@ -481,7 +482,7 @@ function TopBar() {
                     Search OpenAlex 240M+ papers for <strong className="text-[#3E6248] dark:text-[#4ADE80]">&ldquo;{dashboardQuery}&rdquo;</strong>
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-[#85877B] group-hover:text-[#3E6248] shrink-0">
+                <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899] group-hover:text-[#3E6248] shrink-0">
                   Discover ↵
                 </span>
               </button>
@@ -500,7 +501,7 @@ function TopBar() {
                     Search Active Research Grants & Fellowships for <strong className="text-amber-700 dark:text-amber-300">&ldquo;{dashboardQuery}&rdquo;</strong>
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-[#85877B] group-hover:text-amber-600 shrink-0">
+                <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899] group-hover:text-amber-600 shrink-0">
                   Grants ↗
                 </span>
               </button>
@@ -519,7 +520,7 @@ function TopBar() {
                     Explore in Knowledge Constellation: <strong className="text-emerald-700 dark:text-emerald-300">&ldquo;{dashboardQuery}&rdquo;</strong>
                   </span>
                 </div>
-                <span className="text-[10px] font-mono text-[#85877B] group-hover:text-emerald-600 shrink-0">
+                <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899] group-hover:text-emerald-600 shrink-0">
                   Graph ↗
                 </span>
               </button>
@@ -558,7 +559,7 @@ function TopBar() {
           </div>
           <div className="hidden sm:block text-left">
             <span className="block text-xs font-semibold text-[#202920] leading-none">{displayName}</span>
-            <span className="block text-[10px] text-[#85877B] leading-none mt-1 font-sans truncate max-w-[140px]">{displaySubtitle}</span>
+            <span className="block text-[10px] text-[#62685E] dark:text-[#A3B899] leading-none mt-1 font-sans truncate max-w-[140px]">{displaySubtitle}</span>
           </div>
         </Link>
       </div>
@@ -684,7 +685,7 @@ function MainContent() {
                   className={`pb-3 text-sm font-sans font-semibold transition-colors cursor-pointer border-0 bg-transparent border-b-2 -mb-px ${
                     activeTab === tab
                       ? "text-[#202920] border-[#3E6248]"
-                      : "text-[#85877B] border-transparent hover:text-[#202920]"
+                      : "text-[#62685E] dark:text-[#A3B899] border-transparent hover:text-[#202920]"
                   }`}
                 >
                   {tab}
@@ -723,7 +724,7 @@ function RightPanel() {
           <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#3E6248] m-0">
             Upcoming Deadlines
           </p>
-          <Link href="/workspace" className="text-xs text-[#85877B] hover:text-[#202920] transition-colors font-medium no-underline">
+          <Link href="/workspace" className="text-xs text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] transition-colors font-medium no-underline">
             Calendar
           </Link>
         </div>
@@ -734,7 +735,7 @@ function RightPanel() {
               className="flex items-start gap-3 rounded-xl p-3 bg-white border border-[#E4DCCB] hover:border-[#66866A]/60 transition-colors shadow-2xs"
             >
               <div className="flex flex-col items-center justify-center rounded-lg w-10 h-10 bg-[#F2EBDD] border border-[#E4DCCB] shrink-0 text-center">
-                <span className="text-[9px] font-bold font-mono text-[#85877B] leading-none uppercase">
+                <span className="text-[9px] font-bold font-mono text-[#62685E] dark:text-[#A3B899] leading-none uppercase">
                   {ev.month}
                 </span>
                 <span className="font-serif text-lg font-bold text-[#3E6248] leading-none mt-0.5">
@@ -745,7 +746,7 @@ function RightPanel() {
                 <p className="text-xs font-semibold text-[#202920] font-sans leading-snug truncate m-0">
                   {ev.title}
                 </p>
-                <p className="text-[11px] text-[#85877B] font-sans m-0">{ev.time}</p>
+                <p className="text-[11px] text-[#62685E] dark:text-[#A3B899] font-sans m-0">{ev.time}</p>
                 <span
                   className={`text-[9px] font-bold uppercase tracking-wider rounded-full px-2 py-0.2 mt-1 self-start font-mono ${
                     ev.type === "Deadline"
@@ -767,7 +768,7 @@ function RightPanel() {
           <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#3E6248] m-0">
             Scholars You May Know
           </p>
-          <Link href="/discover" className="text-xs flex items-center gap-1 text-[#85877B] hover:text-[#3E6248] transition-colors no-underline font-medium">
+          <Link href="/discover" className="text-xs flex items-center gap-1 text-[#62685E] dark:text-[#A3B899] hover:text-[#3E6248] transition-colors no-underline font-medium">
             Explore <ArrowRight size={11} />
           </Link>
         </div>
@@ -782,7 +783,7 @@ function RightPanel() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-semibold text-[#202920] font-sans truncate m-0">{r.name}</p>
-                <p className="text-[11px] text-[#85877B] font-sans truncate m-0">{r.role}</p>
+                <p className="text-[11px] text-[#62685E] dark:text-[#A3B899] font-sans truncate m-0">{r.role}</p>
               </div>
               <button className="text-xs rounded-full px-3 py-1 border border-[#E4DCCB] bg-[#FAF7F0] hover:border-[#3E6248] text-[#202920] font-medium transition-colors cursor-pointer shrink-0">
                 + Connect
@@ -806,7 +807,7 @@ function RightPanel() {
             >
               <Icon size={14} className="text-[#3E6248] shrink-0" strokeWidth={1.5} />
               <span className="flex-1 truncate">{label}</span>
-              <ExternalLink size={11} className="text-[#85877B] shrink-0" />
+              <ExternalLink size={11} className="text-[#62685E] dark:text-[#A3B899] shrink-0" />
             </Link>
           ))}
         </div>
@@ -819,7 +820,7 @@ function RightPanel() {
 
 export default function DashboardPage() {
   return (
-    <div className="flex flex-col flex-1 h-screen overflow-hidden bg-[#FAF7F0] font-sans">
+    <div className="flex flex-col flex-1 h-dvh overflow-hidden bg-[#FAF7F0] font-sans">
       <TopBar />
       <div className="flex flex-1 min-h-0 overflow-hidden">
         <MainContent />

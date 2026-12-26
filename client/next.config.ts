@@ -15,7 +15,21 @@ const nextConfig: NextConfig = {
   trailingSlash: false,
   outputFileTracingRoot: tracingRoot,
   experimental: {
-    optimizePackageImports: ["lucide-react", "@tanstack/react-query"],
+    optimizePackageImports: [
+      "lucide-react",
+      "@tanstack/react-query",
+      "framer-motion",
+      "@radix-ui/react-avatar",
+      "@radix-ui/react-checkbox",
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-dropdown-menu",
+      "@radix-ui/react-label",
+      "@radix-ui/react-select",
+      "@radix-ui/react-separator",
+      "@radix-ui/react-slot",
+      "@radix-ui/react-tabs",
+      "@radix-ui/react-tooltip",
+    ],
   },
   images: {
     unoptimized: true,
@@ -79,6 +93,8 @@ const nextConfig: NextConfig = {
           "https://eutils.ncbi.nlm.nih.gov",
           "https://openlibrary.org",
           "https://zenodo.org",
+          "https://www.ebi.ac.uk",
+          "https://doaj.org",
         ]
           .filter(Boolean)
           .join(" ")
@@ -110,6 +126,25 @@ const nextConfig: NextConfig = {
           {
             key: "Cache-Control",
             value: "public, max-age=0, must-revalidate",
+          },
+        ],
+      },
+      {
+        // Cache static non-hashed landing & background imagery for 1 day with 7-day SWR
+        source: "/landing/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
+      {
+        source: "/backgrounds/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=86400, stale-while-revalidate=604800",
           },
         ],
       },

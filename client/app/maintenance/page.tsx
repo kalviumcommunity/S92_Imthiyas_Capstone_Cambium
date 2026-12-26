@@ -6,7 +6,7 @@ import { Wrench, RefreshCw, Activity, ArrowRight } from "lucide-react";
 
 export default function MaintenancePage() {
   return (
-    <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex flex-col justify-between font-sans px-6 py-12 text-[#202920] dark:text-[#EDEAE2]">
+    <div className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] flex flex-col justify-between font-sans px-6 py-12 text-[#202920] dark:text-[#EDEAE2]">
       {/* Top Header */}
       <header className="max-w-4xl mx-auto w-full flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2.5 text-[#202920] dark:text-[#EDEAE2] no-underline">
@@ -25,7 +25,7 @@ export default function MaintenancePage() {
       </header>
 
       {/* Main Announcement Card */}
-      <main className="max-w-xl mx-auto w-full my-auto text-center space-y-6">
+      <main id="main-content" tabIndex={-1} className="max-w-xl mx-auto w-full my-auto text-center space-y-6 outline-none">
         <div className="w-16 h-16 mx-auto rounded-2xl bg-[#DCE6D7] dark:bg-[#233527] text-[#3E6248] dark:text-[#4ADE80] flex items-center justify-center shadow-xs">
           <Wrench size={30} />
         </div>
@@ -43,15 +43,15 @@ export default function MaintenancePage() {
         <div className="p-4 rounded-xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] text-left text-xs space-y-2.5 text-[#62685E] dark:text-[#9DA39A] font-mono">
           <div className="flex items-center justify-between">
             <span>PostgreSQL 16 Engine</span>
-            <span className="text-[#4ADE80] font-bold">● ONLINE</span>
+            <span className="text-[#3E6248] dark:text-[#4ADE80] font-bold">● ONLINE</span>
           </div>
           <div className="flex items-center justify-between">
             <span>Vector HNSW Re-indexing</span>
-            <span className="text-[#EAB308] font-bold">● IN PROGRESS</span>
+            <span className="text-[#8A5A12] dark:text-[#FBBF24] font-bold">● IN PROGRESS</span>
           </div>
           <div className="flex items-center justify-between">
             <span>Scholarly Crawler Queues</span>
-            <span className="text-[#85877B] font-bold">● PAUSED</span>
+            <span className="text-[#62685E] dark:text-[#A3B899] font-bold">● PAUSED</span>
           </div>
         </div>
 
@@ -77,7 +77,7 @@ export default function MaintenancePage() {
       </main>
 
       {/* Footer */}
-      <footer className="max-w-4xl mx-auto w-full text-center text-xs text-[#85877B] font-sans">
+      <footer className="max-w-4xl mx-auto w-full text-center text-xs text-[#62685E] dark:text-[#A3B899] font-sans">
         Cambium Research Platform · The Enterprise Research Operating System
       </footer>
     </div>

@@ -3,8 +3,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function InstitutionSsoLoading() {
   return (
-    <div className="min-h-screen bg-[#FAF7F0] p-6 sm:p-12 flex flex-col justify-between">
-      <div className="max-w-6xl mx-auto w-full flex justify-between items-center border-b border-[#E4DCCB] pb-6">
+    <div role="status" aria-label="Loading..." className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] p-6 sm:p-12 flex flex-col justify-between">
+      <div className="max-w-6xl mx-auto w-full flex justify-between items-center border-b border-[#E4DCCB] dark:border-[#233327] pb-6">
         <Skeleton className="h-8 w-48 rounded-lg" />
         <Skeleton className="h-5 w-32 rounded-md" />
       </div>
@@ -16,7 +16,7 @@ export default function InstitutionSsoLoading() {
           <Skeleton className="h-4 w-96 rounded mx-auto" />
         </div>
 
-        <div className="p-8 rounded-3xl bg-white border border-[#E4DCCB] space-y-5 animate-pulse">
+        <div className="p-8 rounded-3xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] space-y-5 animate-pulse">
           <Skeleton className="h-4 w-40 rounded" />
           <Skeleton className="h-12 w-full rounded-2xl" variant="parchment" />
           <Skeleton className="h-12 w-full rounded-2xl" variant="sage" />
@@ -28,7 +28,7 @@ export default function InstitutionSsoLoading() {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto w-full border-t border-[#E4DCCB] pt-4 text-center">
+      <div className="max-w-6xl mx-auto w-full border-t border-[#E4DCCB] dark:border-[#233327] pt-4 text-center">
         <Skeleton className="h-4 w-64 rounded mx-auto" />
       </div>
     </div>

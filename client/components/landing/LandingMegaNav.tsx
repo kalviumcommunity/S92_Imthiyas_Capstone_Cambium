@@ -113,7 +113,7 @@ export function LandingMegaNav() {
 
   return (
     <>
-      {/* Soft backdrop blur when any desktop mega menu is open */}
+      {/* Strong backdrop scrim when any desktop mega menu is open */}
       <AnimatePresence>
         {activeMenu && (
           <m.div
@@ -123,7 +123,22 @@ export function LandingMegaNav() {
             transition={{ duration: 0.16 }}
             onClick={() => setActiveMenu(null)}
             aria-hidden="true"
-            className="hidden md:block fixed inset-0 top-[64px] z-40 bg-[#202920]/10 dark:bg-black/30 backdrop-blur-[6px]"
+            className="hidden md:block fixed inset-0 top-[64px] z-40 bg-[#202920]/35 dark:bg-black/60 backdrop-blur-md"
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Solid backdrop scrim under mobile drawer so hero/cookie banners never collide */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <m.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+            className="md:hidden fixed inset-0 top-14 z-40 bg-[#0E140F]/60 dark:bg-black/75 backdrop-blur-sm"
           />
         )}
       </AnimatePresence>
@@ -271,7 +286,7 @@ export function LandingMegaNav() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                className="pointer-events-auto max-w-[940px] mx-auto rounded-2xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/95 dark:bg-[#131C15]/95 backdrop-blur-xl shadow-[0_24px_60px_rgba(32,41,32,0.12)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.55)] p-7"
+                className="pointer-events-auto max-w-[940px] mx-auto rounded-2xl border border-[#D9CEBA] dark:border-[#2C3F30] bg-[#FAF7F0] dark:bg-[#131C15] shadow-[0_28px_72px_rgba(32,41,32,0.22)] dark:shadow-[0_28px_72px_rgba(0,0,0,0.72)] p-7"
               >
                 {activeMenu === "platform" && (
                   <div className="space-y-5">
@@ -563,7 +578,7 @@ export function LandingMegaNav() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              className="md:hidden border-t border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] px-6 py-5 space-y-3 max-h-[calc(100svh-56px)] overflow-y-auto"
+              className="md:hidden relative z-50 border-b border-[#D9CEBA] dark:border-[#2C3F30] bg-[#FAF7F0] dark:bg-[#0E140F] shadow-2xl px-6 py-5 space-y-3 max-h-[calc(100dvh-56px)] overflow-y-auto"
             >
               {(
                 [

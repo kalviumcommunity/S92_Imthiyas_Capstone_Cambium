@@ -76,7 +76,7 @@ export default function ObservabilityPage() {
             <h1 className="font-serif text-3xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
               Product Analytics &amp; Observability
             </h1>
-            <p className="text-sm text-[#62685E] dark:text-[#9DA39A] m-0">
+            <p className="text-sm text-[#62685E] dark:text-[#A3B899] m-0">
               Verified domain funnels, API health SLOs, AI cost attribution, and institutional aggregates excluding synthetic test traffic.
             </p>
           </div>
@@ -109,7 +109,7 @@ export default function ObservabilityPage() {
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border transition-colors cursor-pointer ${
                   selected
                     ? "bg-[#3E6248] text-[#FAF7F0] border-[#3E6248]"
-                    : "bg-white dark:bg-[#151F17] text-[#202920] dark:text-[#EDEAE2] border-[#E4DCCB] dark:border-[#28382C] hover:bg-[#DCE6D7]/40"
+                    : "bg-white dark:bg-[#151F17] text-[#202920] dark:text-[#EDEAE2] border-[#E4DCCB] dark:border-[#28382C] hover:bg-[#DCE6D7]/40 dark:hover:bg-[#1E2B21]"
                 }`}
               >
                 {tab.icon}
@@ -406,7 +406,7 @@ export default function ObservabilityPage() {
             </div>
           )}
 
-        <footer className="text-xs font-mono text-[#62685E] dark:text-[#9DA39A] flex items-center gap-2 pt-2">
+        <footer className="text-xs font-mono text-[#62685E] dark:text-[#A3B899] flex items-center gap-2 pt-2">
           <Layers size={14} />
           <span>Zero raw research manuscripts, prompts, credentials, or emails persisted in analytics or observability stores.</span>
         </footer>
@@ -418,13 +418,13 @@ export default function ObservabilityPage() {
 function MetricCard({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
     <div className="bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] rounded-2xl p-5 space-y-1.5">
-      <div className="text-xs font-mono uppercase tracking-wider text-[#62685E] dark:text-[#9DA39A]">
+      <div className="text-xs font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
         {label}
       </div>
       <div className="font-serif text-2xl font-semibold text-[#202920] dark:text-[#EDEAE2]">
         {value}
       </div>
-      <div className="text-xs text-[#62685E] dark:text-[#9DA39A]">{hint}</div>
+      <div className="text-xs text-[#62685E] dark:text-[#A3B899]">{hint}</div>
     </div>
   );
 }

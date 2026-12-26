@@ -29,6 +29,7 @@ import {
   approveExpenseRequest,
   rejectExpenseRequest,
 } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
 
 interface GrantAward {
   id: string;
@@ -91,10 +92,10 @@ const ACTIVE_GRANTS: GrantAward[] = [
 ];
 
 export default function GrantManagementPage() {
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<"post-award" | "form-builder" | "proposals">("post-award");
   const [uploadedIRB, setUploadedIRB] = useState<UploadedArtifact | null>(null);
   const [isUploadingIRB, setIsUploadingIRB] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [liveAccounts, setLiveAccounts] = useState<any[]>([]);
   const [liveExpenses, setLiveExpenses] = useState<any[]>([]);
   const [expenseTitle, setExpenseTitle] = useState("");
@@ -132,12 +133,10 @@ export default function GrantManagementPage() {
       setExpenseTitle("");
       setExpenseVendor("");
       setExpenseAmount("");
-      setToastMessage("Purchase commitment recorded in governance ledger.");
-      setTimeout(() => setToastMessage(null), 3500);
+      toast({ title: "Purchase commitment recorded in governance ledger.", variant: "success" });
       await loadLiveFunding();
     } catch (err: any) {
-      setToastMessage(err?.message || "Failed to commit purchase request");
-      setTimeout(() => setToastMessage(null), 3500);
+      toast({ title: err?.message || "Failed to commit purchase request", variant: "error" });
     }
   };
 
@@ -164,8 +163,7 @@ export default function GrantManagementPage() {
         console.error(e);
       }
     }
-    setToastMessage("CFP Rubric Schema Published & Synced to Institutional Registry!");
-    setTimeout(() => setToastMessage(null), 3500);
+    toast({ title: "CFP Rubric Schema Published & Synced to Institutional Registry!", variant: "success" });
   };
 
   const handleIRBUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -223,36 +221,38 @@ export default function GrantManagementPage() {
   };
 
   return (
-    <div className="flex-1 min-w-0 h-screen overflow-y-auto bg-[#FAF7F0] text-[#202920] font-sans p-6 sm:p-10 selection:bg-[#3E6248]/20 selection:text-[#173F35]">
+    <div className="flex-1 min-w-0 h-dvh overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans p-6 sm:p-10 selection:bg-[#3E6248]/20 selection:text-[#173F35]">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E4DCCB] pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E4DCCB] dark:border-[#233327] pb-6">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/60 border border-[#66866A]/30 mb-3">
-              <Award size={13} className="text-[#3E6248]" />
-              <span className="font-mono text-xs uppercase tracking-widest text-[#3E6248] font-semibold">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/60 dark:bg-[#1A281E] border border-[#66866A]/30 dark:border-[#4ADE80]/30 mb-3">
+              <Award size={13} className="text-[#3E6248] dark:text-[#4ADE80]" />
+              <span className="font-mono text-xs uppercase tracking-widest text-[#3E6248] dark:text-[#4ADE80] font-semibold">
                 Post-Award Administration // Sponsored Research Office
               </span>
             </div>
-            <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] tracking-tight m-0">
+            <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] dark:text-[#EDEAE2] tracking-tight m-0">
               Grant Management & Post-Award Commission Portal
             </h1>
-            <p className="font-serif text-base text-[#62685E] mt-2 max-w-2xl leading-relaxed">
+            <p className="font-serif text-base text-[#62685E] dark:text-[#A3B899] mt-2 max-w-2xl leading-relaxed">
               Track sponsored research burndowns, tie grant tranches to minted scholarly publications, and configure custom commission application rubrics.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={handleExportFFR}
-              className="px-4 py-2.5 rounded-full bg-[#FAF7F0] hover:bg-[#E4DCCB] border border-[#E4DCCB] text-[#202920] font-mono text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2.5 rounded-full bg-[#FAF7F0] dark:bg-[#18231B] hover:bg-[#E4DCCB] dark:hover:bg-[#1F2E23] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] font-mono text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Download size={13} />
               <span>Export Federal FFR / SF-425</span>
             </button>
             <button
+              type="button"
               onClick={handleRegisterAward}
-              className="px-5 py-2.5 rounded-full bg-[#3E6248] hover:bg-[#293E30] text-[#FAF7F0] font-sans text-xs uppercase tracking-wider font-semibold transition-all border border-[#66866A]/30 shadow-xs flex items-center gap-1.5 cursor-pointer"
+              className="px-5 py-2.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] hover:bg-[#293E30] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] font-sans text-xs uppercase tracking-wider font-semibold transition-all border border-[#66866A]/30 dark:border-[#4ADE80] shadow-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Plus size={14} />
               <span>Register New Award</span>
@@ -261,7 +261,7 @@ export default function GrantManagementPage() {
         </div>
 
         {/* Tab Switcher */}
-        <div className="flex items-center gap-2 border-b border-[#E4DCCB] pb-3">
+        <div className="flex items-center gap-2 border-b border-[#E4DCCB] dark:border-[#233327] pb-3 overflow-x-auto">
           {[
             { id: "post-award", label: "Post-Award Financial & ROI Ledger", icon: TrendingUp },
             { id: "form-builder", label: "Commission Application Form Builder", icon: Sliders },
@@ -271,12 +271,13 @@ export default function GrantManagementPage() {
             const active = activeTab === t.id;
             return (
               <button
+                type="button"
                 key={t.id}
                 onClick={() => setActiveTab(t.id as any)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-sans font-semibold transition-all cursor-pointer border ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-sans font-semibold transition-all cursor-pointer border shrink-0 ${
                   active
-                    ? "bg-[#3E6248] text-[#FAF7F0] border-[#3E6248] shadow-xs"
-                    : "bg-white text-[#62685E] border-[#E4DCCB] hover:text-[#202920] hover:bg-[#FAF7F0]"
+                    ? "bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] border-[#3E6248] dark:border-[#4ADE80] shadow-xs"
+                    : "bg-white dark:bg-[#18231B] text-[#62685E] dark:text-[#A3B899] border-[#E4DCCB] dark:border-[#233327] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23]"
                 }`}
               >
                 <Icon size={14} />
@@ -291,60 +292,60 @@ export default function GrantManagementPage() {
           <div className="space-y-6 animate-in fade-in duration-150">
             {/* KPI Cards */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="p-5 rounded-2xl bg-white border border-[#E4DCCB] shadow-2xs">
-                <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#85877B] font-bold block mb-1">
+              <div className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs">
+                <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-bold block mb-1">
                   Total Awarded Capital
                 </span>
-                <span className="text-3xl font-serif text-[#202920] font-normal">
+                <span className="text-3xl font-serif text-[#202920] dark:text-[#EDEAE2] font-normal">
                   ${(totalAllocated / 1000000).toFixed(2)}M
                 </span>
-                <p className="text-xs text-[#62685E] mt-2 mb-0">Across 3 multi-year federal & foundation awards.</p>
+                <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-2 mb-0">Across 3 multi-year federal & foundation awards.</p>
               </div>
 
-              <div className="p-5 rounded-2xl bg-white border border-[#E4DCCB] shadow-2xs">
-                <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#85877B] font-bold block mb-1">
+              <div className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs">
+                <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-bold block mb-1">
                   Total Expended To Date
                 </span>
-                <span className="text-3xl font-serif text-[#3E6248] font-normal">
+                <span className="text-3xl font-serif text-[#3E6248] dark:text-[#4ADE80] font-normal">
                   ${(totalExpended / 1000000).toFixed(2)}M
                 </span>
-                <p className="text-xs text-[#62685E] mt-2 mb-0">57.9% overall portfolio financial burndown.</p>
+                <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-2 mb-0">57.9% overall portfolio financial burndown.</p>
               </div>
 
-              <div className="p-5 rounded-2xl bg-white border border-[#E4DCCB] shadow-2xs">
-                <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#85877B] font-bold block mb-1">
+              <div className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs">
+                <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-bold block mb-1">
                   Minted ROI Output
                 </span>
-                <span className="text-3xl font-serif text-[#805B43] font-normal">
+                <span className="text-3xl font-serif text-[#805B43] dark:text-[#D4A373] font-normal">
                   {totalPubs} Papers
                 </span>
-                <p className="text-xs text-[#62685E] mt-2 mb-0">Directly attributed in journal acknowledgments.</p>
+                <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-2 mb-0">Directly attributed in journal acknowledgments.</p>
               </div>
 
-              <div className="p-5 rounded-2xl bg-white border border-[#E4DCCB] shadow-2xs">
-                <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#85877B] font-bold block mb-1">
+              <div className="p-5 rounded-2xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs">
+                <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-bold block mb-1">
                   Milestone Completion
                 </span>
-                <span className="text-3xl font-serif text-[#293E30] font-normal">
+                <span className="text-3xl font-serif text-[#293E30] dark:text-[#EDEAE2] font-normal">
                   16 / 28
                 </span>
-                <p className="text-xs text-[#62685E] mt-2 mb-0">Verified deliverable milestones completed.</p>
+                <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-2 mb-0">Verified deliverable milestones completed.</p>
               </div>
             </div>
 
             {/* Institutional Live Funding & Expenditure Governance Ledger (when live accounts exist) */}
             {liveAccounts.length > 0 && (
-              <div className="bg-white border border-[#E4DCCB] rounded-3xl p-6 space-y-5 shadow-2xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DCCB] pb-4">
+              <div className="bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl p-6 space-y-5 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DCCB] dark:border-[#233327] pb-4">
                   <div>
-                    <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
+                    <h2 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                       Institutional Research Funding Governance (Live PostgreSQL Ledger)
                     </h2>
-                    <p className="text-xs text-[#62685E] m-0 mt-1">
+                    <p className="text-xs text-[#62685E] dark:text-[#A3B899] m-0 mt-1">
                       Separates Requested, Approved, Sanctioned, Received, Committed, Spent, and Available balances.
                     </p>
                   </div>
-                  <span className="font-mono text-[11px] px-3 py-1 rounded-full bg-[#DCE6D7] text-[#3E6248] font-semibold">
+                  <span className="font-mono text-[11px] px-3 py-1 rounded-full bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] font-semibold">
                     Auditable Research-Finance Ledger
                   </span>
                 </div>
@@ -355,32 +356,32 @@ export default function GrantManagementPage() {
                   const spent = Number(acc.spentAmount || 0);
                   const available = Math.max(0, sanctioned - committed - spent);
                   return (
-                    <div key={acc.id} className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E4DCCB] space-y-3">
+                    <div key={acc.id} className="p-4 rounded-2xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                          <span className="font-mono text-xs font-bold text-[#3E6248] mr-2">{acc.grantNumber}</span>
-                          <span className="font-serif text-base text-[#202920]">{acc.title}</span>
+                          <span className="font-mono text-xs font-bold text-[#3E6248] dark:text-[#4ADE80] mr-2">{acc.grantNumber}</span>
+                          <span className="font-serif text-base text-[#202920] dark:text-[#EDEAE2]">{acc.title}</span>
                         </div>
-                        <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-white border border-[#E4DCCB] text-[#202920]">
+                        <span className="font-mono text-xs px-2.5 py-0.5 rounded-full bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2]">
                           {acc.financialState} · {acc.currency}
                         </span>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-                        <div className="p-2.5 rounded-xl bg-white border border-[#E4DCCB]">
-                          <div className="text-[#85877B]">Sanctioned</div>
-                          <div className="text-sm font-bold text-[#202920]">{acc.currency} {sanctioned.toLocaleString()}</div>
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
+                          <div className="text-[#62685E] dark:text-[#A3B899]">Sanctioned</div>
+                          <div className="text-sm font-bold text-[#202920] dark:text-[#EDEAE2]">{acc.currency} {sanctioned.toLocaleString()}</div>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-white border border-[#E4DCCB]">
-                          <div className="text-[#85877B]">Spent (Actual)</div>
-                          <div className="text-sm font-bold text-[#3E6248]">{acc.currency} {spent.toLocaleString()}</div>
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
+                          <div className="text-[#62685E] dark:text-[#A3B899]">Spent (Actual)</div>
+                          <div className="text-sm font-bold text-[#3E6248] dark:text-[#4ADE80]">{acc.currency} {spent.toLocaleString()}</div>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-white border border-[#E4DCCB]">
-                          <div className="text-[#85877B]">Committed</div>
-                          <div className="text-sm font-bold text-[#8A5A12]">{acc.currency} {committed.toLocaleString()}</div>
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
+                          <div className="text-[#62685E] dark:text-[#A3B899]">Committed</div>
+                          <div className="text-sm font-bold text-[#8A5A12] dark:text-[#FCD34D]">{acc.currency} {committed.toLocaleString()}</div>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-white border border-[#E4DCCB]">
-                          <div className="text-[#85877B]">Available</div>
-                          <div className="text-sm font-bold text-[#293E30]">{acc.currency} {available.toLocaleString()}</div>
+                        <div className="p-2.5 rounded-xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
+                          <div className="text-[#62685E] dark:text-[#A3B899]">Available</div>
+                          <div className="text-sm font-bold text-[#293E30] dark:text-[#EDEAE2]">{acc.currency} {available.toLocaleString()}</div>
                         </div>
                       </div>
                     </div>
@@ -392,13 +393,13 @@ export default function GrantManagementPage() {
                     value={expenseTitle}
                     onChange={(e) => setExpenseTitle(e.target.value)}
                     placeholder="Purchase request description..."
-                    className="px-3 py-2 rounded-xl border border-[#E4DCCB] text-xs font-sans bg-[#FAF7F0]"
+                    className="px-3 py-2 rounded-xl border border-[#E4DCCB] dark:border-[#233327] text-xs font-sans bg-[#FAF7F0] dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2]"
                   />
                   <input
                     value={expenseVendor}
                     onChange={(e) => setExpenseVendor(e.target.value)}
                     placeholder="Vendor / Supplier"
-                    className="px-3 py-2 rounded-xl border border-[#E4DCCB] text-xs font-sans bg-[#FAF7F0]"
+                    className="px-3 py-2 rounded-xl border border-[#E4DCCB] dark:border-[#233327] text-xs font-sans bg-[#FAF7F0] dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2]"
                   />
                   <input
                     type="number"
@@ -406,11 +407,11 @@ export default function GrantManagementPage() {
                     value={expenseAmount}
                     onChange={(e) => setExpenseAmount(e.target.value)}
                     placeholder="Amount"
-                    className="px-3 py-2 rounded-xl border border-[#E4DCCB] text-xs font-mono bg-[#FAF7F0]"
+                    className="px-3 py-2 rounded-xl border border-[#E4DCCB] dark:border-[#233327] text-xs font-mono bg-[#FAF7F0] dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2]"
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-[#3E6248] hover:bg-[#293E30] text-[#FAF7F0] text-xs font-semibold cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-[#3E6248] dark:bg-[#4ADE80] hover:bg-[#293E30] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] text-xs font-semibold cursor-pointer"
                   >
                     Commit Purchase Request
                   </button>
@@ -419,26 +420,26 @@ export default function GrantManagementPage() {
                 {liveExpenses.length > 0 && (
                   <div className="space-y-2 pt-2">
                     {liveExpenses.slice(0, 5).map((ex) => (
-                      <div key={ex.id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[#FAF7F0] border border-[#E4DCCB] text-xs">
+                      <div key={ex.id} className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-xs">
                         <div>
-                          <span className="font-semibold text-[#202920]">{ex.title}</span>
-                          {ex.vendorName && <span className="text-[#62685E] ml-2">· {ex.vendorName}</span>}
-                          <span className="font-mono ml-2 text-[#3E6248] font-bold">{Number(ex.amount).toLocaleString()}</span>
-                          <span className="font-mono ml-2 px-2 py-0.5 rounded-full bg-white border border-[#E4DCCB]">{ex.status}</span>
+                          <span className="font-semibold text-[#202920] dark:text-[#EDEAE2]">{ex.title}</span>
+                          {ex.vendorName && <span className="text-[#62685E] dark:text-[#A3B899] ml-2">· {ex.vendorName}</span>}
+                          <span className="font-mono ml-2 text-[#3E6248] dark:text-[#4ADE80] font-bold">{Number(ex.amount).toLocaleString()}</span>
+                          <span className="font-mono ml-2 px-2 py-0.5 rounded-full bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2]">{ex.status}</span>
                         </div>
                         {ex.status === "COMMITTED" && (
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => approveExpenseRequest(ex.id).then(loadLiveFunding).catch(() => {})}
-                              className="px-2.5 py-1 rounded-lg bg-[#3E6248] text-white font-mono text-[11px] cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] font-mono text-[11px] font-semibold cursor-pointer"
                             >
                               Approve
                             </button>
                             <button
                               type="button"
                               onClick={() => rejectExpenseRequest(ex.id, "Declined in review").then(loadLiveFunding).catch(() => {})}
-                              className="px-2.5 py-1 rounded-lg border border-[#B33D35]/40 text-[#B33D35] font-mono text-[11px] cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg border border-[#B33D35]/40 dark:border-[#F87171]/40 text-[#B33D35] dark:text-[#F87171] font-mono text-[11px] cursor-pointer bg-transparent"
                             >
                               Reject
                             </button>
@@ -452,69 +453,69 @@ export default function GrantManagementPage() {
             )}
 
             {/* Detailed Award Table */}
-            <div className="bg-white border border-[#E4DCCB] rounded-3xl overflow-hidden shadow-2xs">
-              <div className="p-5 border-b border-[#E4DCCB] flex items-center justify-between">
-                <h2 className="font-serif text-lg font-normal text-[#202920] m-0">
+            <div className="bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl overflow-hidden shadow-2xs">
+              <div className="p-5 border-b border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between">
+                <h2 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                   Active Sponsored Awards Ledger
                 </h2>
-                <span className="font-mono text-xs text-[#85877B]">
+                <span className="font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
                   Compliance Standard: Uniform Guidance 2 CFR 200
                 </span>
               </div>
 
-              <div className="divide-y divide-[#E4DCCB]">
+              <div className="divide-y divide-[#E4DCCB] dark:divide-[#233327]">
                 {ACTIVE_GRANTS.map((grant) => {
                   const percentBurn = Math.round((grant.expendedAmount / grant.allocatedAmount) * 100);
                   return (
-                    <div key={grant.id} className="p-6 space-y-4 hover:bg-[#FAF7F0]/60 transition-colors">
+                    <div key={grant.id} className="p-6 space-y-4 hover:bg-[#FAF7F0]/60 dark:hover:bg-[#18231B]/60 transition-colors">
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-[#3E6248] bg-[#DCE6D7] px-2.5 py-0.5 rounded-full border border-[#66866A]/30">
+                            <span className="font-mono text-xs font-bold text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7] dark:bg-[#1A281E] px-2.5 py-0.5 rounded-full border border-[#66866A]/30 dark:border-[#4ADE80]/30">
                               {grant.grantNumber}
                             </span>
-                            <span className="text-xs font-mono text-[#85877B]">{grant.funder}</span>
+                            <span className="text-xs font-mono text-[#62685E] dark:text-[#A3B899]">{grant.funder}</span>
                           </div>
-                          <h3 className="font-serif text-lg font-normal text-[#202920] m-0">
+                          <h3 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                             {grant.title}
                           </h3>
-                          <span className="text-xs font-sans text-[#62685E]">
+                          <span className="text-xs font-sans text-[#62685E] dark:text-[#A3B899]">
                             {grant.pi} · Duration: {grant.startDate} – {grant.endDate}
                           </span>
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="font-mono text-base font-bold text-[#202920]">
+                          <div className="font-mono text-base font-bold text-[#202920] dark:text-[#EDEAE2]">
                             ${grant.expendedAmount.toLocaleString()} / ${grant.allocatedAmount.toLocaleString()}
                           </div>
-                          <span className="text-xs font-mono text-[#85877B]">
+                          <span className="text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
                             {percentBurn}% Allocated Burndown
                           </span>
                         </div>
                       </div>
 
                       {/* Burndown Bar */}
-                      <div className="w-full h-2 rounded-full bg-[#E4DCCB] overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-[#E4DCCB] dark:bg-[#233327] overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-[#3E6248] to-[#66866A] rounded-full transition-all duration-300"
+                          className="h-full bg-gradient-to-r from-[#3E6248] to-[#66866A] dark:from-[#4ADE80] dark:to-[#22C55E] rounded-full transition-all duration-300"
                           style={{ width: `${percentBurn}%` }}
                         />
                       </div>
 
                       {/* ROI Badges */}
-                      <div className="flex items-center justify-between text-xs font-mono text-[#62685E] pt-1">
+                      <div className="flex items-center justify-between text-xs font-mono text-[#62685E] dark:text-[#A3B899] pt-1">
                         <div className="flex items-center gap-3">
-                          <span className="bg-[#FAF7F0] border border-[#E4DCCB] px-2.5 py-1 rounded">
-                            DOI Publications: <strong className="text-[#3E6248]">{grant.publicationsCount}</strong>
+                          <span className="bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] px-2.5 py-1 rounded">
+                            DOI Publications: <strong className="text-[#3E6248] dark:text-[#4ADE80]">{grant.publicationsCount}</strong>
                           </span>
-                          <span className="bg-[#FAF7F0] border border-[#E4DCCB] px-2.5 py-1 rounded">
-                            Milestones Met: <strong>{grant.milestonesMet}/{grant.totalMilestones}</strong>
+                          <span className="bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] px-2.5 py-1 rounded">
+                            Milestones Met: <strong className="text-[#202920] dark:text-[#EDEAE2]">{grant.milestonesMet}/{grant.totalMilestones}</strong>
                           </span>
                         </div>
 
                         <Link
                           href="/publications"
-                          className="text-[#3E6248] hover:underline flex items-center gap-1 no-underline font-semibold"
+                          className="text-[#3E6248] dark:text-[#4ADE80] hover:underline flex items-center gap-1 no-underline font-semibold"
                         >
                           <span>Inspect Attributed DOIs</span>
                           <ArrowRight size={12} />
@@ -531,20 +532,20 @@ export default function GrantManagementPage() {
         {/* ─── TAB 2: COMMISSION FORM BUILDER ─── */}
         {activeTab === "form-builder" && (
           <div className="space-y-6 animate-in fade-in duration-150">
-            <div className="p-6 rounded-3xl bg-white border border-[#E4DCCB] shadow-2xs space-y-6">
-              <div className="border-b border-[#E4DCCB] pb-4 flex items-center justify-between">
+            <div className="p-6 rounded-3xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs space-y-6">
+              <div className="border-b border-[#E4DCCB] dark:border-[#233327] pb-4 flex items-center justify-between">
                 <div>
-                  <span className="font-mono text-xs uppercase tracking-wider text-[#3E6248] font-bold block mb-1">
+                  <span className="font-mono text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-bold block mb-1">
                     Grant Commission Studio // Call for Proposal Designer
                   </span>
-                  <h2 className="font-serif text-xl font-normal text-[#202920] m-0">
+                  <h2 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                     Application Rubric Schema: "Frontier Scientific ML 2027"
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={handlePublishCFP}
-                  className="px-4 py-2 rounded-full bg-[#3E6248] hover:bg-[#293E30] text-white text-xs font-mono uppercase tracking-wider font-semibold cursor-pointer border-none transition-colors shadow-xs"
+                  className="px-4 py-2 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] hover:bg-[#293E30] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] text-xs font-mono uppercase tracking-wider font-semibold cursor-pointer border-none transition-colors shadow-xs"
                 >
                   Publish CFP Template
                 </button>
@@ -580,19 +581,19 @@ export default function GrantManagementPage() {
                   },
                 ].map((item, idx) => (
                   <div
-                    key={idx}
-                    className="p-4 rounded-xl border border-[#E4DCCB] bg-[#FAF7F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    key={item.title}
+                    className="p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#18231B] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="space-y-1">
-                      <span className="font-serif text-sm font-medium text-[#202920] block">
+                      <span className="font-serif text-sm font-medium text-[#202920] dark:text-[#EDEAE2] block">
                         {item.title}
                       </span>
-                      <span className="font-mono text-[11px] text-[#62685E]">
+                      <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
                         Field Type: {item.type}
                       </span>
                       {idx === 3 && uploadedIRB && (
                         <div className="flex items-center gap-2 pt-1">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#DCE6D7] text-[#3E6248] text-xs font-mono font-medium border border-[#66866A]/30">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] text-xs font-mono font-medium border border-[#66866A]/30 dark:border-[#4ADE80]/30">
                             <CheckCircle2 size={12} />
                             {uploadedIRB.originalName} ({uploadedIRB.sizeFormatted}) — Verified SHA256: {uploadedIRB.sha256Hash.substring(0, 8)}...
                           </span>
@@ -613,14 +614,14 @@ export default function GrantManagementPage() {
                             type="button"
                             onClick={() => irbInputRef.current?.click()}
                             disabled={isUploadingIRB}
-                            className="px-3 py-1.5 rounded-lg border border-[#3E6248] bg-white hover:bg-[#FAF7F0] text-xs font-mono text-[#3E6248] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg border border-[#3E6248] dark:border-[#4ADE80] bg-white dark:bg-[#131C15] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23] text-xs font-mono text-[#3E6248] dark:text-[#4ADE80] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
                           >
                             <UploadCloud size={12} />
                             {isUploadingIRB ? "Uploading..." : uploadedIRB ? "Replace PDF" : "Upload Protocol PDF"}
                           </button>
                         </>
                       )}
-                      <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#DCE6D7] text-[#3E6248]">
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80]">
                         {item.required ? "Required" : "Optional"}
                       </span>
                     </div>
@@ -634,11 +635,11 @@ export default function GrantManagementPage() {
         {/* ─── TAB 3: PROPOSALS & REVIEW RUBRIC ─── */}
         {activeTab === "proposals" && (
           <div className="space-y-6 animate-in fade-in duration-150">
-            <div className="p-6 rounded-3xl bg-white border border-[#E4DCCB] shadow-2xs space-y-4">
-              <h2 className="font-serif text-xl font-normal text-[#202920] m-0">
+            <div className="p-6 rounded-3xl bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs space-y-4">
+              <h2 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
                 Grant Commission Peer Review Scorecard
               </h2>
-              <p className="text-xs text-[#62685E] font-sans leading-relaxed">
+              <p className="text-xs text-[#62685E] dark:text-[#A3B899] font-sans leading-relaxed">
                 Applications are graded on a 1 (Exceptional) to 9 (Poor) NIH/NSF scale across three core criteria.
               </p>
 
@@ -647,15 +648,15 @@ export default function GrantManagementPage() {
                   { criterion: "Significance & Impact", score: "1.4", verdict: "Top 2% Percentile" },
                   { criterion: "Investigator Track Record", score: "1.1", verdict: "Outstanding (Lead PI)" },
                   { criterion: "Methodological Feasibility", score: "1.8", verdict: "High Rigor & Data Quality" },
-                ].map((crit, i) => (
-                  <div key={i} className="p-4 rounded-xl bg-[#FAF7F0] border border-[#E4DCCB] text-center">
-                    <span className="text-xs font-serif font-medium text-[#202920] block mb-1">
+                ].map((crit) => (
+                  <div key={crit.criterion} className="p-4 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-center">
+                    <span className="text-xs font-serif font-medium text-[#202920] dark:text-[#EDEAE2] block mb-1">
                       {crit.criterion}
                     </span>
-                    <span className="text-3xl font-serif font-bold text-[#3E6248] block my-1">
+                    <span className="text-3xl font-serif font-bold text-[#3E6248] dark:text-[#4ADE80] block my-1">
                       {crit.score}
                     </span>
-                    <span className="font-mono text-[10.5px] text-[#62685E]">{crit.verdict}</span>
+                    <span className="font-mono text-[10.5px] text-[#62685E] dark:text-[#A3B899]">{crit.verdict}</span>
                   </div>
                 ))}
               </div>
@@ -663,12 +664,6 @@ export default function GrantManagementPage() {
           </div>
         )}
       </div>
-
-      {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#202920] text-[#FAF7F0] text-xs font-mono shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-150">
-          {toastMessage}
-        </div>
-      )}
     </div>
   );
 }

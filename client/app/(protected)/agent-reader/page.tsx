@@ -456,11 +456,13 @@ function AgenticReaderContent() {
             <div className="flex items-center justify-between pb-3 border-b border-[#E4DCCB] dark:border-[#233327]">
               <div className="flex items-center gap-2">
                 <Globe size={18} className="text-[#3E6248] dark:text-[#4ADE80]" />
-                <h3 className="font-serif text-lg font-medium text-[#202920] dark:text-[#EDEAE2] m-0">Fetch Live Scientific Manuscript</h3>
+                <h2 className="font-serif text-lg font-medium text-[#202920] dark:text-[#EDEAE2] m-0">Fetch Live Scientific Manuscript</h2>
               </div>
               <button
+                type="button"
+                aria-label="Close live fetch dialog"
                 onClick={() => setShowLiveFetchModal(false)}
-                className="p-1 rounded-lg text-[#85877B] dark:text-[#7E8B7B] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer border-0 bg-transparent"
+                className="p-1 rounded-lg text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer border-0 bg-transparent"
               >
                 <X size={16} />
               </button>
@@ -689,10 +691,11 @@ function AgenticReaderContent() {
                         Grounded Evidence In Manuscript:
                       </div>
                       {msg.citations.map((cite, i) => (
-                        <div
-                          key={i}
+                        <button
+                          type="button"
+                          key={`${cite.page}-${cite.line}-${i}`}
                           onClick={() => setActiveHighlightLine(cite.line)}
-                          className="p-2 rounded bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248] dark:hover:border-[#4ADE80] transition-all cursor-pointer group"
+                          className="w-full text-left p-2 rounded bg-white dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#3E6248] dark:hover:border-[#4ADE80] transition-all cursor-pointer group"
                         >
                           <div className="flex items-center justify-between text-[11px] font-mono text-[#3E6248] dark:text-[#4ADE80] font-semibold">
                             <span>
@@ -702,10 +705,10 @@ function AgenticReaderContent() {
                               Highlight ↗
                             </span>
                           </div>
-                          <p className="text-[11px] font-serif text-[#62685E] dark:text-[#A3B899] italic mt-1 line-clamp-2">
+                          <p className="text-[11px] font-serif text-[#62685E] dark:text-[#A3B899] italic mt-1 line-clamp-2 m-0">
                             "{cite.snippet}"
                           </p>
-                        </div>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -782,7 +785,7 @@ export default function AgenticReaderPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#85877B]">
+        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
           Initializing Agentic Manuscript Reader...
         </div>
       }

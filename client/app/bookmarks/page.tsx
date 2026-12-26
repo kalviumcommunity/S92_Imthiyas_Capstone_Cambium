@@ -33,6 +33,7 @@ import {
 import { PublicHeader } from "@/components/PublicHeader";
 import Footer from "@/components/Footer";
 import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
+import { ToastProvider, useToast } from "@/components/ui/toast";
 
 export interface UnifiedBookmark {
   id: string;
@@ -49,13 +50,13 @@ export interface UnifiedBookmark {
   savedAt?: string;
 }
 
-export default function BookmarksPage() {
+function BookmarksPageContent() {
   const { isAuthenticated } = useAuthStore();
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [localBookmarks, setLocalBookmarks] = useState<UnifiedBookmark[]>([]);
   const [activeFilter, setActiveFilter] = useState<"all" | "opportunity" | "paper" | "other">("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const clearDialogRef = useAccessibleModal(confirmClearOpen, () => setConfirmClearOpen(false));
   const [newSearchName, setNewSearchName] = useState("");
@@ -77,10 +78,12 @@ export default function BookmarksPage() {
     }
   }, []);
 
-  const showToast = useCallback((msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  }, []);
+  const showToast = useCallback(
+    (msg: string, variant: "success" | "error" | "info" | "warning" = "success") => {
+      toast({ title: msg, variant });
+    },
+    [toast]
+  );
 
   const {
     data: apiBookmarks,
@@ -318,19 +321,19 @@ export default function BookmarksPage() {
       <div>
         <PublicHeader />
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+        <main id="main-content" tabIndex={-1} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 outline-none">
           {/* Breadcrumb Navigation & Provenance */}
-          <nav className="flex items-center gap-2 font-mono text-[11px] text-[#62685E] dark:text-[#A4B3A2] tracking-wider uppercase mb-2">
-            <Link href="/dashboard" className="hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors flex items-center gap-1.5 no-underline text-[#62685E] dark:text-[#A4B3A2]">
+          <nav className="flex items-center gap-2 font-mono text-[11px] text-[#62685E] dark:text-[#A3B899] tracking-wider uppercase mb-2">
+            <Link href="/dashboard" className="hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors flex items-center gap-1.5 no-underline text-[#62685E] dark:text-[#A3B899]">
               <LayoutDashboard size={13} className="text-[#3E6248] dark:text-[#4ADE80]" />
               <span>Dashboard</span>
             </Link>
-            <ChevronRight size={12} className="text-[#85877B]" />
-            <Link href="/opportunities" className="hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors flex items-center gap-1.5 no-underline text-[#62685E] dark:text-[#A4B3A2]">
+            <ChevronRight size={12} className="text-[#62685E] dark:text-[#A3B899]" />
+            <Link href="/opportunities" className="hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors flex items-center gap-1.5 no-underline text-[#62685E] dark:text-[#A3B899]">
               <Compass size={13} className="text-[#3E6248] dark:text-[#4ADE80]" />
               <span>Opportunities</span>
             </Link>
-            <ChevronRight size={12} className="text-[#85877B]" />
+            <ChevronRight size={12} className="text-[#62685E] dark:text-[#A3B899]" />
             <span className="text-[#202920] dark:text-[#EDEAE2] font-semibold">Saved Bookmarks</span>
           </nav>
 
@@ -401,8 +404,8 @@ export default function BookmarksPage() {
                 onClick={() => setActiveFilter("all")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium font-sans transition-all cursor-pointer border-0 ${
                   activeFilter === "all"
-                    ? "bg-[#3E6248] text-white shadow-xs font-semibold"
-                    : "text-[#62685E] dark:text-[#A4B3A2] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent"
+                    ? "bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] shadow-xs font-semibold"
+                    : "text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent"
                 }`}
               >
                 All Items ({mergedBookmarks.length})
@@ -412,8 +415,8 @@ export default function BookmarksPage() {
                 onClick={() => setActiveFilter("opportunity")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium font-sans transition-all cursor-pointer border-0 ${
                   activeFilter === "opportunity"
-                    ? "bg-[#3E6248] text-white shadow-xs font-semibold"
-                    : "text-[#62685E] dark:text-[#A4B3A2] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent"
+                    ? "bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] shadow-xs font-semibold"
+                    : "text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent"
                 }`}
               >
                 Grants & CFPs ({mergedBookmarks.filter((b) => b.type === "opportunity" || !b.type).length})
@@ -423,8 +426,8 @@ export default function BookmarksPage() {
                 onClick={() => setActiveFilter("paper")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium font-sans transition-all cursor-pointer border-0 ${
                   activeFilter === "paper"
-                    ? "bg-[#3E6248] text-white shadow-xs font-semibold"
-                    : "text-[#62685E] dark:text-[#A4B3A2] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent"
+                    ? "bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] shadow-xs font-semibold"
+                    : "text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent"
                 }`}
               >
                 Literature & Books ({mergedBookmarks.filter((b) => b.type === "paper" || b.type === "book").length})
@@ -434,8 +437,8 @@ export default function BookmarksPage() {
                 onClick={() => setActiveFilter("other")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium font-sans transition-all cursor-pointer border-0 ${
                   activeFilter === "other"
-                    ? "bg-[#3E6248] text-white shadow-xs font-semibold"
-                    : "text-[#62685E] dark:text-[#A4B3A2] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent"
+                    ? "bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] shadow-xs font-semibold"
+                    : "text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent"
                 }`}
               >
                 Datasets & Artifacts ({mergedBookmarks.filter((b) => b.type === "dataset" || b.type === "software").length})
@@ -444,7 +447,7 @@ export default function BookmarksPage() {
 
             {/* Quick Search */}
             <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#85877B]" />
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#62685E] dark:text-[#A3B899]" />
               <input
                 type="text"
                 placeholder="Filter saved items..."
@@ -471,25 +474,26 @@ export default function BookmarksPage() {
                       <button
                         type="button"
                         onClick={() => handleRemoveLocal(b.id)}
-                        className="p-1 rounded-md text-[#85877B] hover:text-red-600 transition-colors cursor-pointer bg-transparent border-0"
+                        aria-label={`Remove ${b.title} from saved bookmarks`}
+                        className="p-1 rounded-md text-[#62685E] dark:text-[#A3B899] hover:text-red-600 transition-colors cursor-pointer bg-transparent border-0"
                         title="Remove from saved bookmarks"
                       >
                         <Trash2 size={13} />
                       </button>
                     </div>
 
-                    <h3 className="font-serif text-lg font-semibold text-[#202920] dark:text-[#EDEAE2] leading-snug line-clamp-2 m-0">
+                    <h2 className="font-serif text-lg font-semibold text-[#202920] dark:text-[#EDEAE2] leading-snug line-clamp-2 m-0">
                       {b.title}
-                    </h3>
+                    </h2>
 
                     {(b.funder || b.venue) && (
-                      <p className="text-xs text-[#62685E] dark:text-[#A4B3A2] font-sans m-0">
+                      <p className="text-xs text-[#62685E] dark:text-[#A3B899] font-sans m-0">
                         {b.funder || b.venue}
                       </p>
                     )}
 
                     {b.deadline && (
-                      <div className="flex items-center gap-1.5 text-xs font-mono text-[#85877B] dark:text-[#7E8B7B]">
+                      <div className="flex items-center gap-1.5 text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
                         <Calendar size={12} className="text-[#3E6248] dark:text-[#4ADE80]" />
                         <span>Deadline: {b.deadline}</span>
                       </div>
@@ -527,7 +531,7 @@ export default function BookmarksPage() {
                         href={b.url.startsWith("http") ? b.url : `https://${b.url}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-mono text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline"
+                        className="inline-flex items-center gap-1 text-xs font-mono text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline"
                       >
                         <span>Source</span>
                         <ExternalLink size={12} />
@@ -539,12 +543,12 @@ export default function BookmarksPage() {
             </div>
           ) : (
             <div className="rounded-2xl p-12 text-center border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#131C15] max-w-lg mx-auto shadow-xs my-8">
-              <div className="w-12 h-12 rounded-full bg-[#F2EBDD] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] flex items-center justify-center mx-auto mb-4 text-[#85877B]">
-                <Bookmark className="w-6 h-6 text-[#62685E] dark:text-[#A4B3A2]" />
+              <div className="w-12 h-12 rounded-full bg-[#F2EBDD] dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] flex items-center justify-center mx-auto mb-4 text-[#62685E] dark:text-[#A3B899]">
+                <Bookmark className="w-6 h-6 text-[#62685E] dark:text-[#A3B899]" />
               </div>
-              <h3 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] mb-2">
+              <h2 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] mb-2">
                 Your research ledger is clear
-              </h3>
+              </h2>
               <p className="font-serif text-sm text-[#62685E] dark:text-[#A4B3A2] mb-6 leading-relaxed">
                 Browse the opportunity explorer to discover grants, fellowships, and papers that align with your computational and clinical focus.
               </p>
@@ -689,7 +693,7 @@ export default function BookmarksPage() {
                         <button
                           type="button"
                           onClick={() => handleDeleteSavedSearch(s.id)}
-                          className="p-1.5 rounded-lg text-[#85877B] hover:text-[#B33D35] bg-transparent border-0 cursor-pointer"
+                          className="p-1.5 rounded-lg text-[#62685E] dark:text-[#A3B899] hover:text-[#B33D35] bg-transparent border-0 cursor-pointer"
                           title={`Delete saved search ${s.name}`}
                           aria-label={`Delete saved search ${s.name}`}
                         >
@@ -743,13 +747,15 @@ export default function BookmarksPage() {
         </div>
       )}
 
-      {toastMessage && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#202920] text-[#FAF7F0] text-xs font-mono shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-150">
-          {toastMessage}
-        </div>
-      )}
-
       <Footer />
     </div>
+  );
+}
+
+export default function BookmarksPage() {
+  return (
+    <ToastProvider>
+      <BookmarksPageContent />
+    </ToastProvider>
   );
 }

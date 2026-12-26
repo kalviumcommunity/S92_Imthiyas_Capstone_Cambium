@@ -1,69 +1,54 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { WifiOff, RefreshCw, CheckCircle2, Database, CloudOff } from "lucide-react";
-import { getOfflineOpportunities, getPendingSyncMutations, removeSyncMutation } from "@/lib/storage/offline-store";
+import React, { useState, useEffect, useCallback } from "react";
+import { WifiOff, Database, AlertCircle } from "lucide-react";
+import {
+  getOfflineOpportunities,
+  getPendingSyncMutations,
+} from "@/lib/storage/offline-store";
 import { useOnlineStatus } from "@/lib/hooks/use-online-status";
 
+/**
+ * Honest offline/queued-mutation status indicator.
+ * Note: This component never deletes queued IndexedDB mutations without verified
+ * server replay. Queued edits are preserved locally until replayed by the
+ * unified offline sync engine.
+ */
 export default function OfflineSyncBanner() {
   const isOnline = useOnlineStatus();
   const [cachedCount, setCachedCount] = useState<number>(0);
   const [pendingCount, setPendingCount] = useState<number>(0);
-  const [isSyncing, setIsSyncing] = useState<boolean>(false);
-  const [syncedRecently, setSyncedRecently] = useState<boolean>(false);
+
+  const updateCounts = useCallback(async () => {
+    if (typeof window === "undefined") return;
+    try {
+      const [cached, pending] = await Promise.all([
+        getOfflineOpportunities(),
+        getPendingSyncMutations(),
+      ]);
+      setCachedCount(cached.length);
+      setPendingCount(pending.length);
+    } catch {
+      // IndexedDB may be blocked in restricted browsing contexts
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const updateCounts = async () => {
-      try {
-        const cached = await getOfflineOpportunities();
-        const pending = await getPendingSyncMutations();
-        setCachedCount(cached.length);
-        setPendingCount(pending.length);
-      } catch (err) {
-        // IndexedDB may be blocked in incognito or restricted mode
-      }
-    };
+    void updateCounts();
 
-    updateCounts();
-
-    const handleOnline = async () => {
-      setIsSyncing(true);
-
-      try {
-        const pending = await getPendingSyncMutations();
-        if (pending.length > 0) {
-          // Flush sync queue (simulate replay of queued actions)
-          for (const item of pending) {
-            await removeSyncMutation(item.id);
-          }
-        }
-        setPendingCount(0);
-        setSyncedRecently(true);
-        setTimeout(() => setSyncedRecently(false), 4000);
-      } catch (err) {
-        console.warn("[OfflineSync] Replay failed:", err);
-      } finally {
-        setIsSyncing(false);
-      }
-    };
-
-    const handleOffline = () => {
-      updateCounts();
-    };
-
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
+    window.addEventListener("online", updateCounts);
+    window.addEventListener("offline", updateCounts);
 
     return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("online", updateCounts);
+      window.removeEventListener("offline", updateCounts);
     };
-  }, []);
+  }, [updateCounts]);
 
-  // If online and nothing syncing, don't show intrusive banner
-  if (isOnline && !isSyncing && !syncedRecently && pendingCount === 0) {
+  // If online and no locally queued edits remain, stay hidden.
+  if (isOnline && pendingCount === 0) {
     return null;
   }
 
@@ -71,46 +56,44 @@ export default function OfflineSyncBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-5 right-5 z-[100] max-w-md animate-in slide-in-from-bottom-5 duration-300 pointer-events-auto"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-4 right-4 sm:left-auto sm:right-5 md:bottom-5 z-[60] isolate sm:max-w-md pointer-events-auto"
     >
       {!isOnline ? (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#202920] text-[#FAF7F0] border border-[#3E6248]/40 shadow-2xl backdrop-blur-md">
-          <div className="p-2 rounded-lg bg-amber-500/20 text-amber-400 shrink-0">
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2] border border-[#E4DCCB] dark:border-[#28382C] shadow-xl">
+          <div className="p-2 rounded-lg bg-[#A36A4F]/15 dark:bg-[#A36A4F]/25 text-[#7E4A32] dark:text-[#E8A588] shrink-0">
             <WifiOff size={18} />
           </div>
           <div className="flex-1 min-w-0 text-xs">
-            <p className="font-semibold text-amber-300 flex items-center gap-1.5">
-              <span>Field Offline Mode Active</span>
+            <p className="font-semibold text-[#7E4A32] dark:text-[#E8A588] m-0">
+              Offline Mode Active
             </p>
-            <p className="text-[#A2ADA0] truncate">
+            <p className="text-[#62685E] dark:text-[#A3B899] m-0 mt-0.5 leading-snug">
               {cachedCount > 0
-                ? `Serving ${cachedCount} grants from IndexedDB cache.`
-                : "Working offline. Changes queued in local store."}
+                ? `Serving ${cachedCount} cached grants from local IndexedDB.`
+                : "No network connection. Local changes stay queued in IndexedDB."}
             </p>
           </div>
           {pendingCount > 0 && (
-            <span className="px-2 py-0.5 text-[11px] font-mono rounded bg-amber-500/30 text-amber-200 border border-amber-500/40">
-              {pendingCount} queued
+            <span className="px-2 py-0.5 text-[11px] font-mono rounded-md bg-[#FBF5E8] dark:bg-[#2E2514] text-[#7E5812] dark:text-[#F2CE7E] border border-[#E2C898] dark:border-[#5D481E] shrink-0">
+              {pendingCount} pending
             </span>
           )}
         </div>
-      ) : isSyncing ? (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#202920] text-[#FAF7F0] border border-[#3E6248]/40 shadow-2xl backdrop-blur-md">
-          <RefreshCw size={18} className="text-emerald-400 animate-spin shrink-0" />
-          <div className="text-xs">
-            <p className="font-semibold text-emerald-300">Connection Restored</p>
-            <p className="text-[#A2ADA0]">Flushing offline draft queue to Cambium core...</p>
+      ) : (
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#FAF7F0] dark:bg-[#18231B] text-[#202920] dark:text-[#EDEAE2] border border-[#E2C898] dark:border-[#5D481E] shadow-xl">
+          <div className="p-2 rounded-lg bg-[#FBF5E8] dark:bg-[#2E2514] text-[#7E5812] dark:text-[#F2CE7E] shrink-0">
+            {pendingCount > 0 ? <AlertCircle size={18} /> : <Database size={18} />}
+          </div>
+          <div className="flex-1 min-w-0 text-xs">
+            <p className="font-semibold text-[#202920] dark:text-[#EDEAE2] m-0">
+              {pendingCount} local {pendingCount === 1 ? "edit" : "edits"} waiting to sync
+            </p>
+            <p className="text-[#62685E] dark:text-[#A3B899] m-0 mt-0.5 leading-snug">
+              Preserved safely in IndexedDB. Automatic replay has not confirmed delivery yet.
+            </p>
           </div>
         </div>
-      ) : syncedRecently ? (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#202920] text-[#FAF7F0] border border-emerald-500/40 shadow-2xl backdrop-blur-md animate-in fade-in">
-          <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
-          <div className="text-xs">
-            <p className="font-semibold text-emerald-300">Workspace Synchronized</p>
-            <p className="text-[#A2ADA0]">All local edits successfully pushed to primary database.</p>
-          </div>
-        </div>
-      ) : null}
+      )}
     </div>
   );
 }
