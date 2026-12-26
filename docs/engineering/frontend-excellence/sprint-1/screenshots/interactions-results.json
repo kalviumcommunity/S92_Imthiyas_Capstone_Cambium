@@ -1,0 +1,313 @@
+{
+  "megaMenu": {
+    "status": "NOT VERIFIED",
+    "headerButtons": [
+      {
+        "text": "Search",
+        "ariaLabel": "Search Cambium research",
+        "ariaExpanded": null,
+        "ariaHaspopup": null
+      },
+      {
+        "text": "",
+        "ariaLabel": "",
+        "ariaExpanded": null,
+        "ariaHaspopup": null
+      },
+      {
+        "text": "",
+        "ariaLabel": "",
+        "ariaExpanded": null,
+        "ariaHaspopup": null
+      },
+      {
+        "text": "",
+        "ariaLabel": "",
+        "ariaExpanded": null,
+        "ariaHaspopup": null
+      },
+      {
+        "text": "",
+        "ariaLabel": "Toggle theme",
+        "ariaExpanded": null,
+        "ariaHaspopup": null
+      },
+      {
+        "text": "",
+        "ariaLabel": "Open menu",
+        "ariaExpanded": "false",
+        "ariaHaspopup": null
+      }
+    ]
+  },
+  "themeToggle": {
+    "initialTheme": {
+      "isDark": false,
+      "stored": null,
+      "bg": "rgb(250, 247, 240)"
+    },
+    "found": false
+  },
+  "footerLinks": [
+    {
+      "text": "CAMBIUMRESEARCH",
+      "href": "/",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "GitHub",
+      "href": "https://github.com/shaikimthiyas/cambium-research",
+      "status": "EXTERNAL_NOT_PROBED"
+    },
+    {
+      "text": "Releases",
+      "href": "/changelog",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fchangelog&notice=auth_required"
+    },
+    {
+      "text": "Documentation",
+      "href": "/help",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fhelp&notice=auth_required"
+    },
+    {
+      "text": "Platform Overview",
+      "href": "/dashboard",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fdashboard&notice=auth_required"
+    },
+    {
+      "text": "Research Workspace",
+      "href": "/workspace",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fworkspace&notice=auth_required"
+    },
+    {
+      "text": "Discovery",
+      "href": "/discover",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fdiscover&notice=auth_required"
+    },
+    {
+      "text": "Research Intelligence",
+      "href": "/intelligence",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fintelligence&notice=auth_required"
+    },
+    {
+      "text": "Research Portfolio",
+      "href": "/portfolio",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fportfolio&notice=auth_required"
+    },
+    {
+      "text": "Opportunities & Grants",
+      "href": "/opportunities",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fopportunities&notice=auth_required"
+    },
+    {
+      "text": "Publications",
+      "href": "/publications",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fpublications&notice=auth_required"
+    },
+    {
+      "text": "Constellation Graph",
+      "href": "/graph",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fgraph&notice=auth_required"
+    },
+    {
+      "text": "Agentic Reader",
+      "href": "/agent-reader",
+      "status": 307,
+      "location": "/sign-in?redirect=%2Fagent-reader&notice=auth_required"
+    },
+    {
+      "text": "Institutions",
+      "href": "/institution-sso",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "Pricing",
+      "href": "/pricing",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "System Status",
+      "href": "/status",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "About Cambium",
+      "href": "/about",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "A Note from the Builder",
+      "href": "/#builders-note",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "Careers",
+      "href": "/careers",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "Contact",
+      "href": "/contact",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "Privacy",
+      "href": "/privacy",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "Terms",
+      "href": "/terms",
+      "status": 200,
+      "location": ""
+    },
+    {
+      "text": "AI Disclaimer",
+      "href": "/disclaimer",
+      "status": 200,
+      "location": ""
+    }
+  ],
+  "mobileMenu": {
+    "found": true,
+    "label": "Open menu",
+    "expandedAfterOpen": "true",
+    "openState": {
+      "bodyOverflow": "hidden auto",
+      "htmlOverflow": "hidden auto",
+      "visibleNavLinks": 0
+    },
+    "expandedAfterEsc": "false",
+    "closedByEsc": true,
+    "expandedAfterClose": "false"
+  },
+  "authSwitch": {
+    "hasSignUpLink": true,
+    "cookieObstructedSignUpLink": true,
+    "switchedToSignUp": true,
+    "switchedBackToSignIn": true,
+    "signInFields": [
+      {
+        "type": "email",
+        "name": "",
+        "id": "sign-in-email",
+        "placeholder": "you@university.edu",
+        "ariaLabel": "Email address"
+      },
+      {
+        "type": "password",
+        "name": "",
+        "id": "sign-in-password",
+        "placeholder": "Enter your password",
+        "ariaLabel": "Password"
+      }
+    ],
+    "signUpFields": [
+      {
+        "type": "email",
+        "name": "",
+        "id": "sign-up-email",
+        "placeholder": "you@university.edu",
+        "ariaLabel": "Email address"
+      },
+      {
+        "type": "password",
+        "name": "",
+        "id": "sign-up-password",
+        "placeholder": "Create a strong password",
+        "ariaLabel": "Password"
+      }
+    ]
+  },
+  "contactForm": {
+    "formInfo": {
+      "formCount": 1,
+      "fields": [
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "",
+          "id": "contact-full-name",
+          "required": false,
+          "placeholder": "e.g. Dr. Miriam Osei"
+        },
+        {
+          "tag": "input",
+          "type": "email",
+          "name": "",
+          "id": "contact-email",
+          "required": false,
+          "placeholder": "e.g. m.osei@princeton.edu"
+        },
+        {
+          "tag": "select",
+          "type": "",
+          "name": "",
+          "id": "contact-inquiry-type",
+          "required": false,
+          "placeholder": ""
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "",
+          "id": "contact-organization",
+          "required": false,
+          "placeholder": "e.g. Institute for Quantitative Biology"
+        },
+        {
+          "tag": "input",
+          "type": "text",
+          "name": "",
+          "id": "contact-subject",
+          "required": false,
+          "placeholder": "Brief summary of your inquiry"
+        },
+        {
+          "tag": "textarea",
+          "type": "",
+          "name": "",
+          "id": "contact-message",
+          "required": false,
+          "placeholder": "Please write your detailed feedback, inquiry, or correction..."
+        }
+      ],
+      "submitButtons": [
+        "Prepare Email Draft"
+      ]
+    },
+    "cookieObstructedContactSubmit": false,
+    "emptySubmitValidation": {
+      "invalidNativeCount": 0,
+      "ariaInvalidCount": 0,
+      "alertTexts": [
+        "*",
+        "Full name is required",
+        "*",
+        "Email address is required",
+        "*"
+      ]
+    },
+    "networkPostAttempted": false,
+    "draftKeysInStorage": []
+  }
+}
