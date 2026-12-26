@@ -183,7 +183,7 @@ function BillingPageContent() {
             <div class="row"><span>Payment Method:</span><span>${inv.method}</span></div>
             <div class="row"><span>Tax (0% Subsidized Scholar Rate):</span><span>${currency === "USD" ? "$0.00" : "₹0.00"}</span></div>
             <div class="row total"><span>Total Charged:</span><span>${inv.amount}</span></div>
-            <div style="margin-top: 36px; font-size: 11px; color: #85877B; text-align: center; font-family: monospace;">
+            <div style="margin-top: 36px; font-size: 11px; color: #62685E; text-align: center; font-family: monospace;">
               CAMBIUM CORE RESEARCH OS · ELECTRONIC PAYMENT RECEIPT
             </div>
           </div>
@@ -295,7 +295,7 @@ function BillingPageContent() {
             <div>
               <div className="flex items-start justify-between mb-4">
                 <div>
-                  <span className="font-mono text-[10px] font-bold text-[#85877B] dark:text-[#7E8B7B] uppercase tracking-wider">
+                  <span className="font-mono text-[10px] font-bold text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider">
                     Current Operating Tier
                   </span>
                   <h2 className="text-2xl font-serif font-normal text-[#202920] dark:text-[#EDEAE2] mt-1 m-0">
@@ -367,7 +367,7 @@ function BillingPageContent() {
               {currentPlan !== "free" && (
                 <button
                   onClick={() => downgradePlan("free")}
-                  className="px-4 text-xs font-mono text-[#85877B] hover:text-[#C84B31] transition-colors cursor-pointer bg-transparent border-0"
+                  className="px-4 text-xs font-mono text-[#62685E] dark:text-[#A3B899] hover:text-[#9E312A] dark:hover:text-[#FCA5A5] transition-colors cursor-pointer bg-transparent border-0"
                 >
                   Downgrade
                 </button>
@@ -379,7 +379,7 @@ function BillingPageContent() {
           <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl p-7 shadow-2xs flex flex-col justify-between">
             <div>
               <div className="flex items-start justify-between mb-1">
-                <span className="font-mono text-[10px] font-bold text-[#85877B] dark:text-[#7E8B7B] uppercase tracking-wider">
+                <span className="font-mono text-[10px] font-bold text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider">
                   AI Assistant Monthly Quota
                 </span>
                 <span className="text-xs font-mono font-bold text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7] dark:bg-[#1A281E] px-2 py-0.5 rounded border border-[#66866A]/20 dark:border-[#4ADE80]/30">
@@ -450,7 +450,7 @@ function BillingPageContent() {
                 Calibrated for individual scholars, growing research labs, and institution-wide deployments.
               </p>
             </div>
-            <span className="text-xs font-mono text-[#85877B] dark:text-[#7E8B7B]">
+            <span className="text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
               Billed in {currency} · Zero lock-in
             </span>
           </div>
@@ -460,7 +460,7 @@ function BillingPageContent() {
             <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl p-6 flex flex-col justify-between shadow-2xs hover:border-[#66866A]/40 transition-colors">
               <div>
                 <div className="mb-4">
-                  <span className="text-[10px] font-mono font-bold text-[#85877B] dark:text-[#7E8B7B] uppercase tracking-wider">
+                  <span className="text-[10px] font-mono font-bold text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider">
                     Scholar Free
                   </span>
                   <div className="flex items-baseline gap-1 mt-1">
@@ -508,7 +508,7 @@ function BillingPageContent() {
                 onClick={handleDowngradeFree}
                 className={`w-full text-xs font-mono font-semibold uppercase tracking-wider py-2.5 rounded-xl transition-all ${
                   currentPlan === "free"
-                    ? "bg-[#F2EBDD] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#85877B] cursor-default"
+                    ? "bg-[#F2EBDD] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] cursor-default"
                     : "bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] hover:bg-[#FAF7F0] cursor-pointer"
                 }`}
               >
@@ -662,7 +662,7 @@ function BillingPageContent() {
             }`}>
               <div>
                 <div className="mb-4">
-                  <span className="text-[10px] font-mono font-bold text-[#85877B] dark:text-[#7E8B7B] uppercase tracking-wider">
+                  <span className="text-[10px] font-mono font-bold text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider">
                     Campus Enterprise
                   </span>
                   <div className="flex items-baseline gap-1 mt-1">
@@ -744,7 +744,7 @@ function BillingPageContent() {
               {["Date & Ref", "Amount", "Plan & Method", "Status", ""].map((col, i) => (
                 <span
                   key={i}
-                  className={`text-[10px] font-mono font-bold text-[#85877B] dark:text-[#7E8B7B] uppercase tracking-wider ${
+                  className={`text-[10px] font-mono font-bold text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider ${
                     i === 4 ? "text-right" : "text-left"
                   }`}
                 >
@@ -763,12 +763,12 @@ function BillingPageContent() {
               >
                 <div>
                   <div className="text-xs font-medium text-[#202920] dark:text-[#EDEAE2]">{inv.date}</div>
-                  <div className="text-[10px] font-mono text-[#85877B] dark:text-[#7E8B7B]">{inv.invoiceNumber}</div>
+                  <div className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899]">{inv.invoiceNumber}</div>
                 </div>
                 <span className="text-xs font-mono font-semibold text-[#202920] dark:text-[#EDEAE2]">{inv.amount}</span>
                 <div>
                   <div className="text-xs text-[#202920] dark:text-[#EDEAE2] font-sans">{inv.plan}</div>
-                  <div className="text-[10px] text-[#85877B] dark:text-[#7E8B7B] font-mono truncate max-w-xs">{inv.method}</div>
+                  <div className="text-[10px] text-[#62685E] dark:text-[#A3B899] font-mono truncate max-w-xs">{inv.method}</div>
                 </div>
                 <span className="inline-flex">
                   <span className="text-[10px] font-mono font-semibold bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] px-2 py-0.5 rounded-full border border-[#66866A]/20 dark:border-[#4ADE80]/30">
@@ -819,7 +819,7 @@ function BillingPageContent() {
               </div>
               <button
                 onClick={() => setShowTopupModal(false)}
-                className="text-[#85877B] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 rounded-xl bg-transparent border-0 cursor-pointer"
+                className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 rounded-xl bg-transparent border-0 cursor-pointer"
               >
                 ✕
               </button>
@@ -838,7 +838,7 @@ function BillingPageContent() {
                   <div className="text-sm font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
                     +5,000 Compute Tokens
                   </div>
-                  <div className="text-[11px] text-[#85877B] dark:text-[#7E8B7B]">
+                  <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">
                     ~50 intensive PDF methodology audits
                   </div>
                 </div>
@@ -846,7 +846,7 @@ function BillingPageContent() {
                   <div className="text-sm font-mono font-bold text-[#3E6248] dark:text-[#4ADE80]">
                     {currency === "USD" ? "$0.50" : "₹45.00"}
                   </div>
-                  <div className="text-[10px] text-[#85877B] dark:text-[#7E8B7B]">1-Click Debit</div>
+                  <div className="text-[10px] text-[#62685E] dark:text-[#A3B899]">1-Click Debit</div>
                 </div>
               </button>
 
@@ -858,7 +858,7 @@ function BillingPageContent() {
                   <div className="text-sm font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
                     +20,000 Compute Tokens
                   </div>
-                  <div className="text-[11px] text-[#85877B] dark:text-[#7E8B7B]">
+                  <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">
                     ~200 intensive audits + multi-paper matrices
                   </div>
                 </div>
@@ -866,7 +866,7 @@ function BillingPageContent() {
                   <div className="text-sm font-mono font-bold text-[#3E6248] dark:text-[#4ADE80]">
                     {currency === "USD" ? "$1.50" : "₹130.00"}
                   </div>
-                  <div className="text-[10px] text-[#85877B] dark:text-[#7E8B7B]">Best Value</div>
+                  <div className="text-[10px] text-[#62685E] dark:text-[#A3B899]">Best Value</div>
                 </div>
               </button>
             </div>
@@ -890,7 +890,7 @@ export default function BillingPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#85877B]">
+        <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
           Loading billing ledger...
         </div>
       }
