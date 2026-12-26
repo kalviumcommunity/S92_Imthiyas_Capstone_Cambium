@@ -111,6 +111,7 @@ function NetworkBackground() {
   return (
     <canvas
       ref={canvasRef}
+      aria-hidden="true"
       className="fixed inset-0 w-full h-full pointer-events-none z-0"
     />
   );
@@ -138,14 +139,18 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="relative h-screen max-h-screen w-full overflow-hidden flex flex-col justify-between items-center py-4 px-4 bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] selection:bg-[#3E6248]/20 selection:text-[#173F35] transition-colors">
+    <div className="relative min-h-dvh w-full overflow-y-auto flex flex-col justify-between items-center py-4 px-4 bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] selection:bg-[#3E6248]/20 selection:text-[#173F35] transition-colors">
       <NetworkBackground />
 
       {/* Top buffer space */}
-      <div className="w-full h-2" />
+      <div className="w-full h-2" aria-hidden="true" />
 
       {/* Main Center Content Block */}
-      <div className="relative z-10 flex flex-col items-center justify-center text-center my-auto max-w-3xl w-full px-4">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="relative z-10 flex flex-col items-center justify-center text-center my-auto max-w-3xl w-full px-4 outline-none"
+      >
         {/* Massive 500 with badge centered horizontally and vertically in it */}
         <div className="relative flex items-center justify-center mb-4 sm:mb-5">
           <span className="font-sans font-black text-[130px] sm:text-[170px] md:text-[210px] leading-none tracking-tighter text-[#202920] dark:text-[#EDEAE2] select-none">
@@ -199,12 +204,12 @@ export default function Error({
             Platform Status
           </Link>
         </div>
-      </div>
+      </main>
 
       {/* Bottom telemetry badge - always visible without scrolling */}
       <div className="relative z-10 pb-2">
         <div className="flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/70 dark:bg-[#18231B]/80 backdrop-blur-xs border border-[#E4DCCB] dark:border-[#233327] shadow-2xs">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <circle cx="8" cy="8" r="3" fill="#A33B32" />
             <circle cx="2" cy="4" r="1.5" fill="#A33B32" />
             <circle cx="14" cy="4" r="1.5" fill="#A33B32" />
@@ -215,7 +220,7 @@ export default function Error({
             <line x1="8" y1="8" x2="2" y2="12" stroke="#A33B32" strokeWidth="0.8" />
             <line x1="8" y1="8" x2="14" y2="12" stroke="#A33B32" strokeWidth="0.8" />
           </svg>
-          <span className="font-mono text-[11px] font-semibold text-[#85877B] tracking-wider uppercase">
+          <span className="font-mono text-[11px] font-semibold text-[#62685E] dark:text-[#A3B899] tracking-wider uppercase">
             CAMBIUM RESEARCH PLATFORM // HTTP 500
           </span>
         </div>
