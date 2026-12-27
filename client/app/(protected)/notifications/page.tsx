@@ -307,7 +307,7 @@ export default function NotificationsPage() {
             {/* Live SSE Status Indicator */}
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] text-[11px] font-mono text-[#3E6248] dark:text-[#4ADE80] shadow-2xs whitespace-nowrap">
               <span className={`w-2 h-2 rounded-full ${isSseConnected ? "bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" : "bg-[#85877B] dark:text-[#7A8C78]"}`} />
-              <span>{isSseConnected ? "Live SSE Active" : "SSE Standby"}</span>
+              <span>{isSseConnected ? "Live updates on" : "Reconnecting"}</span>
             </div>
 
             {/* Mark All Read Button */}

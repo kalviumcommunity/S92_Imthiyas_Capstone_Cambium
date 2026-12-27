@@ -233,7 +233,7 @@ export function UniversalThemeGearbox() {
     },
     {
       id: "dark",
-      title: "Bioluminescent Botanical (Dark)",
+      title: "Dark",
       desc: "Abyssal pine, luminescent bone prose, radiant emerald accents",
       icon: <Moon size={15} />,
       colorSwatch: "#0E140F",
@@ -336,7 +336,7 @@ export function UniversalThemeGearbox() {
         suppressHydrationWarning
         onClick={() => setIsOpen((prev) => !prev)}
         className="group flex items-center gap-2 px-3 py-2.5 rounded-full border border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/95 dark:bg-[#18231B]/95 text-[#202920] dark:text-[#EDEAE2] shadow-lg hover:shadow-xl backdrop-blur-md transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer hover:border-[#3E6248] dark:hover:border-[#4ADE80]"
-        aria-label="Universal Theme Gearbox"
+        aria-label="Change color theme"
         title="Cambium Universal Theme Engine"
       >
         <span className="flex items-center justify-center w-6 h-6 rounded-full bg-[#E4DCCB]/60 dark:bg-[#202D23] text-[#3E6248] dark:text-[#4ADE80] transition-transform duration-300 group-hover:rotate-90">

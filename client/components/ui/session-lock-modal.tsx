@@ -67,13 +67,13 @@ function SessionLockModalDialog({
           </div>
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#3E6248]/10 text-[#3E6248] text-[11px] font-mono font-medium mb-2">
             <ShieldCheck className="w-3.5 h-3.5" />
-            ENTERPRISE AIR-GAP LOCK
+            SESSION LOCKED
           </div>
           <h2 id="session-lock-title" className="font-serif text-[22px] font-semibold text-[#202920] tracking-tight m-0">
             Research Session Suspended
           </h2>
           <p className="text-[12.5px] text-[#62685E] mt-1 m-0">
-            Unsaved drafts, open datasets, and vector hypotheses remain encrypted in memory.
+            Unsaved drafts and open notes remain stored in this browser tab.
           </p>
         </div>
 

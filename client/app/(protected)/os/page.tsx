@@ -1525,7 +1525,7 @@ export default function PersonalResearchOSPage() {
                 </button>{" "}
                 ·{" "}
                 <button type="button" className="underline hover:no-underline font-normal">
-                  Dismiss
+                  Dismiss routine suggestion
                 </button>
               </p>
             </div>
@@ -1560,6 +1560,7 @@ export default function PersonalResearchOSPage() {
                   </div>
                   <button
                     type="button"
+                    aria-label={`More options for ${r.name}`}
                     className="text-ink-tertiary hover:text-ink-primary transition-colors p-1"
                   >
                     <MoreVertical size={14} />

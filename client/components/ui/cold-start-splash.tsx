@@ -107,7 +107,7 @@ export function ColdStartSplash({ onComplete, minDurationMs = 1200 }: ColdStartS
           <span>·</span>
           <span>LATENCY: 4ms</span>
           <span>·</span>
-          <span className="text-[#3E6248]">AIR-GAP: ACTIVE</span>
+          <span className="text-[#3E6248]">WORKSPACE: READY</span>
         </div>
       </div>
     </div>

@@ -177,7 +177,7 @@ const PAPER_CARDS: PaperCard[] = [
     topics: ["Medical Imaging", "Foundation Models", "Computer Vision"],
     reason: "Related to your current research on low-resource segmentation.",
     abstract:
-      "A comprehensive study of foundation models adapted for medical image understanding, demonstrating significant performance gains across diverse clinical imaging modalities through task-specific fine-tuning strategies.",
+      "A study of foundation models adapted for medical image understanding, showing performance gains across clinical imaging modalities through task-specific fine-tuning.",
     cited: 142,
   },
   {
@@ -190,7 +190,7 @@ const PAPER_CARDS: PaperCard[] = [
     topics: ["Segmentation", "Self-Supervised Learning", "Healthcare AI"],
     reason: "Directly related to your low-resource segmentation work.",
     abstract:
-      "A contrastive learning framework achieving state-of-the-art segmentation with as few as 50 labeled examples per class, validated across three clinical imaging datasets.",
+      "A contrastive learning framework for segmentation with as few as 50 labeled examples per class, tested across three clinical imaging datasets.",
     cited: 89,
   },
   {
@@ -533,6 +533,7 @@ function SearchOverlay({
           <Search className="w-5 h-5 text-[#3E6248] dark:text-[#4ADE80] shrink-0" />
           <input
             ref={inputRef}
+            aria-label="Search papers, researchers, topics, labs, and datasets"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search papers, researchers, topics, labs, datasets..."
@@ -541,6 +542,7 @@ function SearchOverlay({
           {query && (
             <button
               type="button"
+              aria-label="Clear search query"
               onClick={() => setQuery("")}
               className="p-1 rounded-full text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors border-0 bg-transparent cursor-pointer"
               title="Clear text"
@@ -558,6 +560,7 @@ function SearchOverlay({
           </button>
           <button
             type="button"
+            aria-label="Close search dialog"
             onClick={onClose}
             className="p-1.5 rounded-full text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#202E24] transition-colors border-0 bg-transparent cursor-pointer"
             title="Close (Esc)"
@@ -1091,7 +1094,7 @@ function LabCardComponent({
             <h3 className="font-serif text-[16px] font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors m-0">
               {data.name}
             </h3>
-            <Tag label="Institutional Node" variant="sand" />
+            <Tag label="Institution" variant="sand" />
           </div>
           <p className="text-[12px] text-[#62685E] dark:text-[#A3B899] font-sans m-0">
             {data.institution} · {data.researcherCount} active researchers · {data.recentPublications} recent publications
@@ -1741,6 +1744,8 @@ function DetailPanel({
               }
             />
             <button
+              type="button"
+              aria-label="Close item details"
               onClick={onClose}
               className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-[#233327] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] hover:bg-[#F2EBDD] dark:hover:bg-[#1F2E23] cursor-pointer bg-transparent"
             >

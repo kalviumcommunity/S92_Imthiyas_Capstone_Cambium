@@ -15,26 +15,26 @@ export interface AiProgressModalProps {
 const STEPS = [
   {
     id: 1,
-    label: "Document Ingestion & Semantic Chunking",
-    telemetry: "Parsed 42 pages · 128 semantic chunks · SHA-256: 4f9a72e",
+    label: "Step 1: Prepare document text",
+    telemetry: "Simulated preview step: preparing document text",
     icon: Database,
   },
   {
     id: 2,
-    label: "Dense Vector Embedding & Dimensional Projection",
-    telemetry: "Embedding 768-dim tensors · Batch throughput: 18.4k tokens/sec · FP16",
+    label: "Step 2: Build search index",
+    telemetry: "Simulated preview step: indexing document sections",
     icon: Cpu,
   },
   {
     id: 3,
-    label: "Citation Topology & Cross-Reference Grounding",
-    telemetry: "Connecting 142 citation nodes · CrossRef DOI resolution verified",
+    label: "Step 3: Organize citation links",
+    telemetry: "Simulated preview step: organizing citation links",
     icon: GitBranch,
   },
   {
     id: 4,
-    label: "Literature Synthesis & Confidence Scoring",
-    telemetry: "Calibrated empirical bounds · Statistical p-value: < 0.001",
+    label: "Step 4: Draft summary",
+    telemetry: "Simulated preview step: generating draft summary",
     icon: Layers,
   },
 ];
@@ -76,8 +76,8 @@ function AiProgressModalContent({
       setProgress(100);
       setIsDone(true);
       toast({
-        title: "Synthesis Complete",
-        description: "Artifact fully indexed with verified deterministic tensor embeddings.",
+        title: "Preview complete",
+        description: "Preview animation complete. No external verification was run.",
         variant: "success",
       });
     }, 5400);
@@ -93,8 +93,8 @@ function AiProgressModalContent({
   const handleAbort = () => {
     setIsAborted(true);
     toast({
-      title: "Pipeline Terminated",
-      description: "Computational pipeline aborted safely. Zero memory corruption.",
+      title: "Preview stopped",
+      description: "Preview animation stopped.",
       variant: "warning",
     });
     setTimeout(() => {
@@ -123,7 +123,7 @@ function AiProgressModalContent({
             </div>
             <div>
               <span className="font-mono text-[10.5px] font-bold text-[#3E6248] uppercase tracking-wider block">
-                DETERMINISTIC COGNITIVE PIPELINE
+                ILLUSTRATIVE PREVIEW
               </span>
               <h2 className="font-serif text-xl sm:text-2xl font-normal text-[#202920] m-0">
                 {title}
@@ -132,6 +132,8 @@ function AiProgressModalContent({
           </div>
 
           <button
+            type="button"
+            aria-label="Close progress dialog"
             onClick={onClose}
             className="p-1 rounded-lg text-[#85877B] hover:text-[#202920] hover:bg-[#F2EBDD] transition-colors border-0 bg-transparent cursor-pointer"
           >
@@ -218,7 +220,7 @@ function AiProgressModalContent({
         {/* Abort / Finish Actions */}
         <div className="flex items-center justify-between pt-4 border-t border-[#E4DCCB]">
           <span className="text-[11px] font-mono text-[#85877B]">
-            ACCELERATOR: CUDA-FP16 // AIR-GAP
+            Preview animation only (no external verification)
           </span>
 
           <div className="flex items-center gap-3">

@@ -339,7 +339,7 @@ export default function GrantManagementPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4DCCB] dark:border-[#233327] pb-4">
                   <div>
                     <h2 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
-                      Institutional Research Funding Governance (Live PostgreSQL Ledger)
+                      Institutional Research Funding Governance
                     </h2>
                     <p className="text-xs text-[#62685E] dark:text-[#A3B899] m-0 mt-1">
                       Separates Requested, Approved, Sanctioned, Received, Committed, Spent, and Available balances.

@@ -90,7 +90,7 @@ const ITEMS: PaletteItem[] = [
     id: "p-portfolio",
     category: "pages",
     title: "Scholar Research Portfolio",
-    subtitle: "Curated publications, contribution calender, and metrics",
+    subtitle: "Publications, activity calendar, and metrics",
     href: "/portfolio",
     badge: "PAGE",
     keywords: ["cv", "publications", "profile", "github", "contributions"],
@@ -162,10 +162,10 @@ const ITEMS: PaletteItem[] = [
     id: "p-compliance",
     category: "pages",
     title: "IRB & Ethical Compliance Workspace",
-    subtitle: "Multi-site protocol oversight, SMART IRB reliance, and ICF diffs",
+    subtitle: "Ethics and IRB protocol tracking, and consent form comparisons",
     href: "/compliance",
     badge: "IRB",
-    keywords: ["compliance", "irb", "ethics", "smart irb", "icf", "consent"],
+    keywords: ["compliance", "irb", "ethics", "icf", "consent"],
   },
   {
     id: "p-grants",
@@ -210,7 +210,7 @@ const ITEMS: PaletteItem[] = [
     subtitle: "Inspect workspace event logs and user access permissions",
     href: "/audit",
     badge: "SECURITY",
-    keywords: ["audit", "rbac", "security", "merkle", "sha256", "soc2", "logs"],
+    keywords: ["audit", "roles", "security", "sha256", "logs"],
   },
   {
     id: "p-data-management",
@@ -719,6 +719,7 @@ export function CommandPalette() {
             ref={inputRef}
             type="text"
             role="combobox"
+            aria-label="Search papers, grants, researchers, pages, and commands"
             aria-expanded={isOpen}
             aria-autocomplete="list"
             aria-controls="command-palette-results"
@@ -727,11 +728,13 @@ export function CommandPalette() {
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder="Search papers, grants, scholars, pages, or commands..."
+            placeholder="Search papers, grants, researchers, pages, or commands..."
             className="flex-1 text-[15px] font-sans font-medium text-[#202920] placeholder:text-[#85877B] bg-transparent outline-none border-none"
           />
           {query && (
             <button
+              type="button"
+              aria-label="Clear search"
               onClick={() => setQuery("")}
               className="p-1 rounded-md text-[#85877B] hover:text-[#202920] transition-colors"
             >
@@ -752,7 +755,7 @@ export function CommandPalette() {
             { id: "opportunities", label: "Grants" },
             { id: "researchers", label: "Scholars" },
             { id: "actions", label: "Actions" },
-            { id: "ai", label: "✨ Ask RAG AI" },
+            { id: "ai", label: "✨ Ask AI Assistant" },
           ].map((cat) => (
             <button
               key={cat.id}

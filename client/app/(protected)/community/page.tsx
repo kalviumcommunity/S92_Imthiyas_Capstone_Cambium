@@ -1150,7 +1150,7 @@ export default function CommunityPage() {
                             {(
                               reviewsMap[post.id].reduce((acc, r) => acc + r.averageScore, 0) /
                               reviewsMap[post.id].length
-                            ).toFixed(1)} / 5.0 COPE Verified ({reviewsMap[post.id].length} Review{reviewsMap[post.id].length > 1 ? "s" : ""})
+                            ).toFixed(1)} / 5.0 Self-reported / peer review ({reviewsMap[post.id].length} Review{reviewsMap[post.id].length > 1 ? "s" : ""})
                           </span>
                         </div>
                       )}
@@ -1512,8 +1512,9 @@ export default function CommunityPage() {
 
             <form onSubmit={handleCreateAcademicPost} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-mono text-[#62685E] mb-1">Title</label>
+                <label htmlFor="community-post-title" className="block text-xs font-mono text-[#62685E] mb-1">Title</label>
                 <input
+                  id="community-post-title"
                   type="text"
                   placeholder="e.g. Call for Co-Authors: Multimodal Medical Imaging..."
                   value={composerTitle}
@@ -1525,10 +1526,11 @@ export default function CommunityPage() {
 
               {composerType === "paper_release" && (
                 <div>
-                  <label className="block text-xs font-mono text-[#62685E] mb-1">
+                  <label htmlFor="community-post-doi" className="block text-xs font-mono text-[#62685E] mb-1">
                     DOI Reference (OpenAlex / PubMed)
                   </label>
                   <input
+                    id="community-post-doi"
                     type="text"
                     placeholder="e.g. 10.1016/j.cels.2025.04.002"
                     value={composerDoi}

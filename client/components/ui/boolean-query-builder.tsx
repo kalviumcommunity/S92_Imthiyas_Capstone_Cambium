@@ -203,7 +203,8 @@ export function BooleanQueryBuilder({ onApply, className = "" }: BooleanQueryBui
                 {/* Value Input */}
                 <input
                   type="text"
-                  placeholder="Keyword, name or year..."
+                  aria-label="Filter keyword, name, or year"
+            placeholder="Keyword, name or year..."
                   value={rule.value}
                   onChange={(e) => handleUpdateRule(rule.id, { value: e.target.value })}
                   className="flex-1 min-w-[140px] h-8 px-2.5 bg-white border border-[#E4DCCB] rounded-md text-[12.5px] text-[#202920] placeholder-[#85877B] outline-none focus:border-[#3E6248]"

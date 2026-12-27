@@ -635,14 +635,14 @@ function SemanticGraphContent() {
             <div className="min-w-0">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h1 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] tracking-tight m-0">
-                  Semantic Constellation Explorer
+                  Citation Graph Explorer
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-[#DCE6D7]/80 dark:bg-[#1E2B21] text-[#3E6248] dark:text-[#4ADE80] border border-[#66866A]/20">
-                  2D Topography v2.4
+                  2D graph view
                 </span>
               </div>
               <p className="text-xs text-[#62685E] dark:text-[#8FA89B] font-sans mt-0.5 m-0 truncate">
-                Unsupervised clustering across 4.2M biomedical preprints, citation trajectories, and high-impact structural holes.
+                Explore citation connections, co-authorship links, and related topics.
               </p>
             </div>
           </div>
@@ -890,16 +890,20 @@ function SemanticGraphContent() {
           {/* Floating Canvas Action Dock (Zoom/Physics) */}
           <div className="absolute bottom-4 left-4 z-10 flex items-center gap-1.5 bg-white/90 backdrop-blur-sm border border-[#E4DCCB] p-1.5 rounded-xl shadow-xs">
             <button
+              type="button"
+              aria-label="Zoom in citation graph"
               onClick={() => setZoomLevel((z) => Math.min(z + 0.2, 2.0))}
               className="p-1.5 text-[#62685E] hover:text-[#202920] hover:bg-[#FAF7F0] rounded-lg transition-colors cursor-pointer"
-              title="Zoom In"
+              title="Zoom in"
             >
               <ZoomIn size={15} />
             </button>
             <button
+              type="button"
+              aria-label="Zoom out citation graph"
               onClick={() => setZoomLevel((z) => Math.max(z - 0.2, 0.6))}
               className="p-1.5 text-[#62685E] hover:text-[#202920] hover:bg-[#FAF7F0] rounded-lg transition-colors cursor-pointer"
-              title="Zoom Out"
+              title="Zoom out"
             >
               <ZoomOut size={15} />
             </button>
@@ -1122,7 +1126,7 @@ export default function SemanticGraphPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] flex items-center justify-center font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
-          Loading Relational Knowledge Constellation...
+          Loading Citation Graph...
         </div>
       }
     >
