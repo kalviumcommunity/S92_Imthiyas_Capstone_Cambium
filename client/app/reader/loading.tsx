@@ -2,7 +2,7 @@ import React from "react";
 
 export default function ReaderLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="min-h-dvh bg-surface-base dark:bg-[#0E140F] text-ink-primary font-sans flex flex-col select-none animate-pulse">
+    <div role="status" aria-label="Loading document reader" className="min-h-dvh bg-surface-base dark:bg-[#0E140F] text-ink-primary font-sans flex flex-col select-none animate-pulse">
       {/* Top Demo Bar Placeholder */}
       <div className="h-9 bg-[#17201D] border-b border-[#2a3530] px-4 flex items-center justify-between">
         <div className="w-36 h-3.5 bg-[#2a3530] rounded" />

@@ -1,6 +1,6 @@
 export default function HelpLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="min-h-[calc(100vh-3.5rem)] bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans w-full overflow-y-auto">
+    <div role="status" aria-label="Loading help center" className="min-h-[calc(100vh-3.5rem)] bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans w-full overflow-y-auto">
       {/* Header Skeleton */}
       <header className="sticky top-0 z-10 border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 px-6 h-14">
         <div className="max-w-5xl mx-auto h-full flex items-center justify-between">

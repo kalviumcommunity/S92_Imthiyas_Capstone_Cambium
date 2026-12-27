@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Peer Review",
   description:
-    "Participate in open scientific peer review, structured manuscript evaluations, and transparent methodology audits adhering to COPE ethics.",
-  alternates: {
-    canonical: "/peer-review",
+    "Organize structured manuscript evaluations and peer-review notes aligned with COPE ethical guidelines.",
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 

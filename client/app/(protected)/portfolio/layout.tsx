@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Scholar Portfolio",
+  title: "Portfolio",
   description:
-    "Public academic profile showcasing peer-reviewed publications, open datasets, verified peer reviews, and verifiable scholarship track records.",
-  alternates: {
-    canonical: "/portfolio",
+    "Academic profile showcasing publications, datasets, and self-reported scholarly contributions.",
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 

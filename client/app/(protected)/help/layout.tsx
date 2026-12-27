@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Help Center",
   description:
-    "Explore comprehensive documentation, guides, and troubleshooting for Cambium Research workspaces, literature synthesis, and citation indexing.",
-  alternates: {
-    canonical: "/help",
+    "Explore documentation, guides, and troubleshooting for Cambium Research workspaces, document reading, and citation tools.",
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 

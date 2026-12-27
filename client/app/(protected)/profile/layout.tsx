@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Scholar Profile",
+  title: "Profile",
   description:
-    "Manage your verified scholar identity, ORCID record synchronization, institutional affiliations, co-author networks, and public research portfolio.",
+    "Manage your researcher profile, optional ORCID connection, institutional affiliations, and public portfolio settings.",
   robots: {
     index: false,
     follow: false,

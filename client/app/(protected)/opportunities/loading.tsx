@@ -1,6 +1,6 @@
 export default function OpportunitiesLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans pb-24">
+    <div role="status" aria-label="Loading opportunities" className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans pb-24">
       {/* Top Header Skeleton */}
       <header className="sticky top-0 z-30 border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 backdrop-blur-md px-6 h-14 flex items-center justify-between">
         <div className="flex items-center gap-2">

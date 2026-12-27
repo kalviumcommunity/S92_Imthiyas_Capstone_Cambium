@@ -2,7 +2,7 @@ import React from "react";
 
 export default function IntelligenceLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="flex-1 min-w-0 h-full flex flex-col overflow-hidden bg-surface-base dark:bg-[#0E140F] text-ink-primary font-sans select-none animate-pulse">
+    <div role="status" aria-label="Loading research intelligence" className="flex-1 min-w-0 h-full flex flex-col overflow-hidden bg-surface-base dark:bg-[#0E140F] text-ink-primary font-sans select-none animate-pulse">
       {/* ── Screen Header Skeleton ── */}
       <header className="px-6 py-4 border-b border-edge-default dark:border-[#233327] bg-surface-base dark:bg-[#0E140F] shrink-0 space-y-3">
         <div>

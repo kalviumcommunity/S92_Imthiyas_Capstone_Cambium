@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Research OS",
+  title: "Schedule & Planning",
   description:
-    "Enterprise research operating system orchestrating multi-agent literature synthesis, automated citation indexers, and reproducible lab workflows.",
+    "Coordinate reading lists, project milestones, and citation workflows in your Cambium Research workspace.",
   robots: {
     index: false,
     follow: false,

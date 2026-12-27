@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Authentication",
   description:
-    "Secure enterprise authentication portal and session verification gateway for scholars and institutional researchers accessing Cambium Research.",
+    "Authentication portal for researchers accessing Cambium Research.",
   robots: {
     index: false,
     follow: false,

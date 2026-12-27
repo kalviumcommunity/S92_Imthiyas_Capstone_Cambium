@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Sign Up",
   description:
-    "Create your verified Cambium Research account to discover funding opportunities, synthesize literature, and collaborate across institutions.",
+    "Create your Cambium Research account to discover funding opportunities, organize literature, and collaborate with colleagues.",
   robots: {
     index: false,
     follow: false,

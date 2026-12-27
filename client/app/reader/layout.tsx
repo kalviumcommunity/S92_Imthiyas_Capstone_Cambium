@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Manuscript Reader",
+  title: "Document Reader",
   description:
-    "Read scientific papers with deep interactive margin citations, formula magnification, and methodology audits connected to live databases.",
-  alternates: {
-    canonical: "/reader",
+    "Read scholarly papers with margin annotations, formula viewing, and source-linked notes in Cambium Research.",
+  robots: {
+    index: false,
+    follow: true,
   },
 };
 

@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Compliance",
   description:
-    "Review research compliance protocols, IRB data governance, CRediT authorship taxonomy standards, and ethical research frameworks on Cambium.",
-  alternates: {
-    canonical: "/compliance",
+    "Track ethics and IRB protocol drafts, CRediT authorship roles, and research governance notes in your workspace.",
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 

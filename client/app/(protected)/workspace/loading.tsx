@@ -1,6 +1,6 @@
 export default function WorkspaceLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="flex h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans overflow-hidden">
+    <div role="status" aria-label="Loading workspace" className="flex h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans overflow-hidden">
       {/* Sidebar Skeleton */}
       <div className="w-64 border-r border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#0E140F] p-4 flex flex-col gap-3 shrink-0 hidden md:flex">
         <div className="h-8 w-36 bg-[#E4DCCB] dark:bg-[#1F2E23] rounded-lg animate-pulse mb-3" />

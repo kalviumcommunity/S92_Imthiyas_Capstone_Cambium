@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "System Fault",
+  title: "Temporary Error",
   description:
-    "A temporary internal fault occurred while processing this research operation. Your underlying workspace artifacts and notebook data remain protected.",
+    "A temporary error occurred while processing your request. Your saved data is unaffected.",
   robots: {
     index: false,
     follow: false,

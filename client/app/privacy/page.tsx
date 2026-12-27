@@ -5,9 +5,10 @@ import { LegalViewer } from "@/components/legal/LegalViewer";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "Learn how Cambium Research collects, processes, and protects personal scholar information, research telemetry, and data privacy rights.",
-  alternates: {
-    canonical: "/privacy",
+    "Learn how Cambium Research collects, processes, and protects personal account information, workspace data, and privacy rights.",
+  robots: {
+    index: false,
+    follow: true,
   },
 };
 

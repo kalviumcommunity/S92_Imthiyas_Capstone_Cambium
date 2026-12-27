@@ -1,6 +1,6 @@
 export default function SettingsLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="flex flex-col min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans overflow-hidden">
+    <div role="status" aria-label="Loading settings" className="flex flex-col min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans overflow-hidden">
       {/* Header Skeleton */}
       <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 px-6">
         <div className="flex items-center gap-2">

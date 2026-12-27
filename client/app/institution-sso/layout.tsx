@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Institutional SSO",
   description:
-    "Access the federated SAML 2.0 and InCommon authentication gateway for university faculty, campus researchers, and institutional research library access.",
-  alternates: {
-    canonical: "/institution-sso",
+    "Access the institutional SAML 2.0 single sign-on portal for university faculty and researchers on Cambium Research.",
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 
