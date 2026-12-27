@@ -1,6 +1,7 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PrivacyModule } from '../privacy/privacy.module';
+import { SharingModule } from '../sharing/sharing.module';
 import { GeminiEmbeddingService } from './gemini-embedding.service';
 import { LlmAutocompleteService } from './llm-autocomplete.service';
 import { AiAutocompleteController } from './ai-autocomplete.controller';
@@ -23,6 +24,7 @@ import { AiRequestTelemetry } from './entities/ai-request-telemetry.entity';
       AiRequestTelemetry,
     ]),
     forwardRef(() => PrivacyModule),
+    SharingModule,
   ],
   controllers: [AiAutocompleteController],
   providers: [

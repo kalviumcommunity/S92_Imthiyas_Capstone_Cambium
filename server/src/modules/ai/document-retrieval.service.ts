@@ -3,12 +3,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DocumentChunk } from './entities/document-chunk.entity';
 import { GeminiEmbeddingService } from './gemini-embedding.service';
+import { SharingService } from '../sharing/sharing.service';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 
 export interface AuthorizedRetrievalQuery {
   query: string;
   caller: Pick<AuthenticatedUser, 'id' | 'organizationId'>;
   memberWorkspaceIds?: string[];
+  sharedDocumentIds?: string[];
   workspaceId?: string;
   documentId?: string;
   topK?: number;
@@ -35,12 +37,15 @@ export class DocumentRetrievalService {
     @Optional()
     @Inject(GeminiEmbeddingService)
     private readonly embeddingService?: GeminiEmbeddingService,
+    @Optional()
+    @Inject(SharingService)
+    private readonly sharingService?: SharingService,
   ) {}
 
   /**
    * Authorization-first Hybrid Retrieval across pgvector document chunks.
-   * Caller ACL boundaries (PUBLIC | ownerId | memberWorkspaceIds | organizationId) are ALWAYS
-   * enforced BEFORE similarity ranking so unauthorized chunks can never enter LLM context.
+   * Caller ACL boundaries (PUBLIC | ownerId | memberWorkspaceIds | organizationId | active resource_shares)
+   * are ALWAYS enforced BEFORE similarity ranking so unauthorized chunks can never enter LLM context.
    */
   async retrieveAuthorizedChunks(
     options: AuthorizedRetrievalQuery,
@@ -59,13 +64,28 @@ export class DocumentRetrievalService {
       return { chunks: [], latencyMs: Date.now() - startMs };
     }
 
+    let resolvedOptions: AuthorizedRetrievalQuery = options;
+    if (options.sharedDocumentIds === undefined && this.sharingService && options.caller?.id) {
+      try {
+        const [sharedDocs, sharedArtifacts] = await Promise.all([
+          this.sharingService.listSharedResourceIds(options.caller, 'workspace_document'),
+          this.sharingService.listSharedResourceIds(options.caller, 'upload_artifact'),
+        ]);
+        const mergedSharedIds = Array.from(new Set([...sharedDocs, ...sharedArtifacts]));
+        resolvedOptions = { ...options, sharedDocumentIds: mergedSharedIds };
+      } catch (err: any) {
+        this.logger.warn(`Failed to resolve active resource_shares for retrieval (failing closed): ${err?.message}`);
+        resolvedOptions = { ...options, sharedDocumentIds: [] };
+      }
+    }
+
     const embService = this.embeddingService || new GeminiEmbeddingService();
     const { embedding } = await embService.generateEmbedding(cleanQuery);
     const vectorLiteral = `[${embedding.join(',')}]`;
 
     const [semantic, lexical] = await Promise.all([
-      this.fetchAuthorizedSemantic(vectorLiteral, topK * 2, options),
-      this.fetchAuthorizedLexical(cleanQuery, topK * 2, options),
+      this.fetchAuthorizedSemantic(vectorLiteral, topK * 2, resolvedOptions),
+      this.fetchAuthorizedLexical(cleanQuery, topK * 2, resolvedOptions),
     ]);
 
     const merged = new Map<string, RetrievedChunkResult>();
@@ -139,6 +159,12 @@ export class DocumentRetrievalService {
         `(chunk.visibility = 'ORGANIZATION' AND chunk.organizationId = :orgId)`,
       );
       params.orgId = options.caller.organizationId;
+    }
+
+    const sharedDocIds = (options.sharedDocumentIds || []).filter(Boolean);
+    if (sharedDocIds.length > 0) {
+      clauses.push(`chunk.documentId IN (:...sharedDocIds)`);
+      params.sharedDocIds = sharedDocIds;
     }
 
     qb.where(`(${clauses.join(' OR ')})`, params);

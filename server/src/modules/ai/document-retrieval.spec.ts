@@ -133,4 +133,58 @@ describe('Sprint 2: Document Chunking, Parameterized PGVector & ACL Retrieval', 
     expect(out.chunks).toHaveLength(1);
     expect(out.chunks[0].chunk.id).toBe('c-1');
   });
+
+  it('4. DocumentRetrievalService resolves active resource_shares via SharingService and fails closed on error', async () => {
+    const makeQb = () => ({
+      where: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      addSelect: vi.fn().mockReturnThis(),
+      setParameter: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      take: vi.fn().mockReturnThis(),
+      getRawAndEntities: vi.fn(async () => ({ entities: [], raw: [] })),
+      getMany: vi.fn(async () => []),
+    });
+
+    const qb1 = makeQb();
+    const sharingMock: any = {
+      listSharedResourceIds: vi.fn(async (_caller: any, type: string) =>
+        type === 'workspace_document' ? ['doc-shared-1'] : ['art-shared-2'],
+      ),
+    };
+    const retrieval1 = new DocumentRetrievalService(
+      { createQueryBuilder: vi.fn(() => qb1) } as any,
+      undefined,
+      sharingMock,
+    );
+    await retrieval1.retrieveAuthorizedChunks({
+      query: 'shared protocol',
+      caller: { id: 'user-b', organizationId: null },
+      topK: 3,
+    });
+    const [sql1, params1] = qb1.where.mock.calls[0];
+    expect(sql1).toContain('chunk.documentId IN (:...sharedDocIds)');
+    expect(params1.sharedDocIds).toEqual(['doc-shared-1', 'art-shared-2']);
+
+    // Fail-closed when SharingService throws: no sharedDocIds clause added
+    const qb2 = makeQb();
+    const failingSharing: any = {
+      listSharedResourceIds: vi.fn(async () => {
+        throw new Error('DB share lookup failed');
+      }),
+    };
+    const retrieval2 = new DocumentRetrievalService(
+      { createQueryBuilder: vi.fn(() => qb2) } as any,
+      undefined,
+      failingSharing,
+    );
+    await retrieval2.retrieveAuthorizedChunks({
+      query: 'shared protocol',
+      caller: { id: 'user-b', organizationId: null },
+      topK: 3,
+    });
+    const [sql2, params2] = qb2.where.mock.calls[0];
+    expect(sql2).not.toContain('sharedDocIds');
+    expect(params2.sharedDocIds).toBeUndefined();
+  });
 });
