@@ -6,6 +6,12 @@ import {
   Index,
 } from 'typeorm';
 
+/**
+ * LEGACY / ASSISTANT-SCOPED AI TELEMETRY (used exclusively by AssistantService).
+ * Canonical platform-wide AI observability owner is `AiTelemetryEvent`
+ * (`server/src/modules/analytics/entities/ai-telemetry-event.entity.ts`).
+ * Retain this table for backward compatibility until read/write consolidation migration.
+ */
 @Entity('ai_request_telemetry')
 export class AiRequestTelemetry {
   @PrimaryGeneratedColumn('uuid')
