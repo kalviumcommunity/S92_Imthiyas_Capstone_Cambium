@@ -2,7 +2,7 @@
  * Cambium Enterprise Research Operating System
  * Client-Side Offline Storage & IndexedDB Synchronization Engine
  * 
- * Provides zero-latency local caching for field scholars working offline
+ * Provides local caching on this device for researchers working offline
  * in remote research stations, maritime vessels, or air transit.
  */
 

@@ -323,7 +323,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
               allowed: false,
               requiredTier: "pro",
               title: "Monthly Deep Literature Synthesis Quota",
-              reason: "You have utilized your free monthly AI reading quota. Upgrade to Scholar Pro or add pay-as-you-go compute (+5,000 tokens for $0.50).",
+              reason: "You have used your free monthly AI reading quota. Upgrade to Scholar Pro or add AI credits (+5,000 credits for $0.50, preview).",
             };
           }
           return { allowed: true, requiredTier: "pro", title: "", reason: "" };
@@ -334,7 +334,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
               allowed: false,
               requiredTier: "team",
               title: "Shared Lab Team Workspace",
-              reason: "Multi-user proposal co-authoring, shared GPU compute pools, and CRediT matrix governance require a Lab Team subscription ($49/mo per lab).",
+              reason: "Multi-user proposal co-authoring and Contributor Roles Taxonomy (CRediT) tracking require a Lab Team plan ($49/mo per lab, preview).",
             };
           }
           return { allowed: true, requiredTier: "team", title: "", reason: "" };
@@ -347,8 +347,8 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
             return {
               allowed: false,
               requiredTier: "enterprise",
-              title: "Cryptographic Merkle Audit Ledger",
-              reason: "Permanent immutable SHA-256 regulatory audit ledgers are an Institutional Campus feature.",
+              title: "Hash-Chained Audit Log",
+              reason: "Extended SHA-256 hash-chained audit logs are part of the Institutional Campus plan.",
             };
           }
           return { allowed: true, requiredTier: "enterprise", title: "", reason: "" };

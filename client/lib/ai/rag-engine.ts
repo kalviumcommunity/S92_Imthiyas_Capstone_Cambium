@@ -1,7 +1,7 @@
 /**
  * Cambium Enterprise Client-Side RAG (Retrieval-Augmented Generation) Engine
  * Powered by Google Gemini 1.5/2.0 Flash API (Free Tier) with In-Process
- * Dense Semantic Vector Retriever & Air-Gapped Offline Fallback.
+ * Dense Semantic Vector Retriever & Offline Extractive Fallback.
  *
  * Core Capabilities:
  * 1. Document Chunking & In-Process Semantic Vector Store.
@@ -9,7 +9,7 @@
  * 3. Context Grounding with Exact Line/Section Citations (§1.2, p. X, L. Y).
  * 4. Dual-Mode Synthesis:
  *    - Online Mode: Direct Gemini 1.5/2.0 Flash API stream/call.
- *    - Offline/Air-Gapped Mode: Rule-governed extractive & semantic synthesis.
+ *    - Offline Mode: Rule-governed extractive & semantic synthesis.
  * 5. Three Specialized Scholarly Personas:
  *    - Methodology Auditor
  *    - Statistical Rigor
@@ -87,8 +87,8 @@ const SCHOLARLY_CORPUS: KnowledgeChunk[] = [
     page: 6,
     lines: "L80-L102",
     content:
-      "NIH R01 funding ($3,500,000 direct costs) for paradigm-shifting biomedical research. No preliminary data required. Multi-PI projects must include a formal Leadership Plan. Research involving human subjects requires institutional IRB approval or valid SMART IRB reliance protocol prior to award disbursement.",
-    keywords: ["nih", "r01", "biomedical", "irb", "smart irb", "human subjects"],
+      "NIH R01 funding ($3,500,000 direct costs) for high-risk biomedical research. No preliminary data required. Multi-PI projects must include a formal Leadership Plan. Research involving human subjects requires institutional IRB approval prior to award disbursement.",
+    keywords: ["nih", "r01", "biomedical", "irb", "human subjects"],
   },
 
   // Research Papers & Methodologies
@@ -130,13 +130,13 @@ const SCHOLARLY_CORPUS: KnowledgeChunk[] = [
   {
     id: "kb-comp-1",
     category: "compliance",
-    title: "Institutional Review Board (IRB) & SMART IRB Protocol",
-    section: "§4 Multi-Site Ceded Review & Reliance Agreements",
+    title: "Institutional Review Board (IRB) Protocol Tracking",
+    section: "§4 Multi-Site Review & Ethics Tracking",
     page: 3,
     lines: "L30-L52",
     content:
-      "Under the Revised Common Rule (45 CFR 46), multi-institutional research mandates a single IRB of record (sIRB). Cambium integrates SMART IRB standard agreements with automated reliance acknowledgment tracking, Informed Consent Form (ICF) change-diff auditing, and adverse event logging.",
-    keywords: ["irb", "smart irb", "sirb", "ethics", "common rule", "consent", "compliance"],
+      "Multi-institutional research commonly requires documented ethics review and consent versioning. Cambium provides workflow templates to track IRB protocol submissions, Informed Consent Form (ICF) revisions, and team review notes.",
+    keywords: ["irb", "ethics", "consent", "compliance", "protocol"],
   },
   {
     id: "kb-comp-2",
@@ -165,24 +165,24 @@ const SCHOLARLY_CORPUS: KnowledgeChunk[] = [
   {
     id: "kb-plat-1",
     category: "platform",
-    title: "Cambium Enterprise Research OS Architecture",
-    section: "§1 Modular Microservices & Living Materials Design",
+    title: "Cambium Research Platform Architecture",
+    section: "§1 Modular Architecture & Living Materials Design",
     page: 1,
     lines: "L1-L25",
     content:
-      "Cambium is built on Next.js 15 App Router, React 19, NestJS 10, and PostgreSQL 16 with pgvector. The Living Materials design system adheres to W3C Design Tokens (DTCG), supporting Parchment Light (#FAF7F0) and Bioluminescent Dark (#0E140F) palettes with 100% WCAG 2.2 AA contrast compliance.",
+      "Cambium is built on Next.js App Router, React 19, NestJS, and PostgreSQL with vector search. The Living Materials design system follows W3C Design Tokens (DTCG) across Parchment Light and Dark palettes.",
     keywords: ["cambium", "design", "tokens", "architecture", "nextjs", "nestjs", "wcag"],
   },
   {
     id: "kb-plat-2",
     category: "platform",
-    title: "Cryptographic SHA-256 Audit Ledger & Merkle Verification",
-    section: "§2 Immutable Governance & RBAC Center",
+    title: "Hash-Chained Audit Log & Integrity Checks",
+    section: "§2 Activity History & Roles",
     page: 2,
     lines: "L20-L45",
     content:
-      "All sensitive grant actions, status transitions, and data exports generate cryptographically signed SHA-256 audit receipts chained into an immutable Merkle tree. Enables zero-knowledge proof verification of proposal provenance without exposing proprietary research IP.",
-    keywords: ["audit", "sha256", "merkle", "ledger", "rbac", "security", "provenance"],
+      "Recorded workspace actions and exports can be reviewed in the Audit Log. Cambium chains SHA-256 entry hashes sequentially to help detect accidental or unauthorized edits to recorded entries.",
+    keywords: ["audit", "sha256", "hash-chain", "log", "roles", "security", "provenance"],
   },
 ];
 
@@ -398,7 +398,7 @@ export async function queryRagEngine(options: {
 }
 
 /**
- * Extractive & Semantic Grounded Synthesis for Air-Gapped / Offline Environments
+ * Extractive & Semantic Grounded Synthesis for Offline Environments
  */
 function synthesizeOfflineRag(args: {
   query: string;
@@ -414,7 +414,7 @@ No direct semantic vectors matched your query: **"${query}"**.
 **Suggested Actions:**
 1. Try querying specific funding agencies: *Horizon Europe, NSF, NIH R01*.
 2. Try research keywords: *quantum coherence, neuromorphic computing, transformer attention, treewidth invariance*.
-3. Check platform compliance guides: *SMART IRB reliance, FAIR data standards, COPE double-blind review*.`;
+3. Check platform compliance guides: *IRB protocol tracking, FAIR data standards, COPE double-blind review*.`;
   }
 
   const primary = retrieved[0].chunk;
