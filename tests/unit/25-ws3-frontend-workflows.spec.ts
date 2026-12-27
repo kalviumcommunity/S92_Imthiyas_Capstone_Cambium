@@ -37,7 +37,7 @@ describe("Suite 25: Workstream 3 — Frontend Workflows, Error Honesty & Accessi
     const notif = read("client/app/(protected)/notifications/page.tsx");
     expect(graph).not.toContain("INITIAL_LINKS.filter(");
     expect(graph).toContain("links.filter(");
-    expect(reader).toContain("Live AI API unavailable");
+    expect(reader).toContain("Live AI assistant is currently unavailable");
     expect(notif).toContain("Inbox sync failed");
   });
 
