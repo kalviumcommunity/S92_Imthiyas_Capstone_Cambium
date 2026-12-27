@@ -45,12 +45,12 @@ export function FeatureGateModal({
         "Collaborative shared lab workspace for up to 15 researchers",
         "Multi-user grant pipeline with calendar deadline sync (ICS)",
         "CRediT contributor authorship matrix & consensus locking",
-        "Shared high-throughput GPU vector compute pool",
+        "Shared AI credit pool (preview)",
         "Multi-site IRB compliance renewal alerts",
       ]
     : [
         "Unlimited workspace paper drafts & research notebooks",
-        "10,000 monthly AI Assistant token allowance",
+        "10,000 monthly AI credits",
         "Deep multi-paper literature synthesis & matrix extraction",
         "Line-grounded methodology citations [p. X, L. Y] in source PDFs",
         "One-click export to LaTeX, BibTeX, Nature, and CSD formats",

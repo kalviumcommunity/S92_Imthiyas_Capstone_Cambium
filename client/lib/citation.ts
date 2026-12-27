@@ -1,6 +1,6 @@
 /**
  * Cambium Enterprise Research OS — Academic Citation Formatting Engine
- * Generates standardized, verified BibTeX, APA 7th Edition, and IEEE citations
+ * Generates formatted BibTeX, APA 7th Edition, and IEEE citations
  * for research opportunities, preprints, and academic grants.
  */
 

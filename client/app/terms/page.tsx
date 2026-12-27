@@ -5,9 +5,10 @@ import { LegalViewer } from "@/components/legal/LegalViewer";
 export const metadata: Metadata = {
   title: "Terms of Service",
   description:
-    "Review the terms and conditions governing scholar access, collaborative research tools, and institutional subscriptions on Cambium Research.",
-  alternates: {
-    canonical: "/terms",
+    "Review the terms and conditions governing account access, collaborative research tools, and institutional plans on Cambium Research.",
+  robots: {
+    index: false,
+    follow: true,
   },
 };
 

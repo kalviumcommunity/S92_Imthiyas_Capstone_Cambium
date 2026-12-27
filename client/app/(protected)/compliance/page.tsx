@@ -62,8 +62,8 @@ export default function ComplianceWorkspacePage() {
 
   const handleExportIrbPack = () => {
     const pack = {
-      title: "SMART IRB Harmonized Protocol Dossier",
-      institution: "Massachusetts Institute of Technology & Cambium Research Consortia",
+      title: "Ethics & IRB Protocol Tracking Export",
+      note: "Workflow template export. Not an external regulatory filing or certification.",
       exportedAt: new Date().toISOString(),
       activeProtocols: protocols.map((p) => ({
         id: p.id,
@@ -77,17 +77,12 @@ export default function ComplianceWorkspacePage() {
         multiSite: p.multiSite,
         participatingSitesCount: p.participatingSitesCount,
       })),
-      relianceAgreement: {
-        network: "SMART IRB National Reliance Framework",
-        status: "Active Ceded Review",
-        signatories: ["MIT COUHES", "Harvard Medical School IRB", "Stanford HRPP"],
-      },
     };
     const blob = new Blob([JSON.stringify(pack, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `smart_irb_reliance_pack_${Date.now()}.json`;
+    a.download = `irb_protocol_tracking_export_${Date.now()}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -157,14 +152,14 @@ export default function ComplianceWorkspacePage() {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/60 dark:bg-[#1A281E] border border-[#66866A]/30 dark:border-[#4ADE80]/30 mb-3">
               <ShieldAlert size={13} className="text-[#3E6248] dark:text-[#4ADE80]" />
               <span className="font-mono text-xs uppercase tracking-widest text-[#3E6248] dark:text-[#4ADE80] font-semibold">
-                Regulatory Oversight // Institutional Review Board
+                Ethics and IRB workflow template
               </span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] dark:text-[#EDEAE2] tracking-tight m-0">
-              IRB & Ethical Compliance Workspace
+              Ethics & IRB protocol tracking
             </h1>
             <p className="font-serif text-base text-[#62685E] dark:text-[#A3B899] mt-2 max-w-2xl leading-relaxed">
-              Maintain regulatory adherence across multi-center clinical trials, manage SMART IRB reliance agreements, and review informed consent version diffs.
+              Organize ethics protocol drafts, compare informed consent versions, and record multi-site review notes. Not an external regulatory certification.
             </p>
           </div>
 
@@ -191,7 +186,7 @@ export default function ComplianceWorkspacePage() {
               className="px-4 py-2.5 rounded-full bg-[#FAF7F0] dark:bg-[#18231B] hover:bg-[#E4DCCB] dark:hover:bg-[#1F2E23] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] font-mono text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Download size={13} />
-              <span>Export SMART IRB Pack</span>
+              <span>Export protocol JSON</span>
             </button>
             <button
               type="button"
@@ -243,19 +238,19 @@ export default function ComplianceWorkspacePage() {
                   {protocols.length} Active
                 </span>
                 <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-2 mb-0">
-                  All protocols verified under Common Rule (45 CFR 46) & HIPAA Safe Harbor.
+                  Draft protocol records organized using ethics checklist fields (not externally certified).
                 </p>
               </div>
 
               <div className="p-5 rounded-2xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] shadow-2xs">
                 <span className="font-mono text-[10.5px] uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-bold block mb-1">
-                  SMART IRB Participating Sites
+                  Participating sites
                 </span>
                 <span className="text-3xl font-serif text-[#3E6248] dark:text-[#4ADE80] font-normal">
-                  {protocols.reduce((sum, p) => sum + (p.participatingSitesCount || 0), 0)} Hospital Nodes
+                  {protocols.reduce((sum, p) => sum + (p.participatingSitesCount || 0), 0)} Sites
                 </span>
                 <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-2 mb-0">
-                  Aggregated across loaded institutional reliance protocols.
+                  Count from loaded protocol records (sample or workspace data).
                 </p>
               </div>
 
@@ -276,10 +271,10 @@ export default function ComplianceWorkspacePage() {
             <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl overflow-hidden shadow-2xs">
               <div className="p-5 border-b border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between flex-wrap gap-2">
                 <h2 className="font-serif text-lg font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
-                  Approved Research Protocols & Delegations
+                  Protocol records & review status
                 </h2>
                 <span className="font-mono text-xs text-[#62685E] dark:text-[#A3B899]">
-                  Regulatory Authority: OHRP & FDA 21 CFR Part 50
+                  Reference template: ethics and IRB workflow fields
                 </span>
               </div>
 
@@ -318,7 +313,7 @@ export default function ComplianceWorkspacePage() {
                         {p.optimisticBadge && (
                           <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-800 dark:text-[#4ADE80] bg-emerald-100 dark:bg-[#1A281E] px-2 py-0.5 rounded-full animate-pulse border border-emerald-300 dark:border-[#4ADE80]/30 font-bold">
                             <Zap size={10} />
-                            Optimistic Update Active
+                            {isUpdating ? "Saving…" : "Saved"}
                           </span>
                         )}
                       </div>
@@ -443,7 +438,7 @@ export default function ComplianceWorkspacePage() {
                 </div>
                 <div className="font-serif text-sm text-[#202920] dark:text-[#EDEAE2] leading-relaxed space-y-3">
                   <p>
-                    <strong>Section 4.1 — Data Storage & De-Identification:</strong> Your imaging and genetic samples will be stripped of direct identifiers (Name, Medical Record Number, Date of Birth). All derived computational weights will be stored on university servers located at MIT CSAIL.
+                    <strong>Section 4.1, Data storage and de-identification (sample template):</strong> Your imaging and genetic samples will be stripped of direct identifiers (name, medical record number, date of birth). Derived model weights stay on approved institutional servers.
                   </p>
                   <p className="bg-[#FBF2F0] dark:bg-[#3A1E1C] text-[#9E312A] dark:text-[#FCA5A5] p-2 rounded line-through border border-[#B33D35]/20 dark:border-[#6B2D29]">
                     "Under no circumstances will multi-institutional decentralized nodes participate in federated gradient sharing without written secondary re-consent."
@@ -466,10 +461,10 @@ export default function ComplianceWorkspacePage() {
                 </div>
                 <div className="font-serif text-sm text-[#202920] dark:text-[#EDEAE2] leading-relaxed space-y-3">
                   <p>
-                    <strong>Section 4.1 — Data Storage & De-Identification:</strong> Your imaging and genetic samples will be stripped of direct identifiers (Name, Medical Record Number, Date of Birth). All derived computational weights will be stored on university servers located at MIT CSAIL.
+                    <strong>Section 4.1, Data storage and de-identification (sample template):</strong> Your imaging and genetic samples will be stripped of direct identifiers (name, medical record number, date of birth). Derived model weights stay on approved institutional servers.
                   </p>
                   <p className="bg-[#DCE6D7] dark:bg-[#1A281E] text-[#293E30] dark:text-[#EDEAE2] p-2 rounded border border-[#66866A]/40 dark:border-[#4ADE80]/40">
-                    "Decentralized federated learning nodes may calculate zero-knowledge gradient updates across verified hospital network consortiums, provided zero raw patient pixels leave the hospital firewall."
+                    "Participating institutions may compute aggregate updates across partner sites, provided raw patient records remain inside each site's firewall."
                   </p>
                   <p>
                     <strong>Section 6.2 — Voluntary Withdrawal:</strong> You may request the revocation of your clinical data at any point prior to the publication of aggregate statistical models.
@@ -486,46 +481,46 @@ export default function ComplianceWorkspacePage() {
             <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-3xl p-6 shadow-2xs space-y-6">
               <div className="border-b border-[#E4DCCB] dark:border-[#233327] pb-4">
                 <span className="font-mono text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-bold block mb-1">
-                  SMART IRB Master Reliance Agreement Matrix
+                  Sample workflow template (not live institutional records)
                 </span>
                 <h2 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
-                  Participating Consortia & Reliance Determinations
+                  Multi-site review notes
                 </h2>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[
                   {
-                    institution: "Brigham and Women's Hospital",
-                    role: "Relying Site (Ceded Review)",
-                    board: "Mass General Brigham IRB",
-                    status: "Reliance Executed",
-                    signatory: "Dr. Sarah Lin (Institutional Official)",
-                    date: "Signed Jan 12, 2026",
+                    institution: "Example Hospital Site A",
+                    role: "Relying site (sample)",
+                    board: "Local ethics board",
+                    status: "Sample entry",
+                    signatory: "Institutional contact",
+                    date: "Example date",
                   },
                   {
-                    institution: "Broad Institute of MIT and Harvard",
-                    role: "Reviewing IRB (Lead Board)",
-                    board: "MIT COUHES Lead Authority",
-                    status: "Lead Master Agreement",
-                    signatory: "Prof. D. Marcus (IRB Chair)",
-                    date: "Approved Aug 14, 2025",
+                    institution: "Example Research Institute B",
+                    role: "Lead reviewing site (sample)",
+                    board: "Lead ethics board",
+                    status: "Sample entry",
+                    signatory: "Review chair",
+                    date: "Example date",
                   },
                   {
-                    institution: "Charité – Universitätsmedizin Berlin",
-                    role: "EU Participating Cohort (GDPR Article 89)",
-                    board: "Charité Ethikkommission",
-                    status: "Reliance Executed",
-                    signatory: "Prof. Klaus Becker",
-                    date: "Signed Feb 20, 2026",
+                    institution: "Example University Cohort C",
+                    role: "Participating site (sample)",
+                    board: "Partner ethics committee",
+                    status: "Sample entry",
+                    signatory: "Site coordinator",
+                    date: "Example date",
                   },
                   {
-                    institution: "Stanford University Medical Center",
-                    role: "Relying Site (Ceded Review)",
-                    board: "Stanford Research Compliance Office",
-                    status: "In Progress (Legal Review)",
-                    signatory: "Office of Sponsored Research",
-                    date: "Pending Signature",
+                    institution: "Example Medical Center D",
+                    role: "Relying site (sample)",
+                    board: "Research compliance office",
+                    status: "Draft template",
+                    signatory: "Sponsored research office",
+                    date: "Pending",
                   },
                 ].map((site, i) => (
                   <div key={i} className="p-4 rounded-2xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327] space-y-2">

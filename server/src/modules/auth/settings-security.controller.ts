@@ -338,11 +338,39 @@ export class SettingsSecurityController {
     let emailDispatched = false;
     if (this.emailService && typeof this.emailService.sendMail === 'function') {
       try {
-        const frontendUrl = process.env.FRONTEND_URL || 'https://cambium-research.vercel.app';
+        const baseUrl = (process.env.FRONTEND_URL || 'https://cambium-research.vercel.app').replace(/\/$/, '');
+        const inviteUrl = `${baseUrl}/sign-up?invite=${rawToken}`;
+        const html = `
+        <!DOCTYPE html>
+        <html>
+        <head><meta charset="utf-8" /></head>
+        <body style="font-family: 'Inter', -apple-system, sans-serif; background-color: #FAF7F0; padding: 24px; margin: 0;">
+          <table align="center" width="100%" style="max-width: 600px; background: #FFFFFF; border-radius: 12px; border: 1px solid #E5E1D8; padding: 28px;">
+            <tr>
+              <td>
+                <div style="margin-bottom: 20px;">
+                  <span style="font-size: 20px; font-weight: 700; color: #202920;">CAMBIUM</span>
+                  <span style="background: #DCE6D7; color: #3E6248; font-size: 11px; padding: 2px 8px; border-radius: 9999px; font-weight: 600; margin-left: 8px;">INVITATION</span>
+                </div>
+                <h2 style="color: #202920; margin-top: 0; font-size: 20px;">Workspace invitation</h2>
+                <p style="color: #555; font-size: 14px; line-height: 1.6;">
+                  You have been invited to join a Cambium Research workspace as <strong>${role}</strong>. Accept your invitation below. This link expires in 7 days.
+                </p>
+                <div style="margin-top: 24px; text-align: center;">
+                  <a href="${inviteUrl}" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Accept invitation</a>
+                </div>
+                <div style="margin-top: 28px; border-top: 1px solid #E5E1D8; padding-top: 16px; color: #888; font-size: 11px; text-align: center;">
+                  Cambium Research · If you were not expecting this invitation, you can safely ignore this email.
+                </div>
+              </td>
+            </tr>
+          </table>
+        </body>
+        </html>`;
         const mailRes = await this.emailService.sendMail(
           email,
           'Invitation to join Cambium Research workspace',
-          `<p>You have been invited as <strong>${role}</strong>. Sign up at <a href="${frontendUrl}/sign-up?invite=${rawToken}">${frontendUrl}/sign-up</a>.</p>`,
+          html,
         );
         emailDispatched = Boolean(mailRes?.success && !mailRes?.isMockFallback);
       } catch {

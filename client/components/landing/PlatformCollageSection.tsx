@@ -53,10 +53,10 @@ const PROPOSAL_SECTIONS: ProposalSectionItem[] = [
     id: "strategy",
     code: "02",
     title: "Significance & Methodology",
-    fieldLabel: "Collaborative Workspace Engine",
-    fieldValue: "CRDT / Socket.IO section locking + PresenceBar synchronization",
-    secondaryLabel: "Target Schema",
-    secondaryValue: "PostgreSQL 16 + Transactional Outbox Relay",
+    fieldLabel: "Collaborative Workspace",
+    fieldValue: "Shared section editing with live presence",
+    secondaryLabel: "Data Storage",
+    secondaryValue: "Structured workspace storage",
   },
   {
     id: "budget",
@@ -72,7 +72,7 @@ const PROPOSAL_SECTIONS: ProposalSectionItem[] = [
     code: "04",
     title: "Data Management & FAIR",
     fieldLabel: "Repository Provenance",
-    fieldValue: "Zenodo DOI Registry + SHA-256 Tamper-Evident Audit Chain",
+    fieldValue: "Zenodo DOI Registry + hash-chained audit log",
     secondaryLabel: "Author Attribution",
     secondaryValue: "14-Role CRediT Taxonomy + ORCID Sync",
   },
@@ -90,16 +90,16 @@ const REVIEW_ITEMS = [
   {
     id: "cope",
     code: "02",
-    title: "COPE Double-Blind Confidentiality Redaction",
+    title: "Double-blind confidentiality masking",
     note: "Confidential referee links and manuscript identifiers masked cleanly for third-party viewers.",
-    tags: ["COPE Ethics", "Verified"],
+    tags: ["Confidentiality Masking", "Preview"],
   },
   {
     id: "sha256",
     code: "03",
-    title: "Recursive SHA-256 Audit Ledger",
-    note: "64-zero genesis block verified with cryptographic hash chaining across milestone events.",
-    tags: ["SHA-256 Chain", "GDPR Art. 20"],
+    title: "Hash-chained audit log",
+    note: "Tracks recorded milestone events in a SHA-256 hash-chained log.",
+    tags: ["SHA-256 Chain", "JSON Export"],
   },
 ];
 
@@ -198,7 +198,7 @@ export function PlatformCollageSection() {
             Engineered for entire institutions.
           </h2>
           <p className="font-sans text-sm sm:text-base text-[#DCE6D7] max-w-2xl mx-auto leading-relaxed drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-            Every proposal draft, citation graph, peer-review ledger, AI paper audit, and grant compliance trail — running in one connected workspace. Click any surface to inspect it live.
+            Every proposal draft, citation graph, peer-review record, AI paper summary, and grant checklist runs in one connected workspace. Click any surface to inspect it live.
           </p>
         </ScrollReveal>
 
@@ -251,14 +251,14 @@ export function PlatformCollageSection() {
             </div>
 
             <div className="rounded-2xl bg-[#111A14]/90 border border-[#253629] shadow-[0_28px_70px_rgba(0,0,0,0.85)] p-4">
-              <div className="font-mono text-[10px] text-[#8FA89B] mb-1.5">GDPR ART. 20 EXPORT</div>
-              <div className="font-sans text-xs font-semibold text-[#EDEAE2]">Schema.org Person JSON-LD</div>
-              <div className="font-mono text-[9.5px] text-[#4ADE80] mt-1.5">Ready · 0 PII Leaks</div>
+              <div className="font-mono text-[10px] text-[#8FA89B] mb-1.5">DATA EXPORT</div>
+              <div className="font-sans text-xs font-semibold text-[#EDEAE2]">JSON-LD Profile Export</div>
+              <div className="font-mono text-[9.5px] text-[#4ADE80] mt-1.5">Ready for download</div>
             </div>
 
             <div className="rounded-2xl bg-[#111A14]/90 border border-[#253629] shadow-[0_28px_70px_rgba(0,0,0,0.85)] p-4">
-              <div className="font-mono text-[10px] text-[#8FA89B] mb-1">OUTBOX RELAY</div>
-              <div className="font-sans text-xs text-[#EDEAE2]">SSE &amp; Queue Workers Healthy</div>
+              <div className="font-mono text-[10px] text-[#8FA89B] mb-1">SYNC STATUS</div>
+              <div className="font-sans text-xs text-[#EDEAE2]">Live updates active</div>
             </div>
           </div>
 
@@ -452,13 +452,13 @@ export function PlatformCollageSection() {
                 <div className="grid grid-cols-2 gap-3 mb-3">
                   <div className="rounded-xl bg-[#16221A] border border-[#253629] p-3">
                     <div className="flex items-center justify-between text-[10px] text-[#8FA89B] mb-1 font-sans">
-                      <span>Unit Suites Verified</span>
+                      <span>Workspace Status</span>
                       <span className="px-1.5 py-0.2 rounded bg-[#4ADE80]/15 text-[#4ADE80] font-mono">
-                        255/255
+                        Preview
                       </span>
                     </div>
                     <div className="font-sans text-xl font-bold text-[#FAF7F0] tracking-tight">
-                      <CountUpMetric target={57} /> Routes
+                      Connected
                     </div>
                     <svg viewBox="0 0 120 26" className="w-full h-5 mt-1.5 overflow-visible">
                       <path
@@ -662,16 +662,16 @@ export function PlatformCollageSection() {
                 </div>
               </div>
 
-              {/* Panel 7: COPE Peer-Review Matrix & SHA-256 Audit Ledger (/peer-review & /audit) */}
+              {/* Panel 7: Peer-Review Matrix & Hash-Chained Audit Log (/peer-review & /audit) */}
               <div className="rounded-2xl bg-[#111A14]/95 border border-[#283B2D] shadow-[0_36px_90px_rgba(0,0,0,0.88),0_0_0_1px_rgba(74,222,128,0.12)] p-4 sm:p-5 transition-transform duration-300 hover:-translate-y-1">
                 <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#1D2D21]">
                   <div>
                     <div className="font-sans text-xs font-bold text-[#FAF7F0] flex items-center gap-1.5">
                       <ShieldCheck size={14} className="text-[#4ADE80]" />
-                      PeerReview &amp; Audit Ledger
+                      Peer review &amp; audit log
                     </div>
                     <div className="font-mono text-[10px] text-[#8FA89B]">
-                      COPE Redaction · CRediT Matrix
+                      Confidentiality masking · Author roles
                     </div>
                   </div>
                   <SurfaceHeaderLink href="/peer-review" label="/peer-review" />

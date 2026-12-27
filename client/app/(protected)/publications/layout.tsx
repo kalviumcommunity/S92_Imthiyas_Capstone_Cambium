@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Publications",
   description:
-    "Browse indexed scientific manuscripts, peer-reviewed articles, and research preprints verified with persistent DOI provenance and citations.",
-  alternates: {
-    canonical: "/publications",
+    "Browse indexed scientific manuscripts, journal articles, and preprints with DOI links and citation records.",
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 

@@ -65,12 +65,12 @@ export default function OfflineSyncBanner() {
           </div>
           <div className="flex-1 min-w-0 text-xs">
             <p className="font-semibold text-[#7E4A32] dark:text-[#E8A588] m-0">
-              Offline Mode Active
+              Offline
             </p>
             <p className="text-[#62685E] dark:text-[#A3B899] m-0 mt-0.5 leading-snug">
               {cachedCount > 0
-                ? `Serving ${cachedCount} cached grants from local IndexedDB.`
-                : "No network connection. Local changes stay queued in IndexedDB."}
+                ? `Showing ${cachedCount} items saved on this device.`
+                : "No network connection. Changes are saved on this device."}
             </p>
           </div>
           {pendingCount > 0 && (
@@ -86,10 +86,10 @@ export default function OfflineSyncBanner() {
           </div>
           <div className="flex-1 min-w-0 text-xs">
             <p className="font-semibold text-[#202920] dark:text-[#EDEAE2] m-0">
-              {pendingCount} local {pendingCount === 1 ? "edit" : "edits"} waiting to sync
+              {pendingCount} {pendingCount === 1 ? "change" : "changes"} waiting to sync
             </p>
             <p className="text-[#62685E] dark:text-[#A3B899] m-0 mt-0.5 leading-snug">
-              Preserved safely in IndexedDB. Automatic replay has not confirmed delivery yet.
+              Saved on this device. Waiting for confirmation that your changes synced.
             </p>
           </div>
         </div>

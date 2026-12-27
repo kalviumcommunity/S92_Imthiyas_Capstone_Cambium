@@ -390,7 +390,8 @@ export function OrcidLoginModal({
             className="flex items-center gap-1 text-[#3E6248] dark:text-[#4ADE80] hover:underline"
           >
             <span>orcid.org</span>
-            <ExternalLink className="w-3 h-3" />
+            <span className="sr-only"> (opens in a new tab)</span>
+            <ExternalLink className="w-3 h-3" aria-hidden="true" />
           </a>
         </div>
       </div>

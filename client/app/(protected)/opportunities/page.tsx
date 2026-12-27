@@ -626,7 +626,7 @@ function CompactRow({
             ? "text-accent bg-accent-light"
             : "text-faint hover:text-muted hover:bg-soft opacity-0 group-hover:opacity-100"
         )}
-        aria-label={saved ? "Unsave opportunity" : "Save opportunity"}
+        aria-label={saved ? `Remove bookmark for ${opp.title}` : `Save bookmark for ${opp.title}`}
       >
         <IconBookmark filled={saved} />
         {saved ? "Saved" : "Save"}
@@ -883,7 +883,7 @@ function DetailPanel({
                   rel="noopener noreferrer"
                   className="flex items-center gap-1.5 text-xs font-medium text-accent hover:text-accent2 transition-colors shrink-0"
                 >
-                  Open <IconExternal />
+                  Open official page <span className="sr-only">(opens in a new tab)</span> <IconExternal />
                 </a>
               </div>
             )}
@@ -1022,7 +1022,7 @@ function DetailPanel({
                 rel="noopener noreferrer"
                 className="flex items-center gap-1.5 text-sm font-medium text-accent hover:text-accent2 px-3 py-2.5 rounded hover:bg-accent-light transition-colors ml-auto"
               >
-                Open source <IconExternal />
+                Open official page <span className="sr-only">(opens in a new tab)</span> <IconExternal />
               </a>
             )}
           </div>
@@ -1236,7 +1236,6 @@ function RightRail({
         <section>
           <div className="flex items-baseline justify-between mb-4">
             <h2 className="text-[13px] font-semibold text-ink">Saved searches</h2>
-            <button className="text-xs text-accent hover:text-accent2 transition-colors cursor-pointer">Manage</button>
           </div>
           <div className="space-y-1">
             {SAVED_SEARCHES.map((s) => (

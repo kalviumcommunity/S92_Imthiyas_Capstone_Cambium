@@ -312,7 +312,8 @@ export default function InstitutionalSsoPage() {
                         className="font-mono text-[10.5px] text-[#3E6248] dark:text-[#4ADE80] hover:underline flex items-center gap-1 no-underline"
                       >
                         <span>{selectedInst.rorId.replace("https://", "")}</span>
-                        <ExternalLink size={10} />
+                        <span className="sr-only"> (opens in a new tab)</span>
+                        <ExternalLink size={10} aria-hidden="true" />
                       </a>
                     </div>
                     <div className="flex items-center justify-between text-[#62685E] dark:text-[#A3B899]">

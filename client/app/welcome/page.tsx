@@ -525,9 +525,9 @@ function SetupWelcome({
                       if (onJumpToStep) onJumpToStep(s.id);
                     }}
                     className="text-[11px] font-mono text-moss-700 font-semibold opacity-80 group-hover:opacity-100 transition-opacity flex items-center gap-1 hover:underline bg-moss-50 border border-moss-200/60 px-2 py-1 rounded-md cursor-pointer shrink-0"
-                    aria-label={`Configure ${s.label}`}
+                    aria-label={`Set up ${s.label}`}
                   >
-                    <span>Setup</span>
+                    <span>Set up</span>
                     <ArrowRight size={11} aria-hidden="true" />
                   </button>
                 </div>
@@ -1593,7 +1593,7 @@ export default function WelcomeOnboardingPage() {
           },
           body: JSON.stringify({
             researchInterests: setupData.interests,
-            institution: user.institution || (setupData.orcidConnected ? "Verified Institution" : undefined),
+            institution: user.institution || undefined,
           }),
         });
       } catch {

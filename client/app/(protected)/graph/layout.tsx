@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Knowledge Graph",
+  title: "Citation Graph",
   description:
-    "Explore relational citation networks, co-authorship graphs, and cross-disciplinary concept bridges visualised in real-time constellation space.",
-  alternates: {
-    canonical: "/graph",
+    "Explore citation networks, co-authorship links, and topic connections visualized in your knowledge graph.",
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 

@@ -59,7 +59,8 @@ export function exportScholarArchiveJson(scholarInfo: {
     "@context": "https://schema.org",
     "@type": "Person",
     exportDate: new Date().toISOString(),
-    regulationCompliance: "GDPR Article 20 (Right to Data Portability) · NIST SP 800-53",
+    // TODO [REQUIRES LEGAL REVIEW]: Confirm GDPR Article 20 wording before release.
+  regulationCompliance: "JSON portability export (review regulatory phrasing before production)",
     scholar: {
       name: scholarInfo.name,
       email: scholarInfo.email,

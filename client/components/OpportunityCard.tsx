@@ -101,8 +101,12 @@ export default function OpportunityCard({
               type="button"
               onClick={handleBookmarkToggle}
               aria-pressed={isBookmarked}
-              aria-label={isBookmarked ? "Remove bookmark" : "Save bookmark"}
-              title={isBookmarked ? "Bookmarked" : "Save Bookmark"}
+              aria-label={
+                isBookmarked
+                  ? `Remove bookmark for ${opportunity.title}`
+                  : `Save bookmark for ${opportunity.title}`
+              }
+              title={isBookmarked ? "Bookmarked" : "Save bookmark"}
               className={`p-1.5 rounded-lg border transition-all duration-150 active:scale-95 cursor-pointer ${
                 isBookmarked
                   ? "bg-blue-600/20 border-blue-500 text-blue-400"
@@ -114,8 +118,10 @@ export default function OpportunityCard({
 
             {isCreator && onDelete && (
               <button
+                type="button"
                 onClick={() => onDelete(opportunity.id)}
-                title="Delete Opportunity"
+                aria-label={`Delete ${opportunity.title}`}
+                title="Delete opportunity"
                 className="p-1.5 rounded-lg border bg-rose-950/40 border-rose-900/60 text-rose-400 hover:bg-rose-900/60 transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
@@ -180,8 +186,9 @@ export default function OpportunityCard({
             rel="noopener noreferrer"
             className="flex items-center gap-1 text-blue-400 hover:text-blue-300 font-medium transition-colors"
           >
-            <span>Learn More</span>
-            <ExternalLink className="w-3 h-3" />
+            <span>View opportunity</span>
+            <span className="sr-only"> (opens in a new tab)</span>
+            <ExternalLink className="w-3 h-3" aria-hidden="true" />
           </a>
         ) : (
           <span className="text-slate-500 text-[11px]">Internal Submission</span>

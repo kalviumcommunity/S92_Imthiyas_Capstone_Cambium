@@ -24,27 +24,27 @@ export interface VirtualAuditEvent {
   severity: "Low" | "Medium" | "High" | "Critical";
 }
 
-// Generate 10,000 realistic deterministic cryptographic audit events
+// Generate 10,000 deterministic sample audit events for preview scrolling
 export function generate10kAuditEvents(): VirtualAuditEvent[] {
   const actions = [
-    "SAML.Assertion.Generate",
-    "IRB.Protocol.AmendSign",
-    "FAIR.Dataset.IndexIngest",
-    "Grant.Budget.Reallocate",
-    "Compute.GPU.QuotaAdjust",
-    "Manuscript.CRediT.Signoff",
-    "PeerReview.DoubleBlind.Submit",
-    "ExportControl.ITAR.Screen",
+    "SSO.SignIn.Attempt",
+    "IRB.Protocol.DraftUpdate",
+    "Dataset.Metadata.Save",
+    "Grant.Budget.Update",
+    "Workspace.Quota.Update",
+    "Manuscript.CRediT.Update",
+    "PeerReview.Draft.Submit",
+    "Export.JSON.Request",
     "API.Key.RevokeAttempt",
-    "VectorIndex.HNSW.Rebuild",
+    "SearchIndex.Refresh",
   ];
 
   const actors = [
-    { name: "Imthiyas (PI)", email: "imthiyas@cambium.mit.edu", role: "Principal Investigator", institution: "MIT CSAIL" },
-    { name: "Dr. Elena Rodriguez", email: "e.rodriguez@stanford.edu", role: "Reviewer & Post-Doc", institution: "Stanford Medicine" },
-    { name: "Marcus Vance", email: "m.vance@ethz.ch", role: "Data Steward", institution: "ETH Zürich" },
-    { name: "Autonomous RAG Worker", email: "service-rag@cambium.internal", role: "Service Principal", institution: "Cambium Cloud" },
-    { name: "IRB Compliance Panel", email: "irb-chair@harvard.edu", role: "Ethics Officer", institution: "Harvard Medical School" },
+    { name: "Sample Investigator", email: "sample-pi@example.org", role: "Principal Investigator", institution: "Example Lab" },
+    { name: "Sample Reviewer", email: "sample-rev@example.org", role: "Reviewer", institution: "Example University" },
+    { name: "Sample Data Steward", email: "sample-steward@example.org", role: "Data Steward", institution: "Example Institute" },
+    { name: "Automated assistant worker", email: "assistant@example.org", role: "Service Principal", institution: "Cambium" },
+    { name: "Sample Ethics Coordinator", email: "sample-irb@example.org", role: "Ethics Coordinator", institution: "Example Hospital" },
   ];
 
   const statuses: ("Success" | "Flagged" | "Blocked" | "Audited")[] = ["Success", "Success", "Success", "Flagged", "Audited"];
@@ -139,18 +139,18 @@ export default function VirtualizedAuditLedger({
         <div className="flex items-center gap-2">
           <Layers size={14} className="text-[#3E6248] dark:text-[#4ADE80]" />
           <span className="font-semibold text-[#173F35] dark:text-[#4ADE80]">
-            Virtual Scroll Engine Active (@tanstack/react-virtual)
+            Sample preview · showing visible entries only
           </span>
         </div>
-        <div className="flex items-center gap-3 font-mono text-[11px] text-[#62685E] dark:text-slate-400">
-          <span>Total Stream: <strong className="text-[#202920] dark:text-white">{filteredEvents.length.toLocaleString()}</strong> rows</span>
-          <span className="text-[#3E6248] dark:text-[#4ADE80] font-bold">
-            DOM Rendered: {virtualItems.length} nodes
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-[#3E6248]/15 dark:bg-[#4ADE80]/20 text-[#3E6248] dark:text-[#4ADE80] font-semibold">
-            {((1 - virtualItems.length / Math.max(filteredEvents.length, 1)) * 100).toFixed(2)}% DOM Memory Saved
-          </span>
-        </div>
+        <details className="text-[11px] font-mono text-[#62685E] dark:text-slate-400">
+          <summary className="cursor-pointer select-none text-[#3E6248] dark:text-[#4ADE80] font-semibold">
+            View Chain Summary Hash details
+          </summary>
+          <div className="flex items-center gap-3 mt-1">
+            <span>Total rows: <strong className="text-[#202920] dark:text-white">{filteredEvents.length.toLocaleString()}</strong></span>
+            <span>Rendered: {virtualItems.length}</span>
+          </div>
+        </details>
       </div>
 
       {/* Virtual Scroll Window Container */}
@@ -224,7 +224,7 @@ export default function VirtualizedAuditLedger({
                     </div>
                     <div className="font-mono text-[10px] text-[#3E6248] dark:text-[#4ADE80] flex items-center justify-end gap-1">
                       <CheckCircle2 size={10} />
-                      Merkle Receipt Verified
+                      Hash Chain Checked
                     </div>
                   </div>
 
@@ -232,7 +232,8 @@ export default function VirtualizedAuditLedger({
                     type="button"
                     onClick={() => handleCopy(event.sha256, event.id)}
                     className="p-1.5 rounded-lg border border-[#E4DCCB] dark:border-slate-700 bg-[#FAF7F0] dark:bg-[#1c241c] hover:bg-[#EAE4D5] dark:hover:bg-[#253025] text-[#202920] dark:text-slate-200 cursor-pointer transition-all"
-                    title="Copy full SHA-256 hash"
+                    aria-label={`Copy SHA-256 hash for event ${event.id}`}
+                    title={`Copy SHA-256 hash for event ${event.id}`}
                   >
                     <Copy size={13} className={copiedId === event.id ? "text-emerald-500" : ""} />
                   </button>

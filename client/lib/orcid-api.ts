@@ -114,14 +114,14 @@ export async function fetchLiveOrcidScholar(orcidInput: string): Promise<OrcidSc
         return {
           orcid,
           name: fullName,
-          bio: bio || "Verified investigator authenticated via the ORCID Registry.",
-          headline: "Verified Scholar · ORCID Ingested",
-          institution: "University Research Consortia",
-          country: "Global",
-          hIndex: 12,
-          totalCitations: 240,
-          worksCount: 8,
-          researchInterests: ["Computational Science", "Open Science", "Machine Learning"],
+          bio: bio || "Profile retrieved from the public ORCID registry.",
+          headline: "ORCID profile linked",
+          institution: "",
+          country: "",
+          hIndex: 0,
+          totalCitations: 0,
+          worksCount: 0,
+          researchInterests: [],
           recentWorks: [],
         };
       }
@@ -152,48 +152,20 @@ export async function fetchLiveOrcidScholar(orcidInput: string): Promise<OrcidSc
       bio: `Investigator focused on ${topics.slice(0, 3).join(", ") || "interdisciplinary research"}. Affiliated with ${
         institutionObj.display_name || "Research Institute"
       }. Indexed with ${authorData.works_count || 0} publications and ${authorData.cited_by_count || 0} total citations.`,
-      headline: `${institutionObj.display_name ? `Principal Investigator · ${institutionObj.display_name}` : "Lead Scholar"} · h-index ${
-        authorData.summary_stats?.h_index || 14
+      headline: `${institutionObj.display_name ? `${institutionObj.display_name}` : "Researcher"}${
+        typeof authorData.summary_stats?.h_index === "number" ? ` · h-index ${authorData.summary_stats.h_index}` : ""
       }`,
-      institution: institutionObj.display_name || "Academic Research Institution",
+      institution: institutionObj.display_name || "",
       institutionRor: institutionObj.ror || undefined,
-      country: institutionObj.country_code || "United States",
-      hIndex: authorData.summary_stats?.h_index || 12,
+      country: institutionObj.country_code || "",
+      hIndex: typeof authorData.summary_stats?.h_index === "number" ? authorData.summary_stats.h_index : 0,
       totalCitations: authorData.cited_by_count || 0,
       worksCount: authorData.works_count || 0,
-      researchInterests: topics.length > 0 ? topics : ["Genomics", "Artificial Intelligence", "Bioinformatics"],
+      researchInterests: topics,
       recentWorks: formattedWorks,
     };
   }
 
-  // Graceful deterministic fallback for demonstration/offline simulation
-  return {
-    orcid,
-    name: "Dr. Elena Rodriguez",
-    bio: "Senior Computational Biologist specializing in structural RNA folding landscapes, neuro-symbolic models, and federated healthcare AI.",
-    headline: "Senior Computational Biologist · MIT CSAIL & Broad Institute",
-    institution: "MIT CSAIL & Broad Institute",
-    institutionRor: "https://ror.org/05c754j53",
-    country: "United States",
-    hIndex: 24,
-    totalCitations: 1480,
-    worksCount: 32,
-    researchInterests: ["RNA Topology", "Foundation Models", "Federated Learning", "Bioinformatics"],
-    recentWorks: [
-      {
-        title: "Foundation Models for Multi-Center MRI Volumetric Tomography",
-        journal: "Nature Medicine",
-        year: 2025,
-        citations: 184,
-        doi: "10.1038/s41591-025-03210-9",
-      },
-      {
-        title: "Privacy-Preserving Federated Ensembles in Clinical Diagnostics",
-        journal: "MICCAI 2024",
-        year: 2024,
-        citations: 92,
-        doi: "10.1007/978-3-031-72384-1_12",
-      },
-    ],
-  };
+  // Return an honest error when neither OpenAlex nor ORCID returns a profile
+  throw new Error(`No public ORCID or OpenAlex record was found for "${orcid}". Check the ID and try again.`);
 }

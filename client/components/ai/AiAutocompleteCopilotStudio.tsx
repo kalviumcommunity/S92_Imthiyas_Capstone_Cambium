@@ -135,7 +135,7 @@ export function AiAutocompleteCopilotStudio() {
                   </span>
                 </div>
                 <span className="text-[10px] font-mono text-[#3E6248] dark:text-[#4ADE80] font-bold">
-                  VERIFIED BY LLM AUTOCOMPLETE
+                  AI SUGGESTION
                 </span>
               </div>
             )}
@@ -144,8 +144,8 @@ export function AiAutocompleteCopilotStudio() {
           <div className="space-y-6">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-mono font-bold text-[#85877B] uppercase tracking-wider">
-                  Academic Proposal Editor (Type & Press Tab to Accept AI Ghost Completion)
+                <label htmlFor="proposal-copilot-editor" className="text-xs font-mono font-bold text-[#85877B] uppercase tracking-wider">
+                  Proposal editor (press Tab to accept a suggestion)
                 </label>
                 {copilotGhost && (
                   <button
@@ -174,6 +174,7 @@ export function AiAutocompleteCopilotStudio() {
 
                 {/* Interactive Editor Input */}
                 <textarea
+                  id="proposal-copilot-editor"
                   rows={4}
                   value={copilotText}
                   onChange={(e) => setCopilotText(e.target.value)}
@@ -227,7 +228,7 @@ export function AiAutocompleteCopilotStudio() {
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#4ADE80] animate-pulse" />
-            Academic RAG Fallback Ready
+            Local suggestion fallback ready
           </span>
           <span>·</span>
           <span>Inline Ghost Text Active</span>

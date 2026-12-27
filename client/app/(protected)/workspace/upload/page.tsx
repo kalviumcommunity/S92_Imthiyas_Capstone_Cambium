@@ -66,7 +66,7 @@ export default function UploadPage() {
       const res = await apiFetch(`${resolveApiV1Base()}/upload`);
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setHistoryError(json?.message || `Failed to load artifacts (HTTP ${res.status}).`);
+        setHistoryError(json?.message || "Couldn't load uploaded files right now. Try refreshing the page.");
         setHistoryArtifacts([]);
         return;
       }
@@ -134,7 +134,7 @@ export default function UploadPage() {
         });
         if (!res.ok) {
           const errJson = await res.json().catch(() => ({}));
-          throw new Error(errJson?.message || `Upload rejected (HTTP ${res.status}).`);
+          throw new Error(errJson?.message || "Upload failed. Check the file format and size limit (50 MB), then try again.");
         }
         const json = await res.json();
         if (json?.data) {
@@ -165,7 +165,7 @@ export default function UploadPage() {
       });
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setHistoryError(json?.message || `Failed to delete artifact (HTTP ${res.status}).`);
+        setHistoryError(json?.message || "Couldn't delete that file right now. Try again in a moment.");
         return;
       }
       setHistoryArtifacts((prev) => prev.filter((artifact) => artifact.id !== id));
@@ -250,7 +250,7 @@ export default function UploadPage() {
           </Link>
           <div className="flex items-center gap-2 font-mono text-xs text-[#62685E] dark:text-[#6E7D72]">
             <ShieldCheck className="w-3.5 h-3.5 text-[#3E6248] dark:text-[#4ADE80]" />
-            <span>Air-Gap Ingestion Pipeline · Verified</span>
+            <span>File upload · SHA-256 checksum recorded</span>
           </div>
         </div>
 
@@ -304,7 +304,7 @@ export default function UploadPage() {
           </p>
           <div className="inline-flex flex-wrap items-center justify-center gap-2 font-mono text-[11px] text-[#62685E] dark:text-[#A3B899] bg-[#FAF7F0] dark:bg-[#111A13] px-3.5 py-1.5 rounded-full border border-[#E4DCCB] dark:border-[#28382C]">
             <span className="w-2 h-2 rounded-full bg-[#4ADE80] animate-pulse" />
-            <span>Automatic 768-dim vector embedding &amp; citation graph indexing</span>
+            <span>Automatic text extraction and search indexing</span>
           </div>
         </div>
 
@@ -488,10 +488,10 @@ export default function UploadPage() {
               </div>
               <div>
                 <h3 className="font-serif text-xl font-normal text-[#202920] dark:text-[#FAF7F0] m-0">
-                  Ingestion Complete &amp; Air-Gap Checksum Verified
+                  Upload complete: checksum recorded (SHA-256)
                 </h3>
                 <p className="font-mono text-xs text-[#3E6248] dark:text-[#4ADE80] mt-0.5 m-0 font-medium">
-                  {ingestedArtifacts.length} research {ingestedArtifacts.length === 1 ? "artifact" : "artifacts"} indexed with 768-dim pgvector embeddings
+                  {ingestedArtifacts.length} {ingestedArtifacts.length === 1 ? "file" : "files"} uploaded and queued for semantic search indexing.
                 </p>
               </div>
             </div>
@@ -511,9 +511,9 @@ export default function UploadPage() {
                     <span className="px-2 py-0.5 rounded bg-[#FAF7F0] dark:bg-[#141C15] border border-[#E4DCCB] dark:border-[#28382C] text-[10px] text-[#62685E] dark:text-[#A3B899]">
                       SHA-256: {art.sha256Hash?.substring(0, 10)}...
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#DCE6D7] dark:bg-[#28382C] text-[10px] text-[#3E6248] dark:text-[#4ADE80] font-semibold">
-                      VERIFIED
-                    </span>
+                      <span className="px-2 py-0.5 rounded bg-[#DCE6D7] dark:bg-[#28382C] text-[10px] text-[#3E6248] dark:text-[#4ADE80] font-semibold">
+                        CHECKSUM RECORDED
+                      </span>
                   </div>
                 </div>
               ))}
@@ -670,7 +670,7 @@ export default function UploadPage() {
                           {item.sizeFormatted}
                         </span>
                         <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[#DCE6D7] dark:bg-[#1E2B21] text-[#3E6248] dark:text-[#4ADE80] border border-[#66866A]/20">
-                          768-dim Vectorized
+                          Indexed for semantic search
                         </span>
                       </div>
                       <div className="flex items-center gap-3 text-[11px] font-mono text-[#62685E] dark:text-[#6E7D72] flex-wrap">

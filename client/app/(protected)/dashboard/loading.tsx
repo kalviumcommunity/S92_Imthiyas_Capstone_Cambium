@@ -1,6 +1,6 @@
 export default function DashboardLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="flex flex-col flex-1 h-dvh overflow-hidden bg-[#FAF7F0] dark:bg-[#0E140F] font-sans">
+    <div role="status" aria-label="Loading dashboard" className="flex flex-col flex-1 h-dvh overflow-hidden bg-[#FAF7F0] dark:bg-[#0E140F] font-sans">
       {/* Top Bar Skeleton */}
       <header className="h-16 px-4 sm:px-8 bg-[#FAF7F0] dark:bg-[#0E140F] border-b border-[#E4DCCB] dark:border-[#233327] sticky top-0 z-10 flex items-center justify-between gap-3 sm:gap-4">
         <div className="hidden md:flex items-center gap-2.5 min-w-[220px]">

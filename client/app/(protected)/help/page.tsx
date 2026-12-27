@@ -115,6 +115,8 @@ export default function HelpPage() {
   const [description, setDescription] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [submitted, setSubmitted] = useState(false);
+  const [draftCopied, setDraftCopied] = useState(false);
+  const [uploadedFileCount, setUploadedFileCount] = useState(0);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -143,26 +145,37 @@ export default function HelpPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (issueType === "Select issue type…" || !description.trim()) return;
-    setSubmitted(true);
+    let uploaded = 0;
     if (files.length > 0) {
       try {
         await uploadArtifactsBatch(files);
+        uploaded = files.length;
       } catch {
-        // Fallback handled in uploadArtifact
+        uploaded = 0;
       }
     }
-    setTimeout(() => {
-      setSubmitted(false);
-      setModalOpen(false);
-      setIssueType("Select issue type…");
-      setDescription("");
-      setFiles([]);
-    }, 2500);
+    setUploadedFileCount(uploaded);
+    setSubmitted(true);
+    setDraftCopied(false);
+  }
+
+  function handleCopyDraft() {
+    const fileList = files.length > 0 ? `\nAttachments: ${files.map((f) => f.name).join(", ")}` : "";
+    const text = `Support request draft\nIssue type: ${issueType}\n\n${description.trim()}${fileList}`;
+    navigator.clipboard.writeText(text).then(() => {
+      setDraftCopied(true);
+      setTimeout(() => setDraftCopied(false), 2000);
+    }).catch(() => {});
   }
 
   function closeModal() {
     setModalOpen(false);
     setSubmitted(false);
+    setDraftCopied(false);
+    setUploadedFileCount(0);
+    setIssueType("Select issue type…");
+    setDescription("");
+    setFiles([]);
   }
 
   return (
@@ -173,7 +186,7 @@ export default function HelpPage() {
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#66866A] dark:bg-[#4ADE80] animate-pulse" />
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80]">
-              Scholarly Support & Documentation
+              Help & documentation
             </span>
           </div>
           <button
@@ -197,7 +210,7 @@ export default function HelpPage() {
             How can we assist your research?
           </h1>
           <p className="text-sm sm:text-base text-[#62685E] dark:text-[#A3B899] font-sans max-w-xl mx-auto leading-relaxed">
-            Search our curated guides, verified methodology protocols, platform documentation, and direct inquiry support.
+            Search guides, workflow documentation, and troubleshooting articles, or prepare a support draft.
           </p>
         </div>
 
@@ -316,9 +329,9 @@ export default function HelpPage() {
           <div className="rounded-xl border border-[#E4DCCB] dark:border-[#233327] p-6 bg-white dark:bg-[#18231B] shadow-sm transition-colors duration-200">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-serif font-normal text-[#202920] dark:text-[#EDEAE2]">
-                Frequently Consulted Protocols & Guides
+                Common guides and workflows
               </h2>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">Curated Resources</span>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">Common topics</span>
             </div>
             <ul className="divide-y divide-[#E4DCCB]/60 dark:divide-[#233327]/60">
               {popularArticles.map((article, i) => (
@@ -366,18 +379,38 @@ export default function HelpPage() {
             className="w-full max-w-md rounded-2xl p-6 relative bg-[#FAF7F0] dark:bg-[#131C15] shadow-2xl border border-[#E4DCCB] dark:border-[#233327] animate-in fade-in zoom-in-95 duration-200"
           >
             {submitted ? (
-              <div className="text-center py-8 font-sans">
-                <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4 bg-[#3E6248]/10 dark:bg-[#4ADE80]/10 text-[#3E6248] dark:text-[#4ADE80]">
+              <div className="text-center py-6 font-sans space-y-4">
+                <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto bg-[#3E6248]/10 dark:bg-[#4ADE80]/10 text-[#3E6248] dark:text-[#4ADE80]">
                   <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M4 12l5 5L18 6"/>
                   </svg>
                 </div>
-                <h2 className="text-base font-serif font-normal mb-2 text-[#202920] dark:text-[#EDEAE2]">
-                  Ticket Submitted Successfully
-                </h2>
-                <p className="text-xs text-[#62685E] dark:text-[#A3B899]">
-                  Our editorial support desk will follow up within 1 business day.
-                </p>
+                <div>
+                  <h2 className="text-base font-serif font-normal mb-2 text-[#202920] dark:text-[#EDEAE2]">
+                    Draft Prepared Locally
+                  </h2>
+                  <p className="text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed">
+                    {uploadedFileCount > 0
+                      ? `Support ticket submission is not yet connected to a backend desk. Copy your message details to send them directly; ${uploadedFileCount} attached file${uploadedFileCount === 1 ? " was" : "s were"} uploaded.`
+                      : "Support ticket submission is not yet connected to a backend desk. Copy your message details below to send them directly."}
+                  </p>
+                </div>
+                <div className="flex items-center justify-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleCopyDraft}
+                    className="px-4 py-2 rounded-full bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22c55e] text-white dark:text-[#0E140F] text-xs font-mono font-semibold uppercase tracking-wider border-0 cursor-pointer"
+                  >
+                    {draftCopied ? "Draft copied" : "Copy draft"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="px-4 py-2 rounded-full border border-[#E4DCCB] dark:border-[#233327] text-xs font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] bg-transparent cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="font-sans">
@@ -385,13 +418,13 @@ export default function HelpPage() {
                 <div className="flex items-start justify-between mb-5">
                   <div>
                     <span className="text-[10px] font-mono uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold">
-                      INQUIRY PROTOCOL
+                      LOCAL DRAFT
                     </span>
                     <h2 className="text-lg font-serif font-normal mb-0.5 text-[#202920] dark:text-[#EDEAE2]">
-                      Scholarly Support Inquiry
+                      Support inquiry draft
                     </h2>
                     <p className="text-xs text-[#62685E] dark:text-[#A3B899]">
-                      Our team responds within 1 business day.
+                      Preview form: drafts stay in this browser and are not sent to a support inbox.
                     </p>
                   </div>
                   <button
@@ -511,7 +544,7 @@ export default function HelpPage() {
                     type="submit"
                     className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22c55e] text-white dark:text-[#0E140F] text-xs font-mono uppercase tracking-wider rounded-full px-5 h-9 border-none shadow-sm font-semibold"
                   >
-                    Submit Ticket →
+                    Save draft locally
                   </Button>
                 </div>
               </form>

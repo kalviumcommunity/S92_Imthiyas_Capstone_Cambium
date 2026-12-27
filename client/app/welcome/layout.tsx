@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Welcome",
   description:
-    "Get started with Cambium Research. Configure your scholar identity, select research horizons, and initiate cross-disciplinary discovery.",
-  alternates: {
-    canonical: "/welcome",
+    "Get started with Cambium Research. Set up your researcher profile, pick focus areas, and begin exploring literature and opportunities.",
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 

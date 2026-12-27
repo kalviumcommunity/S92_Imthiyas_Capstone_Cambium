@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Discover",
   description:
-    "Search 250M+ open scientific papers, datasets, and citation graphs across OpenAlex, Europe PMC, and Zenodo. Track emerging research velocity.",
-  alternates: {
-    canonical: "/discover",
+    "Search open papers, datasets, and citation links from OpenAlex, Europe PMC, and Crossref.",
+  robots: {
+    index: false,
+    follow: false,
   },
 };
 

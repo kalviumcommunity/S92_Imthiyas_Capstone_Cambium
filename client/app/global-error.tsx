@@ -22,7 +22,7 @@ export default function GlobalError({
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>System Interruption // Cambium Research Operating System</title>
+        <title>Something went wrong · Cambium Research</title>
         <style dangerouslySetInnerHTML={{ __html: `
           * { box-sizing: border-box; margin: 0; padding: 0; }
           body {
@@ -156,27 +156,27 @@ export default function GlobalError({
         <main id="main-content" tabIndex={-1} className="container">
           <div className="badge">
             <span className="badge-dot" />
-            <span>Root Exception Guard Active</span>
+            <span>Unexpected error</span>
           </div>
-          <h1>System Interruption Recovered</h1>
+          <h1>Something went wrong</h1>
           <p>
-            Cambium caught an unexpected runtime fault during page orchestration.
-            Your academic notes, active citations, and session ledger remain safe.
-            {error?.digest ? ` Reference Digest: ${error.digest}` : ""}
+            Cambium hit an unexpected error while loading this page.
+            Your saved notes, citations, and workspace data are safe.
+            {error?.digest ? ` Reference ID: ${error.digest}` : ""}
           </p>
           <div className="btn-group">
             <button className="btn-primary" onClick={() => reset()}>
-              Reload System Node
+              Reload page
             </button>
             <Link className="btn-secondary" href="/dashboard">
               Return to Dashboard
             </Link>
             <Link className="btn-secondary" href="/">
-              Landing Page
+              Home
             </Link>
           </div>
           <div className="footer-note">
-            CAMBIUM RESEARCH // ZERO-DATA-LOSS TELEMETRY // FAULT: RECOVERED
+            Cambium Research · Please try reloading the page
           </div>
         </main>
       </body>

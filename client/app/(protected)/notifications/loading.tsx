@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 export default function NotificationsLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="min-h-[calc(100vh-3.5rem)] flex justify-center bg-surface-base dark:bg-[#0E140F]">
+    <div role="status" aria-label="Loading notifications" className="min-h-[calc(100vh-3.5rem)] flex justify-center bg-surface-base dark:bg-[#0E140F]">
       <div className="w-full max-w-3xl bg-surface-raised dark:bg-[#18231B] min-h-dvh border-x border-edge-default dark:border-[#233327]">
         {/* Header Skeleton */}
         <div className="flex items-center justify-between px-6 pt-8 pb-0">

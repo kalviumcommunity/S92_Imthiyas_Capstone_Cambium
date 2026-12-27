@@ -199,7 +199,7 @@ export function EvidenceBasedContributions({
             </span>
           </div>
           <p className="text-xs text-[#62685E] font-sans mt-1 m-0">
-            Attributable scholarly milestones backed by persistent identifiers (DOIs, arXiv, Zenodo, and COPE-verified peer reviews).
+            Attributable research milestones backed by persistent identifiers (DOIs, arXiv, Zenodo) and self-reported peer review notes.
           </p>
         </div>
 
@@ -585,7 +585,7 @@ export function EvidenceBasedContributions({
                         <div className="p-2.5 rounded-xl bg-purple-50 border border-purple-200 text-[11px] text-purple-900 flex items-start gap-2">
                           <Lock size={12} className="shrink-0 mt-0.5 text-purple-700" />
                           <span>
-                            Confidential Peer Review · Manuscript content and referee identity protected in accordance with COPE ethical guidelines. Verified via journal registry receipt.
+                            Confidential Peer Review · Manuscript content and referee identity are masked for privacy. Self-reported peer review record.
                           </span>
                         </div>
                       )}
@@ -698,6 +698,8 @@ function RecordMilestoneModal({
             </h4>
           </div>
           <button
+            type="button"
+            aria-label="Close add milestone dialog"
             onClick={onClose}
             className="p-1.5 rounded-full text-[#85877B] hover:text-[#202920] hover:bg-[#FAF7F0] transition-colors cursor-pointer"
           >
@@ -707,7 +709,7 @@ function RecordMilestoneModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs font-sans">
           {submitError && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700">
+            <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700">
               {submitError}
             </div>
           )}

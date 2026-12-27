@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function PricingLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] p-6 sm:p-12 font-sans">
+    <div role="status" aria-label="Loading pricing" className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] p-6 sm:p-12 font-sans">
       <div className="max-w-6xl mx-auto space-y-10">
         <div className="text-center space-y-3 max-w-xl mx-auto">
           <Skeleton className="h-6 w-44 rounded-full mx-auto" variant="sage" />

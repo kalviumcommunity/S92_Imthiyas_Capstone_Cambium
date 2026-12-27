@@ -5,9 +5,10 @@ import { LegalViewer } from "@/components/legal/LegalViewer";
 export const metadata: Metadata = {
   title: "Scholarly Disclaimer",
   description:
-    "Review operational disclosures, evidence verification standards, and AI methodology limitations across Cambium Research scientific tools.",
-  alternates: {
-    canonical: "/disclaimer",
+    "Review operational disclosures, source verification notes, and AI methodology limitations across Cambium Research tools.",
+  robots: {
+    index: false,
+    follow: true,
   },
 };
 

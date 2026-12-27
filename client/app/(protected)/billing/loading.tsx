@@ -3,7 +3,7 @@ import { PageHeaderSkeleton, Skeleton } from "@/components/ui/skeleton";
 
 export default function BillingLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="flex-1 min-w-0 h-dvh overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] p-6 sm:p-10 font-sans">
+    <div role="status" aria-label="Loading billing" className="flex-1 min-w-0 h-dvh overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] p-6 sm:p-10 font-sans">
       <div className="max-w-7xl mx-auto space-y-8">
         <PageHeaderSkeleton badgeWidth="w-56" titleWidth="w-80" />
 

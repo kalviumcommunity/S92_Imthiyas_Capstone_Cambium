@@ -49,7 +49,7 @@ export const viewport: Viewport = {
 
 const HOMEPAGE_TITLE = "Cambium Research — The Research Operating System";
 const HOMEPAGE_DESCRIPTION =
-  "Discover scholarly literature, research opportunities, academic connections and intelligent research workflows in one connected research environment.";
+  "Discover scholarly literature, research opportunities, academic connections, and research workflows in one connected environment.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -65,9 +65,6 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
-  },
-  alternates: {
-    canonical: "/",
   },
   verification: {
     google:

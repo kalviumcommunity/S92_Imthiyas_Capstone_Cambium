@@ -1,11 +1,11 @@
 {
-  "name": "Cambium — Enterprise Research Operating System",
+  "name": "Cambium Research",
   "short_name": "Cambium",
-  "description": "AI-Powered Research Opportunity Discovery and Intelligence Platform for Global Scholarship",
+  "description": "Discover scholarly literature, research opportunities, and academic connections in one workspace.",
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#FAF7F0",
-  "theme_color": "#202920",
+  "theme_color": "#FAF7F0",
   "orientation": "portrait-primary",
   "categories": ["education", "productivity", "utilities"],
   "icons": [
@@ -14,6 +14,16 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    },
+    {
+      "src": "/public_logo/cambium-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/public_logo/cambium-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
     },
     {
       "src": "/public_logo/favicon-dark.svg",
@@ -27,12 +37,12 @@
     },
     {
       "src": "/public_logo/cambium-logo-dark.svg",
-      "sizes": "192x192 512x512",
+      "sizes": "any",
       "type": "image/svg+xml"
     },
     {
       "src": "/public_logo/cambium-logo-light.svg",
-      "sizes": "192x192 512x512",
+      "sizes": "any",
       "type": "image/svg+xml"
     }
   ],
@@ -40,21 +50,21 @@
     {
       "name": "Opportunities",
       "short_name": "Grants",
-      "description": "Discover active research grants and CFPs",
+      "description": "Browse research grants and calls for papers",
       "url": "/opportunities",
       "icons": [{ "src": "/public_logo/favicon.svg", "sizes": "any" }]
     },
     {
-      "name": "Knowledge Graph",
+      "name": "Citation Graph",
       "short_name": "Graph",
-      "description": "2D relational knowledge constellation",
+      "description": "Explore citation and topic relationships",
       "url": "/graph",
       "icons": [{ "src": "/public_logo/favicon.svg", "sizes": "any" }]
     },
     {
-      "name": "IRB Compliance",
+      "name": "Compliance",
       "short_name": "Compliance",
-      "description": "Institutional Review Board protocol workspace",
+      "description": "Track ethics and IRB protocol drafts",
       "url": "/compliance",
       "icons": [{ "src": "/public_logo/favicon.svg", "sizes": "any" }]
     }

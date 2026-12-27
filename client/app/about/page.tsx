@@ -292,13 +292,13 @@ export default function AboutPage() {
               Technical Philosophy
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl font-normal leading-tight text-[#202920] dark:text-[#EDEAE2] mt-3">
-              Intelligence should help you investigate—not ask you to trust blindly.
+              Intelligence should help you investigate claims and return to the original source.
             </h2>
             <p className="font-serif text-[17px] leading-relaxed text-[#62685E] dark:text-[#A3B899] mt-4">
-              Cambium's direction is to combine structured information, relevant sources, retrieval, recommendations, and AI-assisted analysis to support better-informed research decisions.
+              Cambium&apos;s direction is to combine structured information, relevant sources, retrieval, recommendations, and AI-assisted analysis to support better-informed research decisions.
             </p>
             <p className="font-serif text-[17px] leading-relaxed text-[#62685E] dark:text-[#A3B899] mt-2">
-              Useful intelligence should help researchers investigate claims, return to sources, understand relevance, and recognize what still needs verification. AI should help researchers think and explore—not replace their judgment.
+              Useful intelligence should help researchers investigate claims, return to sources, understand relevance, and recognize what still needs verification. AI should help researchers think and explore, without replacing their judgment.
             </p>
           </div>
 
@@ -328,7 +328,7 @@ export default function AboutPage() {
                 <span className="font-mono text-xs text-[#62685E] dark:text-[#A3B899] font-bold">02 / STEP</span>
                 <div className="font-sans font-semibold text-sm text-[#202920] dark:text-[#EDEAE2]">SEMANTIC RETRIEVAL</div>
                 <p className="font-serif text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed">
-                  Dense pgvector embedding scans paired with relational metadata filtering to pinpoint relevant context.
+                  Semantic text matching paired with metadata filtering to find relevant context.
                 </p>
               </div>
 
@@ -610,7 +610,7 @@ export default function AboutPage() {
                     I want to explore how thoughtful product design, reliable data systems, and carefully evaluated AI can make that process more focused and useful.
                   </p>
                   <p>
-                    Cambium is my effort to turn that idea into a practical research-intelligence platform—one that helps researchers spend less time searching across disconnected sources and more time exploring opportunities worth pursuing.
+                    Cambium is my effort to turn that idea into a practical research-intelligence platform. It helps researchers spend less time searching across disconnected sources and more time exploring opportunities worth pursuing.
                   </p>
                 </div>
 

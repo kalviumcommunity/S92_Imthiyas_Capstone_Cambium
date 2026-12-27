@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Grant Proposals",
   description:
-    "Draft, review, and track institutional grant proposals with automated compliance checks and multi-investigator milestone management on Cambium.",
+    "Draft, review, and track grant proposals, milestone timelines, and team responsibilities in your Cambium workspace.",
   robots: {
     index: false,
     follow: false,

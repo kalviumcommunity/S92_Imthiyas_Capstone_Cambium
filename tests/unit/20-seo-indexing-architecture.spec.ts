@@ -22,11 +22,13 @@ describe('Suite 20: Cambium Search Identity, Indexing Policy & Favicon Architect
     expect(robots).not.toContain('"/sign-in"');
   });
 
-  it('defines canonical homepage metadata, WebSite/Organization JSON-LD, and original favicon links in root layout', () => {
+  it('defines canonical homepage metadata, WebSite/Organization JSON-LD, and original favicon links in root layout and homepage', () => {
     const layout = read('client/app/layout.tsx');
+    const home = read('client/app/page.tsx');
     expect(layout).toContain('Cambium Research — The Research Operating System');
-    expect(layout).toContain('Discover scholarly literature, research opportunities, academic connections and intelligent research workflows in one connected research environment.');
-    expect(layout).toContain('canonical: "/"');
+    expect(layout).toContain('Discover scholarly literature, research opportunities, academic connections, and research workflows in one connected environment.');
+    expect(layout).not.toContain('canonical: "/"');
+    expect(home).toContain('canonical: "/"');
     expect(layout).toContain('index: true');
     expect(layout).toContain('"@type": "WebSite"');
     expect(layout).toContain('"@type": "Organization"');

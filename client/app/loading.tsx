@@ -5,7 +5,7 @@ export default function RootLoading() {
   return (
     <div
       role="status"
-      aria-label="Loading..."
+      aria-label="Loading Cambium Research"
       className="fixed inset-0 z-[10000] bg-[#FAF7F0] dark:bg-[#0E140F]"
     />
   );

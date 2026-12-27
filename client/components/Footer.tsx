@@ -19,8 +19,8 @@ export default function Footer() {
       heading: "Research",
       links: [
         { label: "Publications", href: "/publications" },
-        { label: "Constellation Graph", href: "/graph" },
-        { label: "Agentic Reader", href: "/agent-reader" },
+        { label: "Citation graph", href: "/graph" },
+        { label: "Document reader", href: "/agent-reader" },
         { label: "Institutions & SSO", href: "/institution-sso" },
       ],
     },
@@ -36,9 +36,9 @@ export default function Footer() {
     {
       heading: "Resources",
       links: [
-        { label: "Help Center (sign in)", href: "/help" },
+        { label: "Help center (sign in)", href: "/help" },
         { label: "Changelog", href: "/changelog" },
-        { label: "System Status", href: "/status" },
+        { label: "System status", href: "/status" },
       ],
     },
   ];
@@ -83,10 +83,10 @@ export default function Footer() {
           </span>
           <div className="flex flex-wrap items-center gap-6">
             {[
-              { label: "Terms of Service", href: "/terms" },
-              { label: "Privacy Policy", href: "/privacy" },
-              { label: "AI Disclaimer", href: "/disclaimer" },
-              { label: "Help & Security", href: "/help" },
+              { label: "Terms of service", href: "/terms" },
+              { label: "Privacy policy", href: "/privacy" },
+              { label: "AI disclaimer", href: "/disclaimer" },
+              { label: "Help & security", href: "/help" },
             ].map(({ label, href }) => (
               <Link
                 key={label}

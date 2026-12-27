@@ -1,6 +1,6 @@
 export default function PublicationsLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans pb-20">
+    <div role="status" aria-label="Loading publications" className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans pb-20">
       {/* Top Header */}
       <header className="sticky top-0 z-20 border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 backdrop-blur-md px-8 h-16 flex items-center justify-between">
         <div className="flex items-center gap-2.5">

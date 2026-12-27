@@ -159,7 +159,7 @@ export default function Error({
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/95 dark:bg-[#18231B]/95 backdrop-blur-md border border-[#E4DCCB] dark:border-[#233327] shadow-sm z-10 whitespace-nowrap">
             <span className="w-2 h-2 rounded-full bg-[#B33D35] animate-pulse" />
             <span className="font-mono text-[11px] sm:text-xs uppercase tracking-widest text-[#202920] dark:text-[#EDEAE2] font-semibold">
-              HTTP 500 // Server Error
+              Server error
             </span>
           </div>
         </div>
@@ -221,7 +221,7 @@ export default function Error({
             <line x1="8" y1="8" x2="14" y2="12" stroke="#A33B32" strokeWidth="0.8" />
           </svg>
           <span className="font-mono text-[11px] font-semibold text-[#62685E] dark:text-[#A3B899] tracking-wider uppercase">
-            CAMBIUM RESEARCH PLATFORM // HTTP 500
+            Cambium Research · Error 500
           </span>
         </div>
       </div>

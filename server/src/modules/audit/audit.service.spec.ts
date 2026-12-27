@@ -32,10 +32,11 @@ describe('AuditService & Cryptographic Hash Chain Engine', () => {
     expect(report.merkleRoot).toHaveLength(64);
   });
 
-  it('should export a verifiable signed proof compliant with NIST SP 800-53', async () => {
+  it('should export a verifiable signed JSON audit log proof', async () => {
     const proof = await service.exportSignedProof();
     expect(proof.ledgerId).toContain('CAMBIUM-AUDIT-');
-    expect(proof.issuer).toContain('Cambium Scholarly Trust');
+    expect(proof.issuer).toBe('Cambium Research Platform');
+    expect(proof.complianceCert).toContain('Self-attestation export');
     expect(proof.signature).toHaveLength(64);
     expect(proof.records.length).toBeGreaterThan(0);
 

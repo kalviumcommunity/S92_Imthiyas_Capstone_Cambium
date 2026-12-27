@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Security Audit",
+  title: "Audit Log",
   description:
-    "Inspect cryptographic audit trails, SHA-256 provenance chains, IRB compliance attestations, and immutable security event ledgers on Cambium Research.",
+    "Review hash-chained audit logs, sign-in events, and workspace role permissions.",
   robots: {
     index: false,
     follow: false,

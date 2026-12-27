@@ -318,7 +318,7 @@ export function LandingMegaNav() {
                         },
                         {
                           title: "Research Intelligence",
-                          desc: "Connect citations, emerging trends, and RAG insights.",
+                          desc: "Connect citations, emerging trends, and source-linked summaries.",
                           href: "/intelligence",
                           Icon: Sparkles,
                         },
@@ -342,7 +342,7 @@ export function LandingMegaNav() {
                         },
                         {
                           title: "Connected Knowledge",
-                          desc: "Trace 2-hop citation lineage in the Constellation Graph.",
+                          desc: "Trace 2-hop citation lineage in the Citation Graph.",
                           href: "/graph",
                           Icon: Network,
                         },
@@ -415,8 +415,8 @@ export function LandingMegaNav() {
                         <div className="space-y-2.5">
                           {[
                             { label: "Publications", href: "/publications" },
-                            { label: "Constellation graph", href: "/graph" },
-                            { label: "Agentic reader", href: "/agent-reader" },
+                            { label: "Citation graph", href: "/graph" },
+                            { label: "Document reader", href: "/agent-reader" },
                           ].map((item) => (
                             <Link
                               key={item.label}
@@ -484,14 +484,14 @@ export function LandingMegaNav() {
                           Icon: GitBranch,
                         },
                         {
-                          title: "Research Guides",
-                          desc: "Practical workflows for grants, DOIs, and RAG.",
+                          title: "Research guides",
+                          desc: "Practical workflows for grants, DOIs, and document summaries.",
                           href: "/help",
                           Icon: BookOpen,
                         },
                         {
-                          title: "Help Centre",
-                          desc: "Find answers, compliance policies, and support.",
+                          title: "Help center",
+                          desc: "Find answers, policies, and support.",
                           href: "/help",
                           Icon: HelpCircle,
                         },

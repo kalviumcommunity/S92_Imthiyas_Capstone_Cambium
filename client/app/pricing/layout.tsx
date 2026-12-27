@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Explore transparent compute pricing and institutional plans for scholars, independent labs, and university research federations using Cambium Research.",
-  alternates: {
-    canonical: "/pricing",
+    "Compare individual, lab, and institutional workspace plans on Cambium Research.",
+  robots: {
+    index: false,
+    follow: true,
   },
 };
 

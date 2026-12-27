@@ -116,7 +116,7 @@ export class InstitutionService {
   }
 
   /**
-   * Executive Institutional Command Centre KPI summary.
+   * Executive Institutional Command Center KPI summary.
    * Explicitly separates funding requested, approved, sanctioned, received, committed, spent, and available.
    */
   async getCommandCentreOverview(user: AuthenticatedUser) {

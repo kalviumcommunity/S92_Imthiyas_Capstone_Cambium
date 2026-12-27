@@ -10,7 +10,7 @@ export interface LocaleMetadata {
 }
 
 export const SUPPORTED_LOCALES: LocaleMetadata[] = [
-  { code: "en", name: "English", nativeName: "English (US/UK)", flag: "🌐", currency: "USD", currencySymbol: "$" },
+  { code: "en", name: "English", nativeName: "English (US)", flag: "🌐", currency: "USD", currencySymbol: "$" },
   { code: "fr", name: "French", nativeName: "Français", flag: "🇫🇷", currency: "EUR", currencySymbol: "€" },
   { code: "de", name: "German", nativeName: "Deutsch", flag: "🇩🇪", currency: "EUR", currencySymbol: "€" },
   { code: "es", name: "Spanish", nativeName: "Español", flag: "🇪🇸", currency: "EUR", currencySymbol: "€" },
@@ -23,14 +23,14 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     // Navigation
     "nav.dashboard": "Dashboard",
     "nav.opportunities": "Research Opportunities",
-    "nav.graph": "Knowledge Constellation",
-    "nav.agent_reader": "Agent Reader Desk",
+    "nav.graph": "Citation Graph",
+    "nav.agent_reader": "Document Reader",
     "nav.compliance": "IRB & Ethics Compliance",
-    "nav.lab": "Lab & Compute Cluster",
-    "nav.os": "Scholar OS & Cadence",
-    "nav.data_management": "FAIR Data Bridge",
+    "nav.lab": "Lab Workspace (Preview)",
+    "nav.os": "Schedule & Planning",
+    "nav.data_management": "Research Data",
     "nav.peer_review": "Double-Blind Peer Review",
-    "nav.audit": "SHA-256 Audit Trail",
+    "nav.audit": "Audit Log",
     "nav.publications": "Preprints & Papers",
     "nav.grants": "Grant Financials",
     "nav.settings": "Workspace Settings",
@@ -38,14 +38,14 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
 
     // Opportunities & Grants
     "opp.title": "Global Scholarly Opportunities",
-    "opp.subtitle": "AI-grounded semantic discovery across grants, CFPs, and journals",
+    "opp.subtitle": "Search grants, calls for papers, and journals",
     "opp.search_placeholder": "Search by keyword, funder, or research domain...",
     "opp.type_all": "All Opportunities",
     "opp.type_grant": "Grants",
     "opp.type_cfp": "Calls for Papers (CFP)",
     "opp.type_journal": "Journal Special Issues",
     "opp.type_paper": "Preprint Announcements",
-    "opp.fit_score": "Semantic Match",
+    "opp.fit_score": "Match Relevance",
     "opp.deadline": "Deadline",
     "opp.rolling": "Rolling Deadline",
     "opp.days_left": "days left",
@@ -58,10 +58,10 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
 
     // Compliance & IRB
     "comp.title": "IRB & Ethical Compliance Workspace",
-    "comp.subtitle": "Regulatory oversight across multi-center clinical trials & SMART IRB reliance",
+    "comp.subtitle": "Draft ethics and IRB protocol records",
     "comp.protocols": "Active Protocols",
     "comp.icf_diff": "Consent Version Diffs",
-    "comp.reliance": "Institutional Reliance",
+    "comp.reliance": "Participating Sites",
     "comp.risk_exempt": "Exempt Review",
     "comp.risk_expedited": "Expedited Review",
     "comp.risk_full": "Full Board Review",
@@ -71,34 +71,34 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     "comp.action_approve": "Sign & Approve",
     "comp.action_amend": "Submit Amendment",
     "comp.action_renew": "Process Renewal",
-    "comp.optimistic_notice": "Protocol state updated optimistically with zero latency",
+    "comp.optimistic_notice": "Protocol status updated (saving changes)",
 
     // Lab Workspace
-    "lab.title": "University Lab Workspace",
-    "lab.subtitle": "Compute quota burn rate, GPU hour allocations, and project rosters",
+    "lab.title": "Lab Workspace (Preview)",
+    "lab.subtitle": "Sample lab preview for projects and rosters",
     "lab.projects": "Active Lab Projects",
-    "lab.members": "Scholarly Roster",
-    "lab.compute_quota": "Cluster GPU Quota",
-    "lab.gpu_hours": "GPU Hours Utilized",
+    "lab.members": "Project Roster",
+    "lab.compute_quota": "Sample Resource Preview",
+    "lab.gpu_hours": "Sample Allocation",
     "lab.add_project": "Register New Project",
     "lab.project_stage_review": "In Review",
     "lab.project_stage_assay": "Experimental Assay",
     "lab.project_stage_preprint": "Preprint Published",
 
     // Audit Trail
-    "audit.title": "Immutable SHA-256 Cryptographic Audit Ledger",
-    "audit.subtitle": "Cryptographically verifiable Merkle chain receipts for institutional compliance",
-    "audit.verify_all": "Verify Entire Ledger Chain",
-    "audit.chain_intact": "Hash Chain Valid & Unbroken",
-    "audit.virtualized_stream": "Streaming 10,000 Ledger Entries (Virtualized)",
-    "audit.dom_savings": "DOM Virtualization Active: Rendering only visible window",
+    "audit.title": "Hash-Chained Audit Log",
+    "audit.subtitle": "SHA-256 hash-chained event records for workspace review",
+    "audit.verify_all": "Check Log Integrity",
+    "audit.chain_intact": "Hash Chain Intact",
+    "audit.virtualized_stream": "Audit Log Entries",
+    "audit.dom_savings": "Showing visible entries only",
 
     // General & Offline
-    "common.online": "Synchronized with Cambium Cloud",
-    "common.offline": "Offline Mode Active (Field Research)",
-    "common.offline_desc": "Local IndexedDB active. Changes will auto-sync when online.",
-    "common.sync_now": "Sync Pending Outbox",
-    "common.virtualized": "Virtualized View",
+    "common.online": "Connected to Cambium",
+    "common.offline": "Offline mode",
+    "common.offline_desc": "Saved locally in this browser. Changes sync when you reconnect.",
+    "common.sync_now": "Sync pending changes",
+    "common.virtualized": "Compact View",
     "common.filter": "Filter",
     "common.language": "Scholarly Language",
     "common.close": "Close",
@@ -108,14 +108,15 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     // Navigation
     "nav.dashboard": "Tableau de Bord",
     "nav.opportunities": "Opportunités de Recherche",
-    "nav.graph": "Constellation de Connaissances",
-    "nav.agent_reader": "Bureau de Lecture Agentique",
+    // NEEDS_NATIVE_REVIEW: deprecated jargon & overclaims aligned to en fallback until native translation review
+    "nav.graph": "Citation Graph",
+    "nav.agent_reader": "Document Reader",
     "nav.compliance": "Conformité Éthique & IRB",
-    "nav.lab": "Laboratoire & Calcul Haute Performance",
-    "nav.os": "OS Universitaire & Calendrier",
-    "nav.data_management": "Passerelle Données FAIR",
+    "nav.lab": "Lab Workspace (Preview)",
+    "nav.os": "Schedule & Planning",
+    "nav.data_management": "Research Data",
     "nav.peer_review": "Évaluation par les Pairs en Double Aveugle",
-    "nav.audit": "Registre Cryptographique SHA-256",
+    "nav.audit": "Audit Log",
     "nav.publications": "Prépublications & Articles",
     "nav.grants": "Finances & Subventions",
     "nav.settings": "Paramètres de l'Espace",
@@ -143,10 +144,10 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
 
     // Compliance & IRB
     "comp.title": "Espace de Conformité Éthique & Réglementaire",
-    "comp.subtitle": "Supervision réglementaire des essais cliniques et conventions SMART IRB",
+    "comp.subtitle": "Draft ethics and IRB protocol records", // NEEDS_NATIVE_REVIEW
     "comp.protocols": "Protocoles Actifs",
     "comp.icf_diff": "Différences de Consentement",
-    "comp.reliance": "Accords Inter-institutionnels",
+    "comp.reliance": "Participating Sites", // NEEDS_NATIVE_REVIEW
     "comp.risk_exempt": "Examen Dispensé",
     "comp.risk_expedited": "Examen Accéléré",
     "comp.risk_full": "Examen en Comité Plénier",
@@ -156,34 +157,34 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     "comp.action_approve": "Signer & Approuver",
     "comp.action_amend": "Soumettre un Amendement",
     "comp.action_renew": "Traiter le Renouvellement",
-    "comp.optimistic_notice": "État du protocole mis à jour avec latence zéro",
+    "comp.optimistic_notice": "Protocol status updated (saving changes)", // NEEDS_NATIVE_REVIEW
 
     // Lab Workspace
     "lab.title": "Espace du Laboratoire Universitaire",
-    "lab.subtitle": "Consommation des quotas de calcul, allocation des heures GPU et projets",
+    "lab.subtitle": "Sample lab preview for projects and rosters", // NEEDS_NATIVE_REVIEW
     "lab.projects": "Projets de Recherche Actifs",
     "lab.members": "Équipe Scientifique",
-    "lab.compute_quota": "Quota GPU du Cluster",
-    "lab.gpu_hours": "Heures GPU Utilisées",
+    "lab.compute_quota": "Sample Resource Preview", // NEEDS_NATIVE_REVIEW
+    "lab.gpu_hours": "Sample Allocation", // NEEDS_NATIVE_REVIEW
     "lab.add_project": "Enregistrer un Nouveau Projet",
     "lab.project_stage_review": "En Évaluation",
     "lab.project_stage_assay": "Essai Expérimental",
     "lab.project_stage_preprint": "Prépublication Publiée",
 
-    // Audit Trail
-    "audit.title": "Registre Cryptographique Immuable SHA-256",
-    "audit.subtitle": "Preuves cryptographiques en chaîne de Merkle pour la conformité",
-    "audit.verify_all": "Vérifier la Chaîne Complète",
-    "audit.chain_intact": "Chaîne Cryptographique Intacte",
-    "audit.virtualized_stream": "Flux de 10 000 Entrées (Virtualisé)",
-    "audit.dom_savings": "Virtualisation Active : Rendu de la fenêtre visible uniquement",
+    // Audit Trail — NEEDS_NATIVE_REVIEW
+    "audit.title": "Hash-Chained Audit Log",
+    "audit.subtitle": "SHA-256 hash-chained event records for workspace review",
+    "audit.verify_all": "Check Log Integrity",
+    "audit.chain_intact": "Hash Chain Intact",
+    "audit.virtualized_stream": "Audit Log Entries",
+    "audit.dom_savings": "Showing visible entries only",
 
     // General & Offline
     "common.online": "Synchronisé avec le Cloud Cambium",
     "common.offline": "Mode Hors Ligne Actif (Recherche de Terrain)",
-    "common.offline_desc": "Stockage local IndexedDB actif. Synchronisation automatique au retour du réseau.",
-    "common.sync_now": "Synchroniser la Boîte d'Envoi",
-    "common.virtualized": "Vue Virtualisée",
+    "common.offline_desc": "Saved locally in this browser. Changes sync when you reconnect.", // NEEDS_NATIVE_REVIEW
+    "common.sync_now": "Sync pending changes", // NEEDS_NATIVE_REVIEW
+    "common.virtualized": "Compact View", // NEEDS_NATIVE_REVIEW
     "common.filter": "Filtrer",
     "common.language": "Langue Scientifique",
     "common.close": "Fermer",
@@ -193,14 +194,15 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     // Navigation
     "nav.dashboard": "Dashboard",
     "nav.opportunities": "Fördermöglichkeiten",
-    "nav.graph": "Wissenskonstellation",
-    "nav.agent_reader": "Agenten-Lesepult",
+    // NEEDS_NATIVE_REVIEW: deprecated jargon & overclaims aligned to en fallback until native translation review
+    "nav.graph": "Citation Graph",
+    "nav.agent_reader": "Document Reader",
     "nav.compliance": "Ethik & IRB-Konformität",
-    "nav.lab": "Labor & Rechencluster",
-    "nav.os": "Akademisches Betriebssystem",
-    "nav.data_management": "FAIR-Datenbrücke",
+    "nav.lab": "Lab Workspace (Preview)",
+    "nav.os": "Schedule & Planning",
+    "nav.data_management": "Research Data",
     "nav.peer_review": "Doppelblinde Begutachtung",
-    "nav.audit": "Kryptografischer SHA-256 Audit-Trail",
+    "nav.audit": "Audit Log",
     "nav.publications": "Preprints & Publikationen",
     "nav.grants": "Drittmittelfinanzierung",
     "nav.settings": "Arbeitsbereich-Einstellungen",
@@ -228,10 +230,10 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
 
     // Compliance & IRB
     "comp.title": "IRB & Ethik-Konformitätszentrum",
-    "comp.subtitle": "Regulatorische Überwachung klinischer Studien & SMART IRB-Vereinbarungen",
+    "comp.subtitle": "Draft ethics and IRB protocol records", // NEEDS_NATIVE_REVIEW
     "comp.protocols": "Aktive Studienprotokolle",
     "comp.icf_diff": "Einwilligungsversionsvergleich",
-    "comp.reliance": "Institutionelle Vereinbarungen",
+    "comp.reliance": "Participating Sites", // NEEDS_NATIVE_REVIEW
     "comp.risk_exempt": "Befreite Begutachtung",
     "comp.risk_expedited": "Beschleunigte Begutachtung",
     "comp.risk_full": "Vollständige Prüfung",
@@ -241,34 +243,34 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     "comp.action_approve": "Unterzeichnen & Genehmigen",
     "comp.action_amend": "Änderungsantrag Einreichen",
     "comp.action_renew": "Verlängerung Bearbeiten",
-    "comp.optimistic_notice": "Protokollstatus ohne Latenz optimistisch aktualisiert",
+    "comp.optimistic_notice": "Protocol status updated (saving changes)", // NEEDS_NATIVE_REVIEW
 
     // Lab Workspace
     "lab.title": "Universitätslabor-Arbeitsbereich",
-    "lab.subtitle": "Rechenkontingent-Verbrauch, GPU-Stunden-Zuteilung und Projektpläne",
+    "lab.subtitle": "Sample lab preview for projects and rosters", // NEEDS_NATIVE_REVIEW
     "lab.projects": "Aktive Laborprojekte",
     "lab.members": "Wissenschaftliches Team",
-    "lab.compute_quota": "Cluster GPU-Kontingent",
-    "lab.gpu_hours": "Genutzte GPU-Stunden",
+    "lab.compute_quota": "Sample Resource Preview", // NEEDS_NATIVE_REVIEW
+    "lab.gpu_hours": "Sample Allocation", // NEEDS_NATIVE_REVIEW
     "lab.add_project": "Neues Projekt Registrieren",
     "lab.project_stage_review": "In Begutachtung",
     "lab.project_stage_assay": "Experimenteller Versuch",
     "lab.project_stage_preprint": "Preprint Veröffentlicht",
 
-    // Audit Trail
-    "audit.title": "Unveränderliches SHA-256 Audit-Hauptbuch",
-    "audit.subtitle": "Kryptografisch verifizierbare Merkle-Kettenbelege für Institutionen",
-    "audit.verify_all": "Gesamte Kette Überprüfen",
-    "audit.chain_intact": "Hash-Kette Gültig & Unversehrt",
-    "audit.virtualized_stream": "Streaming von 10.000 Einträgen (Virtualisiert)",
-    "audit.dom_savings": "Virtualisierung Aktiv: Nur sichtbares Fenster gerendert",
+    // Audit Trail — NEEDS_NATIVE_REVIEW
+    "audit.title": "Hash-Chained Audit Log",
+    "audit.subtitle": "SHA-256 hash-chained event records for workspace review",
+    "audit.verify_all": "Check Log Integrity",
+    "audit.chain_intact": "Hash Chain Intact",
+    "audit.virtualized_stream": "Audit Log Entries",
+    "audit.dom_savings": "Showing visible entries only",
 
     // General & Offline
     "common.online": "Mit Cambium Cloud Synchronisiert",
     "common.offline": "Offline-Modus Aktiv (Feldforschung)",
-    "common.offline_desc": "Lokaler IndexedDB-Speicher aktiv. Automatische Synchronisation bei Verbindung.",
-    "common.sync_now": "Postausgang Synchronisieren",
-    "common.virtualized": "Virtualisierte Ansicht",
+    "common.offline_desc": "Saved locally in this browser. Changes sync when you reconnect.", // NEEDS_NATIVE_REVIEW
+    "common.sync_now": "Sync pending changes", // NEEDS_NATIVE_REVIEW
+    "common.virtualized": "Compact View", // NEEDS_NATIVE_REVIEW
     "common.filter": "Filtern",
     "common.language": "Wissenschaftssprache",
     "common.close": "Schließen",
@@ -278,14 +280,15 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     // Navigation
     "nav.dashboard": "Panel de Control",
     "nav.opportunities": "Oportunidades de Investigación",
-    "nav.graph": "Constelación de Conocimiento",
-    "nav.agent_reader": "Mesa de Lectura Agéntica",
+    // NEEDS_NATIVE_REVIEW: deprecated jargon & overclaims aligned to en fallback until native translation review
+    "nav.graph": "Citation Graph",
+    "nav.agent_reader": "Document Reader",
     "nav.compliance": "Cumplimiento Ético & IRB",
-    "nav.lab": "Laboratorio & Clúster de Cómputo",
-    "nav.os": "SO del Investigador",
-    "nav.data_management": "Puente de Datos FAIR",
+    "nav.lab": "Lab Workspace (Preview)",
+    "nav.os": "Schedule & Planning",
+    "nav.data_management": "Research Data",
     "nav.peer_review": "Revisión por Pares Doble Ciego",
-    "nav.audit": "Registro Criptográfico SHA-256",
+    "nav.audit": "Audit Log",
     "nav.publications": "Preprints & Publicaciones",
     "nav.grants": "Financiamiento & Subvenciones",
     "nav.settings": "Ajustes del Espacio",
@@ -313,10 +316,10 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
 
     // Compliance & IRB
     "comp.title": "Espacio de Cumplimiento Ético e IRB",
-    "comp.subtitle": "Supervisión regulatoria de ensayos clínicos y acuerdos SMART IRB",
+    "comp.subtitle": "Draft ethics and IRB protocol records", // NEEDS_NATIVE_REVIEW
     "comp.protocols": "Protocolos Activos",
     "comp.icf_diff": "Comparador de Consentimiento",
-    "comp.reliance": "Acuerdos Institucionales",
+    "comp.reliance": "Participating Sites", // NEEDS_NATIVE_REVIEW
     "comp.risk_exempt": "Revisión Exenta",
     "comp.risk_expedited": "Revisión Expedita",
     "comp.risk_full": "Revisión Plenaria",
@@ -326,34 +329,34 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     "comp.action_approve": "Firmar & Aprobar",
     "comp.action_amend": "Presentar Enmienda",
     "comp.action_renew": "Procesar Renovación",
-    "comp.optimistic_notice": "Estado actualizado de forma optimista con cero latencia",
+    "comp.optimistic_notice": "Protocol status updated (saving changes)", // NEEDS_NATIVE_REVIEW
 
     // Lab Workspace
     "lab.title": "Espacio de Laboratorio Universitario",
-    "lab.subtitle": "Consumo de cuota de cómputo, asignación de horas GPU y proyectos",
+    "lab.subtitle": "Sample lab preview for projects and rosters", // NEEDS_NATIVE_REVIEW
     "lab.projects": "Proyectos Activos",
     "lab.members": "Equipo Investigador",
-    "lab.compute_quota": "Cuota GPU del Clúster",
-    "lab.gpu_hours": "Horas GPU Consumidas",
+    "lab.compute_quota": "Sample Resource Preview", // NEEDS_NATIVE_REVIEW
+    "lab.gpu_hours": "Sample Allocation", // NEEDS_NATIVE_REVIEW
     "lab.add_project": "Registrar Nuevo Proyecto",
     "lab.project_stage_review": "En Revisión",
     "lab.project_stage_assay": "Ensayo Experimental",
     "lab.project_stage_preprint": "Preprint Publicado",
 
-    // Audit Trail
-    "audit.title": "Libro Mayor Criptográfico Inmutable SHA-256",
-    "audit.subtitle": "Recibos de cadena Merkle verificables para cumplimiento institucional",
-    "audit.verify_all": "Verificar Cadena Completa",
-    "audit.chain_intact": "Cadena Hash Válida e Intacta",
-    "audit.virtualized_stream": "Flujo de 10.000 Registros (Virtualizado)",
-    "audit.dom_savings": "Virtualización Activa: Renderizando solo ventana visible",
+    // Audit Trail — NEEDS_NATIVE_REVIEW
+    "audit.title": "Hash-Chained Audit Log",
+    "audit.subtitle": "SHA-256 hash-chained event records for workspace review",
+    "audit.verify_all": "Check Log Integrity",
+    "audit.chain_intact": "Hash Chain Intact",
+    "audit.virtualized_stream": "Audit Log Entries",
+    "audit.dom_savings": "Showing visible entries only",
 
     // General & Offline
     "common.online": "Sincronizado con la Nube Cambium",
     "common.offline": "Modo Sin Conexión Activo (Trabajo de Campo)",
-    "common.offline_desc": "Almacenamiento IndexedDB activo. Se sincronizará al recuperar conexión.",
-    "common.sync_now": "Sincronizar Bandeja de Salida",
-    "common.virtualized": "Vista Virtualizada",
+    "common.offline_desc": "Saved locally in this browser. Changes sync when you reconnect.", // NEEDS_NATIVE_REVIEW
+    "common.sync_now": "Sync pending changes", // NEEDS_NATIVE_REVIEW
+    "common.virtualized": "Compact View", // NEEDS_NATIVE_REVIEW
     "common.filter": "Filtrar",
     "common.language": "Idioma Académico",
     "common.close": "Cerrar",
@@ -363,14 +366,15 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     // Navigation
     "nav.dashboard": "仪表板",
     "nav.opportunities": "科研学术机会",
-    "nav.graph": "知识星系图谱",
-    "nav.agent_reader": "智能体阅读台",
+    // NEEDS_NATIVE_REVIEW: deprecated jargon & overclaims aligned to en fallback until native translation review
+    "nav.graph": "Citation Graph",
+    "nav.agent_reader": "Document Reader",
     "nav.compliance": "伦理与IRB合规",
-    "nav.lab": "实验室与算力集群",
-    "nav.os": "学者操作系统",
-    "nav.data_management": "FAIR数据枢纽",
+    "nav.lab": "Lab Workspace (Preview)",
+    "nav.os": "Schedule & Planning",
+    "nav.data_management": "Research Data",
     "nav.peer_review": "双盲同行评审",
-    "nav.audit": "SHA-256加密审计链",
+    "nav.audit": "Audit Log",
     "nav.publications": "预印本与论文",
     "nav.grants": "科研资助资金",
     "nav.settings": "空间设置",
@@ -398,10 +402,10 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
 
     // Compliance & IRB
     "comp.title": "医学伦理与IRB合规空间",
-    "comp.subtitle": "跨中心临床试验监管与知情同意版本差异比对",
+    "comp.subtitle": "Draft ethics and IRB protocol records", // NEEDS_NATIVE_REVIEW
     "comp.protocols": "有效伦理方案",
     "comp.icf_diff": "知情同意书比对",
-    "comp.reliance": "机构间互认协议",
+    "comp.reliance": "Participating Sites", // NEEDS_NATIVE_REVIEW
     "comp.risk_exempt": "免审级别",
     "comp.risk_expedited": "快速审查",
     "comp.risk_full": "全体委员会全面审查",
@@ -411,34 +415,34 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     "comp.action_approve": "签署并批准",
     "comp.action_amend": "提交修正案",
     "comp.action_renew": "处理续期",
-    "comp.optimistic_notice": "伦理方案状态已零延迟乐观更新",
+    "comp.optimistic_notice": "Protocol status updated (saving changes)", // NEEDS_NATIVE_REVIEW
 
     // Lab Workspace
     "lab.title": "高校实验室工作区",
-    "lab.subtitle": "算力集群配额监控、GPU机时分配与项目花名册",
+    "lab.subtitle": "Sample lab preview for projects and rosters", // NEEDS_NATIVE_REVIEW
     "lab.projects": "进行中科研项目",
     "lab.members": "学者花名册",
-    "lab.compute_quota": "集群GPU配额",
-    "lab.gpu_hours": "已使用GPU机时",
+    "lab.compute_quota": "Sample Resource Preview", // NEEDS_NATIVE_REVIEW
+    "lab.gpu_hours": "Sample Allocation", // NEEDS_NATIVE_REVIEW
     "lab.add_project": "登记新课题",
     "lab.project_stage_review": "评审中",
     "lab.project_stage_assay": "实验测定中",
     "lab.project_stage_preprint": "预印本已发表",
 
-    // Audit Trail
-    "audit.title": "不可篡改的SHA-256加密审计账本",
-    "audit.subtitle": "满足机构合规要求的密码学Merkle链存证",
-    "audit.verify_all": "验证全链完整性",
-    "audit.chain_intact": "哈希链完好无损",
-    "audit.virtualized_stream": "实时流式处理 10,000 条日志（已虚拟化）",
-    "audit.dom_savings": "DOM虚拟化生效中：仅渲染可见视口节点",
+    // Audit Trail — NEEDS_NATIVE_REVIEW
+    "audit.title": "Hash-Chained Audit Log",
+    "audit.subtitle": "SHA-256 hash-chained event records for workspace review",
+    "audit.verify_all": "Check Log Integrity",
+    "audit.chain_intact": "Hash Chain Intact",
+    "audit.virtualized_stream": "Audit Log Entries",
+    "audit.dom_savings": "Showing visible entries only",
 
     // General & Offline
     "common.online": "已连接 Cambium 云端",
     "common.offline": "离线模式生效中（野外/低网速科研）",
-    "common.offline_desc": "本地 IndexedDB 已激活。联网后将自动同步。",
-    "common.sync_now": "立即同步发件箱",
-    "common.virtualized": "虚拟化视图",
+    "common.offline_desc": "Saved locally in this browser. Changes sync when you reconnect.", // NEEDS_NATIVE_REVIEW
+    "common.sync_now": "Sync pending changes", // NEEDS_NATIVE_REVIEW
+    "common.virtualized": "Compact View", // NEEDS_NATIVE_REVIEW
     "common.filter": "筛选",
     "common.language": "学术语言",
     "common.close": "关闭",
@@ -448,14 +452,15 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     // Navigation
     "nav.dashboard": "ダッシュボード",
     "nav.opportunities": "研究機会・助成金",
-    "nav.graph": "知識コンステレーション",
-    "nav.agent_reader": "エージェント閲覧デスク",
+    // NEEDS_NATIVE_REVIEW: deprecated jargon & overclaims aligned to en fallback until native translation review
+    "nav.graph": "Citation Graph",
+    "nav.agent_reader": "Document Reader",
     "nav.compliance": "倫理審査・IRBコンプライアンス",
-    "nav.lab": "研究室・計算クラスター",
-    "nav.os": "研究者OS・スケジュール",
-    "nav.data_management": "FAIRデータブリッジ",
+    "nav.lab": "Lab Workspace (Preview)",
+    "nav.os": "Schedule & Planning",
+    "nav.data_management": "Research Data",
     "nav.peer_review": "二重盲検査読デスク",
-    "nav.audit": "SHA-256暗号化監査証跡",
+    "nav.audit": "Audit Log",
     "nav.publications": "プレプリント・論文",
     "nav.grants": "科研費・助成金財務",
     "nav.settings": "ワークスペース設定",
@@ -483,10 +488,10 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
 
     // Compliance & IRB
     "comp.title": "IRB・倫理審査コンプライアンス",
-    "comp.subtitle": "多施設臨床試験の規制遵守およびインフォームドコンセント版管理",
+    "comp.subtitle": "Draft ethics and IRB protocol records", // NEEDS_NATIVE_REVIEW
     "comp.protocols": "承認プロトコル",
     "comp.icf_diff": "同意文書 差分表示",
-    "comp.reliance": "機関間相互承認協定",
+    "comp.reliance": "Participating Sites", // NEEDS_NATIVE_REVIEW
     "comp.risk_exempt": "審査免除",
     "comp.risk_expedited": "迅速審査",
     "comp.risk_full": "本委員会 本審査",
@@ -496,34 +501,34 @@ export const TRANSLATIONS: Record<SupportedLocale, Record<string, string>> = {
     "comp.action_approve": "署名・承認",
     "comp.action_amend": "変更申請を提出",
     "comp.action_renew": "更新手続き",
-    "comp.optimistic_notice": "プロトコルの状態が遅延なく楽観的更新されました",
+    "comp.optimistic_notice": "Protocol status updated (saving changes)", // NEEDS_NATIVE_REVIEW
 
     // Lab Workspace
     "lab.title": "大学研究室ワークスペース",
-    "lab.subtitle": "計算リソース消費率、GPU時間配分、プロジェクト一覧",
+    "lab.subtitle": "Sample lab preview for projects and rosters", // NEEDS_NATIVE_REVIEW
     "lab.projects": "進行中研究プロジェクト",
     "lab.members": "研究者名簿",
-    "lab.compute_quota": "クラスター GPUクォータ",
-    "lab.gpu_hours": "使用済 GPU時間",
+    "lab.compute_quota": "Sample Resource Preview", // NEEDS_NATIVE_REVIEW
+    "lab.gpu_hours": "Sample Allocation", // NEEDS_NATIVE_REVIEW
     "lab.add_project": "新規プロジェクト登録",
     "lab.project_stage_review": "審査中",
     "lab.project_stage_assay": "実験アッセイ中",
     "lab.project_stage_preprint": "プレプリント発表済",
 
-    // Audit Trail
-    "audit.title": "SHA-256 不改変 暗号化監査台帳",
-    "audit.subtitle": "研究機関のコンプライアンスを保証する暗号化マークルチェーン証跡",
-    "audit.verify_all": "全台帳チェーンを検証",
-    "audit.chain_intact": "ハッシュチェーン完全性確認済",
-    "audit.virtualized_stream": "10,000件のログをストリーミング（仮想化）",
-    "audit.dom_savings": "DOM仮想化稼働中：可視領域のみレンダリング",
+    // Audit Trail — NEEDS_NATIVE_REVIEW
+    "audit.title": "Hash-Chained Audit Log",
+    "audit.subtitle": "SHA-256 hash-chained event records for workspace review",
+    "audit.verify_all": "Check Log Integrity",
+    "audit.chain_intact": "Hash Chain Intact",
+    "audit.virtualized_stream": "Audit Log Entries",
+    "audit.dom_savings": "Showing visible entries only",
 
     // General & Offline
     "common.online": "Cambium クラウドと同期中",
     "common.offline": "オフラインモード稼働中（現地調査・フィールドワーク）",
-    "common.offline_desc": "ローカル IndexedDB が有効です。オンライン復帰時に自動同期されます。",
-    "common.sync_now": "未送信ボックスを同期",
-    "common.virtualized": "仮想化ビュー",
+    "common.offline_desc": "Saved locally in this browser. Changes sync when you reconnect.", // NEEDS_NATIVE_REVIEW
+    "common.sync_now": "Sync pending changes", // NEEDS_NATIVE_REVIEW
+    "common.virtualized": "Compact View", // NEEDS_NATIVE_REVIEW
     "common.filter": "フィルター",
     "common.language": "学術言語設定",
     "common.close": "閉じる",

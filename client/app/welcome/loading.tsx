@@ -2,7 +2,7 @@ import React from "react";
 
 export default function WelcomeLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="min-h-dvh bg-surface-base dark:bg-[#0E140F] flex flex-col font-sans select-none animate-pulse">
+    <div role="status" aria-label="Loading onboarding" className="min-h-dvh bg-surface-base dark:bg-[#0E140F] flex flex-col font-sans select-none animate-pulse">
       {/* Top bar skeleton */}
       <header className="h-16 border-b border-edge-default dark:border-[#233327] px-6 sm:px-10 flex items-center justify-between">
         <div className="flex items-center gap-2.5">

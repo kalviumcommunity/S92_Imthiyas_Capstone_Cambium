@@ -453,99 +453,6 @@ function ContributionHeatmap({
 function _DeprecatedOldHeatmap() {
   return null;
 }
-function _unusedOld() {
-  const weeks = 52;
-  const days = 7;
-
-  const levelColors = [
-    "bg-[#FAF7F0] border-[#E4DCCB]",
-    "bg-[#DCE6D7] border-[#DCE6D7]",
-    "bg-[#A3C4A8] border-[#A3C4A8]",
-    "bg-[#66866A] border-[#66866A]",
-    "bg-[#3E6248] border-[#293E30]",
-  ];
-
-  return (
-    <div className="bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
-      <div className="flex items-center justify-between flex-wrap gap-4 mb-4">
-        <div>
-          <h3 className="font-serif text-lg font-normal text-[#202920] m-0 dark:text-[#EDEAE2]">
-            Research Cadence & Contribution Heatmap
-          </h3>
-          <p className="text-xs text-[#62685E] font-sans mt-0.5 m-0 dark:text-[#A3B899]">
-            1,482 verified scholarly actions (manuscript iterations, experiment checkpoints, peer reviews) in the past 52 weeks
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-xs font-mono">
-          <span className="text-[#3E6248] bg-[#DCE6D7] px-3 py-1 rounded-full border border-[#66866A]/30 font-semibold text-[11px] flex items-center gap-1.5 dark:bg-[#1F2E23] dark:text-[#4ADE80]">
-            <Flame size={12} className="text-[#3E6248] dark:text-[#4ADE80]" />
-            18-Day Active Streak
-          </span>
-        </div>
-      </div>
-
-      {/* Grid container with horizontal scroll */}
-      <div className="overflow-x-auto pb-2">
-        <div className="inline-flex flex-col gap-1 min-w-[760px]">
-          {/* Month labels */}
-          <div className="flex text-[10px] font-mono text-[#62685E] pl-7 justify-between pr-4 mb-1 dark:text-[#A3B899]">
-            <span>Oct</span>
-            <span>Nov</span>
-            <span>Dec</span>
-            <span>Jan</span>
-            <span>Feb</span>
-            <span>Mar</span>
-            <span>Apr</span>
-            <span>May</span>
-            <span>Jun</span>
-            <span>Jul</span>
-            <span>Aug</span>
-            <span>Sep</span>
-          </div>
-
-          <div className="flex gap-2 items-center">
-            {/* Day of week labels */}
-            <div className="flex flex-col justify-between text-[9px] font-mono text-[#62685E] h-[92px] pr-1 dark:text-[#A3B899]">
-              <span>Mon</span>
-              <span>Wed</span>
-              <span>Fri</span>
-            </div>
-
-            {/* 52 columns of 7 days */}
-            <div className="flex gap-[3.5px]">
-              {Array.from({ length: weeks }).map((_, w) => (
-                <div key={w} className="flex flex-col gap-[3.5px]">
-                  {Array.from({ length: days }).map((_, d) => {
-                    const details = { label: "Day", level: 0 };
-                    return (
-                      <div
-                        key={d}
-                        title={`Week ${w + 1}, Day ${d + 1}: ${details.label}`}
-                        className={`w-[13px] h-[13px] rounded-[2.5px] border transition-transform hover:scale-125 hover:z-10 cursor-pointer ${levelColors[details.level]}`}
-                      />
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Footer legend */}
-      <div className="flex items-center justify-between text-xs text-[#62685E] mt-4 pt-3 border-t border-[#E4DCCB] dark:border-[#28382C] dark:text-[#A3B899]">
-        <span>Verified research activity record</span>
-        <div className="flex items-center gap-1.5 text-[11px] font-mono">
-          <span>Less</span>
-          {levelColors.map((cls, i) => (
-            <div key={i} className={`w-3 h-3 rounded-[2px] border ${cls}`} />
-          ))}
-          <span>More</span>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ─── Main Portfolio Page ──────────────────────────────────────────────────────
 
@@ -706,7 +613,9 @@ export default function ResearchPortfolioPage() {
                   <span>Collaborate</span>
                 </Link>
                 <button
+                  type="button"
                   onClick={() => setShareOpen(true)}
+                  aria-label="Share research portfolio"
                   className="p-2 rounded-full text-[#62685E] hover:text-[#202920] hover:bg-[#FAF7F0] border border-[#E4DCCB] transition-colors cursor-pointer dark:border-[#28382C] dark:text-[#A3B899]"
                   title="Share Profile"
                 >
@@ -756,7 +665,7 @@ export default function ResearchPortfolioPage() {
                     >
                       <span>{link.label}</span>
                       <ExternalLink size={10} className="text-[#3E6248]/70" />
-                      {link.href !== "#" && <span className="sr-only">(opens in new tab)</span>}
+                      {link.href !== "#" && <span className="sr-only"> (opens in a new tab)</span>}
                     </a>
                   ))}
                 </div>
@@ -1200,24 +1109,34 @@ export default function ResearchPortfolioPage() {
               </div>
             </section>
 
-            {/* Research Identity Strength */}
+            {/* Profile Completeness */}
             <section className="bg-white border border-[#E4DCCB] rounded-2xl p-5 shadow-2xs dark:bg-[#151F17] dark:border-[#28382C]">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#62685E] font-mono m-0 dark:text-[#A3B899]">
-                  Identity Verification
+                  Profile completeness
                 </h3>
                 <span className="text-xs font-bold font-mono text-[#3E6248] dark:text-[#4ADE80]">
-                  94% Verified
+                  {(() => {
+                    const fields = [portfolioName, portfolioInstitution, portfolioOrcid];
+                    const filled = fields.filter((f) => f && f.trim().length > 0).length;
+                    return `${Math.round((filled / fields.length) * 100)}% complete`;
+                  })()}
                 </span>
               </div>
               <div className="w-full h-1.5 bg-[#FAF7F0] border border-[#E4DCCB] rounded-full overflow-hidden mb-3 dark:bg-[#18231B] dark:border-[#28382C]">
                 <div
                   className="h-full bg-[#3E6248] rounded-full transition-all duration-500"
-                  style={{ width: "94%" }}
+                  style={{
+                    width: `${(() => {
+                      const fields = [portfolioName, portfolioInstitution, portfolioOrcid];
+                      const filled = fields.filter((f) => f && f.trim().length > 0).length;
+                      return Math.round((filled / fields.length) * 100);
+                    })()}%`,
+                  }}
                 />
               </div>
               <p className="text-xs text-[#62685E] leading-relaxed mb-3 dark:text-[#A3B899]">
-                Your profile is verified with your connected ORCID record and institutional email domain.
+                Based on your display name, affiliation, and linked ORCID ID.
               </p>
               <div className="space-y-1.5">
                 {["Add Secondary Institution", "Sync PubMed Repository", "Export BibTeX Citations"].map(

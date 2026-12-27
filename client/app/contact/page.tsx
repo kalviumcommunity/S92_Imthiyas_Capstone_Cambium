@@ -351,7 +351,7 @@ function ContactContent() {
                     </div>
                     <div className="space-y-2">
                       <h3 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2]">
-                        Draft prepared locally — not yet sent.
+                        Draft saved locally. Not yet sent.
                       </h3>
                       <p className="font-serif text-sm text-[#62685E] dark:text-[#A3B899] max-w-md mx-auto">
                         Direct backend contact submission is not connected in this release, so nothing was transmitted to Cambium servers. Send your draft ({submittedMessageId}) using your email client or copy it below.

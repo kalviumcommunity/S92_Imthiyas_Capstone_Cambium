@@ -1,6 +1,6 @@
 export default function AuthLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="flex flex-col gap-6 animate-pulse w-full">
+    <div role="status" aria-label="Loading authentication" className="flex flex-col gap-6 animate-pulse w-full">
       <div className="flex flex-col gap-3 mb-2">
         <div className="w-3/4 h-8 bg-[#E4DCCB] dark:bg-[#1F2E23] rounded-lg" />
         <div className="w-1/2 h-4 bg-[#E4DCCB]/60 dark:bg-[#1F2E23]/60 rounded" />

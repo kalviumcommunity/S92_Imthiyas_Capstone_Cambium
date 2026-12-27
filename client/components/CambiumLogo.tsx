@@ -28,13 +28,16 @@ export function CambiumMark({
   size = 28,
   theme = "auto",
   className = "",
+  decorative = false,
 }: {
   size?: number;
   theme?: "light" | "dark" | "forest" | "auto";
   className?: string;
+  decorative?: boolean;
 }) {
   const isForcedLight = theme === "light";
   const isForcedDark = theme === "dark" || theme === "forest";
+  const imgAlt = decorative ? "" : "Cambium Research";
 
   return (
     <div
@@ -44,7 +47,7 @@ export function CambiumMark({
       {isForcedLight ? (
         <img
           src="/public_logo/cambium-logo-light.svg"
-          alt="CAMBIUM RESEARCH Mark"
+          alt={imgAlt}
           width={size}
           height={size}
           decoding="async"
@@ -53,7 +56,7 @@ export function CambiumMark({
       ) : isForcedDark ? (
         <img
           src="/public_logo/cambium-logo-dark.svg"
-          alt="CAMBIUM RESEARCH Mark"
+          alt={imgAlt}
           width={size}
           height={size}
           decoding="async"
@@ -63,7 +66,7 @@ export function CambiumMark({
         <>
           <img
             src="/public_logo/cambium-logo-light.svg"
-            alt="CAMBIUM RESEARCH Mark"
+            alt={imgAlt}
             width={size}
             height={size}
             decoding="async"
@@ -71,7 +74,7 @@ export function CambiumMark({
           />
           <img
             src="/public_logo/cambium-logo-dark.svg"
-            alt="CAMBIUM RESEARCH Mark"
+            alt={imgAlt}
             width={size}
             height={size}
             decoding="async"
@@ -128,7 +131,6 @@ export default function CambiumLogo({
   const content = (
     <div
       className={`inline-flex items-center ${sizeConfig.gap} ${className} group select-none cursor-pointer`}
-      aria-label="CAMBIUM RESEARCH"
     >
       {/* Pure Cut-out Fibonacci Golden Spiral Mark */}
       {showMark && (
@@ -136,6 +138,7 @@ export default function CambiumLogo({
           <CambiumMark
             size={typeof size === "string" ? SIZE_MAP[size].icon : size}
             theme={theme}
+            decorative={showWordmark}
           />
         </div>
       )}

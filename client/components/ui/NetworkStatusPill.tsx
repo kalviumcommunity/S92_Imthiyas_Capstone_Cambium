@@ -60,7 +60,7 @@ export function NetworkStatusPill({
         return {
           dotClass: "bg-[#4ADE80] shadow-[0_0_8px_rgba(74,222,128,0.6)]",
           label: showLatency && latencyMs ? `${latencyMs}ms` : "Live",
-          title: `Connected to Cambium Edge Network · Latency: ${latencyMs || "Optimal"}`,
+          title: showLatency && latencyMs ? `${latencyMs}ms · Connected to Cambium (open network diagnostics)` : "Live · Connected to Cambium (open network diagnostics)",
           pillClass:
             "border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0] dark:bg-[#131C15] text-[#202920] dark:text-[#EDEAE2]",
         };
@@ -69,7 +69,7 @@ export function NetworkStatusPill({
         return {
           dotClass: "bg-amber-400 animate-pulse",
           label: "Reconnecting",
-          title: "Restoring real-time WebSocket connection to gateway...",
+          title: "Reconnecting to Cambium (open network diagnostics)",
           pillClass:
             "border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200",
         };
@@ -78,7 +78,7 @@ export function NetworkStatusPill({
         return {
           dotClass: "bg-red-500",
           label: pendingCount > 0 ? `Offline (${pendingCount})` : "Offline",
-          title: "Offline · Local mutations safely buffered in offline queue",
+          title: pendingCount > 0 ? `Offline (${pendingCount}) · Changes saved on this device` : "Offline · Changes saved on this device",
           pillClass:
             "border-red-300 dark:border-red-800/60 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-200",
         };
@@ -134,7 +134,7 @@ export function NetworkStatusPill({
                 type="button"
                 onClick={() => setIsModalOpen(false)}
                 className="text-[#85877B] hover:text-[#202920] dark:hover:text-white text-sm cursor-pointer p-1"
-                aria-label="Close"
+                aria-label="Close network diagnostics"
               >
                 <X size={16} />
               </button>
@@ -182,13 +182,13 @@ export function NetworkStatusPill({
               <div className="p-3 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B]">
                 <div className="text-[10px] text-[#85877B] uppercase flex items-center gap-1 mb-1">
                   <Layers size={11} className="text-[#3E6248] dark:text-[#4ADE80]" />
-                  Offline Queue
+                  Waiting to sync
                 </div>
                 <div className="font-bold text-[#202920] dark:text-[#EDEAE2]">
                   {pendingCount} Pending
                 </div>
                 <div className="text-[10px] text-[#62685E] dark:text-[#A3B899] mt-0.5">
-                  FIFO IndexedDB
+                  Saved on this device
                 </div>
               </div>
             </div>

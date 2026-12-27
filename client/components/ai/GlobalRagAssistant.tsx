@@ -49,15 +49,15 @@ export function GlobalRagAssistant() {
       id: "welcome-1",
       sender: "ai",
       persona: "General Assistant",
-      text: "Welcome to **Cambium Scholarly RAG Copilot**. I am grounded in your active research opportunities, preprints, IRB compliance protocols, and FAIR data standards. How may I assist your scholarship today?",
+      text: "Welcome to the **Cambium AI Assistant**. Ask questions about your saved papers, grant opportunities, and research notes. Verify important details against the original source.",
       citations: [
         {
           chunkId: "kb-plat-1",
-          title: "Cambium Enterprise Research OS Architecture",
-          section: "§1 Modular Architecture",
+          title: "Getting started with Cambium",
+          section: "§1 Research discovery",
           page: 1,
-          line: "L1-L25",
-          snippet: "Next.js 15, React 19, NestJS 10, PostgreSQL 16 pgvector...",
+          line: "L1-L12",
+          snippet: "Search and summarize your saved papers and research notes.",
           similarity: 0.95,
         },
       ],
@@ -171,7 +171,7 @@ export function GlobalRagAssistant() {
   }, [handleSend]);
 
   return (
-    <aside aria-label="Cambium Scholarly RAG Copilot">
+    <aside aria-label="Cambium AI Assistant">
       <AnimatePresence mode="wait" initial={false}>
         {/* Floating Launcher Button */}
         {!isOpen && (
@@ -185,12 +185,12 @@ export function GlobalRagAssistant() {
             transition={{ duration: CAMBIUM_DURATION.fast, ease: [...CAMBIUM_EASING.livingEaseOut] }}
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
-            title="Open Cambium Scholarly RAG Copilot"
-            aria-label="Open Cambium Scholarly RAG Copilot"
+            title="Open AI Assistant"
+            aria-label="Open AI Assistant"
             className="fixed bottom-6 right-6 max-sm:bottom-[76px] max-sm:right-6 z-30 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-[#3E6248] dark:bg-[#1E3A26] text-white shadow-xl hover:bg-[#204033] dark:hover:bg-[#284E34] transition-colors border border-[#FAF7F0]/20 dark:border-[#4ADE80]/30 cursor-pointer group"
           >
             <Sparkles className="w-4 h-4 text-emerald-300" />
-            <span className="font-sans text-xs font-semibold tracking-wide">Ask Cambium RAG AI</span>
+            <span className="font-sans text-xs font-semibold tracking-wide">AI Assistant</span>
             <span className="w-2 h-2 rounded-full bg-emerald-400 group-hover:bg-emerald-300" />
           </Motion.button>
         )}
@@ -220,10 +220,10 @@ export function GlobalRagAssistant() {
               <Bot className="w-4 h-4 text-emerald-300 shrink-0" />
               <div className="min-w-0">
                 <span className="font-serif text-sm font-semibold truncate block">
-                  Cambium RAG Copilot
+                  AI Assistant
                 </span>
                 <span className="font-mono text-[10px] text-emerald-200 truncate block">
-                  {activePersona} · Grounded Vector Index
+                  {activePersona} · Source-linked draft
                 </span>
               </div>
             </div>
@@ -232,7 +232,7 @@ export function GlobalRagAssistant() {
               <button
                 type="button"
                 onClick={() => setIsMinimized(!isMinimized)}
-                aria-label={isMinimized ? "Maximize RAG chat window" : "Minimize RAG chat window"}
+                aria-label={isMinimized ? "Maximize AI Assistant window" : "Minimize AI Assistant window"}
                 className="p-1 rounded text-emerald-100 hover:text-white hover:bg-white/10 transition-colors"
                 title={isMinimized ? "Maximize" : "Minimize"}
               >
@@ -241,7 +241,7 @@ export function GlobalRagAssistant() {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                aria-label="Close RAG chat window"
+                aria-label="Close AI Assistant window"
                 className="p-1 rounded text-emerald-100 hover:text-white hover:bg-white/10 transition-colors"
                 title="Close"
               >
@@ -281,7 +281,7 @@ export function GlobalRagAssistant() {
               {/* Chat Messages Log */}
               <div
                 aria-live="polite"
-                aria-label="Copilot conversation history"
+                aria-label="AI Assistant conversation history"
                 className="flex-1 overflow-y-auto p-4 space-y-3 font-sans text-xs bg-[#FAF7F0] dark:bg-[#0E140F]"
               >
                 {messages.map((m) => (
@@ -382,7 +382,7 @@ export function GlobalRagAssistant() {
                 <button
                   type="submit"
                   disabled={!query.trim() || isLoading}
-                  aria-label="Send message to RAG Copilot"
+                  aria-label="Send message to AI Assistant"
                   className="p-2 rounded-lg bg-[#3E6248] text-white hover:bg-[#204033] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                 >
                   <Send size={13} />

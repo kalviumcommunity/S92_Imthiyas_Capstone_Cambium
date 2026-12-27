@@ -66,8 +66,8 @@ const INITIAL_MILESTONES: ProjectMilestoneItem[] = [
     id: "m-3",
     stageNum: 2,
     stageName: "Empirical Collection & Model Training",
-    task: "Cryptographic Hashing of Multi-Site Patient Scans",
-    description: "Generate SHA-256 manifest of BraTS & OASIS cohorts to guarantee immutable data provenance.",
+    task: "Record dataset checksum manifest",
+    description: "Store SHA-256 checksums for uploaded dataset files in the workspace.",
     done: true,
     requiredForAudit: true,
   },
@@ -102,8 +102,8 @@ const INITIAL_MILESTONES: ProjectMilestoneItem[] = [
     id: "m-7",
     stageNum: 4,
     stageName: "Compliance & Institutional Defense",
-    task: "Export HIPAA/IRB De-Identification Compliance Attestation",
-    description: "Institutional compliance officer signoff and verified anonymization audit ledger.",
+    task: "Prepare ethics & de-identification checklist",
+    description: "Review institutional de-identification notes before external sharing.",
     done: false,
     requiredForAudit: true,
   },
@@ -124,24 +124,24 @@ const INITIAL_DATASETS: DatasetVaultEntry[] = [
     name: "brats-2024-t1t2-norm.h5",
     size: "14.2 GB",
     samples: "2,400 3D MRI volumes",
-    sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    verified: true,
+    sha256: "Sample preview metadata (no checksum computed)",
+    verified: false,
   },
   {
     id: "ds-2",
     name: "oasis-3-multisite-longitudinal.zst",
     size: "8.6 GB",
     samples: "1,820 longitudinal scans",
-    sha256: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
-    verified: true,
+    sha256: "Sample preview metadata (no checksum computed)",
+    verified: false,
   },
   {
     id: "ds-3",
     name: "adni-clinical-eval-split.csv",
     size: "420 MB",
     samples: "600 held-out patient scans",
-    sha256: "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8",
-    verified: true,
+    sha256: "Sample preview metadata (no checksum computed)",
+    verified: false,
   },
 ];
 
@@ -242,7 +242,7 @@ export function ProjectDigitalTwinOverview() {
               Multimodal Foundation Models for Low-Resource Clinical Imaging
             </h2>
             <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed max-w-3xl">
-              Real-time mirror of project readiness, cryptographically vaulted datasets, grant burn rate, and institutional compliance milestones.
+              Sample preview checklist stored in your browser. Illustrates project milestones, sample datasets, and grant tracking notes.
             </p>
           </div>
 
@@ -339,9 +339,9 @@ export function ProjectDigitalTwinOverview() {
               <span className="text-xs font-mono uppercase tracking-wider text-ink-tertiary">
                 Vaulted Datasets
               </span>
-              <span className="text-[11px] font-mono text-moss-700 flex items-center gap-1">
+              <span className="text-[11px] font-mono text-ink-tertiary flex items-center gap-1">
                 <Lock size={11} />
-                <span>SHA-256 Intact</span>
+                <span>Sample preview</span>
               </span>
             </div>
             <div className="flex items-baseline gap-2">
@@ -349,15 +349,15 @@ export function ProjectDigitalTwinOverview() {
                 3
               </span>
               <span className="text-xs font-medium text-ink-tertiary">
-                Cohorts (23.2 GB Total)
+                Sample entries (23.2 GB)
               </span>
             </div>
             <div className="text-[11px] text-ink-secondary font-mono bg-surface-sunken p-1.5 rounded border border-edge-default truncate">
-              Root Hash: e3b0c44298fc1c14...b855
+              Sample preview — no checksum computed
             </div>
             <div className="text-[11px] text-ink-tertiary flex items-center justify-between pt-1">
-              <span>Provenance Verification:</span>
-              <span className="font-semibold text-moss-700">100% Tamper-Proof</span>
+              <span>Status:</span>
+              <span className="font-semibold text-ink-secondary">Sample preview metadata</span>
             </div>
           </div>
         </div>
@@ -468,11 +468,11 @@ export function ProjectDigitalTwinOverview() {
           <div className="flex items-center gap-2">
             <Database size={18} className="text-moss-700" />
             <h2 className="text-base font-semibold text-ink-primary">
-              Immutable Dataset Manifest & Cryptographic Hashes
+              Sample dataset manifest (preview)
             </h2>
           </div>
           <span className="text-xs font-mono text-ink-tertiary">
-            W3C Verifiable Credentials Standard
+            Sample preview metadata
           </span>
         </div>
 
@@ -499,9 +499,8 @@ export function ProjectDigitalTwinOverview() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-full bg-moss-50 text-moss-700 border border-moss-200">
-                  <CheckCircle2 size={12} />
-                  <span>Tamper-Proof</span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-full bg-surface-sunken text-ink-secondary border border-edge-default">
+                  <span>Sample preview</span>
                 </span>
               </div>
             </div>

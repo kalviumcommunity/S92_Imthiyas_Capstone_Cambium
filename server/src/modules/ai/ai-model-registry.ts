@@ -163,7 +163,7 @@ export class AiModelRegistry {
     const estimated = this.estimateTokens(text);
     if (estimated > spec.maxInputTokens) {
       throw new BadRequestException(
-        `Input exceeds token budget for ${task} (${estimated} > ${spec.maxInputTokens} max input tokens).`,
+        'This text is too long for the selected task. Shorten your input or split it into smaller sections and try again.',
       );
     }
     return estimated;

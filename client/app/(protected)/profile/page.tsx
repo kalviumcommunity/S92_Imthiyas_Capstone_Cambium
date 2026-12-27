@@ -249,7 +249,7 @@ export default function ProfileCalibrationPage() {
         if (res.ok) {
           setLastSaved("Synchronized with server");
         } else {
-          const errMsg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+          const errMsg = await extractApiErrorMessage(res, "Couldn't load your profile right now. Try again in a moment.");
           setLastSaved(`Sync failed (${errMsg})`);
         }
       })
@@ -389,7 +389,7 @@ export default function ProfileCalibrationPage() {
         });
         if (!res.ok) {
           const errPayload = await res.json().catch(() => ({}));
-          throw new Error(extractApiErrorMessage(errPayload, `HTTP ${res.status}`));
+          throw new Error(extractApiErrorMessage(errPayload, "Couldn't save your profile right now. Try again in a moment."));
         }
         syncedRemote = true;
       }
@@ -1300,7 +1300,7 @@ export default function ProfileCalibrationPage() {
                     Review & Lock Profile
                   </h2>
                   <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-1 leading-relaxed">
-                    Your scholarly profile is fully calibrated and ready to lock into your permanent verified ledger.
+                    Review your details before saving your profile preferences for this browser session.
                   </p>
                 </div>
 
@@ -1308,11 +1308,11 @@ export default function ProfileCalibrationPage() {
                   <div className="flex items-center gap-2 text-[#3E6248] dark:text-[#4ADE80]">
                     <ShieldCheck size={18} />
                     <span className="font-serif text-sm font-semibold">
-                      100% Scholarly Schema Parity
+                      Local session preview
                     </span>
                   </div>
                   <p className="text-xs text-[#293E30] dark:text-[#A3B899] m-0 leading-relaxed font-sans">
-                    Locking freezes this representation in browser memory and synchronizes your verified avatar and credentials with the platform header.
+                    Saves your profile preferences in this browser session.
                   </p>
                 </div>
 

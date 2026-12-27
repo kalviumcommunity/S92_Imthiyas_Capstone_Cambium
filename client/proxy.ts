@@ -94,6 +94,12 @@ export function proxy(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   } else if (pathname === "/") {
     response.headers.set("X-Robots-Tag", "index, follow");
+  } else if (
+    pathname === "/welcome" ||
+    pathname === "/verify-otp" ||
+    pathname === "/institution-sso"
+  ) {
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
   } else if (!pathname.startsWith("/api/")) {
     response.headers.set("X-Robots-Tag", "noindex, follow");
   }

@@ -570,7 +570,7 @@ export interface AuditLogItem {
 }
 
 export interface AuditVerificationResult {
-  status: "INTACT" | "TAMPERED";
+  status: "INTACT" | "TAMPERED" | "NO_RECORDS";
   totalBlocksVerified: number;
   genesisHash: string;
   latestHash: string;
@@ -1039,7 +1039,7 @@ export async function deleteNotificationItem(id: string): Promise<void> {
   if (!res.ok) throw new Error("Failed to dismiss notification");
 }
 
-// 8. Institutional Command Centre, Proposals, Funding & Compliance APIs (Sprint 4)
+// 8. Institutional Command Center, Proposals, Funding & Compliance APIs (Sprint 4)
 export async function getInstitutionOverview(): Promise<any | null> {
   try {
     const res = await apiFetch(`${getApiV1Base()}/institution/overview`);

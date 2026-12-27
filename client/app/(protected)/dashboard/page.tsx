@@ -105,7 +105,7 @@ const FOR_YOU_ITEMS: FeedItem[] = [
     role: "Stanford · Climate Informatics",
     date: "2h ago",
     title: "New findings on feedback loops in Arctic sea-ice extent under SSP5-8.5",
-    body: "We've been running updated CESM2 simulations incorporating new albedo parameterizations. Early results suggest non-linear tipping behaviour appearing 8–12 years earlier than IPCC AR6 projections. Preprint incoming this week.",
+    body: "We've been running updated CESM2 simulations incorporating new albedo parameterizations. Early results suggest non-linear tipping behavior appearing 8-12 years earlier than IPCC AR6 projections. Preprint incoming this week.",
     likes: 47,
     comments: 12,
     reposts: 9,
@@ -339,8 +339,8 @@ function FeedItemCard({ initials, badgeLabel, author, role, date, title, body, l
         <div className="flex items-center gap-5 pt-1">
           <button
             onClick={() => setLiked(!liked)}
-            aria-label={liked ? "Unlike research update" : "Like research update"}
-            title={liked ? "Unlike" : "Like"}
+            aria-label={liked ? `Unlike "${title}"` : `Like "${title}"`}
+            title={liked ? `Unlike "${title}"` : `Like "${title}"`}
             className={`flex items-center gap-1.5 text-xs transition-colors cursor-pointer border-0 bg-transparent ${
               liked ? "text-[#B33D35] font-medium" : "text-[#62685E] hover:text-[#202920]"
             }`}
@@ -350,7 +350,7 @@ function FeedItemCard({ initials, badgeLabel, author, role, date, title, body, l
           </button>
           <Link
             href="/community"
-            aria-label="Open community discussions"
+            aria-label={`Open community discussions for "${title}"`}
             title="View discussions in Community"
             className="flex items-center gap-1.5 text-xs text-[#62685E] hover:text-[#202920] transition-colors cursor-pointer no-underline"
           >
@@ -369,8 +369,8 @@ function FeedItemCard({ initials, badgeLabel, author, role, date, title, body, l
           </button>
           <button
             onClick={() => setSaved(!saved)}
-            aria-label={saved ? "Remove from saved updates" : "Save research update"}
-            title={saved ? "Saved" : "Save"}
+            aria-label={saved ? `Remove "${title}" from saved updates` : `Save "${title}"`}
+            title={saved ? `Remove "${title}" from saved updates` : `Save "${title}"`}
             className={`flex items-center gap-1.5 text-xs ml-auto transition-colors cursor-pointer border-0 bg-transparent ${
               saved ? "text-[#3E6248] font-medium" : "text-[#62685E] hover:text-[#202920]"
             }`}
@@ -439,7 +439,7 @@ function TopBar() {
             onChange={(e) => setDashboardQuery(e.target.value)}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setTimeout(() => setIsFocused(false), 220)}
-            placeholder="Search 240M+ papers, researchers, topics, grants…"
+            placeholder="Search OpenAlex, Europe PMC, and Crossref…"
             className="flex-1 bg-transparent text-sm text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#62685E] dark:placeholder:text-[#A3B899] outline-none border-0 font-sans"
             aria-label="Global Research Search"
           />
@@ -479,7 +479,7 @@ function TopBar() {
                 <div className="flex items-center gap-2.5 truncate">
                   <Search size={13} className="text-[#3E6248] dark:text-[#4ADE80] shrink-0" />
                   <span className="truncate">
-                    Search OpenAlex 240M+ papers for <strong className="text-[#3E6248] dark:text-[#4ADE80]">&ldquo;{dashboardQuery}&rdquo;</strong>
+                    Search OpenAlex, Europe PMC, and Crossref for <strong className="text-[#3E6248] dark:text-[#4ADE80]">&ldquo;{dashboardQuery}&rdquo;</strong>
                   </span>
                 </div>
                 <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899] group-hover:text-[#3E6248] shrink-0">
@@ -517,7 +517,7 @@ function TopBar() {
                 <div className="flex items-center gap-2.5 truncate">
                   <span className="text-emerald-600 dark:text-emerald-400 font-bold shrink-0">✦</span>
                   <span className="truncate">
-                    Explore in Knowledge Constellation: <strong className="text-emerald-700 dark:text-emerald-300">&ldquo;{dashboardQuery}&rdquo;</strong>
+                    Explore in Citation Graph: <strong className="text-emerald-700 dark:text-emerald-300">&ldquo;{dashboardQuery}&rdquo;</strong>
                   </span>
                 </div>
                 <span className="text-[10px] font-mono text-[#62685E] dark:text-[#A3B899] group-hover:text-emerald-600 shrink-0">
@@ -796,7 +796,7 @@ function RightPanel() {
       {/* Continue exploring */}
       <section>
         <p className="font-mono text-xs font-bold uppercase tracking-wider text-[#3E6248] mb-3 m-0">
-          Curated Vectors
+          Suggested topics
         </p>
         <div className="flex flex-col gap-1.5">
           {EXPLORING.map(({ icon: Icon, label }) => (

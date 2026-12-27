@@ -3,7 +3,7 @@ import { PageHeaderSkeleton, MetricsGridSkeleton, Skeleton } from "@/components/
 
 export default function GrantsLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="flex-1 min-w-0 h-dvh overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] p-6 sm:p-10 font-sans">
+    <div role="status" aria-label="Loading grant proposals" className="flex-1 min-w-0 h-dvh overflow-y-auto bg-[#FAF7F0] dark:bg-[#0E140F] p-6 sm:p-10 font-sans">
       <div className="max-w-7xl mx-auto space-y-8">
         <PageHeaderSkeleton badgeWidth="w-64" titleWidth="w-96" />
 

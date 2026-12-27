@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "CAMBIUM RESEARCH — The Enterprise Research Operating System";
+export const alt = "Cambium Research — The Research Operating System";
 export const size = {
   width: 1200,
   height: 630,
@@ -72,7 +72,7 @@ export default async function Image() {
               fontWeight: 600,
             }}
           >
-            <span>v2.0 Enterprise OS</span>
+            <span>Research Platform</span>
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export default async function Image() {
               maxWidth: "1000px",
             }}
           >
-            The Enterprise Operating System for Modern Scholarship.
+            Your research world, connected.
           </div>
           <div
             style={{
@@ -98,7 +98,7 @@ export default async function Image() {
               maxWidth: "880px",
             }}
           >
-            Aggregating 250M+ open publications, global funding calls, and verified scholar collaboration into a single living canvas.
+            Discover scholarly literature, research opportunities, academic connections, and research workflows in one connected environment.
           </div>
         </div>
 
@@ -113,9 +113,9 @@ export default async function Image() {
           }}
         >
           <div style={{ display: "flex", gap: "32px", fontSize: "16px", color: "#62685E" }}>
-            <span>• OpenAlex & arXiv Mesh</span>
-            <span>• 1536d Cosine Vector Retrieval</span>
-            <span>• Sub-20ms LLM Autocomplete</span>
+            <span>• OpenAlex &amp; Europe PMC</span>
+            <span>• Grants &amp; Calls for Papers</span>
+            <span>• Citation &amp; Topic Graph</span>
           </div>
           <div
             style={{

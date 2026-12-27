@@ -292,7 +292,7 @@ function ReaderPageContent() {
     };
     setNotes([newNote, ...notes]);
     setNewNoteText("");
-    showToast("Note added successfully");
+    showToast("Note saved.");
   };
 
   const isError = activeFrame === "error";
@@ -456,6 +456,7 @@ function ReaderPageContent() {
                     : "bg-surface-raised border-edge-default text-ink-secondary hover:text-ink-primary hover:bg-surface-sunken"
                 }`}
                 title={panelOpen ? "Collapse research panel" : "Expand research panel"}
+                aria-label={panelOpen ? "Collapse research panel" : "Expand research panel"}
               >
                 {panelOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
                 <span className="hidden md:inline">Research Panel</span>
@@ -480,6 +481,7 @@ function ReaderPageContent() {
                     disabled={currentPage === 1}
                     className="p-1 rounded border border-edge-default text-ink-secondary hover:bg-surface-sunken disabled:opacity-40 disabled:pointer-events-none transition-colors"
                     title="Previous page"
+                    aria-label="Previous page"
                   >
                     <ChevronLeft size={14} />
                   </button>
@@ -491,6 +493,7 @@ function ReaderPageContent() {
                     disabled={currentPage === PAPER_DATA.pages}
                     className="p-1 rounded border border-edge-default text-ink-secondary hover:bg-surface-sunken disabled:opacity-40 disabled:pointer-events-none transition-colors"
                     title="Next page"
+                    aria-label="Next page"
                   >
                     <ChevronRight size={14} />
                   </button>
@@ -504,6 +507,7 @@ function ReaderPageContent() {
                     onClick={() => setZoom(Math.max(60, zoom - 10))}
                     className="p-1 rounded border border-edge-default text-ink-secondary hover:bg-surface-sunken transition-colors"
                     title="Zoom out"
+                    aria-label="Zoom out"
                   >
                     <ZoomOut size={14} />
                   </button>
@@ -514,6 +518,7 @@ function ReaderPageContent() {
                     onClick={() => setZoom(Math.min(180, zoom + 10))}
                     className="p-1 rounded border border-edge-default text-ink-secondary hover:bg-surface-sunken transition-colors"
                     title="Zoom in"
+                    aria-label="Zoom in"
                   >
                     <ZoomIn size={14} />
                   </button>
@@ -532,14 +537,17 @@ function ReaderPageContent() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search within paper..."
+                    aria-label="Search within paper"
                     className="w-full pl-8 pr-7 py-1.5 bg-surface-sunken/60 border border-edge-default rounded-full text-xs text-ink-primary focus:outline-none focus:border-moss-500 font-sans shadow-2xs hover:shadow-xs transition-all"
                   />
                   {searchQuery && (
                     <button
+                      type="button"
                       onClick={() => setSearchQuery("")}
+                      aria-label="Clear search"
                       className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-tertiary hover:text-ink-primary"
                     >
-                      <X size={12} />
+                      <X size={12} aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -748,10 +756,12 @@ function ReaderPageContent() {
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => setSelectionActive(false)}
+                    aria-label="Close selection toolbar"
                     className="p-1 rounded hover:bg-white/10 text-white/60 hover:text-white"
                   >
-                    <X size={12} />
+                    <X size={12} aria-hidden="true" />
                   </button>
                 </m.div>
               )}
@@ -796,11 +806,13 @@ function ReaderPageContent() {
                     </div>
 
                     <button
+                      type="button"
                       onClick={() => setPanelOpen(false)}
                       className="text-ink-tertiary hover:text-ink-primary p-1 rounded transition-colors"
                       title="Collapse panel"
+                      aria-label="Collapse research panel"
                     >
-                      <PanelRightClose size={15} />
+                      <PanelRightClose size={15} aria-hidden="true" />
                     </button>
                   </div>
 
@@ -822,10 +834,12 @@ function ReaderPageContent() {
                           <div className="text-[10px] font-bold uppercase tracking-wider text-moss-700 mb-1 flex items-center justify-between">
                             <span>Selected Text Context</span>
                             <button
+                              type="button"
                               onClick={() => setSelectedText("")}
+                              aria-label="Clear selected text context"
                               className="text-moss-700/60 hover:text-moss-700"
                             >
-                              <X size={10} />
+                              <X size={10} aria-hidden="true" />
                             </button>
                           </div>
                           <p className="italic text-ink-primary leading-snug">&ldquo;{selectedText}&rdquo;</p>
@@ -1066,10 +1080,12 @@ function ReaderPageContent() {
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-ink-primary">Share Research Paper</h3>
               <button
+                type="button"
                 onClick={() => setShowShareModal(false)}
+                aria-label="Close share dialog"
                 className="text-ink-tertiary hover:text-ink-primary p-1"
               >
-                <X size={15} />
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
 
@@ -1217,7 +1233,7 @@ function ErrorStateView({ onRetry }: { onRetry: () => void }) {
           className="px-4 py-2 bg-moss-600 hover:bg-moss-700 text-white rounded-md text-xs font-semibold transition-colors flex items-center gap-1.5"
         >
           <RotateCcw size={13} />
-          <span>Try Again</span>
+          <span>Reload paper</span>
         </button>
 
         <Link
@@ -1301,19 +1317,23 @@ function MobileReaderView({
       <div className="h-9 bg-surface-sunken/40 border-b border-edge-default px-4 flex items-center justify-between text-xs text-ink-secondary shrink-0">
         <div className="flex items-center gap-2">
           <button
+            type="button"
+            aria-label="Previous page"
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             className="p-1 text-ink-secondary hover:text-ink-primary"
           >
-            <ChevronLeft size={14} />
+            <ChevronLeft size={14} aria-hidden="true" />
           </button>
           <span className="font-medium">
             {currentPage} / {paper.pages}
           </span>
           <button
+            type="button"
+            aria-label="Next page"
             onClick={() => setCurrentPage((p) => Math.min(paper.pages, p + 1))}
             className="p-1 text-ink-secondary hover:text-ink-primary"
           >
-            <ChevronRight size={14} />
+            <ChevronRight size={14} aria-hidden="true" />
           </button>
         </div>
         <span className="text-[11px] font-semibold text-moss-700">NeurIPS 2024</span>
@@ -1390,8 +1410,8 @@ function MobileReaderView({
             <span className="text-xs font-bold uppercase tracking-wider text-moss-600">
               {mobileSheet === "intelligence" ? "Research Intelligence" : "Annotations"}
             </span>
-            <button onClick={() => setMobileSheet("none")} className="p-1 text-ink-tertiary">
-              <X size={14} />
+            <button type="button" aria-label="Close panel" onClick={() => setMobileSheet("none")} className="p-1 text-ink-tertiary">
+              <X size={14} aria-hidden="true" />
             </button>
           </div>
 

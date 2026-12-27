@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Access Forbidden",
+  title: "Access Restricted",
   description:
-    "You do not have the required institutional authorization or RBAC permissions to inspect this protected Cambium Research resource. Contact your lab PI.",
+    "You do not have permission to view this Cambium Research page. Contact your workspace owner if you need access.",
   robots: {
     index: false,
     follow: false,

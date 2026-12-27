@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Settings",
   description:
-    "Manage your account preferences, notification rules, privacy controls, institutional integrations, and GDPR Article 20 data portability on Cambium.",
+    "Manage your account preferences, notification rules, privacy controls, and JSON data export on Cambium Research.",
   robots: {
     index: false,
     follow: false,

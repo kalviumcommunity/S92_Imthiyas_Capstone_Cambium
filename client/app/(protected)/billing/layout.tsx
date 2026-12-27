@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Billing & Quota",
+  title: "Billing",
   description:
-    "Manage subscription tiers, institutional compute allowances, payment methods, and downloadable invoice history for your Cambium Research lab.",
+    "View plan tiers and preview billing settings for your Cambium Research workspace.",
   robots: {
     index: false,
     follow: false,

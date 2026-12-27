@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Data Management",
   description:
-    "Configure FAIR data sharing plans, research artifact registries, and cryptographic provenance chains for lab compliance on Cambium Research.",
+    "Organize data-sharing plans, uploaded files, and dataset metadata in one workspace.",
   robots: {
     index: false,
     follow: false,

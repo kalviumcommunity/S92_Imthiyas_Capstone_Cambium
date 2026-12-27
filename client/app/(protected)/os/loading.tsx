@@ -1,6 +1,6 @@
 export default function OSLoading() {
   return (
-    <div role="status" aria-label="Loading..." className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans pb-24 overflow-x-hidden">
+    <div role="status" aria-label="Loading schedule and planning" className="min-h-dvh bg-[#FAF7F0] dark:bg-[#0E140F] font-sans pb-24 overflow-x-hidden">
       {/* Header Skeleton */}
       <div className="border-b border-[#E4DCCB] dark:border-[#233327] bg-[#FAF7F0]/90 dark:bg-[#0E140F]/90 backdrop-blur-md sticky top-0 z-30 px-6 py-4">
         <div className="max-w-[1360px] mx-auto flex items-center justify-between">

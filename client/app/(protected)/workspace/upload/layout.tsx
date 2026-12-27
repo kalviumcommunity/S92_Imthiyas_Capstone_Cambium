@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Import Literature",
+  title: "Upload Files",
   description:
-    "Upload scientific PDFs, research datasets, and literature artifacts to extract citations and index full-text content into your workspace.",
+    "Upload scientific PDFs, research datasets, and publications to extract text and index content into your workspace.",
   robots: {
     index: false,
     follow: false,
