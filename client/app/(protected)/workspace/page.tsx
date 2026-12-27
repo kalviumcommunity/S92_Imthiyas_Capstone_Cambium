@@ -294,7 +294,7 @@ function Sidebar({
       const art = await uploadArtifact(file);
       toast({
         title: "Ingestion Complete",
-        description: `${art.originalName} verified with SHA-256 air-gapped hash.`,
+        description: `${art.originalName} uploaded with SHA-256 checksum recorded.`,
         variant: "success",
       });
       window.dispatchEvent(new CustomEvent("cambium-artifact-uploaded", { detail: art }));
@@ -504,7 +504,7 @@ function Sidebar({
               boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
             }}
             title="Search workspace documents & commands (⌘K)"
-            aria-label="Search workspace documents and commands"
+            aria-label="Search workspace"
           >
             <Icon d={icons.search} size={12} stroke={W.text3} strokeWidth={1.8} />
             <span style={{ fontSize: 11.5, color: W.text3, flex: 1 }}>Search workspace…</span>
@@ -2587,6 +2587,7 @@ function RightPanel({
                 }}
               >
                 <input
+                  aria-label="Ask about this workspace"
                   placeholder="Ask about this workspace…"
                   style={{
                     flex: 1,
@@ -2599,7 +2600,8 @@ function RightPanel({
                   }}
                 />
                 <button
-                  aria-label="Send"
+                  type="button"
+                  aria-label="Send workspace question"
                   style={{
                     width: 24,
                     height: 24,

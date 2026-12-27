@@ -58,7 +58,7 @@ interface RolePermission {
 const ROLES_RBAC: RolePermission[] = [
   {
     role: "Principal Investigator (PI)",
-    description: "Full oversight of lab protocols, grant budgets, and manuscript co-authorship credentials.",
+    description: "Oversight of lab protocols, grant budgets, and manuscript co-authorship records.",
     memberCount: 4,
     permissions: [
       { name: "Sign IRB Ethical Protocol Amendments", allowed: true },
@@ -71,7 +71,7 @@ const ROLES_RBAC: RolePermission[] = [
   },
   {
     role: "Post-Doc / Senior Scientist",
-    description: "Execute computational pipelines, author manuscripts, and submit initial IRB filings.",
+    description: "Execute computational pipelines, author manuscripts, and draft IRB filings.",
     memberCount: 12,
     permissions: [
       { name: "Sign IRB Ethical Protocol Amendments", allowed: false },
@@ -84,7 +84,7 @@ const ROLES_RBAC: RolePermission[] = [
   },
   {
     role: "Institutional Reviewer (Double-Blind)",
-    description: "Restricted to blinded manuscript annotations, CRediT checks, and COPE dispute filings.",
+    description: "Restricted to blinded manuscript annotations, CRediT (Contributor Roles Taxonomy) checks, and review notes.",
     memberCount: 8,
     permissions: [
       { name: "Sign IRB Ethical Protocol Amendments", allowed: false },
@@ -97,7 +97,7 @@ const ROLES_RBAC: RolePermission[] = [
   },
   {
     role: "Lab Compliance Officer",
-    description: "Audits SMART IRB reliance agreements, data transfer compliance, and HIPAA de-identification.",
+    description: "Reviews ethics protocol drafts, data-sharing checklists, and de-identification notes.",
     memberCount: 2,
     permissions: [
       { name: "Sign IRB Ethical Protocol Amendments", allowed: true },
@@ -142,7 +142,7 @@ export default function EnterpriseAuditRbacPage() {
             },
             action: String(r.action || "AUDIT_EVENT"),
             target: String(r.entityName ? `${r.entityName}:${r.entityId || ""}` : "Platform"),
-            ipAddress: "Server-verified",
+            ipAddress: "Not recorded",
             sha256: String(r.currentHash || ""),
             status: "Audited",
             severity: "Low",
@@ -169,7 +169,7 @@ export default function EnterpriseAuditRbacPage() {
       setVerificationReport(res);
     } catch (err: any) {
       setVerificationReport(null);
-      setAuditError(err?.message || "Audit ledger verification failed.");
+      setAuditError("Couldn't run the hash-chain check right now. Try again in a moment.");
     } finally {
       setIsVerifying(false);
     }
@@ -186,13 +186,13 @@ export default function EnterpriseAuditRbacPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `cambium-audit-ledger-proof-${Date.now()}.json`;
+      a.download = `cambium-audit-log-${Date.now()}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     } catch (err: any) {
-      setAuditError(err?.message || "Signed audit proof export failed.");
+      setAuditError("Couldn't export the audit log right now. Try again in a moment.");
     } finally {
       setIsExporting(false);
     }
@@ -227,14 +227,14 @@ export default function EnterpriseAuditRbacPage() {
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DCE6D7]/60 dark:bg-[#1A281E] border border-[#66866A]/30 dark:border-[#4ADE80]/30 mb-3">
               <ShieldCheck size={13} className="text-[#3E6248] dark:text-[#4ADE80]" />
               <span className="font-mono text-xs uppercase tracking-widest text-[#3E6248] dark:text-[#4ADE80] font-semibold">
-                Security & Institutional Governance // SOC-2 & HIPAA
+                Workspace governance
               </span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#202920] dark:text-[#EDEAE2] tracking-tight m-0">
-              Enterprise Audit Ledger & RBAC Center
+              Audit Log
             </h1>
             <p className="font-serif text-base text-[#62685E] dark:text-[#A3B899] mt-2 max-w-2xl leading-relaxed">
-              Cryptographically verified ledger tracking every institutional interaction, SAML handshake, dataset egress, and granular permission enforcement across university workspaces.
+              Hash-chained log of recorded workspace actions, sign-ins, and role changes.
             </p>
           </div>
 
@@ -246,7 +246,7 @@ export default function EnterpriseAuditRbacPage() {
               className="px-4 py-2.5 rounded-full bg-[#FAF7F0] dark:bg-[#18231B] hover:bg-[#E4DCCB]/60 dark:hover:bg-[#1F2E23] border border-[#3E6248]/40 dark:border-[#4ADE80]/40 text-[#202920] dark:text-[#EDEAE2] font-mono text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
             >
               <RefreshCw size={13} className={isVerifying ? "animate-spin text-[#3E6248] dark:text-[#4ADE80]" : "text-[#3E6248] dark:text-[#4ADE80]"} />
-              {isVerifying ? "Verifying Hash Chain..." : "Verify SHA-256 Ledger"}
+              {isVerifying ? "Checking hash chain…" : "Check log integrity"}
             </button>
             <button
               type="button"
@@ -255,7 +255,7 @@ export default function EnterpriseAuditRbacPage() {
               className="px-4 py-2.5 rounded-full bg-white dark:bg-[#18231B] hover:bg-[#FAF7F0] dark:hover:bg-[#1F2E23] border border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2] font-mono text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
             >
               <Download size={13} />
-              {isExporting ? "Generating Signed Proof..." : "Export Signed Proof"}
+              {isExporting ? "Exporting log…" : "Export log (JSON)"}
             </button>
             <div className={`px-3.5 py-2 rounded-full border text-xs font-mono font-medium flex items-center gap-1.5 ${
               auditError
@@ -265,7 +265,7 @@ export default function EnterpriseAuditRbacPage() {
                 : "bg-[#FAF7F0] dark:bg-[#131C15] text-[#62685E] dark:text-[#A3B899] border-[#E4DCCB] dark:border-[#233327]"
             }`}>
               <CheckCircle2 size={13} />
-              Ledger Status: {auditError ? "VERIFICATION FAILED" : verificationReport?.status || "UNVERIFIED"}
+              Log status: {auditError ? "CHECK FAILED" : verificationReport?.status || "NOT CHECKED"}
             </div>
           </div>
         </div>
@@ -277,38 +277,43 @@ export default function EnterpriseAuditRbacPage() {
           </div>
         )}
 
-        {/* Live Cryptographic Verification Report Banner */}
+        {/* Hash-Chain Integrity Check Banner */}
         {verificationReport && (
           <div className="p-5 rounded-2xl bg-white dark:bg-[#18231B] border border-[#3E6248]/40 dark:border-[#4ADE80]/40 shadow-sm space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck size={20} className="text-[#3E6248] dark:text-[#4ADE80]" />
                 <h2 className="font-serif text-lg font-medium text-[#202920] dark:text-[#EDEAE2] m-0">
-                  Cryptographic Audit Ledger Verification Report
+                  Hash Chain Checked
                 </h2>
               </div>
               <span className="font-mono text-xs px-2.5 py-1 rounded-full bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] font-bold">
-                {verificationReport.status} · 0 TAMPERED BLOCKS
+                {verificationReport.status} · 0 mismatches
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs text-[#202920] dark:text-[#EDEAE2]">
-              <div className="p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
-                <div className="text-[#62685E] dark:text-[#A3B899] text-[11px] uppercase">Verified Blocks</div>
-                <div className="text-base font-bold text-[#3E6248] dark:text-[#4ADE80] mt-0.5">{verificationReport.totalBlocksVerified.toLocaleString()}</div>
-              </div>
-              <div className="p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
-                <div className="text-[#62685E] dark:text-[#A3B899] text-[11px] uppercase">Merkle Root Hash</div>
-                <div className="text-[11px] truncate font-mono text-[#202920] dark:text-[#EDEAE2] mt-1" title={verificationReport.merkleRoot}>
-                  {verificationReport.merkleRoot}
+            <details className="group">
+              <summary className="text-xs font-mono text-[#3E6248] dark:text-[#4ADE80] cursor-pointer select-none hover:underline">
+                Show technical details
+              </summary>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs text-[#202920] dark:text-[#EDEAE2] mt-3">
+                <div className="p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
+                  <div className="text-[#62685E] dark:text-[#A3B899] text-[11px] uppercase">Records checked</div>
+                  <div className="text-base font-bold text-[#3E6248] dark:text-[#4ADE80] mt-0.5">{verificationReport.totalBlocksVerified.toLocaleString()}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
+                  <div className="text-[#62685E] dark:text-[#A3B899] text-[11px] uppercase">Chain Summary Hash</div>
+                  <div className="text-[11px] truncate font-mono text-[#202920] dark:text-[#EDEAE2] mt-1" title={verificationReport.merkleRoot}>
+                    {verificationReport.merkleRoot}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
+                  <div className="text-[#62685E] dark:text-[#A3B899] text-[11px] uppercase">Check method</div>
+                  <div className="text-[11px] text-[#202920] dark:text-[#EDEAE2] mt-1 truncate" title={verificationReport.complianceStandard}>
+                    {verificationReport.complianceStandard}
+                  </div>
                 </div>
               </div>
-              <div className="p-3 rounded-xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
-                <div className="text-[#62685E] dark:text-[#A3B899] text-[11px] uppercase">Compliance Authority</div>
-                <div className="text-[11px] text-[#202920] dark:text-[#EDEAE2] mt-1 truncate" title={verificationReport.complianceStandard}>
-                  {verificationReport.complianceStandard}
-                </div>
-              </div>
-            </div>
+            </details>
           </div>
         )}
 
@@ -324,7 +329,7 @@ export default function EnterpriseAuditRbacPage() {
             }`}
           >
             <FileText size={14} />
-            Immutable Audit Trail ({liveLogs.length})
+            Hash-chained audit log ({liveLogs.length})
           </button>
           <button
             type="button"
@@ -336,7 +341,7 @@ export default function EnterpriseAuditRbacPage() {
             }`}
           >
             <KeyRound size={14} />
-            RBAC Roles & Matrix ({ROLES_RBAC.length})
+            Roles & permissions ({ROLES_RBAC.length})
           </button>
         </div>
 
@@ -425,7 +430,7 @@ export default function EnterpriseAuditRbacPage() {
                               </p>
                               <p className="text-xs font-sans text-[#62685E] dark:text-[#A3B899] m-0">
                                 {liveLogs.length === 0
-                                  ? "Signed events will appear here once backend audit telemetry records activity for your organization."
+                                  ? "Recorded events will appear here when activity is logged for your workspace."
                                   : "Adjust your search query or severity filter to inspect available records."}
                               </p>
                               {(searchFilter || selectedSeverity !== "All") && (
@@ -474,8 +479,8 @@ export default function EnterpriseAuditRbacPage() {
                                     type="button"
                                     onClick={() => handleCopy(log.sha256)}
                                     className="text-[#62685E] dark:text-[#A3B899] hover:text-[#3E6248] dark:hover:text-[#4ADE80] p-1 cursor-pointer bg-transparent border-0"
-                                    aria-label="Copy SHA-256 hash"
-                                    title="Copy SHA-256"
+                                    aria-label={`Copy SHA-256 hash for event ${log.id}`}
+                                    title={`Copy SHA-256 hash for event ${log.id}`}
                                   >
                                     <Copy size={11} />
                                   </button>

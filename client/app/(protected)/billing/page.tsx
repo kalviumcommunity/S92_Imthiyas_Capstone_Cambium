@@ -112,13 +112,13 @@ function BillingPageContent() {
         method: "POST",
       });
       if (!res.ok) {
-        setTopupSuccessMessage(`Unable to cancel subscription (HTTP ${res.status}).`);
+        setTopupSuccessMessage("Couldn't cancel the subscription right now. Try again in a moment.");
         return;
       }
       downgradePlan("free");
-      setTopupSuccessMessage("Subscription cancelled and reverted to Free tier.");
+      setTopupSuccessMessage("Plan preview changed to Free tier.");
     } catch {
-      setTopupSuccessMessage("Server unreachable — subscription was not changed.");
+      setTopupSuccessMessage("Server unreachable, so the subscription was not changed.");
     } finally {
       setIsCancelling(false);
     }
@@ -198,7 +198,7 @@ function BillingPageContent() {
 
   const handleAddTokens = (amount: number, costStr: string) => {
     addTokens(amount, costStr);
-    setTopupSuccessMessage(`Successfully added +${amount.toLocaleString()} compute tokens!`);
+    setTopupSuccessMessage(`Preview updated: added +${amount.toLocaleString()} AI credits.`);
     setShowTopupModal(false);
     setTimeout(() => setTopupSuccessMessage(""), 4000);
   };
@@ -405,14 +405,14 @@ function BillingPageContent() {
               </div>
 
               <p className="text-xs text-[#62685E] dark:text-[#A3B899] mb-5 font-mono">
-                <span className="font-bold text-[#202920] dark:text-[#EDEAE2]">{tokensUsed.toLocaleString()}</span> / {tokensTotal.toLocaleString()} intelligence tokens expended
+                <span className="font-bold text-[#202920] dark:text-[#EDEAE2]">{tokensUsed.toLocaleString()}</span> / {tokensTotal.toLocaleString()} AI credits used
               </p>
 
               <div className="border-t border-[#E4DCCB] dark:border-[#233327] pt-4 flex flex-col gap-2.5 font-sans">
                 <div className="flex justify-between items-center text-xs">
-                  <span className="text-[#62685E] dark:text-[#A3B899]">Remaining token balance</span>
+                  <span className="text-[#62685E] dark:text-[#A3B899]">Remaining AI credits</span>
                   <span className="font-semibold text-[#202920] dark:text-[#EDEAE2] font-mono">
-                    {Math.max(0, tokensTotal - tokensUsed).toLocaleString()} tokens
+                    {Math.max(0, tokensTotal - tokensUsed).toLocaleString()} AI credits
                   </span>
                 </div>
                 <div className="flex justify-between items-center text-xs">
@@ -431,7 +431,7 @@ function BillingPageContent() {
               className="mt-6 w-full text-xs font-mono font-semibold uppercase tracking-wider text-white dark:text-[#0E140F] bg-[#3E6248] dark:bg-[#4ADE80] hover:bg-[#202920] dark:hover:bg-[#22C55E] py-2.5 rounded-xl transition-colors cursor-pointer border border-[#3E6248] dark:border-[#4ADE80] flex items-center justify-center gap-2"
             >
               <PlusCircle size={14} />
-              <span>Purchase Add-on Compute (+5,000 for {currency === "USD" ? "$0.50" : "₹45"})</span>
+              <span>Preview add-on AI credits (+5,000 for {currency === "USD" ? "$0.50" : "₹45"})</span>
             </button>
           </div>
         </div>
@@ -550,7 +550,7 @@ function BillingPageContent() {
                   <ul className="flex flex-col gap-2.5 m-0 p-0 list-none text-xs text-[#202920] dark:text-[#EDEAE2]">
                     <li className="flex items-center gap-2">
                       <span className="text-[#3E6248] dark:text-[#4ADE80]"><CheckIcon /></span>
-                      <span>10,000 monthly AI Assistant tokens</span>
+                      <span>10,000 monthly AI credits</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <span className="text-[#3E6248] dark:text-[#4ADE80]"><CheckIcon /></span>
@@ -623,7 +623,7 @@ function BillingPageContent() {
                     </li>
                     <li className="flex items-center gap-2">
                       <span className="text-[#3E6248] dark:text-[#4ADE80]"><CheckIcon /></span>
-                      <span>Shared 50,000 GPU compute token pool</span>
+                      <span>Shared 50,000 AI credit pool (preview)</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <span className="text-[#3E6248] dark:text-[#4ADE80]"><CheckIcon /></span>
@@ -687,7 +687,7 @@ function BillingPageContent() {
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckIcon />
-                      <span>Cryptographic Merkle audit ledger</span>
+                      <span>Hash-chained audit log</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckIcon />
@@ -695,11 +695,11 @@ function BillingPageContent() {
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckIcon />
-                      <span>Central IRB ethics oversight board</span>
+                      <span>Ethics and IRB protocol tracking</span>
                     </li>
                     <li className="flex items-center gap-2">
                       <CheckIcon />
-                      <span>99.9% Uptime SLA & Dedicated TAM</span>
+                      <span>Custom institutional support and onboarding (planned)</span>
                     </li>
                   </ul>
                 </div>
@@ -720,10 +720,10 @@ function BillingPageContent() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
-                Billing Ledger & Receipts
+                Billing preview & history
               </h3>
               <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-0.5 m-0">
-                Verified electronic receipts with tax and institutional PO metadata for immediate reimbursement.
+                Billing preview: invoice records shown here are for development testing; live Stripe billing and tax/PO receipts are not yet configured in production.
               </p>
             </div>
             {invoices.length > 0 && (
@@ -818,6 +818,8 @@ function BillingPageContent() {
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Close AI credits dialog"
                 onClick={() => setShowTopupModal(false)}
                 className="text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] p-1 rounded-xl bg-transparent border-0 cursor-pointer"
               >
@@ -826,7 +828,7 @@ function BillingPageContent() {
             </div>
 
             <p className="text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed">
-              Add instantaneous intelligence tokens to your personal partition. Tokens never expire and carry over across billing cycles.
+              Preview only: add illustrative AI credits to test workspace quota behavior. No live charge occurs.
             </p>
 
             <div className="space-y-3">
@@ -836,7 +838,7 @@ function BillingPageContent() {
               >
                 <div>
                   <div className="text-sm font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
-                    +5,000 Compute Tokens
+                    +5,000 AI credits
                   </div>
                   <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">
                     ~50 intensive PDF methodology audits
@@ -846,7 +848,7 @@ function BillingPageContent() {
                   <div className="text-sm font-mono font-bold text-[#3E6248] dark:text-[#4ADE80]">
                     {currency === "USD" ? "$0.50" : "₹45.00"}
                   </div>
-                  <div className="text-[10px] text-[#62685E] dark:text-[#A3B899]">1-Click Debit</div>
+                  <div className="text-[10px] text-[#62685E] dark:text-[#A3B899]">Preview</div>
                 </div>
               </button>
 
@@ -856,7 +858,7 @@ function BillingPageContent() {
               >
                 <div>
                   <div className="text-sm font-semibold text-[#202920] dark:text-[#EDEAE2] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80] transition-colors">
-                    +20,000 Compute Tokens
+                    +20,000 AI credits
                   </div>
                   <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">
                     ~200 intensive audits + multi-paper matrices

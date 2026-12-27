@@ -146,7 +146,7 @@ export function SplitPaneReader({ onClose, onOpenCitation, onOpenAi }: SplitPane
                 <span className="font-mono text-[10.5px] uppercase font-bold tracking-wider text-[#85877B]">
                   Abstract & Key Formulation
                 </span>
-                <span className="text-[10px] text-[#3E6248] font-mono">3 Verified Highlights</span>
+                <span className="text-[10px] text-[#3E6248] font-mono">3 sample highlights</span>
               </div>
               <div className="p-4 rounded-xl bg-white border border-[#E4DCCB] text-[13px] leading-relaxed text-[#202920] space-y-3 font-serif">
                 <p className="m-0">
@@ -248,8 +248,8 @@ export function SplitPaneReader({ onClose, onOpenCitation, onOpenAi }: SplitPane
                 time: "Yesterday",
                 role: "System Synthesizer",
                 content:
-                  "Grounding verified with 142 downstream papers in MICCAI 2026 proceedings. No citation conflicts identified.",
-                tag: "Verified Anchor",
+                  "Sample note referencing related papers in MICCAI 2026 proceedings. Verify against the original source.",
+                tag: "Sample note",
                 tagColor: "bg-[#FAF7F0] text-[#365F8D] border border-[#E4DCCB]",
               },
             ].map((n, idx) => (

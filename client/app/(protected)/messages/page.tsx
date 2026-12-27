@@ -127,7 +127,7 @@ export default function ScholarMessagesPage() {
             ? new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
             : "",
           isMe: Boolean(currentUser?.id && m.sender?.id === currentUser.id),
-          status: "delivered",
+          status: "sent",
         });
       }
       if (additions.length === 0) return prev;
@@ -219,7 +219,7 @@ export default function ScholarMessagesPage() {
           content: m.content,
           time: new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           isMe: m.senderId === currentUser.id,
-          status: "delivered",
+          status: "sent",
         }));
         setMessages((prev) => ({ ...prev, [activeScholar.id]: persisted }));
       })
@@ -318,7 +318,7 @@ export default function ScholarMessagesPage() {
               return {
                 ...prev,
                 [activeScholar.id]: list.map((m) =>
-                  m.id === newMsg.id ? { ...m, id: json.data.id, status: "delivered" } : m
+                  m.id === newMsg.id ? { ...m, id: json.data.id, status: "sent" } : m
                 ),
               };
             });
@@ -396,11 +396,11 @@ export default function ScholarMessagesPage() {
                   }`}
                 />
                 {isSocketConnected && isHistorySynced
-                  ? "Live · PostgreSQL Synced"
+                  ? "Live · Synced"
                   : isSocketConnected
                   ? "Live WebSocket Connected"
                   : isHistorySynced
-                  ? "PostgreSQL Synced"
+                  ? "Synced"
                   : "Local Preview Session"}
               </span>
             </div>

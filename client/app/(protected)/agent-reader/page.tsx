@@ -80,7 +80,7 @@ function AgenticReaderContent() {
       sender: "agent",
       agentRole: "Methodology Auditor",
       content:
-        "I have parsed and indexed **'Neuro-Symbolic Deductive Inference Over Large Chemical Spaces'** (Cell Systems, 2025; 18 pages). Full text chunked into 84 dense semantic vectors. Grounding certainty is verified at 99.8% against the preprint's mathematical proofs and supplementary dataset S1.",
+        "Preview sample: summary of **'Neuro-Symbolic Deductive Inference Over Large Chemical Spaces'** (Cell Systems, 2025; 18 pages). Verify claims against the original source.",
       citations: [
         {
           page: 2,
@@ -144,7 +144,7 @@ function AgenticReaderContent() {
                   id: `ingest-${Date.now()}`,
                   sender: "agent",
                   agentRole: selectedAgent,
-                  content: `**Live OpenAlex & Crossref Ingestion Complete**\n\nIngested: **"${w.title}"**\n**Authors**: ${w.authors.join(", ")}\n**Venue**: ${w.venue} (${w.year})\n\n**Abstract**:\n> "${w.abstract}"\n\nAll empirical hypotheses and statistical claims are grounded. You can now audit this paper's methodology or ask for replication scripts.`,
+                  content: `**Live OpenAlex & Crossref Fetch Complete**\n\nLoaded: **"${w.title}"**\n**Authors**: ${w.authors.join(", ")}\n**Venue**: ${w.venue} (${w.year})\n\n**Abstract**:\n> "${w.abstract}"\n\nVerify claims and statistics against the original publication.`,
                   citations: [
                     {
                       page: 1,
@@ -192,7 +192,7 @@ function AgenticReaderContent() {
             id: `live-${Date.now()}`,
             sender: "agent",
             agentRole: selectedAgent,
-            content: `**Live OpenAlex / Europe PMC Ingest Complete**\n\nFetched peer-reviewed manuscript: **"${w.title}"** by ${w.authors.slice(0, 3).join(", ")} (${w.venue}, ${w.year}).\n\n**Abstract Snapshot**:\n> "${w.abstract}"\n\nLine-level citations and multi-agent methodological grounding have been synchronized across your Cambium workspace. You may ask audit questions now.`,
+            content: `**Live OpenAlex / Europe PMC Fetch Complete**\n\nLoaded metadata for: **"${w.title}"** by ${w.authors.slice(0, 3).join(", ")} (${w.venue}, ${w.year}).\n\n**Abstract Snapshot**:\n> "${w.abstract}"\n\nYou can ask draft review questions below. Always verify claims against the original source.`,
             citations: [
               {
                 page: 1,
@@ -223,24 +223,24 @@ function AgenticReaderContent() {
       const estimatedPages = Math.max(1, Math.round(file.size / 45000));
       setManuscript({
         title: file.name.replace(/\.[^/.]+$/, ""),
-        journal: `Ingested Document · ${file.type || "PDF Manuscript"} · Local RAG Vectorized`,
+        journal: `Uploaded file · ${file.type || "PDF Manuscript"}`,
         pages: estimatedPages,
         doi: `SHA256: ${artifact.sha256Hash.substring(0, 16)}...`,
-        authors: "Ingested Scholar Document",
-        affiliations: "Cambium Air-Gapped Verification Vault",
+        authors: "Uploaded document",
+        affiliations: "Cambium Document Storage",
       });
       setMessages((prev) => [
         {
           id: `sys-${Date.now()}`,
           sender: "agent",
           agentRole: selectedAgent,
-          content: `Ingested and verified **'${file.name}'** (${artifact.sizeFormatted}). Extracted document layout, parsed tabular citations, and embedded text across dense vector shards. Line-level grounding is active. You can now audit this paper's methodology or hypotheses.`,
+          content: `Uploaded **'${file.name}'** (${artifact.sizeFormatted}) and extracted text for search. Verify AI answers against the source text.`,
           citations: [
             {
               page: 1,
               section: "§1 Document Abstract & Scope",
               line: "L1-L24",
-              snippet: `Extracted from ${file.name}: Ingested into Cambium memory graph.`,
+              snippet: `Extracted from ${file.name}.`,
             },
           ],
           timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -312,7 +312,7 @@ function AgenticReaderContent() {
         id: `agent-${Date.now()}`,
         sender: "agent",
         agentRole: selectedAgent,
-        content: replyContent || `Analyzed query against Section 4 benchmarks under ${selectedAgent} standards. Grounding verified.`,
+        content: replyContent || `Drafted from the loaded text for ${selectedAgent}. Check citations against the original source.`,
         citations,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
@@ -330,7 +330,7 @@ function AgenticReaderContent() {
         id: `agent-${Date.now()}`,
         sender: "agent",
         agentRole: selectedAgent,
-        content: `⚠️ Live AI API unavailable (${errDetail}). Showing local client-side RAG preview below:\n\n${ragRes.answer}`,
+        content: `Live AI assistant is currently unavailable. Showing a local preview summary below:\n\n${ragRes.answer}`,
         citations: ragRes.citations.map((c) => ({
           page: c.page,
           section: c.section,
@@ -387,7 +387,7 @@ function AgenticReaderContent() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="font-serif text-xl sm:text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] tracking-tight m-0">
-                Agentic RAG Paper Synthesis Studio
+                Document Reader
               </h1>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[#3E6248]/10 dark:bg-[#4ADE80]/15 text-[#3E6248] dark:text-[#4ADE80] border border-[#3E6248]/20 dark:border-[#4ADE80]/30">
                 Dual-Pane Active
@@ -468,14 +468,15 @@ function AgenticReaderContent() {
               </button>
             </div>
             <p className="text-xs text-[#62685E] dark:text-[#A3B899] leading-relaxed m-0">
-              Connect directly to OpenAlex (250M+ open scientific works) or Europe PMC. Enter a DOI, PubMed ID, or paper title to stream full metadata and abstract into your multi-agent audit desk.
+              Search OpenAlex and Europe PMC. Enter a DOI, PubMed ID, or paper title to load metadata and abstract into the reader.
             </p>
             <form onSubmit={handleLiveFetch} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-mono uppercase text-[#62685E] dark:text-[#A3B899] font-bold mb-1">
+                <label htmlFor="live-doi-input" className="block text-[11px] font-mono uppercase text-[#62685E] dark:text-[#A3B899] font-bold mb-1">
                   DOI, PMID, or Research Title
                 </label>
                 <input
+                  id="live-doi-input"
                   type="text"
                   value={liveDoiInput}
                   onChange={(e) => setLiveDoiInput(e.target.value)}
@@ -529,7 +530,7 @@ function AgenticReaderContent() {
                 Zoom: 100%
               </span>
               <span className="px-2 py-0.5 bg-[#DCE6D7]/60 dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] border border-[#66866A]/20 dark:border-[#4ADE80]/30 rounded text-[11px]">
-                OCR Grounded
+                Sample text
               </span>
             </div>
           </div>
@@ -572,8 +573,8 @@ function AgenticReaderContent() {
                   }`}
                 >
                   <div className="flex items-center justify-between text-[10px] font-mono text-[#3E6248] dark:text-[#4ADE80] mb-1 font-semibold">
-                    <span>THEOREM 2 // L142-148</span>
-                    <span>GROUNDED BY AGENTIC RAG</span>
+                    <span>THEOREM 2 (L142-148)</span>
+                    <span>PREVIEW HIGHLIGHT</span>
                   </div>
                   <div className="font-mono text-xs bg-white dark:bg-[#18231B] p-3 rounded border border-[#E4DCCB] dark:border-[#233327] text-[#173F35] dark:text-[#4ADE80] overflow-x-auto">
                     {"Π_{K}(x) = argmin_{y ∈ Form(K)} ||x - y||_2^2 s.t. tw(G_K) ≤ 3"}
@@ -608,7 +609,7 @@ function AgenticReaderContent() {
                 Active Reasoning Agent
               </span>
               <span className="text-[10px] font-mono text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7] dark:bg-[#1F2E23] px-2 py-0.5 rounded-full border border-[#66866A]/20 dark:border-[#4ADE80]/30 font-semibold">
-                Temperature: 0.1 · Verified
+                AI draft mode
               </span>
             </div>
 
@@ -763,8 +764,8 @@ function AgenticReaderContent() {
               </button>
             </div>
             <div className="flex items-center justify-between text-[10px] font-mono text-[#62685E] dark:text-[#7E8B7B] mt-2">
-              <span>Shift+Enter for newline · Press Enter to query</span>
-              <span className="text-[#3E6248] dark:text-[#4ADE80] font-medium">Zero-Hallucination Guardrails ON</span>
+              <span>Shift+Enter for newline · Enter to send</span>
+              <span className="text-[#3E6248] dark:text-[#4ADE80] font-medium">Verify answers against the source</span>
             </div>
           </form>
         </div>

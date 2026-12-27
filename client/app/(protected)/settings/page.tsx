@@ -254,7 +254,7 @@ function ApiKeyInput({
 // ─── Nav items ────────────────────────────────────────────────────────────────
 const NAV: NavItem[] = [
   { id: "account", label: "Account", icon: <User size={15} /> },
-  { id: "organization", label: "Team & RBAC", icon: <Users2 size={15} /> },
+  { id: "organization", label: "Team & roles", icon: <Users2 size={15} /> },
   { id: "audit", label: "Audit Logs & Diff", icon: <History size={15} /> },
   { id: "export", label: "Data Portability", icon: <UploadCloud size={15} /> },
   { id: "identity", label: "Research Identity", icon: <Dna size={15} /> },
@@ -334,13 +334,13 @@ function AccountSection({ showToast }: { showToast: (m: string) => void }) {
         });
         if (!res.ok) {
           const errPayload = await res.json().catch(() => ({}));
-          throw new Error(extractApiErrorMessage(errPayload, `HTTP ${res.status}`));
+          throw new Error(extractApiErrorMessage(errPayload, "Couldn't save your account details right now. Try again in a moment."));
         }
       }
       if (user) {
         setUser({ ...user, name, email, institution });
       }
-      showToast(user?.id ? "Account details synchronized to PostgreSQL." : "Account preferences updated in local session.");
+      showToast(user?.id ? "Account details saved." : "Account preferences updated in local session.");
     } catch (err) {
       if (user) {
         setUser({ ...user, name, email, institution });
@@ -435,11 +435,11 @@ function IdentitySection({ showToast }: { showToast: (m: string) => void }) {
         body: JSON.stringify({ interests: tags }),
       });
       if (!res.ok) {
-        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        const msg = await extractApiErrorMessage(res, "Couldn't save your research interests right now. Try again in a moment.");
         showToast(`Failed to save research interests: ${msg}`);
         return;
       }
-      showToast("Research identity interests saved to PostgreSQL.");
+      showToast("Research interests saved.");
     } catch {
       showToast("Network error while saving research identity.");
     } finally {
@@ -598,7 +598,7 @@ function NotificationsSection({ showToast }: { showToast: (m: string) => void })
         }),
       });
       if (!res.ok) {
-        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        const msg = await extractApiErrorMessage(res, "Request could not be completed right now. Try again in a moment.");
         showToast(`Failed to save notification preferences: ${msg}`);
         return;
       }
@@ -738,7 +738,8 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
       role: user?.role || "",
       orcid: user?.orcid || "",
     });
-    showToast("Scholarly archive exported (GDPR Article 20 compliant).");
+    // TODO [REQUIRES LEGAL REVIEW]: Verify GDPR Article 20 phrasing before release.
+    showToast("Research archive exported.");
   };
 
   const handleDecommissionAccount = async () => {
@@ -801,7 +802,7 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
       <div className="flex flex-col gap-4">
         <div className="p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] shadow-sm">
           <div className="mb-1 text-sm font-semibold text-[#202920] dark:text-[#EDEAE2]">
-            Export Your Research Corpus (GDPR Article 20)
+            Export Your Research Corpus (GDPR Article 20) {/* [REQUIRES LEGAL REVIEW] */}
           </div>
           <div className="mb-3 text-xs leading-relaxed text-[#62685E] dark:text-[#A3B899]">
             Download a verified JSON/BibTeX archive of your Cambium corpus including notes, saved papers, synthesis drafts, and activity history.
@@ -818,7 +819,7 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
         </div>
         <div className="p-4 rounded-xl border border-red-200 dark:border-[#6B2D29] bg-red-50/40 dark:bg-[#3A1E1C]/40">
           <div className="mb-1 text-sm font-semibold text-red-700 dark:text-[#FCA5A5]">
-            Decommission Scholar Account (GDPR Article 17)
+            Decommission Scholar Account (GDPR Article 17) {/* [REQUIRES LEGAL REVIEW] */}
           </div>
           <div className="mb-3 text-xs leading-relaxed text-[#62685E] dark:text-[#A3B899]">
             Permanently removes your researcher identity and all associated private workspaces. This action cannot be reversed.
@@ -1052,8 +1053,8 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setPasswordSuccess(res?.message || "Password updated successfully.");
-      showToast("Password updated successfully.");
+      setPasswordSuccess(res?.message || "Password updated.");
+      showToast("Password updated.");
     } catch (err: unknown) {
       setPasswordError(
         formatAuthError(
@@ -1120,7 +1121,7 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
       try {
         const res = await apiFetch(`${resolveApiV1Base()}/auth/2fa/setup`, { method: "POST" });
         if (!res.ok) {
-          const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+          const msg = await extractApiErrorMessage(res, "Request could not be completed right now. Try again in a moment.");
           showToast(`Failed to start 2FA setup: ${msg}`);
           return;
         }
@@ -1146,7 +1147,7 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
         body: JSON.stringify({ code: totpCode.trim() }),
       });
       if (!res.ok) {
-        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        const msg = await extractApiErrorMessage(res, "Request could not be completed right now. Try again in a moment.");
         showToast(`Failed to disable 2FA: ${msg}`);
         return;
       }
@@ -1173,7 +1174,7 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
         body: JSON.stringify({ code: totpCode.trim() }),
       });
       if (!res.ok) {
-        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        const msg = await extractApiErrorMessage(res, "Request could not be completed right now. Try again in a moment.");
         showToast(`Verification failed: ${msg}`);
         return;
       }
@@ -1199,7 +1200,7 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
         method: "DELETE",
       });
       if (!res.ok) {
-        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        const msg = await extractApiErrorMessage(res, "Request could not be completed right now. Try again in a moment.");
         showToast(`Failed to revoke session: ${msg}`);
         return;
       }
@@ -1216,7 +1217,7 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
         method: "POST",
       });
       if (!res.ok) {
-        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        const msg = await extractApiErrorMessage(res, "Request could not be completed right now. Try again in a moment.");
         showToast(`Failed to revoke other sessions: ${msg}`);
         return;
       }
@@ -1492,7 +1493,7 @@ function AppearanceSection({ showToast }: { showToast: (m: string) => void }) {
     },
     {
       id: "dark",
-      label: "Bioluminescent Botanical (Dark)",
+      label: "Dark",
       desc: "Low-light research environment with abyssal pine canvas (#0E140F), luminescent bone prose, and radiant emerald accents.",
       icon: <Moon size={16} />,
     },
@@ -1505,7 +1506,7 @@ function AppearanceSection({ showToast }: { showToast: (m: string) => void }) {
 
   const handleSave = () => {
     setTheme(theme);
-    showToast("Appearance preference successfully applied & saved.");
+    showToast("Appearance preference saved.");
   };
 
   return (
@@ -1633,7 +1634,7 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
         body: JSON.stringify({ email, role: inviteRole }),
       });
       if (!res.ok) {
-        const msg = await extractApiErrorMessage(res, `HTTP ${res.status}`);
+        const msg = await extractApiErrorMessage(res, "Request could not be completed right now. Try again in a moment.");
         showToast(`Failed to send invite: ${msg}`);
         return;
       }
@@ -1684,7 +1685,7 @@ function OrganizationSection({ showToast }: { showToast: (m: string) => void }) 
               Organization Invites &amp; Roster
             </h2>
             <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] mt-1 m-0">
-              {members.length} recorded invitation{members.length === 1 ? "" : "s"} in PostgreSQL
+              {members.length} recorded invitation{members.length === 1 ? "" : "s"}
             </p>
           </div>
 
@@ -1939,7 +1940,7 @@ function AuditSection({ showToast }: { showToast: (m: string) => void }) {
               Chronological Audit Trail
             </span>
             <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
-              PostgreSQL Telemetry Ledger
+              Audit log
             </span>
           </div>
 

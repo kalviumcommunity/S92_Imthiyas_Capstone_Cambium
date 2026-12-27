@@ -88,7 +88,7 @@ export function PaymentCheckoutModal({
     planTitle = "Campus Enterprise Deployment";
     priceDisplay = "Custom (Institutional)";
     periodLabel = "/ year (Campus-wide)";
-    highlightNote = "Includes unlimited departmental researchers, SAML SSO, and immutable Merkle audit ledgers.";
+    highlightNote = "Includes departmental access, SAML SSO, and a hash-chained audit log.";
   }
 
   const handleExecutePayment = async () => {
@@ -158,7 +158,7 @@ export function PaymentCheckoutModal({
         throw new Error(
           extractApiErrorMessage(
             payload,
-            `Subscription billing endpoint rejected activation (HTTP ${res.status}). Please ensure you are signed in.`,
+            "Billing preview isn't configured in this environment. Sign in or try again later.",
           ),
         );
       }
@@ -195,10 +195,10 @@ export function PaymentCheckoutModal({
             </div>
             <div>
               <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80]">
-                Enterprise Payment Gateway
+                Billing preview
               </div>
               <h2 id="checkout-modal-title" className="text-lg font-serif font-semibold text-[#202920] dark:text-[#EDEAE2] m-0 leading-tight">
-                Complete Subscription
+                Review plan selection
               </h2>
             </div>
           </div>
@@ -222,10 +222,10 @@ export function PaymentCheckoutModal({
               </div>
               <div>
                 <h3 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0">
-                  Plan Successfully Activated
+                  Plan preview updated
                 </h3>
                 <p className="text-sm text-[#62685E] dark:text-[#A3B899] mt-2 max-w-md mx-auto leading-relaxed">
-                  Your workspace has been upgraded to <strong>{planTitle}</strong>. An electronic receipt with institutional metadata has been issued to your billing ledger.
+                  Your workspace preview is now set to <strong>{planTitle}</strong>. Live payment processing and tax/PO receipts are not configured in this environment.
                 </p>
               </div>
 
@@ -270,7 +270,7 @@ export function PaymentCheckoutModal({
                 </p>
               </div>
               <p className="text-[11px] text-[#85877B] dark:text-[#7E8B7B] max-w-xs mx-auto">
-                Enforcing bank-grade 256-bit encryption and PCI-DSS Level 1 compliance.
+                Connecting to the billing preview endpoint. No live card charge occurs in this environment.
               </p>
             </div>
           ) : (
@@ -546,7 +546,7 @@ export function PaymentCheckoutModal({
               <div className="flex items-center gap-2 text-[11px] text-[#85877B] dark:text-[#7E8B7B]">
                 <ShieldCheck size={14} className="text-[#3E6248] dark:text-[#4ADE80] shrink-0" />
                 <span>
-                  Zero commitment. Cancel anytime with 1-click in account settings. 100% money-back guarantee for 14 days.
+                  Billing preview: live payments, tax invoices, and PO receipts are not yet configured in production.
                 </span>
               </div>
             </>

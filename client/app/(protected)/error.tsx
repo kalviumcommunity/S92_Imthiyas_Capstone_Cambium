@@ -27,13 +27,13 @@ export default function ProtectedRouteError({
 
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF7F0] dark:bg-[#1E2B21] border border-[#E4DCCB] dark:border-[#28382C] text-[11px] font-mono uppercase tracking-wider text-[#62685E] dark:text-[#A3B899]">
-            <span>Workspace Resilience Guard</span>
+            <span>Workspace Recovery</span>
           </div>
           <h1 className="font-serif text-2xl font-normal text-[#202920] dark:text-[#EDEAE2]">
-            Component Session Interrupted
+            Workspace View Interrupted
           </h1>
           <p className="text-xs text-[#62685E] dark:text-[#8FA89B] leading-relaxed max-w-sm mx-auto">
-            This workspace view encountered a temporary rendering fault. Your underlying research artifacts, drafts, and knowledge constellations are preserved.
+            Something went wrong loading this view. Your saved publications, drafts, and citation graph are safe.
           </p>
           {error?.digest && (
             <div className="inline-flex items-center px-2.5 py-1 rounded bg-[#FAF7F0] dark:bg-[#1E2B21] border border-[#E4DCCB] dark:border-[#28382C] font-mono text-[10.5px] text-[#62685E] dark:text-[#A3B899]">
@@ -69,7 +69,7 @@ export default function ProtectedRouteError({
         </div>
 
         <div className="pt-4 border-t border-[#E4DCCB]/60 dark:border-[#28382C] font-mono text-[10px] text-[#62685E] dark:text-[#A3B899]">
-          SESSION INTEGRITY: PRESERVED · ZERO RESEARCH LOSS
+          Your saved work is unaffected.
         </div>
       </div>
     </div>

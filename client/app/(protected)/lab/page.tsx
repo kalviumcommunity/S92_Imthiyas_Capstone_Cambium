@@ -56,40 +56,40 @@ const CAMPUS_DEPARTMENTS: CampusDepartment[] = [
     leadPI: "Imthiyas (PI)",
     totalFunding: "$3,450,000",
     activeArticles: "7 Articles",
-    gpuCluster: "8x H100 SXM5",
-    utilization: "74% Utilization",
+    gpuCluster: "8x H100 SXM5 (sample)",
+    utilization: "Sample preview",
     rorId: "0428wax08",
-    scratchStorage: "140 TB Lustre NVMe",
-    slurmPartition: "MIT SuperCloud (SLURM-GPU-H100)",
-    activeGrant: "NSF OAC-2311492 / NIH NIBIB R01",
+    scratchStorage: "140 TB (sample)",
+    slurmPartition: "Sample compute pool A",
+    activeGrant: "Sample grant reference",
   },
   {
     id: "harvard_biox",
     campusName: "Harvard Bio-X & Wyss Institute",
     departmentName: "Quantitative Systems Biology & Molecular Machine Intelligence",
-    leadPI: "Dr. Elena Rodriguez (Co-PI)",
+    leadPI: "Sample Co-PI",
     totalFunding: "$4,200,000",
     activeArticles: "9 Articles",
-    gpuCluster: "16x A100 80GB",
-    utilization: "86% Utilization",
+    gpuCluster: "16x A100 80GB (sample)",
+    utilization: "Sample preview",
     rorId: "03vek6s52",
-    scratchStorage: "200 TB Ceph Tier-1",
-    slurmPartition: "Harvard FAS-RC (Cannon-GPU)",
-    activeGrant: "ARPA-H Health Science / NIH R01",
+    scratchStorage: "200 TB (sample)",
+    slurmPartition: "Sample compute pool B",
+    activeGrant: "Sample grant reference",
   },
   {
     id: "stanford_sail",
     campusName: "Stanford AI Lab (SAIL) & Medical Consortia",
     departmentName: "Clinical Foundation Models & Planetary Digital Twins",
-    leadPI: "Marcus Vance (Lead)",
+    leadPI: "Sample Lead",
     totalFunding: "$5,100,000",
     activeArticles: "12 Articles",
-    gpuCluster: "12x H100 SXM5",
-    utilization: "68% Utilization",
+    gpuCluster: "12x H100 SXM5 (sample)",
+    utilization: "Sample preview",
     rorId: "00f54p054",
-    scratchStorage: "250 TB GPFS High-IOPS",
-    slurmPartition: "Stanford Sherlock (GPU-H100-Multi)",
-    activeGrant: "DOE ASCR / NSF Cyber-Physical #240891",
+    scratchStorage: "250 TB (sample)",
+    slurmPartition: "Sample compute pool C",
+    activeGrant: "Sample grant reference",
   },
 ];
 
@@ -102,7 +102,7 @@ const LAB_MEMBERS: LabMember[] = [
     avatarColor: "bg-[#3E6248]",
   },
   {
-    name: "Dr. Elena Rodriguez",
+    name: "Sample Fellow",
     role: "Post-Doctoral Fellow",
     orcid: "Sample record",
     activeProjects: 3,
@@ -207,7 +207,7 @@ export default function UniversityLabWorkspacePage() {
     }
     setIsInviteOpen(false);
     setNewMemberName("");
-    setInviteFeedback(`Invited ${newM.name} to Cambium Lab Roster!`);
+    setInviteFeedback(`Added ${newM.name} to your local preview roster (not emailed).`);
     setTimeout(() => setInviteFeedback(null), 3500);
   };
 
@@ -286,14 +286,14 @@ export default function UniversityLabWorkspacePage() {
           </div>
         </div>
 
-        {/* Institutional Command Centre Live Telemetry (when authenticated) */}
+        {/* Institutional Command Center Live Telemetry (when authenticated) */}
         {commandCentre && (
           <div className="p-5 rounded-2xl bg-[#FAF7F0] border border-[#66866A]/40 shadow-2xs space-y-3 dark:bg-[#18231B]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#3E6248] animate-pulse" />
                 <span className="font-mono text-xs uppercase tracking-wider font-bold text-[#3E6248] dark:text-[#4ADE80]">
-                  Institutional Command Centre · Scope: {commandCentre.scope}
+                  Lab workspace · Scope: {commandCentre.scope}
                 </span>
               </div>
               <button
@@ -357,13 +357,13 @@ export default function UniversityLabWorkspacePage() {
 
           <div className="p-5 rounded-2xl bg-white border border-[#E4DCCB] shadow-xs dark:bg-[#151F17] dark:border-[#28382C]">
             <div className="text-[11px] font-mono uppercase text-[#62685E] dark:text-[#A3B899]">
-              Shared GPU Compute
+              Compute allocation (sample)
             </div>
             <div className="font-serif text-2xl font-semibold text-[#202920] mt-1 dark:text-[#EDEAE2]">
-              {currentDept.gpuCluster}
+              Not connected
             </div>
             <div className="text-[10px] font-mono text-[#3E6248] mt-1 dark:text-[#4ADE80]">
-              {currentDept.utilization}
+              Sample preview only
             </div>
           </div>
 
@@ -402,7 +402,7 @@ export default function UniversityLabWorkspacePage() {
             }`}
           >
             <Cpu size={14} />
-            HPC Compute & Cluster Quotas
+            Compute notes (sample)
           </button>
           <button
             onClick={() => setActiveTab("members")}
@@ -413,7 +413,7 @@ export default function UniversityLabWorkspacePage() {
             }`}
           >
             <Users size={14} />
-            Lab Roster & Scholars ({LAB_MEMBERS.length})
+            Lab Roster & Scholars ({members.length})
           </button>
         </div>
 
@@ -436,7 +436,7 @@ export default function UniversityLabWorkspacePage() {
                     {proj.optimisticBadge && (
                       <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full animate-pulse border border-emerald-300 font-bold">
                         <Zap size={10} />
-                        Optimistic (Instant Update)
+                        Saved locally
                       </span>
                     )}
                   </div>
@@ -488,9 +488,12 @@ export default function UniversityLabWorkspacePage() {
           </div>
         )}
 
-        {/* Tab 2: Compute Allocations */}
+        {/* Tab 2: Compute Notes (Sample Preview) */}
         {activeTab === "compute" && (
-          <div className="space-y-6">
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#E4DCCB] text-xs font-mono text-[#62685E] dark:bg-[#18231B] dark:border-[#28382C] dark:text-[#A3B899]">
+              Sample Preview — not connected to live cluster telemetry.
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="p-6 rounded-2xl bg-white border border-[#E4DCCB] shadow-xs space-y-4 dark:bg-[#151F17] dark:border-[#28382C]">
                 <div className="flex items-center justify-between">
@@ -498,31 +501,31 @@ export default function UniversityLabWorkspacePage() {
                     {currentDept.slurmPartition}
                   </h2>
                   <span className="px-2 py-0.5 rounded-full bg-[#DCE6D7] text-[#3E6248] font-mono text-[10px] font-semibold dark:bg-[#1F2E23] dark:text-[#4ADE80]">
-                    Healthy · Active
+                    Sample preview
                   </span>
                 </div>
                 <p className="text-xs text-[#62685E] dark:text-[#A3B899]">
-                  Dedicated {currentDept.gpuCluster} GPU cluster allocated via {currentDept.activeGrant}.
+                  Illustrative layout showing how shared storage and compute quotas would appear once linked.
                 </p>
 
                 <div className="space-y-3 pt-2">
                   <div>
                     <div className="flex justify-between text-xs font-mono text-[#202920] mb-1 dark:text-[#EDEAE2]">
-                      <span>GPU Memory Utilization (640 GB Total)</span>
-                      <span>473 GB (74%)</span>
+                      <span>Memory allocation (sample)</span>
+                      <span>No live data</span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-[#FAF7F0] border border-[#E4DCCB] overflow-hidden dark:bg-[#18231B] dark:border-[#28382C]">
-                      <div className="h-full bg-[#3E6248] rounded-full" style={{ width: "74%" }} />
+                      <div className="h-full bg-[#3E6248]/40 rounded-full" style={{ width: "0%" }} />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex justify-between text-xs font-mono text-[#202920] mb-1 dark:text-[#EDEAE2]">
-                      <span>Scratch Storage Quota (10 TB)</span>
-                      <span>4.8 TB (48%)</span>
+                      <span>Storage quota (sample)</span>
+                      <span>No live data</span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-[#FAF7F0] border border-[#E4DCCB] overflow-hidden dark:bg-[#18231B] dark:border-[#28382C]">
-                      <div className="h-full bg-[#66866A] rounded-full" style={{ width: "48%" }} />
+                      <div className="h-full bg-[#66866A]/40 rounded-full" style={{ width: "0%" }} />
                     </div>
                   </div>
                 </div>
@@ -531,26 +534,14 @@ export default function UniversityLabWorkspacePage() {
               <div className="p-6 rounded-2xl bg-white border border-[#E4DCCB] shadow-xs space-y-4 dark:bg-[#151F17] dark:border-[#28382C]">
                 <div className="flex items-center justify-between">
                   <h2 className="font-serif text-lg font-normal text-[#202920] m-0 dark:text-[#EDEAE2]">
-                    Active Queued SLURM Jobs
+                    Queued compute jobs (sample)
                   </h2>
-                  <span className="text-xs font-mono text-[#62685E] dark:text-[#A3B899]">3 Running</span>
+                  <span className="text-xs font-mono text-[#62685E] dark:text-[#A3B899]">Not connected</span>
                 </div>
 
                 <div className="space-y-2 text-xs font-mono">
-                  <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E4DCCB] flex justify-between items-center dark:bg-[#18231B] dark:border-[#28382C]">
-                    <div>
-                      <div className="font-semibold text-[#202920] dark:text-[#EDEAE2]">job-89102 · diffusion_prior_train.py</div>
-                      <div className="text-[10px] text-[#62685E] dark:text-[#A3B899]">User: imthiyas · 4x H100 · 14h elapsed</div>
-                    </div>
-                    <span className="text-[#3E6248] font-bold dark:text-[#4ADE80]">RUNNING</span>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E4DCCB] flex justify-between items-center dark:bg-[#18231B] dark:border-[#28382C]">
-                    <div>
-                      <div className="font-semibold text-[#202920] dark:text-[#EDEAE2]">job-89101 · cryoem_tilt_reconstruct</div>
-                      <div className="text-[10px] text-[#62685E] dark:text-[#A3B899]">User: elena_r · 2x H100 · 3h elapsed</div>
-                    </div>
-                    <span className="text-[#3E6248] font-bold dark:text-[#4ADE80]">RUNNING</span>
+                  <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#E4DCCB] text-[#62685E] dark:bg-[#18231B] dark:border-[#28382C] dark:text-[#A3B899]">
+                    Live cluster job telemetry is not connected in this environment.
                   </div>
                 </div>
               </div>
@@ -564,10 +555,10 @@ export default function UniversityLabWorkspacePage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h2 className="font-serif text-lg font-bold text-[#202920] m-0 dark:text-[#EDEAE2]">
-                  Active Institutional Investigators ({members.length})
+                  Local preview roster ({members.length}) (sample)
                 </h2>
                 <p className="text-xs text-[#62685E] mt-0.5 dark:text-[#A3B899]">
-                  CRediT-verified research personnel, doctoral fellows, and visiting scientists with active cluster credentials.
+                  Preview workspace: roster changes are saved only in this browser and are not emailed.
                 </p>
               </div>
 
@@ -632,6 +623,7 @@ export default function UniversityLabWorkspacePage() {
                     </h2>
                     <button
                       type="button"
+                      aria-label="Close add member dialog"
                       onClick={() => setIsInviteOpen(false)}
                       className="text-[#62685E] hover:text-[#202920] text-sm cursor-pointer border-0 bg-transparent dark:text-[#A3B899]"
                     >
@@ -641,24 +633,26 @@ export default function UniversityLabWorkspacePage() {
 
                   <form onSubmit={handleAddMember} className="space-y-3">
                     <div>
-                      <label className="text-xs font-mono text-[#62685E] block mb-1 dark:text-[#A3B899]">
-                        Scholar Full Name
+                      <label htmlFor="lab-member-name" className="text-xs font-mono text-[#62685E] block mb-1 dark:text-[#A3B899]">
+                        Full name
                       </label>
                       <input
+                        id="lab-member-name"
                         type="text"
                         required
                         value={newMemberName}
                         onChange={(e) => setNewMemberName(e.target.value)}
-                        placeholder="e.g. Dr. Alistair Finch"
+                        placeholder="e.g. Jordan Lee"
                         className="w-full px-3 py-2 rounded-lg border border-[#E4DCCB] text-xs font-sans text-[#202920] focus:outline-none focus:border-[#3E6248] dark:border-[#28382C] dark:text-[#EDEAE2]"
                       />
                     </div>
 
                     <div>
-                      <label className="text-xs font-mono text-[#62685E] block mb-1 dark:text-[#A3B899]">
-                        Authorship / CRediT Role
+                      <label htmlFor="lab-member-role" className="text-xs font-mono text-[#62685E] block mb-1 dark:text-[#A3B899]">
+                        Role
                       </label>
                       <select
+                        id="lab-member-role"
                         value={newMemberRole}
                         onChange={(e) => setNewMemberRole(e.target.value)}
                         className="w-full px-3 py-2 rounded-lg border border-[#E4DCCB] text-xs font-sans text-[#202920] focus:outline-none focus:border-[#3E6248] bg-white dark:bg-[#151F17] dark:border-[#28382C] dark:text-[#EDEAE2]"
@@ -673,10 +667,11 @@ export default function UniversityLabWorkspacePage() {
                     </div>
 
                     <div>
-                      <label className="text-xs font-mono text-[#62685E] block mb-1 dark:text-[#A3B899]">
-                        ORCID iD
+                      <label htmlFor="lab-member-orcid" className="text-xs font-mono text-[#62685E] block mb-1 dark:text-[#A3B899]">
+                        ORCID ID (optional)
                       </label>
                       <input
+                        id="lab-member-orcid"
                         type="text"
                         value={newMemberOrcid}
                         onChange={(e) => setNewMemberOrcid(e.target.value)}
@@ -697,7 +692,7 @@ export default function UniversityLabWorkspacePage() {
                         type="submit"
                         className="px-4 py-1.5 rounded-lg bg-[#3E6248] hover:bg-[#173F35] text-white text-xs font-mono font-semibold cursor-pointer shadow-xs"
                       >
-                        Send Lab Invitation
+                        Add to local preview
                       </button>
                     </div>
                   </form>

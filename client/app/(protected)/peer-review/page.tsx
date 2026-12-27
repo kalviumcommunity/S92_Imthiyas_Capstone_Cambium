@@ -79,7 +79,7 @@ export default function PeerReviewAdminPage() {
       const res = await apiFetch(`${resolveApiV1Base()}/peer-review/assignments`);
       if (!res.ok) {
         const json = await res.json().catch(() => ({}));
-        setAssignmentsError(json?.message || `Unable to load assignments (HTTP ${res.status}).`);
+        setAssignmentsError(json?.message || "Couldn't load your peer review assignments right now. Try refreshing the page.");
         setAssignments([]);
         return;
       }
@@ -186,7 +186,7 @@ export default function PeerReviewAdminPage() {
         const json = await res.json().catch(() => ({}));
         setReviewFeedback({
           type: "error",
-          message: json?.message || `Failed to save evaluation (HTTP ${res.status}).`,
+          message: json?.message || "Couldn't save your evaluation right now. Try again in a moment.",
         });
         return;
       }
