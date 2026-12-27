@@ -1,3 +1,8 @@
+/**
+ * CI SMOKE EVALUATION HELPER (synthetic in-memory corpus used by AnalyticsController & unit tests).
+ * Canonical versioned evaluation dataset is `server/src/modules/ai/evaluation/golden-dataset.json`
+ * (exercised by `ai-evaluation.harness.spec.ts`).
+ */
 export const EVAL_DATASET_VERSION = '2026-11.v1';
 
 export interface RagEvalCase {

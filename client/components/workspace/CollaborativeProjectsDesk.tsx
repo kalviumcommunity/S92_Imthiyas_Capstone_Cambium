@@ -113,10 +113,10 @@ const INITIAL_PROJECTS: CollaborativeProject[] = [
         status: "ACCEPTED",
       },
       {
-        name: "Dr. Elena Rodriguez",
-        institution: "University of Cambridge",
+        name: "Data Analyst (Sample)",
+        institution: "Sample Partner Institution",
         role: "Data Analyst / Statistician",
-        initials: "ER",
+        initials: "DA",
         avatarColor: "#6B5A7A",
         status: "ACCEPTED",
       },
@@ -301,7 +301,12 @@ export function CollaborativeProjectsDesk() {
 
     let mounted = true;
     getMyWorkspaceProjects().then((backendProjects) => {
-      if (!mounted || !Array.isArray(backendProjects) || backendProjects.length === 0) return;
+      if (!mounted || !Array.isArray(backendProjects)) return;
+      if (backendProjects.length === 0) {
+        setProjects([]);
+        setSelectedProjectId("");
+        return;
+      }
       const mapped: CollaborativeProject[] = backendProjects.map((bp: any) => ({
         id: bp.id,
         title: bp.title,
@@ -801,6 +806,25 @@ Proposal repository verified under institutional provenance protocols.
 
         {/* Right Column: Repository Dashboard & Details */}
         <div className="space-y-6">
+          {!activeProject ? (
+            <div className="bg-white border border-[#E4DCCB] rounded-2xl p-10 text-center space-y-3 shadow-xs">
+              <p className="font-serif text-base text-[#202920] m-0">
+                No research workspaces yet
+              </p>
+              <p className="text-xs text-[#62685E] m-0">
+                Create your first workspace to collaborate with co-authors and link publications.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsInitModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#3E6248] hover:bg-[#202920] text-white text-xs font-mono font-semibold cursor-pointer"
+              >
+                <Plus size={14} />
+                Create workspace
+              </button>
+            </div>
+          ) : (
+          <>
           {/* Active Project Card */}
           <div className="bg-white border border-[#E4DCCB] rounded-2xl p-6 shadow-xs space-y-6">
             <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
@@ -1162,6 +1186,8 @@ Proposal repository verified under institutional provenance protocols.
               </div>
             </div>
           </div>
+          </>
+          )}
         </div>
       </div>
 
@@ -1444,7 +1470,7 @@ Proposal repository verified under institutional provenance protocols.
         title="Revoke collaborator access?"
         description={
           pendingRevoke
-            ? `This will remove ${pendingRevoke.member.name} (${pendingRevoke.member.role}) from "${activeProject.title}".`
+            ? `This will remove ${pendingRevoke.member.name} (${pendingRevoke.member.role}) from "${activeProject?.title ?? "this workspace"}".`
             : ""
         }
         confirmButtonText="Revoke Access"

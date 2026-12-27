@@ -8,6 +8,11 @@ import {
 
 export type AiOutcome = 'SUCCESS' | 'FAILURE' | 'FALLBACK';
 
+/**
+ * CANONICAL PLATFORM-WIDE AI OBSERVABILITY STORE.
+ * Owned by `AiObservabilityService` and `/api/v1/analytics/dashboards/ai`.
+ * `ai_request_telemetry` (in `modules/ai/`) is legacy/assistant-scoped pending consolidation.
+ */
 @Entity('ai_telemetry_events')
 export class AiTelemetryEvent {
   @PrimaryGeneratedColumn('uuid')
