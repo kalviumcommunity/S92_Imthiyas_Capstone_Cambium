@@ -131,6 +131,11 @@ export class UploadService {
       fs.mkdirSync(this.uploadDir, { recursive: true });
       this.logger.log(`Created artifact storage directory at: ${this.uploadDir}`);
     }
+    if (process.env.NODE_ENV === 'production' && !process.env.UPLOAD_STORAGE_PERSISTENT) {
+      this.logger.warn(
+        'Artifact uploads are stored on local disk (uploads/artifacts). On ephemeral hosts (e.g. Render free tier), files do not persist across redeploys unless durable storage is attached.',
+      );
+    }
   }
 
   /**
