@@ -37,13 +37,13 @@ export default function OfflineBanner() {
         )}
         <span className="font-semibold">
           {!isOnline
-            ? t("common.offline", "Offline Mode Active")
-            : `${outboxCount} ${outboxCount === 1 ? "change" : "changes"} queued locally`}
+            ? t("common.offline", "Offline")
+            : `${outboxCount} ${outboxCount === 1 ? "change" : "changes"} waiting to sync`}
         </span>
         <span className="hidden sm:inline text-xs text-[#62685E] dark:text-[#A3B899]">
           {!isOnline
-            ? t("common.offline_desc", "Saved to local IndexedDB. Pending edits remain queued until synced online.")
-            : "Pending replay to Cambium API."}
+            ? t("common.offline_desc", "Changes are saved on this device and will sync when you reconnect.")
+            : "Waiting to sync your saved changes."}
         </span>
         {cachedCount > 0 && (
           <span className="px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 font-mono text-[10px] shrink-0">
@@ -61,7 +61,7 @@ export default function OfflineBanner() {
             className="px-2.5 py-1 rounded bg-[#3E6248] text-[#FAF7F0] hover:bg-[#2E4B36] dark:bg-[#4ADE80] dark:text-[#0E140F] dark:hover:bg-[#38C86E] disabled:opacity-50 font-mono text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <RefreshCw size={11} className={isSyncing ? "animate-spin" : ""} />
-            {isSyncing ? "Syncing..." : t("common.sync_now", "Sync Pending Outbox")}
+            {isSyncing ? "Syncing..." : t("common.sync_now", "Sync changes")}
           </button>
         )}
       </div>

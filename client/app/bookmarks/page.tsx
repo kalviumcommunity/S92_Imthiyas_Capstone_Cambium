@@ -534,7 +534,8 @@ function BookmarksPageContent() {
                         className="inline-flex items-center gap-1 text-xs font-mono text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] no-underline"
                       >
                         <span>Source</span>
-                        <ExternalLink size={12} />
+                        <span className="sr-only"> (opens in a new tab)</span>
+                        <ExternalLink size={12} aria-hidden="true" />
                       </a>
                     )}
                   </div>

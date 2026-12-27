@@ -477,6 +477,7 @@ export function HeroSmartSearch({ isAuthenticated }: HeroSmartSearchProps) {
                       rel="noopener noreferrer"
                       className="block p-2.5 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#0E140F] hover:border-[#3E6248] dark:hover:border-[#4ADE80] transition-colors no-underline group"
                     >
+                      <span className="sr-only"> (opens in a new tab)</span>
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 mb-0.5 flex-wrap">

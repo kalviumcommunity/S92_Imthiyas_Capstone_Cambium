@@ -96,7 +96,7 @@ export function ResearchPrincipleSection() {
           </div>
           <div className="lg:col-span-8 space-y-4">
             <p className="font-sans text-[15.5px] leading-relaxed text-[#62685E] dark:text-[#A3B899] m-0">
-              Modern scholarship is scattered across grant portals, disconnected PDFs, reference managers, and isolated lab drives. Cambium brings opportunity discovery, verified scholarly identity, citation mapping, and collaborative workspaces into one calm environment—so researchers spend less time stitching tools together and more time advancing original work.
+              Modern scholarship is scattered across grant portals, disconnected PDFs, reference managers, and isolated lab drives. Cambium brings opportunity discovery, verified scholarly identity, citation mapping, and collaborative workspaces into one calm environment, so researchers spend less time stitching tools together and more time advancing original work.
             </p>
             <Link
               href="/about"

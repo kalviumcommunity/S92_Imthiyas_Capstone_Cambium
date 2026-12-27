@@ -351,7 +351,7 @@ export default function MobileNavigation() {
           onClick={() => setDrawerOpen(true)}
           aria-expanded={drawerOpen}
           aria-controls="mobile-nav-drawer"
-          aria-label="Open full navigation menu"
+          aria-label="More navigation options"
           className="flex flex-col items-center justify-center flex-1 h-full min-h-[44px] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent border-0 cursor-pointer"
         >
           <Menu size={18} />

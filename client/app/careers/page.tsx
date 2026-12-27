@@ -137,7 +137,7 @@ export default function CareersPage() {
                 Product design
               </h3>
               <p className="font-serif text-sm leading-relaxed text-[#62685E] dark:text-[#A3B899]">
-                Create a research experience that feels clear, considered, accessible, and genuinely useful—without unnecessary complexity.
+                Create a research experience that feels clear, considered, accessible, and genuinely useful, without unnecessary complexity.
               </p>
             </div>
 
@@ -306,7 +306,7 @@ export default function CareersPage() {
               Opportunities & Collaborative Inquiries
             </span>
             <h2 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-[#202920] dark:text-[#EDEAE2] mt-3">
-              Where we are building — and how to join us.
+              Where we are building, and how to join us.
             </h2>
             <p className="font-serif text-[17px] text-[#62685E] dark:text-[#A3B899] leading-relaxed mt-3">
               We connect our active research and engineering focus areas directly with an open invitation for prospective contributors. Explore our current domains of investigation and introduce what you want to build.
@@ -362,7 +362,7 @@ export default function CareersPage() {
                     },
                     {
                       role: "Scholarly Data Ethics & Verification Fellow",
-                      desc: "Auditing data provenance, AI disclaimers, open-access FAIR data compliance, and researcher citation rights.",
+                      desc: "Auditing data provenance, AI disclaimers, open-access Findable, Accessible, Interoperable, and Reusable (FAIR) data compliance, and researcher citation rights.",
                     },
                   ].map((opp, idx) => (
                     <div

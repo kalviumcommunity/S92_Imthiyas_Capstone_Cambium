@@ -35,23 +35,23 @@ export default function MaintenancePage() {
             Scheduled System Maintenance
           </h1>
           <p className="text-[#62685E] dark:text-[#9DA39A] text-sm sm:text-base leading-relaxed max-w-md mx-auto m-0 font-sans">
-            We are performing scheduled maintenance on the vector indexing clusters and crawler ingestion pipelines. Your data remains fully secure.
+            We are performing scheduled maintenance on search indexing and background sync. Your saved data remains safe.
           </p>
         </div>
 
         {/* Operational Checklist */}
         <div className="p-4 rounded-xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] text-left text-xs space-y-2.5 text-[#62685E] dark:text-[#9DA39A] font-mono">
           <div className="flex items-center justify-between">
-            <span>PostgreSQL 16 Engine</span>
-            <span className="text-[#3E6248] dark:text-[#4ADE80] font-bold">● ONLINE</span>
+            <span>Core database</span>
+            <span className="text-[#3E6248] dark:text-[#4ADE80] font-bold">● Online</span>
           </div>
           <div className="flex items-center justify-between">
-            <span>Vector HNSW Re-indexing</span>
-            <span className="text-[#8A5A12] dark:text-[#FBBF24] font-bold">● IN PROGRESS</span>
+            <span>Search index maintenance</span>
+            <span className="text-[#8A5A12] dark:text-[#FBBF24] font-bold">● In progress</span>
           </div>
           <div className="flex items-center justify-between">
-            <span>Scholarly Crawler Queues</span>
-            <span className="text-[#62685E] dark:text-[#A3B899] font-bold">● PAUSED</span>
+            <span>Opportunity sync</span>
+            <span className="text-[#62685E] dark:text-[#A3B899] font-bold">● Paused</span>
           </div>
         </div>
 

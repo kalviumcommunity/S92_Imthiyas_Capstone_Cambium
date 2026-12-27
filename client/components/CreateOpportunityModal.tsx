@@ -84,7 +84,7 @@ export default function CreateOpportunityModal({
             <div>
               <h2 id="create-opportunity-title" className="text-lg font-bold text-white">Post Research Opportunity</h2>
               <p className="text-xs text-slate-400">
-                Publish a grant, Call for Papers, journal, or fellowship to the PostgreSQL registry.
+                Publish a grant, Call for Papers, journal, or fellowship to the opportunities directory.
               </p>
             </div>
           </div>
