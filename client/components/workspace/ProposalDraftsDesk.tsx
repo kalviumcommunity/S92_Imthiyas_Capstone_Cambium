@@ -66,8 +66,8 @@ const DEFAULT_COMMENTS: DraftComment[] = [
     id: "comm-3",
     draftId: "draft-r01-spatial",
     section: "methodology",
-    authorName: "Dr. Elena Rodriguez",
-    authorRole: "Staff Bioinformatician",
+    authorName: "Co-Author (Sample)",
+    authorRole: "Bioinformatics Reviewer",
     content: "Consider adding 10x Visium HD 2-micron spatial resolution controls to address cell-type deconvolution challenges.",
     createdAt: "2 hours ago",
     isResolved: false,
@@ -224,7 +224,13 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
 
     let mounted = true;
     getProposals().then((live) => {
-      if (!mounted || !Array.isArray(live) || live.length === 0) return;
+      if (!mounted || !Array.isArray(live)) return;
+      if (live.length === 0) {
+        setDrafts([]);
+        setSelectedId("");
+        setComments([]);
+        return;
+      }
       const mapped: ProposalDraft[] = live.map((p: any) => ({
         id: p.id,
         version: p.version,
