@@ -232,7 +232,7 @@ export class NotificationsService {
     }
 
     if (requesterId && notif.userId !== requesterId) {
-      throw new ForbiddenException('You cannot modify another scholar’s notification.');
+      throw new ForbiddenException("You cannot modify another researcher's notification.");
     }
 
     notif.isRead = true;
@@ -269,7 +269,7 @@ export class NotificationsService {
     }
 
     if (requesterId && notif.userId !== requesterId) {
-      throw new ForbiddenException('You cannot delete another scholar’s notification.');
+      throw new ForbiddenException("You cannot delete another researcher's notification.");
     }
 
     await this.notifRepo.remove(notif);

@@ -134,8 +134,8 @@ export class EmailService {
             </div>
             <h2 style="color: #202920; margin-top: 0; font-size: 20px;">Upcoming Research Deadlines</h2>
             <p style="color: #555; font-size: 14px; line-height: 1.6;">
-              Dear Dr. ${name},<br />
-              Here is your automated scholarship digest. The following bookmarked opportunities are closing within the next 14 calendar days:
+              Hello ${name},<br />
+              Here are the opportunities you bookmarked that close within the next 14 days:
             </p>
             <table width="100%" style="border-collapse: collapse; margin-top: 16px;">
               ${grantItemsHtml}
@@ -144,7 +144,7 @@ export class EmailService {
               <a href="${(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')}/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Open Cambium Workspace</a>
             </div>
             <div style="margin-top: 28px; border-top: 1px solid #E5E1D8; padding-top: 16px; color: #888; font-size: 11px; text-align: center;">
-              Cambium Research Platform · Cryptographically Audited Scholar Communications
+              Cambium Research · You received this email because deadline reminders are enabled in your workspace settings.
             </div>
           </td>
         </tr>
@@ -173,10 +173,10 @@ export class EmailService {
       <table align="center" width="100%" style="max-width: 600px; background: #FFFFFF; border-radius: 12px; border: 1px solid #E5E1D8; padding: 28px;">
         <tr>
           <td>
-            <h2 style="color: #202920; margin-top: 0;">🎯 Semantic Research Match Identified</h2>
-            <p style="color: #555; font-size: 14px;">
-              Hello Dr. ${name},<br />
-              Cambium's hybrid vector matcher identified a high-alignment call matching your active taxonomy profiles:
+            <h2 style="color: #202920; margin-top: 0;">New opportunity match</h2>
+            <p style="color: #555; font-size: 14px; line-height: 1.6;">
+              Hello ${name},<br />
+              A funding call or opportunity matches your saved research topics:
             </p>
             <div style="background: #FAF7F0; border-left: 4px solid #3E6248; padding: 16px; border-radius: 4px; margin: 16px 0;">
               <h3 style="margin: 0 0 6px 0; color: #202920;">${opp.title}</h3>
@@ -184,6 +184,9 @@ export class EmailService {
               <p style="margin: 8px 0 0 0; color: #555; font-size: 13px;">${opp.description || 'No description provided.'}</p>
             </div>
             <a href="${(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')}/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; font-size: 13px; display: inline-block;">View Opportunity in Cambium</a>
+            <div style="margin-top: 28px; border-top: 1px solid #E5E1D8; padding-top: 16px; color: #888; font-size: 11px; text-align: center;">
+              Cambium Research · Verify deadlines and eligibility directly with the funder.
+            </div>
           </td>
         </tr>
       </table>

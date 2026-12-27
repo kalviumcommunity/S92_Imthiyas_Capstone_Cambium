@@ -19,7 +19,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Idempotent } from '../../common/decorators/idempotent.decorator';
 import { FeatureFlagService } from '../../common/config/feature-flags.service';
 
-@ApiTags('Institutional Command Centre')
+@ApiTags('Institutional Command Center')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, PolicyGuard)
 @Controller('api/v1/institution')
@@ -31,7 +31,7 @@ export class InstitutionController {
 
   @Get('overview')
   @RequirePermission(Permission.INSTITUTION_READ_OVERVIEW)
-  @ApiOperation({ summary: 'Executive Research Command Centre KPI overview (tenant-scoped)' })
+  @ApiOperation({ summary: 'Executive Research Command Center KPI overview (tenant-scoped)' })
   getOverview(@CurrentUser() user: AuthenticatedUser) {
     return this.institutionService.getCommandCentreOverview(user);
   }

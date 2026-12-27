@@ -20,7 +20,10 @@ export class PdfOcrService {
       try {
         return processDocument(buffer);
       } catch (err: any) {
-        throw new InternalServerErrorException(`Failed to extract PDF tables: ${err.message}`);
+        this.logger.error(`Failed to extract PDF tables: ${err?.message || err}`);
+        throw new InternalServerErrorException(
+          'Unable to extract tables from this PDF. Check that the file is readable and try again.',
+        );
       }
     }
 
@@ -61,7 +64,12 @@ export class PdfOcrService {
           const directResult = processDocument(buffer);
           resolve(directResult);
         } catch (err: any) {
-          reject(new InternalServerErrorException(`Failed to extract PDF tables: ${err.message}`));
+          this.logger.error(`Failed to extract PDF tables (in-process fallback): ${err?.message || err}`);
+          reject(
+            new InternalServerErrorException(
+              'Unable to extract tables from this PDF. Check that the file is readable and try again.',
+            ),
+          );
         }
       }
     });

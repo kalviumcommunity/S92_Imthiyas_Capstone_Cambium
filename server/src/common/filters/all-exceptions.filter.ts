@@ -35,7 +35,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] =
-      'An unexpected internal error occurred. Reference requestId for diagnostics.';
+      'Something went wrong on our end. Please try again, and share the reference ID if you contact support.';
 
     if (exception instanceof HttpException) {
       statusCode = exception.getStatus();

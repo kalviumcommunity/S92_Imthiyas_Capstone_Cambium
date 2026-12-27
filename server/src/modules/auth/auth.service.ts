@@ -1187,6 +1187,9 @@ export class AuthService {
           <p style="font-family: sans-serif; font-size: 12px; color: #62685E;">
             If you did not request this code, you can safely ignore this message.
           </p>
+          <p style="font-family: sans-serif; font-size: 11px; color: #62685E; border-top: 1px solid #E4DCCB; padding-top: 12px; margin-top: 16px;">
+            Cambium Research · Never share this code.
+          </p>
         </div>
       `;
 

@@ -79,7 +79,9 @@ describe('AllExceptionsFilter (Day 09 Resilience)', () => {
     expect(responseHeaders['X-Request-Id']).toBeTruthy();
     expect(responseHeaders['X-Cambium-Incident-Code']).toBe('SRE-NET-002');
     const body = jsonMock.mock.calls[0][0];
-    expect(body.message).toContain('unexpected internal error');
+    expect(body.message).toContain('Something went wrong on our end');
+    expect(body.message).toContain('reference ID');
+    expect(body.message).not.toContain('requestId');
     expect(body.message).not.toContain('secret:pass');
     expect(body.stack).toBeUndefined();
   });

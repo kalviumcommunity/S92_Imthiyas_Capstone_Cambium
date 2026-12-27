@@ -101,14 +101,14 @@ export class ContributionsService {
     // Clone to prevent mutating repository cache
     const safe = { ...contribution };
 
-    // Confidential Peer Review Masking (COPE ethics compliance)
+    // Confidential Peer Review Masking
     if (safe.eventType === ContributionEventType.PEER_REVIEW_CONFIRMED) {
       const journal = safe.metadata?.journal || 'Peer-Reviewed Journal';
       safe.title = `Confirmed Peer Review · ${journal}`;
       safe.metadata = {
         journal,
-        role: 'Verified Peer Reviewer / Referee',
-        verificationBasis: 'Cryptographic COPE receipt verified',
+        role: 'Peer Reviewer (record masked for privacy)',
+        verificationBasis: 'Self-reported / peer review record',
         certifiedDate: safe.occurredAt,
       };
       safe.evidenceUrl = undefined; // Hide confidential manuscript review deep-link from public

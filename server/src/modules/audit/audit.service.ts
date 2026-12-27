@@ -4,7 +4,7 @@ import { createHash, createHmac } from 'crypto';
 import { AuditLog, AuditAction } from '../../database/entities/audit-log.entity';
 
 export interface AuditVerificationResult {
-  status: 'INTACT' | 'TAMPERED';
+  status: 'INTACT' | 'TAMPERED' | 'NO_RECORDS';
   totalBlocksVerified: number;
   genesisHash: string;
   latestHash: string;
@@ -190,6 +190,18 @@ export class AuditService {
     }
 
     if (records.length === 0) {
+      if (process.env.NODE_ENV === 'production') {
+        return {
+          status: 'NO_RECORDS',
+          totalBlocksVerified: 0,
+          genesisHash: GENESIS_HASH,
+          latestHash: GENESIS_HASH,
+          merkleRoot: GENESIS_HASH,
+          tamperedIndex: null,
+          verifiedAt: new Date().toISOString(),
+          complianceStandard: 'SHA-256 hash-chained event log (no records available to verify)',
+        };
+      }
       records = [...FALLBACK_AUDIT_EVENTS];
     }
 
@@ -218,6 +230,7 @@ export class AuditService {
     }
 
     const latestHash = records[records.length - 1]?.currentHash || GENESIS_HASH;
+    // Legacy field name `merkleRoot` holds a flat SHA-256 digest over ordered chain hashes (not a Merkle tree).
     const merkleRoot = createHash('sha256')
       .update(records.map((r) => r.currentHash).join(':'))
       .digest('hex');
@@ -230,7 +243,7 @@ export class AuditService {
       merkleRoot,
       tamperedIndex,
       verifiedAt: new Date().toISOString(),
-      complianceStandard: 'NIST SP 800-53 Rev. 5 · OWASP ASVS 4.0 L2 · Cryptographic Non-Repudiation',
+      complianceStandard: 'SHA-256 hash-chained event log (integrity check only)',
     };
   }
 
@@ -243,9 +256,9 @@ export class AuditService {
 
     const proofPayload = {
       ledgerId: `CAMBIUM-AUDIT-${Date.now().toString(36).toUpperCase()}`,
-      issuer: 'Cambium Scholarly Trust & Cryptographic CA (MIT CSAIL ROR: 0428wax08)',
+      issuer: 'Cambium Research Platform',
       issuedAt: new Date().toISOString(),
-      complianceCert: 'ISO/IEC 27001:2022 · SOC 2 Type II · 45 CFR § 46 IRB Compliant',
+      complianceCert: 'Self-attestation export (not an external certification)',
       merkleRoot: verification.merkleRoot,
       totalEvents: logs.length,
       records: logs.map((l) => ({

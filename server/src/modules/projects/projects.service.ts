@@ -775,7 +775,7 @@ export class ProjectsService {
 
     if (dto.version !== undefined && project.version !== undefined && project.version !== dto.version) {
       throw new ConflictException(
-        `Optimistic Concurrency Conflict: Workspace has been modified by another collaborator (current version: ${project.version}, requested version: ${dto.version}). Please refresh before saving.`,
+        'This workspace was updated by another collaborator. Refresh the page to load the latest changes before saving.',
       );
     }
 
