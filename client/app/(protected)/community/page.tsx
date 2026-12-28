@@ -646,7 +646,11 @@ export default function CommunityPage() {
       setReportDetails("");
       setReportReason("MISINFORMATION");
       if (isModerator) {
-        getCommunityReports("OPEN").then(setModReports).catch(() => {});
+        getCommunityReports("OPEN")
+          .then(setModReports)
+          .catch(() => {
+            triggerToast("Report submitted, but the moderator queue could not be refreshed.");
+          });
       }
     } catch (err) {
       triggerToast(err instanceof Error ? err.message : "Failed to submit report");
