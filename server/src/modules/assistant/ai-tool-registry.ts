@@ -94,10 +94,11 @@ export class AiToolRegistry {
       budget.addTrace(okTrace);
       return { ok: true, data, trace: okTrace };
     } catch (err: any) {
+      this.logger.warn(`AI tool "${toolName}" failed: ${err?.message || 'unknown error'}`);
       const errTrace: ExecutedToolTrace = {
         name: toolName,
         args,
-        result: { error: err?.message || 'Tool execution failure' },
+        result: { error: 'Tool execution failed. Please try again.' },
         status: 'ERROR',
         latencyMs: Date.now() - startMs,
       };
