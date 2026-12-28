@@ -15,6 +15,7 @@ export interface BreakerMetrics {
   lastFailureTime: number | null;
   lastStateChange: number;
   consecutiveSuccesses: number;
+  cooldownMs: number;
 }
 
 @Injectable()
@@ -38,6 +39,7 @@ export class CircuitBreakerService {
         lastFailureTime: null,
         lastStateChange: Date.now(),
         consecutiveSuccesses: 0,
+        cooldownMs: this.defaultOptions.cooldownMs,
       };
       this.breakers.set(serviceName, metrics);
     }
@@ -52,6 +54,7 @@ export class CircuitBreakerService {
   ): Promise<T> {
     const opts = { ...this.defaultOptions, ...options };
     const metrics = this.getOrCreate(serviceName);
+    metrics.cooldownMs = opts.cooldownMs;
     const now = Date.now();
 
     // Check if OPEN cooldown has expired -> transition to HALF_OPEN canary mode
@@ -138,7 +141,7 @@ export class CircuitBreakerService {
     // Auto-check cooldown expiry
     if (
       metrics.state === 'OPEN' &&
-      Date.now() - (metrics.lastFailureTime || 0) >= this.defaultOptions.cooldownMs
+      Date.now() - (metrics.lastFailureTime || 0) >= metrics.cooldownMs
     ) {
       this.transition(serviceName, 'HALF_OPEN');
       return 'HALF_OPEN';

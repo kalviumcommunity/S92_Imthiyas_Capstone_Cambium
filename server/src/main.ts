@@ -170,7 +170,9 @@ async function bootstrap() {
     .addCookieAuth('cambium_refresh_token')
     .build();
 
-  if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
+  const swaggerEnabled =
+    process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true';
+  if (swaggerEnabled) {
     const document = SwaggerModule.createDocument(app, swaggerConfig);
     SwaggerModule.setup('api/docs', app, document);
   }
@@ -184,7 +186,11 @@ async function bootstrap() {
   }
 
   console.log(`Cambium NestJS API running on http://localhost:${port}`);
-  console.log(`OpenAPI / Swagger documentation at http://localhost:${port}/api/docs`);
+  if (swaggerEnabled) {
+    console.log(`OpenAPI / Swagger documentation at http://localhost:${port}/api/docs`);
+  } else {
+    console.log('OpenAPI / Swagger documentation disabled in production (set ENABLE_SWAGGER=true to enable)');
+  }
   console.log(`Distributed WebSockets (/chat) and SSE (/api/v1/events/stream) active`);
 }
 

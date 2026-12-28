@@ -21,18 +21,21 @@ export class BillingController {
   }
 
   @Get('invoices')
+  @ApiOperation({ summary: 'List billing invoices for the authenticated scholar' })
   async getInvoices(@Req() req: any) {
     const userId = req.user?.id || req.user?.userId;
     return this.billingService.getInvoices(userId);
   }
 
   @Get('subscription')
+  @ApiOperation({ summary: 'Retrieve active subscription details for the authenticated scholar' })
   async getSubscription(@Req() req: any) {
     const userId = req.user?.id || req.user?.userId;
     return this.billingService.getSubscription(userId);
   }
 
   @Post('cancel')
+  @ApiOperation({ summary: 'Cancel the authenticated scholar subscription' })
   async cancelSubscription(@Req() req: any) {
     const userId = req.user?.id || req.user?.userId;
     return this.billingService.cancelSubscription(userId);

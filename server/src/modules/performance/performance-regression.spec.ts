@@ -105,4 +105,21 @@ describe('Performance Regression & Request Timeout Verification', () => {
       else process.env.API_REQUEST_TIMEOUT_MS = prevTimeout;
     }
   });
+
+  it('SR-CACHE-01: reports honest L2 Redis status and builds tenant-isolated cache keys', () => {
+    const disconnectedRedis = { isReady: () => false } as any;
+    const connectedRedis = { isReady: () => true } as any;
+
+    const fallbackCache = new MultiTierCacheService(disconnectedRedis);
+    expect(fallbackCache.getMetrics().l2Status).toBe('IN_MEMORY_FALLBACK');
+
+    const liveCache = new MultiTierCacheService(connectedRedis);
+    expect(liveCache.getMetrics().l2Status).toBe('CONNECTED');
+
+    const keyA = liveCache.buildScopedKey('grants', { organizationId: 'org-a', workspaceId: 'ws-1', userId: 'u-1' }, 'list');
+    const keyB = liveCache.buildScopedKey('grants', { organizationId: 'org-b', workspaceId: 'ws-1', userId: 'u-1' }, 'list');
+    expect(keyA).not.toBe(keyB);
+    expect(keyA).toContain('org=org-a');
+    expect(keyB).toContain('org=org-b');
+  });
 });

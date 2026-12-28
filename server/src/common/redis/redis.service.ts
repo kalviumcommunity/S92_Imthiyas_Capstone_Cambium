@@ -369,6 +369,10 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return status === 'revoked';
   }
 
+  isReady(): boolean {
+    return this.isConnected && Boolean(this.client);
+  }
+
   /**
    * Health & Diagnostic Telemetry for Redis Cluster / In-Memory Store
    */

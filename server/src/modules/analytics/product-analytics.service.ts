@@ -48,7 +48,7 @@ export const BACKEND_AUTHORITATIVE_EVENTS = new Set<string>([
 ]);
 
 const BANNED_PROPERTY_KEYS =
-  /^(password|passwordhash|token|refreshtoken|accesstoken|secret|apikey|content|documenttext|extractedtext|abstract|rawprompt|querytext|messages|email|phone|ssn)$/i;
+  /^(password|passwordhash|token|refreshtoken|accesstoken|secret|apikey|authorization|cookie|setcookie|jwt|bearer|sessionid|csrf|creditcard|cardnumber|content|documenttext|extractedtext|abstract|prompt|rawprompt|querytext|messages|email|phone|ssn)$/i;
 
 @Injectable()
 export class ProductAnalyticsService {
@@ -79,10 +79,11 @@ export class ProductAnalyticsService {
   }
 
   sanitizeProperties(raw?: Record<string, unknown>): Record<string, unknown> {
-    if (!raw || typeof raw !== 'object') return {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
     const sanitized: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(raw)) {
-      if (BANNED_PROPERTY_KEYS.test(key)) continue;
+      const normalizedKey = key.replace(/[_-]/g, '');
+      if (BANNED_PROPERTY_KEYS.test(normalizedKey)) continue;
       if (typeof value === 'string') {
         sanitized[key] = this.structuredLogger
           ? this.structuredLogger.scrubString(value).slice(0, 120)

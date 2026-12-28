@@ -15,7 +15,7 @@ export function DisclaimerContent() {
         <div className="rounded-xl p-4 bg-[#FAF7F0] dark:bg-[#0E140F] border border-[#3E6248]/30 dark:border-[#4ADE80]/30 flex items-start gap-3 mt-4">
           <Compass size={20} className="text-[#3E6248] dark:text-[#4ADE80] shrink-0 mt-0.5" />
           <p className="font-sans text-sm text-[#202920] dark:text-[#EDEAE2] font-medium m-0 leading-relaxed">
-            Cambium is an intelligent discovery accelerator. Critical academic, institutional, and funding decisions must always be corroborated with primary authoritative authorities.
+            Cambium is an intelligent discovery accelerator. Critical academic, institutional, and funding decisions must always be corroborated with primary authoritative sources.
           </p>
         </div>
       </div>
@@ -185,7 +185,7 @@ export function DisclaimerContent() {
           If you find a potentially incorrect deadline, broken source link, misleading record, duplicate listing, inaccurate AI-generated statement, or other material problem, please contact:
         </p>
         <div className="bg-white dark:bg-[#131C15] rounded-xl p-5 border border-[#E4DCCB] dark:border-[#233327] shadow-2xs space-y-2 font-sans text-sm text-[#202920] dark:text-[#EDEAE2] mb-4">
-          <div><strong className="text-[#62685E] dark:text-[#A3B899] font-mono text-xs uppercase tracking-wider">Email:</strong> <span className="text-[#3E6248] dark:text-[#4ADE80] font-mono">[Support or research-data contact email]</span></div>
+          <div><strong className="text-[#62685E] dark:text-[#A3B899] font-mono text-xs uppercase tracking-wider">Email:</strong> <span className="text-[#3E6248] dark:text-[#4ADE80] font-mono">support@cambium.research</span></div>
           <div><strong className="text-[#62685E] dark:text-[#A3B899] font-mono text-xs uppercase tracking-wider">Subject:</strong> <span className="text-[#202920] dark:text-[#EDEAE2] font-mono text-xs font-semibold">Cambium — Research Information Correction</span></div>
         </div>
         <p className="font-serif text-[16px] leading-[1.8] text-[#202920]/90 dark:text-[#EDEAE2]/90 mb-4">
