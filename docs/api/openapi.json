@@ -11772,6 +11772,7 @@
             "bearer": []
           }
         ],
+        "summary": "List billing invoices for the authenticated scholar",
         "tags": [
           "Billing & Subscriptions"
         ]
@@ -11791,6 +11792,7 @@
             "bearer": []
           }
         ],
+        "summary": "List billing invoices for the authenticated scholar",
         "tags": [
           "Billing & Subscriptions"
         ]
@@ -11810,6 +11812,7 @@
             "bearer": []
           }
         ],
+        "summary": "List billing invoices for the authenticated scholar",
         "tags": [
           "Billing & Subscriptions"
         ]
@@ -11829,6 +11832,7 @@
             "bearer": []
           }
         ],
+        "summary": "Retrieve active subscription details for the authenticated scholar",
         "tags": [
           "Billing & Subscriptions"
         ]
@@ -11848,6 +11852,7 @@
             "bearer": []
           }
         ],
+        "summary": "Retrieve active subscription details for the authenticated scholar",
         "tags": [
           "Billing & Subscriptions"
         ]
@@ -11867,6 +11872,7 @@
             "bearer": []
           }
         ],
+        "summary": "Retrieve active subscription details for the authenticated scholar",
         "tags": [
           "Billing & Subscriptions"
         ]
@@ -11886,6 +11892,7 @@
             "bearer": []
           }
         ],
+        "summary": "Cancel the authenticated scholar subscription",
         "tags": [
           "Billing & Subscriptions"
         ]
@@ -11905,6 +11912,7 @@
             "bearer": []
           }
         ],
+        "summary": "Cancel the authenticated scholar subscription",
         "tags": [
           "Billing & Subscriptions"
         ]
@@ -11924,6 +11932,7 @@
             "bearer": []
           }
         ],
+        "summary": "Cancel the authenticated scholar subscription",
         "tags": [
           "Billing & Subscriptions"
         ]
@@ -12028,9 +12037,9 @@
             "bearer": []
           }
         ],
-        "summary": "Executive Research Command Centre KPI overview (tenant-scoped)",
+        "summary": "Executive Research Command Center KPI overview (tenant-scoped)",
         "tags": [
-          "Institutional Command Centre"
+          "Institutional Command Center"
         ]
       }
     },
@@ -12050,7 +12059,7 @@
         ],
         "summary": "List institutional research departments",
         "tags": [
-          "Institutional Command Centre"
+          "Institutional Command Center"
         ]
       },
       "post": {
@@ -12078,7 +12087,7 @@
         ],
         "summary": "Create institutional research department (Leadership / R&D Director)",
         "tags": [
-          "Institutional Command Centre"
+          "Institutional Command Center"
         ]
       }
     },
@@ -12108,7 +12117,7 @@
         ],
         "summary": "Offboard an institutional member, revoke active JWTs & workspaces, and disconnect WebSockets",
         "tags": [
-          "Institutional Command Centre"
+          "Institutional Command Center"
         ]
       }
     },
@@ -12128,7 +12137,7 @@
         ],
         "summary": "List tenant-aware platform feature flags",
         "tags": [
-          "Institutional Command Centre"
+          "Institutional Command Center"
         ]
       }
     },
@@ -12148,7 +12157,7 @@
         ],
         "summary": "Export structured institutional KPI & financial governance report",
         "tags": [
-          "Institutional Command Centre"
+          "Institutional Command Center"
         ]
       }
     },

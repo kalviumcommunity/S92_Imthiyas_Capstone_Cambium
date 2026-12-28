@@ -297,4 +297,18 @@ describe('Analytics & Observability Engineering Suite', () => {
     expect(ragEval.abstentionAccuracyPct).toBe(100);
     expect(ragEval.citationCompletenessPct).toBe(100);
   });
+
+  it('AN-OBS-01: strips snake_case, hyphenated, and auth/PII header keys and ignores arrays', () => {
+    const cleaned = analytics.sanitizeProperties({
+      api_key: 'sk-secret',
+      'access-token': 'tok-123',
+      Authorization: 'Bearer xyz',
+      cookie: 'sid=abc',
+      session_id: 's-1',
+      prompt: 'private draft',
+      safeFlag: true,
+    });
+    expect(cleaned).toEqual({ safeFlag: true });
+    expect(analytics.sanitizeProperties(['secret'] as unknown as Record<string, unknown>)).toEqual({});
+  });
 });

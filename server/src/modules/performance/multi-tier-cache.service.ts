@@ -185,12 +185,17 @@ export class MultiTierCacheService {
     const total = this.hitsCount + this.missesCount;
     const hitRatio = total > 0 ? Number((this.hitsCount / total).toFixed(4)) : 1.0;
 
+    const l2Connected =
+      this.redisService && typeof this.redisService.isReady === 'function'
+        ? this.redisService.isReady()
+        : Boolean(this.redisService);
+
     return {
       hits: this.hitsCount,
       misses: this.missesCount,
       hitRatio,
       l1Entries: this.l1Cache.size,
-      l2Status: this.redisService ? 'CONNECTED' : 'IN_MEMORY_FALLBACK',
+      l2Status: l2Connected ? 'CONNECTED' : 'IN_MEMORY_FALLBACK',
     };
   }
 

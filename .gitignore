@@ -60,10 +60,14 @@ coverage/
 .nyc_output/
 
 # Research Artifact File Storage & Backups
+uploads/
 server/uploads/artifacts/*
 !server/uploads/artifacts/.gitkeep
 backups/*
 !backups/.gitkeep
+
+# Local Audit Screenshot Dumps (retain JSON summaries, ignore raw PNG captures)
+docs/engineering/frontend-excellence/sprint-*/screenshots/*.png
 
 # Legacy Design Sandboxes & Prototype Spikes
 _vite_raw_code/

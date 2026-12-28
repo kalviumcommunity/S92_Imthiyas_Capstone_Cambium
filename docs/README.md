@@ -94,7 +94,21 @@
 
 ---
 
-## 5. Verification Commands Quick Reference
+## 5. Engineering Programme Records & Archive
+
+| Folder | Purpose |
+| :--- | :--- |
+| **[`engineering/data-trust/README.md`](engineering/data-trust/README.md)** | Data lifecycle, BibTeX escaping, epistemic tier & migration `021` provenance record. |
+| **[`engineering/ai-intelligence/README.md`](engineering/ai-intelligence/README.md)** | AI capability audit, embedding-model segregation (`AI-RET-01`), and eval dataset guards. |
+| **[`engineering/analytics-observability/README.md`](engineering/analytics-observability/README.md)** | Measurement strategy, PII-scrubbing sanitizer (`AN-OBS-01`), and alert thresholds. |
+| **[`engineering/scalability-resilience/README.md`](engineering/scalability-resilience/README.md)** | Multi-tier cache status (`SR-CACHE-01`), circuit-breaker cooldown (`SR-CB-01`), and scaling triggers. |
+| **[`engineering/developer-platform/README.md`](engineering/developer-platform/README.md)** | OpenAPI completeness (`DP-API-01`), Swagger log honesty (`DP-DX-01`), and connector blueprint. |
+| **[`engineering/commercial-readiness/README.md`](engineering/commercial-readiness/README.md)** | Commercial reality baseline, disclaimer cleanup (`CR-LEGAL-01`), and preview tier honesty (`CR-TRUST-01`). |
+| **[`archive/`](archive/)** | Archived superseded checklists/inventories (`legacy/`) and capstone presentation materials (`capstone/`). |
+
+---
+
+## 6. Verification Commands Quick Reference
 
 ```bash
 # Frontend build & type check

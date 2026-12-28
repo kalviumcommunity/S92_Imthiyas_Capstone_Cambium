@@ -1,0 +1,10 @@
+# P1 / P2 / P3 / P4 Visibility Classification
+
+> **Rule**: P1/P2/P3/P4 classifies *visibility and curation priority*, not whether source code is technically required.
+
+| Tier | Scope | Examples | Action |
+| :--- | :--- | :--- | :--- |
+| **P1 — Essential Public Surface** | Root entry points, core canonical docs, all required app/test/config/infra code | `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `AGENTS.md`, `.gitignore`, `client/`, `server/`, `tests/`, `scripts/`, `tokens/`, `bruno/`, `nginx/`, `docs/README.md`, `docs/api/openapi.json`, `docs/architecture.md`, `docs/api-guide.md`, `docs/database.md`, `docs/security.md`, `docs/code-style.md`, `docs/testing/`, `docs/operations/deployment-runbook.md` | Keep visible & accurate; rewrite `README.md` to crisp P1 standard |
+| **P2 — Valuable Supporting Engineering** | Active ADRs, specs, threat model, design system, active engineering programme indexes, referenced capstone defense docs | `docs/architecture/`, `docs/decisions/`, `docs/product/`, `docs/security/`, `docs/design/`, `docs/development/`, `docs/institutional/`, `docs/content/`, `docs/templates/`, `docs/submissions/`, active `docs/engineering/*/` summaries | Keep organized under `docs/`; link selectively from `docs/README.md` |
+| **P3 — Historical / Superseded / Clutter** | Unreferenced superseded inventories, duplicated root checklists, capstone slide/draft binaries, empty dirs | `docs/LEGACY_DESIGN_INVENTORY.md`, `docs/ENTERPRISE_PRODUCTION_CHECKLIST.md`, `docs/ACADEMIC_DEFENSE_GUIDE.md`, `docs/FINAL_EVALUATOR_PITCH_DECK.md`, `docs/Cambium_PRD_Delta_Updates.docx`, empty `docs/viva/` | Archive unreferenced files via `git mv` into `docs/archive/` (`capstone/` & `legacy/`); remove empty `docs/viva/` |
+| **P4 — Excluded / Unsafe** | Local secrets, test-generated uploads, raw local screenshot dumps, build caches | `.env`, `.env.local`, `*.log`, `node_modules/`, `.next/`, root `uploads/`, `docs/engineering/frontend-excellence/sprint-*/screenshots/*.png` | Keep out of Git via `.gitignore` (zero history rewrites) |

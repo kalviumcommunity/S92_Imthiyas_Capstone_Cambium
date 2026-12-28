@@ -312,7 +312,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
               allowed: false,
               requiredTier: "pro",
               title: "Draft Paper Allowance Limit",
-              reason: "Scholar Free includes up to 3 active workspace drafts (75% of features free). Upgrade to Scholar Pro (~$1/mo) for unlimited drafts.",
+              reason: "Scholar Free includes up to 3 active workspace drafts in preview mode. Upgrade to Scholar Pro (~$1/mo, preview) for unlimited drafts.",
             };
           }
           return { allowed: true, requiredTier: "pro", title: "", reason: "" };
@@ -358,8 +358,8 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
             return {
               allowed: false,
               requiredTier: "pro",
-              title: "Multi-Site IRB Compliance Tracker",
-              reason: "Advanced multi-site ethics protocol governance requires a Pro or Lab Team subscription.",
+              title: "Protocol Workflow Checklist (Preview)",
+              reason: "Internal ethics checklist workflows are part of the Pro or Lab Team preview tiers and do not constitute regulatory IRB certification.",
             };
           }
           return { allowed: true, requiredTier: "pro", title: "", reason: "" };
