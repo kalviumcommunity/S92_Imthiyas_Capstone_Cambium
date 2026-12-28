@@ -27,7 +27,7 @@ describe('Suite 01: Academic Citation Generator Engine (BibTeX, APA, IEEE)', () 
 
       expect(bib).toContain('@article{Imthiyas2026Living,');
       expect(bib).toContain('author = {Shaik Mohamed Imthiyas and Elena Rostova and Marcus Vance}');
-      expect(bib).toContain('title = {Living Materials & Biosensing Microfluidics for Quantum Genomics}');
+      expect(bib).toContain('title = {Living Materials \\& Biosensing Microfluidics for Quantum Genomics}');
       expect(bib).toContain('journal = {Journal of Computational Biophysics}');
       expect(bib).toContain('year = {2026}');
       expect(bib).toContain('volume = {42}');

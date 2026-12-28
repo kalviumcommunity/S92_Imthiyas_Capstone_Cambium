@@ -69,16 +69,16 @@ export function generateBibtex(meta: CitationMetadata): string {
 
   const authors =
     meta.authors && meta.authors.length > 0
-      ? meta.authors.join(' and ')
+      ? meta.authors.map((a) => escapeLatex(a)).join(' and ')
       : meta.funder
-      ? `{${meta.funder}}`
+      ? `{${escapeLatex(meta.funder)}}`
       : 'Anonymous';
 
   lines.push(`  author = {${authors}},`);
-  lines.push(`  title = {${meta.title}},`);
+  lines.push(`  title = {${escapeLatex(meta.title)}},`);
 
   if (meta.venue) {
-    lines.push(`  journal = {${meta.venue}},`);
+    lines.push(`  journal = {${escapeLatex(meta.venue)}},`);
   }
 
   lines.push(`  year = {${meta.year || new Date().getFullYear()}},`);
