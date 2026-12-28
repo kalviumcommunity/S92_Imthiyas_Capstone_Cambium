@@ -431,14 +431,36 @@ export default function GrantManagementPage() {
                           <div className="flex items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => approveExpenseRequest(ex.id).then(loadLiveFunding).catch(() => {})}
+                              onClick={async () => {
+                                try {
+                                  await approveExpenseRequest(ex.id);
+                                  toast({ title: "Expense request approved.", variant: "success" });
+                                  await loadLiveFunding();
+                                } catch (err: any) {
+                                  toast({
+                                    title: err?.message || "Unable to approve expense request. Check your permissions and try again.",
+                                    variant: "error",
+                                  });
+                                }
+                              }}
                               className="px-2.5 py-1 rounded-lg bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] font-mono text-[11px] font-semibold cursor-pointer"
                             >
                               Approve
                             </button>
                             <button
                               type="button"
-                              onClick={() => rejectExpenseRequest(ex.id, "Declined in review").then(loadLiveFunding).catch(() => {})}
+                              onClick={async () => {
+                                try {
+                                  await rejectExpenseRequest(ex.id, "Declined in review");
+                                  toast({ title: "Expense request rejected.", variant: "success" });
+                                  await loadLiveFunding();
+                                } catch (err: any) {
+                                  toast({
+                                    title: err?.message || "Unable to reject expense request. Check your permissions and try again.",
+                                    variant: "error",
+                                  });
+                                }
+                              }}
                               className="px-2.5 py-1 rounded-lg border border-[#B33D35]/40 dark:border-[#F87171]/40 text-[#B33D35] dark:text-[#F87171] font-mono text-[11px] cursor-pointer bg-transparent"
                             >
                               Reject
