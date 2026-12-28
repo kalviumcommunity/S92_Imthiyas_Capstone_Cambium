@@ -137,7 +137,14 @@ export default function PeerReviewAdminPage() {
           setReviewFeedback(null);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) {
+          setReviewFeedback({
+            type: "error",
+            message: "Unable to load saved evaluation. Please refresh and try again.",
+          });
+        }
+      });
 
     apiFetch(`${resolveApiV1Base()}/peer-review/credit-matrix/${encodeURIComponent(selectedRef)}`)
       .then(async (res) => {
@@ -147,7 +154,14 @@ export default function PeerReviewAdminPage() {
           setMatrixState(json.data.matrix_json);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) {
+          setReviewFeedback({
+            type: "error",
+            message: "Unable to load saved evaluation. Please refresh and try again.",
+          });
+        }
+      });
 
     return () => {
       cancelled = true;
