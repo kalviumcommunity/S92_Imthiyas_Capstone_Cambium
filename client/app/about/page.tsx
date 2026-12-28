@@ -69,10 +69,10 @@ export default function AboutPage() {
             {/* Hero CTAs */}
             <div className="flex flex-wrap items-center gap-4">
               <Link
-                href="/opportunities"
+                href="/"
                 className="bg-[#3E6248] dark:bg-[#4ADE80] hover:bg-[#293E30] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-7 py-3.5 rounded-full font-sans text-xs font-semibold uppercase tracking-wider shadow-sm transition-all duration-200 inline-flex items-center gap-2 no-underline border border-[#66866A]/30 dark:border-[#4ADE80]/30"
               >
-                <span>Explore Research</span>
+                <span>Explore Platform</span>
                 <ArrowRight size={14} />
               </Link>
               <Link
@@ -193,7 +193,7 @@ export default function AboutPage() {
                 </p>
               </div>
               <div className="pt-6 mt-6 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center gap-2 text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
-                <span>Indexed Sources: NSF, NIH, Horizon Europe, IEEE, Springer</span>
+                <span>Indexed Sources: OpenAlex, Europe PMC, Crossref, and grant feeds</span>
               </div>
             </div>
 
@@ -518,10 +518,10 @@ export default function AboutPage() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
             <Link
-              href="/opportunities"
+              href="/"
               className="bg-[#3E6248] dark:bg-[#4ADE80] hover:bg-[#293E30] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-8 py-3.5 rounded-full font-sans text-xs font-semibold uppercase tracking-wider shadow-sm transition-all duration-200 inline-flex items-center gap-2 no-underline border border-[#66866A]/30 dark:border-[#4ADE80]/30"
             >
-              <span>Explore Research</span>
+              <span>Explore Platform</span>
               <ArrowRight size={14} />
             </Link>
             <Link

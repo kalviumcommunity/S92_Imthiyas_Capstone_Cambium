@@ -36,7 +36,9 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://cambium-research.vercel.app";
+const siteUrl = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://cambium-research.vercel.app"
+).replace(/\/+$/, "");
 
 export const viewport: Viewport = {
   themeColor: [
@@ -105,32 +107,6 @@ export const metadata: Metadata = {
   },
 };
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": `${siteUrl}/#website`,
-      url: `${siteUrl}/`,
-      name: "Cambium Research",
-      description: HOMEPAGE_DESCRIPTION,
-      publisher: {
-        "@id": `${siteUrl}/#organization`,
-      },
-      inLanguage: "en-US",
-    },
-    {
-      "@type": "Organization",
-      "@id": `${siteUrl}/#organization`,
-      name: "Cambium Research",
-      url: `${siteUrl}/`,
-      logo: `${siteUrl}/public_logo/cambium-icon-192.png`,
-      sameAs: ["https://github.com/shaikimthiyas/cambium-research"],
-      description: HOMEPAGE_DESCRIPTION,
-    },
-  ],
-};
-
 export default function RootLayout({
   children,
 }: {
@@ -164,11 +140,6 @@ export default function RootLayout({
               })();
             `,
           }}
-        />
-        {/* JSON-LD Structured Data */}
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
       <body suppressHydrationWarning className="min-h-screen bg-canvas text-ink-primary font-sans antialiased transition-colors duration-200">

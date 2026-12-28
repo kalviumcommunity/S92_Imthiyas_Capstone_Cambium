@@ -89,16 +89,24 @@ export function proxy(request: NextRequest) {
 
   // 3. Indexing policy enforcement via X-Robots-Tag:
   //    - Preview deployments are strictly non-indexable
-  //    - Production allows indexing ONLY for the canonical homepage '/'
+  //    - Production allows indexing ONLY for approved P1 public pages
+  const INDEXABLE_PUBLIC_PATHS = new Set(["/", "/about"]);
+  const NOFOLLOW_PATHS = new Set([
+    "/sign-in",
+    "/sign-up",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-otp",
+    "/welcome",
+    "/institution-sso",
+    "/auth",
+  ]);
+
   if (process.env.VERCEL_ENV === "preview") {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
-  } else if (pathname === "/") {
+  } else if (INDEXABLE_PUBLIC_PATHS.has(pathname)) {
     response.headers.set("X-Robots-Tag", "index, follow");
-  } else if (
-    pathname === "/welcome" ||
-    pathname === "/verify-otp" ||
-    pathname === "/institution-sso"
-  ) {
+  } else if (NOFOLLOW_PATHS.has(pathname)) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   } else if (!pathname.startsWith("/api/")) {
     response.headers.set("X-Robots-Tag", "noindex, follow");

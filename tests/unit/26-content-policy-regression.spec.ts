@@ -23,11 +23,10 @@ function collectFiles(dir: string, exts: string[]): string[] {
 }
 
 describe("Suite 26: Content Policy & Editorial Regression Guards", () => {
-  it("restricts sitemap output strictly to the canonical root URL '/'", () => {
+  it("restricts sitemap output strictly to approved P1 public URLs '/' and '/about'", () => {
     const entries = sitemap();
-    expect(entries).toHaveLength(1);
-    const parsed = new URL(entries[0].url);
-    expect(parsed.pathname).toBe("/");
+    const paths = entries.map((e) => new URL(e.url).pathname);
+    expect(paths).toEqual(["/", "/about"]);
   });
 
   it("ships existing, non-empty PNG icons referenced by manifest.json", () => {
@@ -103,13 +102,14 @@ describe("Suite 26: Content Policy & Editorial Regression Guards", () => {
     const missingRobots: string[] = [];
     const hasCanonical: string[] = [];
 
+    const allowedCanonicalLayouts = new Set(["client/app/about/layout.tsx"]);
     for (const file of nonRootLayouts) {
       const content = fs.readFileSync(file, "utf8");
       const rel = path.relative(ROOT, file).replace(/\\/g, "/");
       if (!/robots\s*:/.test(content)) {
         missingRobots.push(rel);
       }
-      if (/canonical\s*:/.test(content)) {
+      if (/canonical\s*:/.test(content) && !allowedCanonicalLayouts.has(rel)) {
         hasCanonical.push(rel);
       }
     }
