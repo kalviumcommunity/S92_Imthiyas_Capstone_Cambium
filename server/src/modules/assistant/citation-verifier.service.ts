@@ -22,6 +22,9 @@ export interface VerifiedCitation {
   section?: string;
   page?: number;
   verified: true;
+  epistemicTier: 'SOURCE_LINKED';
+  verificationScope: 'SOURCE_ALLOWLIST_MATCH';
+  claimSupportChecked: false;
 }
 
 export interface CitationVerificationResult {
@@ -100,6 +103,9 @@ export class CitationVerifierService {
       ...(src.section ? { section: src.section } : {}),
       ...(typeof src.page === 'number' ? { page: src.page } : {}),
       verified: true,
+      epistemicTier: 'SOURCE_LINKED',
+      verificationScope: 'SOURCE_ALLOWLIST_MATCH',
+      claimSupportChecked: false,
     }));
 
     const corpusNumbers = new Set(
