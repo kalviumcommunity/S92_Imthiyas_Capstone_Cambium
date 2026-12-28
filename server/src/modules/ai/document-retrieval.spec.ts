@@ -187,4 +187,40 @@ describe('Sprint 2: Document Chunking, Parameterized PGVector & ACL Retrieval', 
     expect(sql2).not.toContain('sharedDocIds');
     expect(params2.sharedDocIds).toBeUndefined();
   });
+
+  it('5. DocumentRetrievalService segregates embeddingModel spaces and reports fallback metadata', async () => {
+    const qb: any = {
+      where: vi.fn().mockReturnThis(),
+      andWhere: vi.fn().mockReturnThis(),
+      addSelect: vi.fn().mockReturnThis(),
+      setParameter: vi.fn().mockReturnThis(),
+      orderBy: vi.fn().mockReturnThis(),
+      take: vi.fn().mockReturnThis(),
+      getRawAndEntities: vi.fn(async () => ({ entities: [], raw: [] })),
+      getMany: vi.fn(async () => []),
+    };
+    const fakeEmb: any = {
+      generateEmbedding: vi.fn(async () => ({
+        embedding: [0.1, 0.2, 0.3],
+        dimension: 3,
+        model: 'gemini-embedding-001',
+        embeddingVersion: 'v1',
+        isMockFallback: false,
+      })),
+    };
+    const retrieval = new DocumentRetrievalService(
+      { createQueryBuilder: vi.fn(() => qb) } as any,
+      fakeEmb,
+    );
+    const res = await retrieval.retrieveAuthorizedChunks({
+      query: 'climate resilience',
+      caller: { id: 'user-a', organizationId: null },
+    });
+    expect(qb.andWhere).toHaveBeenCalledWith(
+      'chunk.embeddingModel = :embeddingModel',
+      { embeddingModel: 'gemini-embedding-001' },
+    );
+    expect(res.embeddingModelUsed).toBe('gemini-embedding-001');
+    expect(res.usedFallbackEmbedding).toBe(false);
+  });
 });

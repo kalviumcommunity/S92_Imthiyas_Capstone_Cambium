@@ -15,6 +15,7 @@ export interface AuthorizedRetrievalQuery {
   documentId?: string;
   topK?: number;
   maxCosineDistance?: number;
+  enforceEmbeddingModelMatch?: boolean;
 }
 
 export interface RetrievedChunkResult {
@@ -52,6 +53,8 @@ export class DocumentRetrievalService {
   ): Promise<{
     chunks: RetrievedChunkResult[];
     latencyMs: number;
+    embeddingModelUsed?: string;
+    usedFallbackEmbedding?: boolean;
   }> {
     const startMs = Date.now();
     if (!this.chunkRepo) {
@@ -80,11 +83,16 @@ export class DocumentRetrievalService {
     }
 
     const embService = this.embeddingService || new GeminiEmbeddingService();
-    const { embedding } = await embService.generateEmbedding(cleanQuery);
+    const embResult = await embService.generateEmbedding(cleanQuery);
+    const { embedding, model: queryEmbeddingModel, isMockFallback } = embResult;
     const vectorLiteral = `[${embedding.join(',')}]`;
+    const matchModel =
+      options.enforceEmbeddingModelMatch || (!isMockFallback && Boolean(queryEmbeddingModel))
+        ? queryEmbeddingModel
+        : undefined;
 
     const [semantic, lexical] = await Promise.all([
-      this.fetchAuthorizedSemantic(vectorLiteral, topK * 2, resolvedOptions),
+      this.fetchAuthorizedSemantic(vectorLiteral, topK * 2, resolvedOptions, matchModel),
       this.fetchAuthorizedLexical(cleanQuery, topK * 2, resolvedOptions),
     ]);
 
@@ -136,6 +144,8 @@ export class DocumentRetrievalService {
     return {
       chunks: ranked,
       latencyMs: Date.now() - startMs,
+      embeddingModelUsed: queryEmbeddingModel,
+      usedFallbackEmbedding: isMockFallback,
     };
   }
 
@@ -181,12 +191,16 @@ export class DocumentRetrievalService {
     vectorLiteral: string,
     limit: number,
     options: AuthorizedRetrievalQuery,
+    embeddingModel?: string,
   ): Promise<(DocumentChunk & { rawDistance?: string })[]> {
     try {
       const qb = this.chunkRepo!.createQueryBuilder('chunk');
       this.applyAuthorizationScope(qb, options);
-      qb.andWhere('chunk.embedding IS NOT NULL')
-        .addSelect('chunk.embedding <=> :vectorLiteral::vector', 'rawDistance')
+      qb.andWhere('chunk.embedding IS NOT NULL');
+      if (embeddingModel) {
+        qb.andWhere('chunk.embeddingModel = :embeddingModel', { embeddingModel });
+      }
+      qb.addSelect('chunk.embedding <=> :vectorLiteral::vector', 'rawDistance')
         .setParameter('vectorLiteral', vectorLiteral)
         .orderBy('rawDistance', 'ASC')
         .take(limit);
@@ -197,7 +211,7 @@ export class DocumentRetrievalService {
       );
     } catch (err: any) {
       this.logger.warn(`Chunk vector retrieval degraded; engaging ACL-scoped in-memory cosine fallback: ${err?.message}`);
-      return this.fallbackInMemorySemantic(vectorLiteral, limit, options);
+      return this.fallbackInMemorySemantic(vectorLiteral, limit, options, embeddingModel);
     }
   }
 
@@ -205,14 +219,18 @@ export class DocumentRetrievalService {
     vectorLiteral: string,
     limit: number,
     options: AuthorizedRetrievalQuery,
+    embeddingModel?: string,
   ): Promise<(DocumentChunk & { rawDistance?: string })[]> {
     try {
       const queryVec: number[] = JSON.parse(vectorLiteral);
       if (!Array.isArray(queryVec) || queryVec.length === 0) return [];
       const qb = this.chunkRepo!.createQueryBuilder('chunk');
       this.applyAuthorizationScope(qb, options);
-      qb.andWhere('chunk.embedding IS NOT NULL')
-        .orderBy('chunk.createdAt', 'DESC')
+      qb.andWhere('chunk.embedding IS NOT NULL');
+      if (embeddingModel) {
+        qb.andWhere('chunk.embeddingModel = :embeddingModel', { embeddingModel });
+      }
+      qb.orderBy('chunk.createdAt', 'DESC')
         .take(Math.max(limit * 5, 100));
 
       const items = await qb.getMany();
