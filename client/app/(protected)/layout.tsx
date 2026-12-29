@@ -7,6 +7,7 @@ import { MotionProvider } from "@/components/motion/MotionProvider";
 import { ToastProvider } from "@/components/ui/toast";
 import { ProtectedGlobalOverlays } from "@/components/ProtectedGlobalOverlays";
 import { AuthGuard } from "@/components/auth/AuthGuard";
+import { ProtectedShell } from "@/components/auth/ProtectedShell";
 
 export const metadata: Metadata = {
   robots: {
@@ -24,7 +25,7 @@ export default function ProtectedLayout({
     <MotionProvider>
     <ToastProvider>
       <AuthGuard>
-        <div className="flex flex-col md:flex-row h-dvh w-full overflow-hidden bg-canvas text-ink-primary font-sans transition-colors duration-200">
+        <ProtectedShell>
           {/* Mobile Navigation Shell (Top bar + Drawer + Bottom dock, md:hidden) */}
           <MobileNavigation />
 
@@ -43,7 +44,7 @@ export default function ProtectedLayout({
 
           {/* Global Overlays, Floating AI & Modals (dynamically code-split) */}
           <ProtectedGlobalOverlays />
-        </div>
+        </ProtectedShell>
       </AuthGuard>
     </ToastProvider>
     </MotionProvider>

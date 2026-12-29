@@ -118,7 +118,7 @@ const ANSWER_GAPS = [
     num: "01",
     title: "Limited cross-domain validation",
     body: "Several studies evaluate models on a single dataset, making generalization difficult to establish.",
-    sources: ["Imthiyas et al., 2024", "Park & Kim, 2025", "Nguyen et al., 2023"],
+    sources: ["Sample Reference A (2024)", "Park & Kim, 2025", "Nguyen et al., 2023"],
     label: "ANALYSIS",
   },
   {
@@ -141,7 +141,7 @@ const SOURCES_LIST = [
   {
     n: "[1]",
     title: "Foundation Models for Medical Image Understanding",
-    authors: "Imthiyas et al.",
+    authors: "Sample Literature Entry",
     year: "2026",
     reason: "Discusses segmentation under limited annotation budgets.",
     type: "Paper",
@@ -165,7 +165,7 @@ const SOURCES_LIST = [
   {
     n: "[4]",
     title: "Segmentation notes — Week 12",
-    authors: "Imthiyas",
+    authors: "Your Workspace",
     year: "2026",
     reason: "Contains relevant observations from your literature review.",
     type: "Note",
@@ -173,7 +173,7 @@ const SOURCES_LIST = [
   {
     n: "[5]",
     title: "Experiment 02 — nnU-Net baseline",
-    authors: "Imthiyas",
+    authors: "Your Workspace",
     year: "2026",
     reason: "Baseline segmentation experiment in your current workspace.",
     type: "Experiment",

@@ -1,13 +1,15 @@
 import { create } from "zustand";
-import { resolveApiBase } from "@/lib/http-client";
+import { refreshAccessToken, resolveApiBase, resolveApiV1Base } from "@/lib/http-client";
 import { clearFrontendQueryCache } from "@/lib/query-client";
 import { disconnectGlobalSocket } from "@/lib/hooks/useSocket";
+import { usePresenceStore } from "@/lib/store/usePresenceStore";
 import { useSubscriptionStore } from "@/lib/store/useSubscriptionStore";
 import {
   SESSION_EXPIRED_EVENT,
   SESSION_WINDOW_SECONDS,
   TOKEN_REFRESHED_EVENT,
   clearClientSessionStorage,
+  clearOfflineIndexedDBs,
   syncSessionCookie,
 } from "@/lib/auth-redirect";
 
@@ -23,8 +25,22 @@ export interface UserProfile {
   graduation?: string;
   headline?: string;
   bio?: string;
+  city?: string;
+  country?: string;
+  position?: string;
+  academicLevel?: string;
+  researchLab?: string;
+  startYear?: string;
+  researchDescription?: string;
+  researchGoals?: string[];
+  skills?: string[];
+  links?: Record<string, string>;
+  avatarUrl?: string | null;
   photo?: string | null;
   orcid?: string;
+  orcidId?: string | null;
+  organizationId?: string | null;
+  departmentId?: string | null;
   researchInterests?: Array<{ id: string; name: string; slug: string }> | string[];
   interests?: string[];
   topics?: string[];
@@ -38,10 +54,52 @@ interface AuthState {
   setAuth: (user: UserProfile, token: string) => void;
   setUser: (user: UserProfile) => void;
   updateUser: (patch: Partial<UserProfile>) => void;
-  logout: () => void;
+  reconcileWithServer: () => Promise<UserProfile | null>;
+  logout: () => Promise<void>;
 }
 
-export const useAuthStore = create<AuthState>((set) => {
+function normalizeUserProfile(incoming: Partial<UserProfile>, existing?: UserProfile | null): UserProfile {
+  const sameUser = existing && incoming.id && existing.id === incoming.id;
+  const base = sameUser ? existing : ({} as Partial<UserProfile>);
+  const merged: UserProfile = {
+    ...(base as UserProfile),
+    ...(incoming as UserProfile),
+  };
+
+  // Normalize photo / avatarUrl without wiping an existing photo on partial refresh payloads
+  const incomingPhoto = incoming.photo !== undefined ? incoming.photo : incoming.avatarUrl;
+  const resolvedPhoto =
+    incomingPhoto !== undefined && incomingPhoto !== null && incomingPhoto !== ""
+      ? incomingPhoto
+      : sameUser
+        ? existing?.photo || existing?.avatarUrl || null
+        : null;
+
+  merged.photo = resolvedPhoto;
+  merged.avatarUrl = incoming.avatarUrl !== undefined ? incoming.avatarUrl : resolvedPhoto;
+
+  // Normalize ORCID
+  const resolvedOrcid = incoming.orcid || incoming.orcidId || (sameUser ? existing?.orcid || existing?.orcidId : undefined);
+  if (resolvedOrcid) {
+    merged.orcid = resolvedOrcid;
+    merged.orcidId = resolvedOrcid;
+  }
+
+  const rawName = merged.fullName || merged.name || merged.username || "Scholar";
+  merged.fullName = rawName;
+  merged.name = merged.name || rawName;
+  return merged;
+}
+
+function performFullClientTeardown(): void {
+  clearClientSessionStorage();
+  clearFrontendQueryCache();
+  disconnectGlobalSocket();
+  usePresenceStore.getState().resetAll();
+  useSubscriptionStore.getState().resetSubscriptionState();
+}
+
+export const useAuthStore = create<AuthState>((set, get) => {
   let initialToken: string | null = null;
   let initialUser: UserProfile | null = null;
 
@@ -77,19 +135,12 @@ export const useAuthStore = create<AuthState>((set) => {
     isAuthenticated: Boolean(initialToken),
     setAuth: (user, token) => {
       const sanitizedUser: UserProfile = user
-        ? {
-            ...user,
-            fullName: user.fullName || user.name || user.username || "Scholar",
-            name: user.name || user.fullName || user.username || "Scholar",
-          }
+        ? normalizeUserProfile(user, null)
         : ({} as UserProfile);
 
       if (typeof window !== "undefined") {
         // Purge any prior account's cached state before storing the new session
-        clearClientSessionStorage();
-        clearFrontendQueryCache();
-        disconnectGlobalSocket();
-        useSubscriptionStore.getState().resetSubscriptionState();
+        performFullClientTeardown();
 
         localStorage.setItem("cambium_token", token);
         localStorage.setItem("cambium_access_token", token);
@@ -101,11 +152,7 @@ export const useAuthStore = create<AuthState>((set) => {
     },
     setUser: (user) => {
       const sanitizedUser: UserProfile = user
-        ? {
-            ...user,
-            fullName: user.fullName || user.name || user.username || "Scholar",
-            name: user.name || user.fullName || user.username || "Scholar",
-          }
+        ? normalizeUserProfile(user, get().user)
         : ({} as UserProfile);
 
       if (typeof window !== "undefined") {
@@ -119,28 +166,79 @@ export const useAuthStore = create<AuthState>((set) => {
     updateUser: (patch) => {
       set((state) => {
         if (!state.user) return state;
-        const updated: UserProfile = { ...state.user, ...patch };
+        const updated: UserProfile = normalizeUserProfile({ ...state.user, ...patch }, state.user);
         if (typeof window !== "undefined") {
           localStorage.setItem("cambium_user", JSON.stringify(updated));
         }
         return { user: updated };
       });
     },
-    logout: () => {
+    reconcileWithServer: async () => {
+      if (typeof window === "undefined") return null;
+      const activeToken =
+        get().token || localStorage.getItem("cambium_token") || localStorage.getItem("cambium_access_token");
+      if (!activeToken) return null;
+
+      try {
+        let activeAccess = activeToken;
+        let res = await fetch(`${resolveApiV1Base()}/auth/me`, {
+          method: "GET",
+          credentials: "include",
+          headers: { Authorization: `Bearer ${activeAccess}` },
+          cache: "no-store",
+        });
+        if (res.status === 401) {
+          const refreshed = await refreshAccessToken();
+          if (!refreshed) return null;
+          activeAccess = refreshed;
+          res = await fetch(`${resolveApiV1Base()}/auth/me`, {
+            method: "GET",
+            credentials: "include",
+            headers: { Authorization: `Bearer ${activeAccess}` },
+            cache: "no-store",
+          });
+        }
+        if (!res.ok) return null;
+        const json = await res.json();
+        const serverUser = json?.user;
+        if (!serverUser?.id) return null;
+
+        const prevId = get().user?.id;
+        if (prevId && prevId !== serverUser.id) {
+          performFullClientTeardown();
+          localStorage.setItem("cambium_token", activeAccess);
+          localStorage.setItem("cambium_access_token", activeAccess);
+          localStorage.setItem("cambium_session_expiry", String(Date.now() + SESSION_WINDOW_SECONDS * 1000));
+          syncSessionCookie(activeAccess, SESSION_WINDOW_SECONDS);
+        }
+
+        const merged = normalizeUserProfile(serverUser, prevId === serverUser.id ? get().user : null);
+        localStorage.setItem("cambium_user", JSON.stringify(merged));
+        set({ user: merged, token: activeAccess, isAuthenticated: true });
+        return merged;
+      } catch {
+        return null;
+      }
+    },
+    logout: async () => {
       if (typeof window !== "undefined") {
         const activeToken =
           localStorage.getItem("cambium_token") || localStorage.getItem("cambium_access_token");
-        // Best-effort backend session revocation (blacklists JWT & clears HttpOnly refresh cookie)
-        fetch(`${resolveApiBase()}/auth/logout`, {
-          method: "POST",
-          credentials: "include",
-          headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {},
-        }).catch(() => {});
+        // Await backend session revocation (blacklists JWT & clears HttpOnly refresh cookie)
+        try {
+          await fetch(`${resolveApiBase()}/auth/logout`, {
+            method: "POST",
+            credentials: "include",
+            headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {},
+            signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+              ? AbortSignal.timeout(3000)
+              : undefined,
+          });
+        } catch {
+          // Continue clearing local credentials even when offline
+        }
 
-        clearClientSessionStorage();
-        clearFrontendQueryCache();
-        disconnectGlobalSocket();
-        useSubscriptionStore.getState().resetSubscriptionState();
+        performFullClientTeardown();
       }
       set({ user: null, token: null, isAuthenticated: false });
     },
@@ -155,11 +253,7 @@ if (typeof window !== "undefined" && !(window as unknown as Record<string, boole
     if (!detail?.token) return;
     useAuthStore.setState((state) => {
       const nextUser = detail.user
-        ? {
-            ...detail.user,
-            fullName: detail.user.fullName || detail.user.name || detail.user.username || "Scholar",
-            name: detail.user.name || detail.user.fullName || detail.user.username || "Scholar",
-          }
+        ? normalizeUserProfile(detail.user, state.user)
         : state.user;
       if (nextUser) {
         localStorage.setItem("cambium_user", JSON.stringify(nextUser));
@@ -173,11 +267,13 @@ if (typeof window !== "undefined" && !(window as unknown as Record<string, boole
   });
 
   window.addEventListener(SESSION_EXPIRED_EVENT, () => {
+    performFullClientTeardown();
     useAuthStore.setState({ user: null, token: null, isAuthenticated: false });
   });
 
   window.addEventListener("storage", (evt: StorageEvent) => {
-    if (evt.key !== "cambium_token" && evt.key !== "cambium_user") return;
+    if (evt.key !== null && evt.key !== "cambium_token" && evt.key !== "cambium_user") return;
+    const prevUserId = useAuthStore.getState().user?.id;
     const nextToken = localStorage.getItem("cambium_token");
     const rawUser = localStorage.getItem("cambium_user");
     let nextUser: UserProfile | null = null;
@@ -188,6 +284,21 @@ if (typeof window !== "undefined" && !(window as unknown as Record<string, boole
         nextUser = null;
       }
     }
+
+    const accountChanged =
+      evt.key === null ||
+      !nextToken ||
+      (prevUserId && nextUser?.id && prevUserId !== nextUser.id) ||
+      (prevUserId && !nextUser?.id);
+
+    if (accountChanged) {
+      clearFrontendQueryCache();
+      disconnectGlobalSocket();
+      usePresenceStore.getState().resetAll();
+      useSubscriptionStore.getState().resetSubscriptionState(false);
+      clearOfflineIndexedDBs();
+    }
+
     syncSessionCookie(nextToken, SESSION_WINDOW_SECONDS);
     useAuthStore.setState({
       token: nextToken,

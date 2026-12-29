@@ -75,9 +75,9 @@ export default function MobileNavigation() {
     }
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
     setDrawerOpen(false);
+    await logout();
     router.push("/sign-in");
   };
 

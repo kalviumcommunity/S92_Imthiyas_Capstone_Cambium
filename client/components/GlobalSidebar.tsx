@@ -39,6 +39,7 @@ import { useAuthStore } from "@/lib/store/useAuthStore";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import { useSubscriptionStore } from "@/lib/store/useSubscriptionStore";
 import CambiumLogo from "@/components/CambiumLogo";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import LanguageSelector from "@/components/LanguageSelector";
 import { useLanguage } from "@/lib/i18n/LanguageContext";
 import { useBrowserStorageValue, writeBrowserStorageValue } from "@/lib/hooks/use-browser-storage";
@@ -483,25 +484,13 @@ export default function GlobalSidebar() {
               isOpen ? "flex-1" : "w-full h-full justify-center"
             }`}
           >
-            {/* Avatar Circle with user?.photo or fallback */}
-            <div
-              style={{ width: 32, height: 32, minWidth: 32, minHeight: 32, maxWidth: 32, maxHeight: 32 }}
-              className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-[#DCE6D7] dark:bg-[#1A281E] border border-[#66866A]/40 dark:border-[#4ADE80]/40 overflow-hidden flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-2xs"
-            >
-              {avatarError ? (
-                <span className="text-[11px] font-mono font-bold text-[#3E6248] dark:text-[#4ADE80]">
-                  {initials}
-                </span>
-              ) : (
-                <img
-                  src={user?.photo || "/Profile.png"}
-                  alt={displayName}
-                  style={{ width: 32, height: 32, maxWidth: 32, maxHeight: 32, borderRadius: "50%", objectFit: "cover" }}
-                  className="w-full h-full object-cover max-w-full max-h-full block"
-                  onError={() => setAvatarError(true)}
-                />
-              )}
-            </div>
+            {/* Avatar Circle with user?.photo or initials fallback */}
+            <UserAvatar
+              src={user?.photo || user?.avatarUrl}
+              name={displayName}
+              size="sm"
+              className="border border-[#66866A]/40 dark:border-[#4ADE80]/40 group-hover:scale-105 transition-transform shadow-2xs"
+            />
 
             {isOpen && (
               <div className="flex flex-col min-w-0 flex-1">
@@ -519,8 +508,8 @@ export default function GlobalSidebar() {
             <div className="flex items-center gap-1 shrink-0 ml-1">
               <button
                 type="button"
-                onClick={() => {
-                  logout();
+                onClick={async () => {
+                  await logout();
                   router.push("/sign-in");
                 }}
                 title="Sign out of Cambium"

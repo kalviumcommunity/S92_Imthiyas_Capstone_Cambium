@@ -13,6 +13,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
+import { useAuthStore } from "@/lib/store/useAuthStore";
 
 export interface StructuredPeerReviewSubmission {
   postId: string;
@@ -82,11 +83,12 @@ export function StructuredReviewModal({
     setIsSubmitting(true);
     setErrorMsg(null);
 
+    const currentUser = useAuthStore.getState().user;
     const review: StructuredPeerReviewSubmission = {
       postId,
       postTitle,
-      reviewerName: "Imthiyas",
-      reviewerInstitution: "MIT CSAIL & Broad Institute",
+      reviewerName: currentUser?.fullName || currentUser?.username || "Anonymous Reviewer",
+      reviewerInstitution: currentUser?.institution || "Independent Researcher",
       methodologyScore,
       statisticalScore,
       reproducibilityScore,

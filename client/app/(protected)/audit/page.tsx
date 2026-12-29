@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import VirtualizedAuditLedger, { generate10kAuditEvents, VirtualAuditEvent } from "@/components/ui/VirtualizedAuditLedger";
+import VirtualizedAuditLedger, { VirtualAuditEvent } from "@/components/ui/VirtualizedAuditLedger";
 import {
   getAuditLogs,
   verifyAuditLedger,
@@ -59,7 +59,7 @@ const ROLES_RBAC: RolePermission[] = [
   {
     role: "Principal Investigator (PI)",
     description: "Oversight of lab protocols, grant budgets, and manuscript co-authorship records.",
-    memberCount: 4,
+    memberCount: 0,
     permissions: [
       { name: "Sign IRB Ethical Protocol Amendments", allowed: true },
       { name: "Authorize Grant Fund Disbursements", allowed: true },
@@ -72,7 +72,7 @@ const ROLES_RBAC: RolePermission[] = [
   {
     role: "Post-Doc / Senior Scientist",
     description: "Execute computational pipelines, author manuscripts, and draft IRB filings.",
-    memberCount: 12,
+    memberCount: 0,
     permissions: [
       { name: "Sign IRB Ethical Protocol Amendments", allowed: false },
       { name: "Authorize Grant Fund Disbursements", allowed: false },
@@ -85,7 +85,7 @@ const ROLES_RBAC: RolePermission[] = [
   {
     role: "Institutional Reviewer (Double-Blind)",
     description: "Restricted to blinded manuscript annotations, CRediT (Contributor Roles Taxonomy) checks, and review notes.",
-    memberCount: 8,
+    memberCount: 0,
     permissions: [
       { name: "Sign IRB Ethical Protocol Amendments", allowed: false },
       { name: "Authorize Grant Fund Disbursements", allowed: false },
@@ -98,7 +98,7 @@ const ROLES_RBAC: RolePermission[] = [
   {
     role: "Lab Compliance Officer",
     description: "Reviews ethics protocol drafts, data-sharing checklists, and de-identification notes.",
-    memberCount: 2,
+    memberCount: 0,
     permissions: [
       { name: "Sign IRB Ethical Protocol Amendments", allowed: true },
       { name: "Authorize Grant Fund Disbursements", allowed: false },
@@ -122,7 +122,7 @@ export default function EnterpriseAuditRbacPage() {
   const [isVirtualized, setIsVirtualized] = useState(false);
   const [liveLogs, setLiveLogs] = useState<AuditEvent[]>([]);
   const [logsLoaded, setLogsLoaded] = useState(false);
-  const [tenThousandEvents] = useState<VirtualAuditEvent[]>(() => generate10kAuditEvents());
+  const tenThousandEvents: VirtualAuditEvent[] = liveLogs;
 
   useEffect(() => {
     let active = true;

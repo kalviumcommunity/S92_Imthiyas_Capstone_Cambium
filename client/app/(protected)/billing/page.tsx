@@ -74,30 +74,39 @@ function BillingPageContent() {
       if (!active) return;
       if (subRes?.ok) {
         const subJson = await subRes.json().catch(() => null);
-        const sub = subJson?.data || subJson;
+        const sub = subJson?.subscription || subJson?.data || subJson;
         if (sub?.tier && ["free", "pro", "team", "enterprise"].includes(sub.tier)) {
           useSubscriptionStore.setState({
             currentPlan: sub.tier as SubscriptionTier,
             billingCycle: (sub.cycle === "annual" ? "annual" : "monthly") as BillingCycle,
+            ...(typeof sub.tokensUsed === "number" ? { tokensUsed: sub.tokensUsed } : {}),
+            ...(typeof sub.tokensTotal === "number" ? { tokensTotal: sub.tokensTotal } : {}),
+            ...(sub.currency === "USD" || sub.currency === "INR" ? { currency: sub.currency as Currency } : {}),
+            ...(sub.renewalDate ? { renewalDate: String(sub.renewalDate) } : {}),
+            ...(sub.paymentMethod !== undefined ? { paymentMethod: sub.paymentMethod } : {}),
           });
         }
       }
       if (invRes?.ok) {
         const invJson = await invRes.json().catch(() => null);
-        const invRows = Array.isArray(invJson?.data) ? invJson.data : Array.isArray(invJson) ? invJson : [];
-        if (invRows.length > 0) {
-          useSubscriptionStore.setState({
-            invoices: invRows.map((inv: any) => ({
-              id: String(inv.id || inv.invoiceNumber),
-              invoiceNumber: String(inv.invoiceNumber || inv.id),
-              date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : "—",
-              amount: `${inv.currency === "INR" ? "₹" : "$"}${Number(inv.amount || 0).toFixed(2)}`,
-              plan: String(inv.planName || "Cambium Subscription"),
-              status: (inv.status === "Refunded" || inv.status === "Processing" ? inv.status : "Paid") as InvoiceItem["status"],
-              method: String(inv.paymentMethod || "Card"),
-            })),
-          });
-        }
+        const invRows = Array.isArray(invJson?.invoices)
+          ? invJson.invoices
+          : Array.isArray(invJson?.data)
+            ? invJson.data
+            : Array.isArray(invJson)
+              ? invJson
+              : [];
+        useSubscriptionStore.setState({
+          invoices: invRows.map((inv: any) => ({
+            id: String(inv.id || inv.invoiceNumber),
+            invoiceNumber: String(inv.invoiceNumber || inv.id),
+            date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : inv.date || "—",
+            amount: `${inv.currency === "INR" ? "₹" : "$"}${Number(inv.amount || 0).toFixed(2)}`,
+            plan: String(inv.planName || inv.plan || "Cambium Subscription"),
+            status: (inv.status === "Refunded" || inv.status === "Processing" ? inv.status : "Paid") as InvoiceItem["status"],
+            method: String(inv.paymentMethod || inv.method || "Card"),
+          })),
+        });
       }
     });
     return () => {

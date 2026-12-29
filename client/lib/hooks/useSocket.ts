@@ -3,6 +3,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { usePresenceStore } from '@/lib/store/usePresenceStore';
+import { SESSION_EXPIRED_EVENT, TOKEN_REFRESHED_EVENT } from '@/lib/auth-redirect';
 
 export type SocketConnectionState = 'CONNECTED' | 'CONNECTING' | 'RECONNECTING' | 'OFFLINE';
 
@@ -28,21 +29,47 @@ interface UseSocketReturn {
   onEvent: (event: string, handler: (...args: any[]) => void) => () => void;
 }
 
-let globalSocket: Socket | null = null;
+const socketsByNamespace = new Map<string, Socket>();
 const joinedRoomsRegistry = new Map<string, { id: string; name: string; avatar?: string }>();
 const seenEventIds = new Set<string>();
 
+function getActiveAccessToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('cambium_token') || localStorage.getItem('cambium_access_token');
+}
+
 export function disconnectGlobalSocket(): void {
-  if (globalSocket) {
+  for (const sock of socketsByNamespace.values()) {
     try {
-      globalSocket.disconnect();
+      sock.disconnect();
     } catch {
       // ignore disconnect errors during teardown
     }
-    globalSocket = null;
   }
+  socketsByNamespace.clear();
   joinedRoomsRegistry.clear();
   seenEventIds.clear();
+  usePresenceStore.getState().resetAll();
+}
+
+if (typeof window !== 'undefined' && !(window as unknown as Record<string, boolean>).__cambiumSocketSynced) {
+  (window as unknown as Record<string, boolean>).__cambiumSocketSynced = true;
+
+  window.addEventListener(TOKEN_REFRESHED_EVENT, (evt: Event) => {
+    const detail = (evt as CustomEvent<{ token?: string }>).detail;
+    const nextToken = detail?.token || getActiveAccessToken();
+    if (!nextToken) return;
+    for (const sock of socketsByNamespace.values()) {
+      // Keep the dynamic auth(cb) function intact so every reconnect reads the latest token
+      if (!sock.connected) {
+        sock.connect();
+      }
+    }
+  });
+
+  window.addEventListener(SESSION_EXPIRED_EVENT, () => {
+    disconnectGlobalSocket();
+  });
 }
 
 function trackSeenEvent(eventId?: string): boolean {
@@ -75,10 +102,7 @@ export function useSocket(options: UseSocketOptions = {}): UseSocketReturn {
     const defaultHost = isLocal ? 'http://localhost:5000' : 'https://cambium-api-ufj3.onrender.com';
     const rawUrl = process.env.NEXT_PUBLIC_WS_URL || process.env.NEXT_PUBLIC_API_URL || defaultHost;
     const wsUrl = rawUrl.replace(/\/api(?:\/v1)?\/?$/, '');
-    const token =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('cambium_token') || localStorage.getItem('cambium_access_token')
-        : null;
+    const token = getActiveAccessToken();
 
     if (!token) {
       setConnectionState('OFFLINE');
@@ -86,9 +110,12 @@ export function useSocket(options: UseSocketOptions = {}): UseSocketReturn {
       return;
     }
 
-    if (!globalSocket || (!globalSocket.connected && !globalSocket.active)) {
-      globalSocket = io(`${wsUrl}${namespace}`, {
-        auth: { token },
+    let nsSocket = socketsByNamespace.get(namespace) || null;
+    if (!nsSocket || (!nsSocket.connected && !nsSocket.active)) {
+      nsSocket = io(`${wsUrl}${namespace}`, {
+        auth: (cb) => {
+          cb({ token: getActiveAccessToken() || '' });
+        },
         transports: ['websocket', 'polling'],
         reconnection: true,
         reconnectionDelay: 1000,
@@ -98,9 +125,10 @@ export function useSocket(options: UseSocketOptions = {}): UseSocketReturn {
         timeout: 10000,
         withCredentials: true,
       });
+      socketsByNamespace.set(namespace, nsSocket);
     }
 
-    socketRef.current = globalSocket;
+    socketRef.current = nsSocket;
 
     const handleConnect = () => {
       setIsConnected(true);
@@ -108,7 +136,7 @@ export function useSocket(options: UseSocketOptions = {}): UseSocketReturn {
 
       // Rejoin any active workspace rooms after connection recovery
       for (const [room, user] of joinedRoomsRegistry.entries()) {
-        globalSocket?.emit('join_room', { room, user });
+        nsSocket?.emit('join_room', { room, user });
       }
 
       if (hasConnectedOnceRef.current) {
@@ -136,9 +164,9 @@ export function useSocket(options: UseSocketOptions = {}): UseSocketReturn {
     };
 
     const handleOnline = () => {
-      if (!globalSocket?.connected) {
+      if (!nsSocket?.connected && getActiveAccessToken()) {
         setConnectionState('CONNECTING');
-        globalSocket?.connect();
+        nsSocket?.connect();
       }
     };
 
@@ -162,31 +190,31 @@ export function useSocket(options: UseSocketOptions = {}): UseSocketReturn {
       }
     };
 
-    globalSocket.on('connect', handleConnect);
-    globalSocket.on('disconnect', handleDisconnect);
-    globalSocket.on('reconnect_attempt', handleReconnectAttempt);
-    globalSocket.on('reconnect_failed', handleReconnectFailed);
-    globalSocket.on('auth_error', handleAuthError);
-    globalSocket.on('presence_update', handlePresenceUpdate);
+    nsSocket.on('connect', handleConnect);
+    nsSocket.on('disconnect', handleDisconnect);
+    nsSocket.on('reconnect_attempt', handleReconnectAttempt);
+    nsSocket.on('reconnect_failed', handleReconnectFailed);
+    nsSocket.on('auth_error', handleAuthError);
+    nsSocket.on('presence_update', handlePresenceUpdate);
 
     if (typeof window !== 'undefined') {
       window.addEventListener('online', handleOnline);
       window.addEventListener('offline', handleOffline);
     }
 
-    if (globalSocket.connected) {
+    if (nsSocket.connected) {
       hasConnectedOnceRef.current = true;
       setIsConnected(true);
       setConnectionState('CONNECTED');
     }
 
     return () => {
-      globalSocket?.off('connect', handleConnect);
-      globalSocket?.off('disconnect', handleDisconnect);
-      globalSocket?.off('reconnect_attempt', handleReconnectAttempt);
-      globalSocket?.off('reconnect_failed', handleReconnectFailed);
-      globalSocket?.off('auth_error', handleAuthError);
-      globalSocket?.off('presence_update', handlePresenceUpdate);
+      nsSocket?.off('connect', handleConnect);
+      nsSocket?.off('disconnect', handleDisconnect);
+      nsSocket?.off('reconnect_attempt', handleReconnectAttempt);
+      nsSocket?.off('reconnect_failed', handleReconnectFailed);
+      nsSocket?.off('auth_error', handleAuthError);
+      nsSocket?.off('presence_update', handlePresenceUpdate);
 
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', handleOnline);

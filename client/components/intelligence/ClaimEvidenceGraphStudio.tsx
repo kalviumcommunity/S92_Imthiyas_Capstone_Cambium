@@ -73,7 +73,7 @@ const PRESET_CLAIMS: ClaimVerificationItem[] = [
       {
         id: "sup-1",
         title: "Foundation Models for Medical Image Understanding & Zero-Shot Clinical Synthesis",
-        authors: "Zhang, L., Rodriguez, E., & Imthiyas, S.",
+        authors: "Zhang, L. & Rodriguez, E.",
         venue: "Nature Machine Intelligence",
         year: 2025,
         doi: "10.1038/s42256-025-0012-x",
@@ -86,7 +86,7 @@ const PRESET_CLAIMS: ClaimVerificationItem[] = [
       {
         id: "sup-2",
         title: "Self-Supervised ViT for Radiology: A Large-Scale Multi-Center Empirical Study",
-        authors: "Imthiyas, S., Patel, A., & Thorne, M.",
+        authors: "Patel, A. & Thorne, M.",
         venue: "MICCAI 2024",
         year: 2024,
         doi: "10.1007/978-3-031-xxxx",

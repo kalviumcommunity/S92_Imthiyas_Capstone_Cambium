@@ -33,6 +33,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import { apiFetch, extractApiErrorMessage, resolveApiBase, resolveApiV1Base } from "@/lib/http-client";
 import { fetchLiveOrcidScholar, OrcidScholarData } from "@/lib/orcid-api";
 
@@ -59,50 +61,25 @@ interface ProfileData {
   links: Record<string, string>;
 }
 
-const INITIAL_PROFILE: ProfileData = {
-  photo: "/Profile.png",
-  name: "Imthiyas",
-  headline: "Principal Investigator · Computational Genomics & RNA Topology",
-  country: "United States",
-  city: "Cambridge, MA",
-  bio: "Senior scientist investigating structural RNA folding landscapes, neuro-symbolic foundation architectures, and high-throughput genomic variance models in frontier clinical environments.",
-  institution: "MIT CSAIL & Broad Institute",
-  department: "Department of Electrical Engineering & Computational Biology",
-  position: "Senior Research Fellow",
-  academicLevel: "Faculty / Senior Investigator",
-  researchLab: "Cellular Topology & Neural Synthesis Lab",
-  startYear: "2021",
-  graduation: "Permanent",
-  interests: [
-    "Computational Biology",
-    "RNA Secondary Structure",
-    "Foundation Models",
-    "Neural Graph Synthesis",
-    "Medical AI Benchmarks",
-  ],
-  researchDescription:
-    "Developing sub-quadratic linear attention transformers to model macro-molecular conformational thermodynamics and predict off-target therapeutic binding with zero citation loss.",
-  researchGoals: [
-    "Publish research",
-    "Find collaborators",
-    "Discover funding",
-    "Open-source research",
-  ],
-  skills: {
-    Python: "Expert",
-    PyTorch: "Expert",
-    CUDA: "Advanced",
-    LaTeX: "Advanced",
-    Nextflow: "Intermediate",
-    BioPython: "Expert",
-  },
-  links: {
-    ORCID: "0000-0003-7492-1824",
-    "Google Scholar": "https://scholar.google.com",
-    GitHub: "https://github.com",
-    "Semantic Scholar": "https://www.semanticscholar.org",
-    Crossref: "https://doi.org",
-  },
+const EMPTY_PROFILE: ProfileData = {
+  photo: null,
+  name: "",
+  headline: "",
+  country: "",
+  city: "",
+  bio: "",
+  institution: "",
+  department: "",
+  position: "",
+  academicLevel: "",
+  researchLab: "",
+  startYear: "",
+  graduation: "",
+  interests: [],
+  researchDescription: "",
+  researchGoals: [],
+  skills: {},
+  links: {},
 };
 
 const STEPS = [
@@ -166,19 +143,22 @@ function generateScholarOrcid(): string {
 
 export default function ProfileCalibrationPage() {
   const [step, setStep] = useState(0);
-  const [isLocked, setIsLocked] = useState(true);
+  const [isLocked, setIsLocked] = useState(false);
   const user = useAuthStore((state) => state.user);
-  const [profileState, setProfile] = useState<ProfileData>(INITIAL_PROFILE);
+  const [profileState, setProfile] = useState<ProfileData>(EMPTY_PROFILE);
+  const [avatarUrlInput, setAvatarUrlInput] = useState("");
 
-  // Persistent hydration on mount
+  const profileDataKey = getUserScopedStorageKey("cambium_profile_data", user?.id);
+  const profileLockedKey = getUserScopedStorageKey("cambium_profile_locked", user?.id);
+
+  // Hydrate from server (/auth/me + /users/:id) and user-scoped draft storage
   useEffect(() => {
+    let active = true;
     if (typeof window !== "undefined") {
       try {
-        const savedLocked = localStorage.getItem("cambium_profile_locked");
-        if (savedLocked !== null) {
-          setIsLocked(savedLocked === "true");
-        }
-        const savedData = localStorage.getItem("cambium_profile_data");
+        const savedLocked = localStorage.getItem(profileLockedKey);
+        setIsLocked(savedLocked === "true");
+        const savedData = localStorage.getItem(profileDataKey);
         if (savedData) {
           const parsed = JSON.parse(savedData);
           setProfile((prev) => ({ ...prev, ...parsed }));
@@ -187,33 +167,99 @@ export default function ProfileCalibrationPage() {
         console.error("Failed to load stored profile:", err);
       }
     }
-  }, []);
+
+    if (!user?.id) return;
+    apiFetch(`${resolveApiV1Base()}/auth/me`)
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const json = await res.json().catch(() => null);
+        const u = json?.user;
+        if (!u) return;
+
+        const skillMap: Record<string, string> = {};
+        if (Array.isArray(u.skills)) {
+          for (const s of u.skills) {
+            if (typeof s === "string" && s.trim()) skillMap[s.trim()] = "Proficient";
+          }
+        }
+        const interestNames = Array.isArray(u.researchInterests)
+          ? u.researchInterests
+              .map((it: any) => (typeof it === "string" ? it : it?.name))
+              .filter(Boolean)
+          : [];
+        const linksObj: Record<string, string> =
+          u.links && typeof u.links === "object" ? { ...u.links } : {};
+        if ((u.orcid || u.orcidId) && !linksObj.ORCID) {
+          linksObj.ORCID = u.orcid || u.orcidId;
+        }
+
+        const nextPhoto = u.photo || u.avatarUrl || null;
+        setAvatarUrlInput(nextPhoto || "");
+        setProfile({
+          photo: nextPhoto,
+          name: u.fullName || u.name || "",
+          headline: u.headline || "",
+          country: u.country || "",
+          city: u.city || "",
+          bio: u.bio || "",
+          institution: u.institution || "",
+          department: u.department || "",
+          position: u.position || "",
+          academicLevel: u.academicLevel || "",
+          researchLab: u.researchLab || "",
+          startYear: u.startYear || "",
+          graduation: u.graduation || "",
+          interests: interestNames,
+          researchDescription: u.researchDescription || "",
+          researchGoals: Array.isArray(u.researchGoals) ? u.researchGoals : [],
+          skills: skillMap,
+          links: linksObj,
+        });
+        useAuthStore.getState().updateUser({
+          fullName: u.fullName || u.name,
+          institution: u.institution,
+          headline: u.headline || undefined,
+          bio: u.bio || undefined,
+          city: u.city || undefined,
+          country: u.country || undefined,
+          position: u.position || undefined,
+          academicLevel: u.academicLevel || undefined,
+          researchLab: u.researchLab || undefined,
+          startYear: u.startYear || undefined,
+          graduation: u.graduation || undefined,
+          researchDescription: u.researchDescription || undefined,
+          researchGoals: Array.isArray(u.researchGoals) ? u.researchGoals : [],
+          skills: Array.isArray(u.skills) ? u.skills : [],
+          links: linksObj,
+          photo: nextPhoto,
+          avatarUrl: nextPhoto,
+          orcid: u.orcid || u.orcidId || undefined,
+          orcidId: u.orcidId || u.orcid || null,
+          researchInterests: interestNames,
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, profileDataKey, profileLockedKey]);
 
   const profile = useMemo(
     () => ({
       ...profileState,
-      name:
-        profileState.name === INITIAL_PROFILE.name && (user?.fullName || user?.name)
-          ? user.fullName || user.name || profileState.name
-          : profileState.name,
-      institution:
-        profileState.institution === INITIAL_PROFILE.institution && user?.institution
-          ? user.institution
-          : profileState.institution,
-      interests:
-        profileState.interests === INITIAL_PROFILE.interests && user?.interests?.length
-          ? user.interests
-          : profileState.interests,
-      photo: profileState.photo || user?.photo || "/Profile.png",
+      name: profileState.name || user?.fullName || user?.name || "",
+      institution: profileState.institution || user?.institution || "",
+      photo: profileState.photo || user?.photo || user?.avatarUrl || null,
     }),
     [profileState, user]
   );
 
-  const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set([0, 1, 2, 3, 4, 5]));
+  const [completedSteps, setCompletedSteps] = useState<Set<number>>(new Set());
   const [isSaving, setIsSaving] = useState(false);
   const [isPhotoDragging, setIsPhotoDragging] = useState(false);
   const authUser = useAuthStore((state) => state.user);
-  const [lastSaved, setLastSaved] = useState("Synchronized to ledger");
+  const [lastSaved, setLastSaved] = useState("Ready to edit");
   const [isSyncingOrcid, setIsSyncingOrcid] = useState(false);
   const [syncedOrcidData, setSyncedOrcidData] = useState<OrcidScholarData | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -224,18 +270,40 @@ export default function ProfileCalibrationPage() {
       const next = { ...prev, ...patch };
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem("cambium_profile_data", JSON.stringify(next));
+          localStorage.setItem(profileDataKey, JSON.stringify(next));
         } catch {}
       }
       return next;
     });
 
-    const payload: Record<string, string> = {};
+    const payload: Record<string, any> = {};
     if (patch.name !== undefined && patch.name.trim()) payload.fullName = patch.name.trim();
     if (patch.institution !== undefined) payload.institution = patch.institution.trim();
+    if (patch.headline !== undefined) payload.headline = patch.headline.trim();
+    if (patch.bio !== undefined) payload.bio = patch.bio.trim();
+    if (patch.city !== undefined) payload.city = patch.city.trim();
+    if (patch.country !== undefined) payload.country = patch.country.trim();
+    if (patch.position !== undefined) payload.position = patch.position.trim();
+    if (patch.academicLevel !== undefined) payload.academicLevel = patch.academicLevel.trim();
+    if (patch.researchLab !== undefined) payload.researchLab = patch.researchLab.trim();
+    if (patch.startYear !== undefined) payload.startYear = patch.startYear.trim();
+    if (patch.graduation !== undefined) payload.graduation = patch.graduation.trim();
+    if (patch.researchDescription !== undefined) {
+      payload.researchDescription = patch.researchDescription.trim();
+    }
+    if (patch.researchGoals !== undefined) payload.researchGoals = patch.researchGoals;
+    if (patch.skills !== undefined) payload.skills = Object.keys(patch.skills);
+    if (patch.interests !== undefined) payload.researchInterests = patch.interests;
+    if (patch.links !== undefined) {
+      payload.links = patch.links;
+      if (patch.links.ORCID !== undefined) payload.orcidId = patch.links.ORCID.trim() || null;
+    }
+    if (patch.photo !== undefined) {
+      payload.avatarUrl = patch.photo && /^https?:\/\//i.test(patch.photo) ? patch.photo : null;
+    }
 
     if (!authUser?.id || Object.keys(payload).length === 0) {
-      setLastSaved("Saved in browser draft (sign in to sync name/institution)");
+      setLastSaved("Saved in browser draft");
       return;
     }
 
@@ -249,7 +317,7 @@ export default function ProfileCalibrationPage() {
         if (res.ok) {
           setLastSaved("Synchronized with server");
         } else {
-          const errMsg = await extractApiErrorMessage(res, "Couldn't load your profile right now. Try again in a moment.");
+          const errMsg = await extractApiErrorMessage(res, "Couldn't save your profile right now. Try again in a moment.");
           setLastSaved(`Sync failed (${errMsg})`);
         }
       })
@@ -257,7 +325,7 @@ export default function ProfileCalibrationPage() {
         setIsSaving(false);
         setLastSaved("Server unreachable — changes kept in local draft");
       });
-  }, [authUser]);
+  }, [authUser, profileDataKey]);
 
   const handleGenerateOrcid = () => {
     const freshId = generateScholarOrcid();
@@ -272,7 +340,15 @@ export default function ProfileCalibrationPage() {
   };
 
   const handleSyncOrcid = async () => {
-    const orcidId = profile.links.ORCID || "0000-0003-7492-1824";
+    const orcidId = profile.links.ORCID?.trim();
+    if (!orcidId) {
+      toast({
+        title: "ORCID iD Required",
+        description: "Enter your ORCID iD (XXXX-XXXX-XXXX-XXXX) before syncing.",
+        variant: "warning",
+      });
+      return;
+    }
     setIsSyncingOrcid(true);
     try {
       const data = await fetchLiveOrcidScholar(orcidId);
@@ -301,21 +377,26 @@ export default function ProfileCalibrationPage() {
     }
   };
 
-  const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const photoUrl = ev.target?.result as string;
-      update({ photo: photoUrl });
-      useAuthStore.getState().updateUser({ photo: photoUrl });
+  const handleSaveAvatarUrl = () => {
+    const trimmed = avatarUrlInput.trim();
+    if (trimmed && !/^https?:\/\/\S+$/i.test(trimmed)) {
       toast({
-        title: "Scholar Portrait Calibrated",
-        description: "Your photograph has been permanently saved to your profile and navigation sidebar.",
-        variant: "success",
+        title: "Invalid Image URL",
+        description: "Provide a valid http:// or https:// image URL, or leave blank to use initials.",
+        variant: "error",
       });
-    };
-    reader.readAsDataURL(file);
+      return;
+    }
+    const nextPhoto = trimmed || null;
+    update({ photo: nextPhoto });
+    useAuthStore.getState().updateUser({ photo: nextPhoto, avatarUrl: nextPhoto });
+    toast({
+      title: nextPhoto ? "Avatar URL Saved" : "Avatar Cleared",
+      description: nextPhoto
+        ? "Your profile image URL has been saved to your account."
+        : "Your profile will now display your initials.",
+      variant: "success",
+    });
   };
 
   const handleToggleInterest = (domain: string) => {
@@ -359,21 +440,36 @@ export default function ProfileCalibrationPage() {
     setIsSaving(true);
     try {
       if (typeof window !== "undefined") {
-        localStorage.setItem("cambium_profile_data", JSON.stringify(profile));
-        localStorage.setItem("cambium_profile_locked", "true");
+        localStorage.setItem(profileDataKey, JSON.stringify(profile));
+        localStorage.setItem(profileLockedKey, "true");
       }
       setIsLocked(true);
 
+      const safePhoto = profile.photo && /^https?:\/\//i.test(profile.photo) ? profile.photo : null;
       useAuthStore.getState().updateUser({
         fullName: profile.name,
         name: profile.name,
         institution: profile.institution,
         interests: profile.interests,
+        researchInterests: profile.interests,
         headline: profile.headline,
         bio: profile.bio,
+        city: profile.city,
+        country: profile.country,
+        position: profile.position,
+        academicLevel: profile.academicLevel,
+        researchLab: profile.researchLab,
+        startYear: profile.startYear,
+        graduation: profile.graduation,
+        researchDescription: profile.researchDescription,
+        researchGoals: profile.researchGoals,
+        skills: Object.keys(profile.skills),
+        links: profile.links,
         department: profile.department,
-        orcid: profile.links.ORCID,
-        photo: profile.photo || undefined,
+        orcid: profile.links.ORCID || undefined,
+        orcidId: profile.links.ORCID || null,
+        photo: safePhoto,
+        avatarUrl: safePhoto,
       });
 
       let syncedRemote = !user?.id;
@@ -382,9 +478,24 @@ export default function ProfileCalibrationPage() {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            fullName: profile.name,
+            fullName: profile.name || undefined,
             institution: profile.institution,
             researchInterests: profile.interests,
+            headline: profile.headline,
+            bio: profile.bio,
+            city: profile.city,
+            country: profile.country,
+            position: profile.position,
+            academicLevel: profile.academicLevel,
+            researchLab: profile.researchLab,
+            startYear: profile.startYear,
+            graduation: profile.graduation,
+            researchDescription: profile.researchDescription,
+            researchGoals: profile.researchGoals,
+            skills: Object.keys(profile.skills),
+            links: profile.links,
+            orcidId: profile.links.ORCID?.trim() || null,
+            avatarUrl: safePhoto,
           }),
         });
         if (!res.ok) {
@@ -533,13 +644,14 @@ export default function ProfileCalibrationPage() {
           <section className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] shadow-sm flex flex-col md:flex-row items-center md:items-start gap-6 sm:gap-8">
             {/* Avatar Photo */}
             <div className="relative group shrink-0">
-              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl border-2 border-[#3E6248] dark:border-[#4ADE80] overflow-hidden shadow-md bg-[#FAF7F0] dark:bg-[#131C15]">
-                <img
-                  src={profile.photo || "/Profile.png"}
-                  alt={profile.name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              <UserAvatar
+                src={profile.photo}
+                name={profile.name || user?.username}
+                alt={profile.name || "Scholar avatar"}
+                size="2xl"
+                shape="rounded"
+                className="border-2 border-[#3E6248] dark:border-[#4ADE80] shadow-md"
+              />
               <span className="absolute -bottom-2 -right-2 p-1.5 rounded-full bg-[#3E6248] text-white dark:bg-[#4ADE80] dark:text-[#0E140F] shadow-sm">
                 <CheckCircle2 size={16} />
               </span>
@@ -851,38 +963,38 @@ export default function ProfileCalibrationPage() {
                   </p>
                 </div>
 
-                {/* Avatar Photo Upload with Drag & Drop */}
-                <div className="flex items-center gap-5 p-4 rounded-2xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
-                  <div className="relative w-16 h-16 rounded-full border-2 border-[#3E6248] dark:border-[#4ADE80] overflow-hidden shrink-0 shadow-2xs">
-                    <img
-                      src={profile.photo || "/Profile.png"}
-                      alt={profile.name}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <span className="font-mono text-xs font-semibold text-[#202920] dark:text-[#EDEAE2] block">
-                      Scholar Photograph
-                    </span>
-                    <span className="text-[11px] text-[#62685E] dark:text-[#7E8B7B] block mt-0.5 font-sans">
-                      PNG, JPG or WebP. Automatically synchronized across all views.
-                    </span>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handlePhotoUpload}
-                      className="hidden"
-                    />
-                    <div className="mt-2.5 flex items-center gap-2">
+                {/* Avatar URL Configuration */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl bg-[#FAF7F0] dark:bg-[#131C15] border border-[#E4DCCB] dark:border-[#233327]">
+                  <UserAvatar
+                    src={profile.photo}
+                    name={profile.name || user?.username}
+                    alt={profile.name || "Scholar avatar"}
+                    size="lg"
+                    className="border-2 border-[#3E6248] dark:border-[#4ADE80] shadow-2xs w-16 h-16 text-lg"
+                  />
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <div>
+                      <span className="font-mono text-xs font-semibold text-[#202920] dark:text-[#EDEAE2] block">
+                        Scholar Portrait URL
+                      </span>
+                      <span className="text-[11px] text-[#62685E] dark:text-[#7E8B7B] block mt-0.5 font-sans">
+                        Paste an HTTPS image URL to persist in your account, or leave blank to display your initials.
+                      </span>
+                    </div>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <Input
+                        value={avatarUrlInput}
+                        onChange={(e) => setAvatarUrlInput(e.target.value)}
+                        placeholder="https://example.edu/avatar.png"
+                        className="h-8 text-xs bg-white dark:bg-[#18231B] border-[#E4DCCB] dark:border-[#233327] text-[#202920] dark:text-[#EDEAE2]"
+                      />
                       <Button
                         type="button"
                         size="sm"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="h-7 text-[11px] font-mono px-3 rounded-full bg-[#3E6248] hover:bg-[#2d4734] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] border-none shadow-2xs cursor-pointer"
+                        onClick={handleSaveAvatarUrl}
+                        className="h-8 text-[11px] font-mono px-3 rounded-full bg-[#3E6248] hover:bg-[#2d4734] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] border-none shadow-2xs cursor-pointer shrink-0"
                       >
-                        <Upload size={11} className="mr-1.5" />
-                        Upload Photo
+                        Save URL
                       </Button>
                     </div>
                   </div>
@@ -896,7 +1008,7 @@ export default function ProfileCalibrationPage() {
                     <Input
                       value={profile.name}
                       onChange={(e) => update({ name: e.target.value })}
-                      placeholder="Dr. Imthiyas"
+                      placeholder="Your full name"
                       className="bg-white dark:bg-[#18231B] border-[#E4DCCB] dark:border-[#233327] text-sm text-[#202920] dark:text-[#EDEAE2]"
                     />
                   </div>
@@ -977,7 +1089,7 @@ export default function ProfileCalibrationPage() {
                     <Input
                       value={profile.institution}
                       onChange={(e) => update({ institution: e.target.value })}
-                      placeholder="MIT CSAIL & Broad Institute"
+                      placeholder="Your university or research institute"
                       className="bg-white dark:bg-[#18231B] border-[#E4DCCB] dark:border-[#233327] text-sm text-[#202920] dark:text-[#EDEAE2]"
                     />
                   </div>
@@ -1389,45 +1501,55 @@ export default function ProfileCalibrationPage() {
             {/* The Cambium Scholar Profile Card */}
             <div className="p-6 rounded-3xl bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] shadow-sm space-y-5">
               <div className="flex flex-col items-center text-center">
-                <div className="relative w-20 h-20 rounded-full border-2 border-[#3E6248] dark:border-[#4ADE80] overflow-hidden mb-3.5 shadow-xs bg-[#FAF7F0] dark:bg-[#131C15]">
-                  <img
-                    src={profile.photo || "/Profile.png"}
-                    alt={profile.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
+                <UserAvatar
+                  src={profile.photo}
+                  name={profile.name || user?.username}
+                  alt={profile.name || "Scholar avatar"}
+                  size="xl"
+                  className="border-2 border-[#3E6248] dark:border-[#4ADE80] mb-3.5 shadow-xs"
+                />
 
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#3E6248] dark:text-[#4ADE80] bg-[#DCE6D7] dark:bg-[#1F2E23] px-2.5 py-0.5 rounded-full font-bold mb-1.5">
-                  {profile.position || "Senior Researcher"}
+                  {profile.position || "Researcher"}
                 </span>
 
                 <h3 className="font-serif text-xl font-normal text-[#202920] dark:text-[#EDEAE2] m-0 leading-snug">
-                  {profile.name}
+                  {profile.name || "Your Name"}
                 </h3>
 
                 <p className="font-sans text-xs text-[#62685E] dark:text-[#A3B899] mt-1 m-0 max-w-xs leading-relaxed">
-                  {profile.headline}
+                  {profile.headline || "Add your academic headline"}
                 </p>
 
                 <div className="mt-2 text-[11px] font-mono text-[#62685E] dark:text-[#7E8B7B] flex items-center gap-1.5">
-                  <span>{profile.institution}</span>
-                  <span>·</span>
-                  <span>{profile.city}</span>
+                  <span>{profile.institution || "No affiliation"}</span>
+                  {profile.city && (
+                    <>
+                      <span>·</span>
+                      <span>{profile.city}</span>
+                    </>
+                  )}
                 </div>
               </div>
 
               {/* Quick Metrics Bar */}
               <div className="grid grid-cols-3 gap-2 py-3 border-y border-[#E4DCCB] dark:border-[#233327] text-center font-mono">
                 <div>
-                  <span className="text-base font-bold text-[#202920] dark:text-[#EDEAE2] block">48</span>
+                  <span className="text-base font-bold text-[#202920] dark:text-[#EDEAE2] block">
+                    {syncedOrcidData ? syncedOrcidData.worksCount : "—"}
+                  </span>
                   <span className="text-[9.5px] text-[#62685E] dark:text-[#7E8B7B] uppercase">Papers</span>
                 </div>
                 <div className="border-x border-[#E4DCCB] dark:border-[#233327]">
-                  <span className="text-base font-bold text-[#3E6248] dark:text-[#4ADE80] block">1,842</span>
+                  <span className="text-base font-bold text-[#3E6248] dark:text-[#4ADE80] block">
+                    {syncedOrcidData ? syncedOrcidData.totalCitations : "—"}
+                  </span>
                   <span className="text-[9.5px] text-[#62685E] dark:text-[#7E8B7B] uppercase">Citations</span>
                 </div>
                 <div>
-                  <span className="text-base font-bold text-[#202920] dark:text-[#EDEAE2] block">19</span>
+                  <span className="text-base font-bold text-[#202920] dark:text-[#EDEAE2] block">
+                    {syncedOrcidData ? syncedOrcidData.hIndex : "—"}
+                  </span>
                   <span className="text-[9.5px] text-[#62685E] dark:text-[#7E8B7B] uppercase">h-index</span>
                 </div>
               </div>

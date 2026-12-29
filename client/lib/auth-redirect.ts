@@ -80,20 +80,63 @@ export function syncSessionCookie(token: string | null, maxAgeSeconds = SESSION_
 }
 
 /**
- * Clears all persisted browser session credentials and cookie state.
+ * Builds a user-scoped browser storage key so multiple accounts sharing a browser never collide.
+ */
+export function getUserScopedStorageKey(baseKey: string, userId?: string | null): string {
+  const scope = userId && userId.trim().length > 0 ? userId.trim() : "anon";
+  return `${baseKey}:${scope}`;
+}
+
+/**
+ * Deletes both offline IndexedDB databases so cached records cannot leak across accounts.
+ */
+export function clearOfflineIndexedDBs(): void {
+  if (typeof window === "undefined" || typeof window.indexedDB === "undefined") return;
+  for (const dbName of ["cambium_offline_store", "CambiumOfflineDB"]) {
+    try {
+      window.indexedDB.deleteDatabase(dbName);
+    } catch {
+      // Ignore IndexedDB errors in restricted browsing modes
+    }
+  }
+}
+
+/**
+ * Clears all persisted browser session credentials, user-scoped caches, sessionStorage flags,
+ * offline IndexedDB stores, and cookie state while preserving the device theme preference.
  */
 export function clearClientSessionStorage(): void {
   if (typeof window !== "undefined") {
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key && key.startsWith("cambium_") && key !== "cambium_theme") {
+      if (key && key.startsWith("cambium_") && key !== "cambium-theme") {
         keysToRemove.push(key);
       }
     }
     for (const key of keysToRemove) {
       localStorage.removeItem(key);
     }
+
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        const sessionKeysToRemove: string[] = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const key = sessionStorage.key(i);
+          if (key && key.startsWith("cambium_")) {
+            sessionKeysToRemove.push(key);
+          }
+        }
+        for (const key of sessionKeysToRemove) {
+          sessionStorage.removeItem(key);
+        }
+        sessionStorage.removeItem("cambium_dismiss_profile_prompt");
+      }
+    } catch {
+      // Ignore sessionStorage access errors
+    }
+
+    clearOfflineIndexedDBs();
   }
   syncSessionCookie(null);
 }

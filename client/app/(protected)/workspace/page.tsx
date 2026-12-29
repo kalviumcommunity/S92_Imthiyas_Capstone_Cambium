@@ -11,6 +11,8 @@ import CambiumLogo from "@/components/CambiumLogo";
 import { uploadArtifact, type UploadedArtifact } from "@/lib/api";
 import { useUnsavedChanges } from "@/lib/hooks/useUnsavedChanges";
 import { useBrowserStorageValue } from "@/lib/hooks/use-browser-storage";
+import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 
 const CitationModal = dynamic(
   () => import("@/components/ui/citation-modal").then((mod) => mod.CitationModal),
@@ -1778,10 +1780,12 @@ function Editor({
     blockType: "Research Note",
   };
 
+  const workspaceUserId = useAuthStore((s) => s.user?.id);
+  const sectionTitlesKey = getUserScopedStorageKey("cambium_workspace_section_titles", workspaceUserId);
   const [sectionTitles, setSectionTitles] = useState<Record<string, string>>(() => {
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem("cambium_workspace_section_titles");
+        const stored = localStorage.getItem(sectionTitlesKey);
         if (stored) return JSON.parse(stored);
       } catch (e) {
         console.error(e);
@@ -1799,7 +1803,7 @@ function Editor({
       const next = { ...prev, [activeNav]: newTitle };
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem("cambium_workspace_section_titles", JSON.stringify(next));
+          localStorage.setItem(sectionTitlesKey, JSON.stringify(next));
         } catch (e) {
           console.error(e);
         }
@@ -2045,7 +2049,7 @@ function Editor({
             },
             {
               ref: "[7]",
-              authors: "Imthiyas et al., 2024",
+              authors: "Sample Citation Entry, 2024",
               title: "Self-Supervised ViT for Radiology: A Large-Scale Study",
               journal: "MICCAI 2024",
               doi: "10.1007/978-3-031-xxxx",

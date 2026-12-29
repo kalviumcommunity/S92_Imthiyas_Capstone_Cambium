@@ -45,15 +45,15 @@ export function PaymentCheckoutModal({
   const [cycle, setCycle] = useState<BillingCycle>(initialCycle);
   const [channel, setChannel] = useState<PaymentChannel>(currency === "INR" ? "upi" : "card");
 
-  // Form state
-  const [cardName, setCardName] = useState("Dr. Shaik Mohamed Imthiyas");
-  const [cardNumber, setCardNumber] = useState("•••• •••• •••• 4242");
-  const [cardExp, setCardExp] = useState("12/28");
-  const [cardCvc, setCardCvc] = useState("889");
+  // Form state (clean blank slate — no prefilled personal credentials)
+  const [cardName, setCardName] = useState("");
+  const [cardNumber, setCardNumber] = useState("");
+  const [cardExp, setCardExp] = useState("");
+  const [cardCvc, setCardCvc] = useState("");
 
-  const [upiId, setUpiId] = useState("imthiyas@okaxis");
-  const [grantCode, setGrantCode] = useState("NIH-R01-HG012345");
-  const [departmentCode, setDepartmentCode] = useState("BIO-ENG-2026");
+  const [upiId, setUpiId] = useState("");
+  const [grantCode, setGrantCode] = useState("");
+  const [departmentCode, setDepartmentCode] = useState("");
 
   // Processing & validation state
   const [isProcessing, setIsProcessing] = useState(false);
@@ -121,7 +121,7 @@ export function PaymentCheckoutModal({
     let paymentInfo: PaymentMethodInfo = {
       type: "card",
       label: "University Purchasing Card",
-      identifier: `•••• ${cardNumber.slice(-4) || "4242"}`,
+      identifier: `•••• ${cardNumber.replace(/\D/g, "").slice(-4) || "card"}`,
       expDate: cardExp,
     };
 

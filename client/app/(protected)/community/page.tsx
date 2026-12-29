@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import {
   reportCommunityPost,
@@ -116,138 +117,26 @@ export interface AcademicPost {
   comments?: PostComment[];
 }
 
-const INITIAL_ACADEMIC_POSTS: AcademicPost[] = [
-  {
-    id: "post-1",
-    author: {
-      id: "u-arjun",
-      name: "Dr. Arjun Rao",
-      role: "Machine Learning Researcher",
-      institution: "IISc Bangalore & Cambium Fellow",
-      initials: "AR",
-      avatarColor: "#4A6B8A",
-      orcid: "0000-0003-4418-9102",
-    },
-    timeAgo: "2 hours ago",
-    type: "paper_release",
-    title: "Neuro-Symbolic Deductive Inference Over Large Chemical Spaces",
-    content:
-      "We just released our benchmark for low-resource scientific language models. The gap between domain-general and domain-specific models is larger than we expected at small scales. Formal Horn-clause verification eliminates valency violations.",
-    tags: ["Neuro-Symbolic", "Low-Resource ML", "Proof Verification", "Nature MI"],
-    doiReference: "10.1016/j.cels.2025.04.002",
-    paperMetadata: {
-      venue: "Nature Machine Intelligence · Cell Systems",
-      year: 2025,
-      citations: 142,
-      abstractPreview:
-        "We introduce a dual neuro-symbolic projection operator parameterizing generative chemical diffusion manifolds with Horn-clause treewidth bounds, guaranteeing polynomial time convergence.",
-    },
-    metrics: { comments: 24, saves: 142, shares: 38, likes: 89 },
-    comments: [
-      {
-        id: "c-1",
-        author: {
-          name: "Prof. Jonas Keller",
-          role: "Chair of Climate Informatics",
-          institution: "ETH Zürich",
-          initials: "JK",
-          avatarColor: "#3E6248",
-        },
-        timeAgo: "1 hour ago",
-        content:
-          "Very intriguing result on the Horn-clause bounds. Have you observed any numerical degradation when scaled to 50k+ nodes?",
-        endorsements: 12,
-      },
-    ],
-  },
-  {
-    id: "post-2",
-    author: {
-      id: "u-elena",
-      name: "Dr. Elena Vance",
-      role: "Associate Professor of Computational Bio-AI",
-      institution: "Stanford University · Bio-X",
-      initials: "EV",
-      avatarColor: "#3E6248",
-      orcid: "",
-    },
-    timeAgo: "4 hours ago",
-    type: "collaboration_call",
-    title: "Call for Co-Authors: Multimodal Medical Imaging Foundation Models",
-    content:
-      "Working on multimodal medical imaging foundation models and looking for researchers with expertise in clinical validation. Experience with multi-center radiology datasets (DICOM, NIfTI) preferred for upcoming Nature MI submission.",
-    tags: ["Medical Imaging", "Computer Vision", "Collaboration", "Clinical AI"],
-    collaborationDetails: {
-      lookingFor: "Clinical Validation Lead & Radiologist Co-Author",
-      preferredSkills: ["Clinical Protocols", "3D Volumetric MRI", "Statistical Power Testing"],
-      targetDeadline: "December 15, 2026",
-    },
-    metrics: { comments: 17, saves: 95, shares: 21, likes: 64 },
-    comments: [],
-  },
-  {
-    id: "post-3",
-    author: {
-      id: "u-thorne",
-      name: "Prof. Marcus Thorne",
-      role: "Chair of Genomic Systems",
-      institution: "Harvard Medical School",
-      initials: "MT",
-      avatarColor: "#173F35",
-      orcid: "0000-0001-9043-4412",
-    },
-    timeAgo: "6 hours ago",
-    type: "grant_consortium",
-    title: "Forming Multi-Institutional Consortium: NIH R01 Targeted Nanoparticles",
-    content:
-      "Our laboratory is assembling a 3-institution team for the upcoming NIH R01 targeted delivery program. We need a partner with high-throughput microfluidic screening facilities and computational molecular dynamics pipelines.",
-    tags: ["NIH R01", "Nanomedicine", "Grant Consortium", "Epigenetics"],
-    grantConsortiumDetails: {
-      funder: "National Institutes of Health (NIH)",
-      budget: "$2,500,000",
-      deadlineDays: 28,
-      requiredInstitutions: ["High-Throughput Wet Lab", "Microfluidics Screening Partner"],
-    },
-    metrics: { comments: 19, saves: 110, shares: 45, likes: 92 },
-    comments: [],
-  },
-  {
-    id: "post-4",
-    author: {
-      id: "u-keller",
-      name: "Prof. Jonas Keller",
-      role: "Chair of Climate Informatics",
-      institution: "ETH Zürich",
-      initials: "JK",
-      avatarColor: "#6B5A7A",
-      orcid: "0000-0002-9912-4011",
-    },
-    timeAgo: "8 hours ago",
-    type: "scientific_inquiry",
-    title: "Continuous-Time Diffusion Kriging vs PINNs on ERA5 Atmospheric Reanalysis Grids",
-    content:
-      "Has anyone compared continuous-time diffusion kriging against physics-informed neural operators on ERA5 atmospheric reanalysis grids under extreme temperature shifts? Our recent ablation runs show divergence at higher latitudes.",
-    tags: ["Climate Informatics", "PINNs", "Spatiotemporal ML", "Diffusion Models"],
-    metrics: { comments: 31, saves: 83, shares: 19, likes: 72 },
-    comments: [],
-  },
-];
+const INITIAL_ACADEMIC_POSTS: AcademicPost[] = [];
 
 export default function CommunityPage() {
   const user = useAuthStore((state) => state.user);
+  const communityPostsKey = getUserScopedStorageKey("cambium_community_posts_v2", user?.id);
+  const communitySavedKey = getUserScopedStorageKey("cambium_community_saved", user?.id);
+  const communityLikedKey = getUserScopedStorageKey("cambium_community_liked", user?.id);
+  const communityFollowingKey = getUserScopedStorageKey("cambium_community_following", user?.id);
+  const communityConnectionsKey = getUserScopedStorageKey("cambium_community_connections", user?.id);
   const [activeTab, setActiveTab] = useState<string>("All Discussions");
   const { isSocketConnected, sendMessage, messages: realtimeMessages } =
     useRealtimeEvents("community");
   const [posts, setPosts] = useState<AcademicPost[]>(INITIAL_ACADEMIC_POSTS);
-  const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({
-    "Dr. Arjun Rao": true,
-  });
+  const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
   const [connectionsMap, setConnectionsMap] = useState<Record<string, boolean>>({});
   const [savedPosts, setSavedPosts] = useState<Record<string, boolean>>({});
   const [likedPosts, setLikedPosts] = useState<Record<string, boolean>>({});
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
-  const [isUsingSamplePosts, setIsUsingSamplePosts] = useState(true);
+  const [isUsingSamplePosts, setIsUsingSamplePosts] = useState(false);
   const [pendingModAction, setPendingModAction] = useState<{
     report: CommunityReportItem;
     decision: "QUARANTINE" | "DISMISS" | "RESTORE";
@@ -296,20 +185,20 @@ export default function CommunityPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
-        const storedPosts = localStorage.getItem("cambium_community_posts_v2");
+        const storedPosts = localStorage.getItem(communityPostsKey);
         if (storedPosts) {
           const parsed = JSON.parse(storedPosts);
           if (Array.isArray(parsed) && parsed.length > 0) {
             setPosts(parsed);
           }
         }
-        const storedSaved = localStorage.getItem("cambium_community_saved");
+        const storedSaved = localStorage.getItem(communitySavedKey);
         if (storedSaved) setSavedPosts(JSON.parse(storedSaved));
-        const storedLiked = localStorage.getItem("cambium_community_liked");
+        const storedLiked = localStorage.getItem(communityLikedKey);
         if (storedLiked) setLikedPosts(JSON.parse(storedLiked));
-        const storedFollowing = localStorage.getItem("cambium_community_following");
+        const storedFollowing = localStorage.getItem(communityFollowingKey);
         if (storedFollowing) setFollowingMap(JSON.parse(storedFollowing));
-        const storedConnections = localStorage.getItem("cambium_community_connections");
+        const storedConnections = localStorage.getItem(communityConnectionsKey);
         if (storedConnections) setConnectionsMap(JSON.parse(storedConnections));
       } catch (e) {
         console.error("Failed to restore persisted community state", e);
@@ -486,7 +375,7 @@ export default function CommunityPage() {
       const next = !prev[authorName];
       const updated = { ...prev, [authorName]: next };
       if (typeof window !== "undefined") {
-        localStorage.setItem("cambium_community_following", JSON.stringify(updated));
+        localStorage.setItem(communityFollowingKey, JSON.stringify(updated));
       }
       triggerToast(next ? `Following ${authorName}'s public output ✓` : `Unfollowed ${authorName}`);
       return updated;
@@ -499,7 +388,7 @@ export default function CommunityPage() {
     setConnectionsMap((prev) => {
       const updated = { ...prev, [connectModalAuthor.name]: true };
       if (typeof window !== "undefined") {
-        localStorage.setItem("cambium_community_connections", JSON.stringify(updated));
+        localStorage.setItem(communityConnectionsKey, JSON.stringify(updated));
       }
       return updated;
     });
@@ -523,7 +412,7 @@ export default function CommunityPage() {
       const next = !prev[postId];
       const updated = { ...prev, [postId]: next };
       if (typeof window !== "undefined") {
-        localStorage.setItem("cambium_community_saved", JSON.stringify(updated));
+        localStorage.setItem(communitySavedKey, JSON.stringify(updated));
       }
       triggerToast(next ? "Saved to your Research Desk ✓" : "Removed from saved");
       return updated;
@@ -535,7 +424,7 @@ export default function CommunityPage() {
       const next = !prev[postId];
       const updatedLiked = { ...prev, [postId]: next };
       if (typeof window !== "undefined") {
-        localStorage.setItem("cambium_community_liked", JSON.stringify(updatedLiked));
+        localStorage.setItem(communityLikedKey, JSON.stringify(updatedLiked));
       }
       setPosts((current) => {
         const updated = (current.some((post) => post.id === postId) ? current : postsForFeed).map((p) =>
@@ -544,7 +433,7 @@ export default function CommunityPage() {
             : p
         );
         if (typeof window !== "undefined") {
-          localStorage.setItem("cambium_community_posts_v2", JSON.stringify(updated));
+          localStorage.setItem(communityPostsKey, JSON.stringify(updated));
         }
         return updated;
       });
@@ -593,7 +482,7 @@ export default function CommunityPage() {
           : p
       );
       if (typeof window !== "undefined") {
-        localStorage.setItem("cambium_community_posts_v2", JSON.stringify(updated));
+        localStorage.setItem(communityPostsKey, JSON.stringify(updated));
       }
       return updated;
     });
@@ -769,7 +658,7 @@ export default function CommunityPage() {
     const updated = [newPost, ...posts];
     setPosts(updated);
     if (typeof window !== "undefined") {
-      localStorage.setItem("cambium_community_posts_v2", JSON.stringify(updated));
+      localStorage.setItem(communityPostsKey, JSON.stringify(updated));
     }
 
     setIsComposerOpen(false);

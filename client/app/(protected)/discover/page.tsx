@@ -41,6 +41,7 @@ import {
   ResearchArtifact,
 } from "@/lib/scholarly-api";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import { toggleBookmark, removeBookmarkByOpportunity } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 
@@ -236,17 +237,7 @@ const TOPIC_CARDS: TopicCard[] = [
   },
 ];
 
-const LAB_CARDS: LabCard[] = [
-  {
-    id: "l1",
-    type: "lab",
-    name: "AI for Healthcare & Vision Lab",
-    institution: "MIT CSAIL",
-    focus: ["Medical Imaging", "Machine Learning", "Clinical AI"],
-    researcherCount: 42,
-    recentPublications: 18,
-  },
-];
+const LAB_CARDS: LabCard[] = [];
 
 const MOMENTUM_TOPICS = [
   {
@@ -1906,6 +1897,9 @@ function DetailPanel({
 function DiscoverContent() {
   const searchParams = useSearchParams();
   const urlQuery = searchParams.get("q") || "";
+  const user = useAuthStore((state) => state.user);
+  const discoverSavedKey = getUserScopedStorageKey("cambium_discover_saved", user?.id);
+  const bookmarksKey = getUserScopedStorageKey("cambium_bookmarks", user?.id);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeType, setActiveType] = useState("All");
@@ -1916,7 +1910,7 @@ function DiscoverContent() {
   const [savedItems, setSavedItems] = useState<Set<string>>(() => {
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem("cambium_discover_saved");
+        const stored = localStorage.getItem(discoverSavedKey);
         if (stored) return new Set(JSON.parse(stored));
       } catch (e) {
         console.error(e);
@@ -1966,16 +1960,15 @@ function DiscoverContent() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
-        const isDismissed = sessionStorage.getItem("cambium_dismiss_profile_prompt") === "true";
-        const isLocked = localStorage.getItem("cambium_profile_locked") === "true";
+        const scope = user?.id || "anon";
+        const isDismissed = sessionStorage.getItem(`cambium_dismiss_profile_prompt:${scope}`) === "true";
+        const isLocked = localStorage.getItem(`cambium_profile_locked:${scope}`) === "true";
         if (!isDismissed && !isLocked) {
           setShowProfileBanner(true);
         }
       } catch {}
     }
-  }, []);
-
-  const user = useAuthStore((state) => state.user);
+  }, [user?.id]);
 
   const showToast = useCallback((message: string) => {
     toast({ title: message, variant: "success" });
@@ -2034,11 +2027,11 @@ function DiscoverContent() {
 
         if (typeof window !== "undefined") {
           try {
-            localStorage.setItem("cambium_discover_saved", JSON.stringify(Array.from(next)));
+            localStorage.setItem(discoverSavedKey, JSON.stringify(Array.from(next)));
             const allItems: any[] = [...livePapers, ...liveBooks, ...liveArtifacts, ...liveResearchers, ...liveTopics];
             const found = allItems.find((c) => c.id === id);
             if (found) {
-              const rawBookmarks = localStorage.getItem("cambium_bookmarks") || "[]";
+              const rawBookmarks = localStorage.getItem(bookmarksKey) || "[]";
               let bookmarksList: any[] = JSON.parse(rawBookmarks);
               if (isSaving) {
                 if (!bookmarksList.some((b) => b.id === id)) {
@@ -2057,7 +2050,7 @@ function DiscoverContent() {
               } else {
                 bookmarksList = bookmarksList.filter((b) => b.id !== id);
               }
-              localStorage.setItem("cambium_bookmarks", JSON.stringify(bookmarksList));
+              localStorage.setItem(bookmarksKey, JSON.stringify(bookmarksList));
             }
           } catch (e) {
             console.error(e);
@@ -2149,7 +2142,7 @@ function DiscoverContent() {
                     onClick={() => {
                       setShowProfileBanner(false);
                       try {
-                        sessionStorage.setItem("cambium_dismiss_profile_prompt", "true");
+                        sessionStorage.setItem(`cambium_dismiss_profile_prompt:${user?.id || "anon"}`, "true");
                       } catch {}
                     }}
                     className="p-1 rounded-lg text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors cursor-pointer border-0 bg-transparent"

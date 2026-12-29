@@ -138,44 +138,7 @@ export interface ProtocolEntity {
   optimisticBadge?: boolean;
 }
 
-export const INITIAL_COMPLIANCE_PROTOCOLS: ProtocolEntity[] = [
-  {
-    id: "prot-1",
-    protocolNumber: "IRB-2026-0891",
-    title: "Neuro-symbolic Clinical Synthesis & High-Throughput Tomography Validation",
-    pi: "Imthiyas (PI) · MIT CSAIL & Broad Institute",
-    board: "MIT COUHES (Panel 4 - Clinical Computing)",
-    riskCategory: "Expedited",
-    status: "Approved",
-    expiration: "August 14, 2027",
-    multiSite: true,
-    participatingSitesCount: 4,
-  },
-  {
-    id: "prot-2",
-    protocolNumber: "IRB-2026-0412",
-    title: "Patient De-Identification & Privacy Guarantees in Federated Foundation Models",
-    pi: "Dr. Elena Rodriguez · Stanford Medicine",
-    board: "Stanford IRB Panel 3",
-    riskCategory: "Exempt",
-    status: "Approved",
-    expiration: "October 30, 2027",
-    multiSite: true,
-    participatingSitesCount: 6,
-  },
-  {
-    id: "prot-3",
-    protocolNumber: "IRB-2025-1108",
-    title: "Multicenter Pediatric MRI Synthetic Augmentation Clinical Trial Protocol",
-    pi: "Imthiyas & Dr. Arjun Rao",
-    board: "Mass General Brigham Human Research Committee",
-    riskCategory: "Full Board Review",
-    status: "Under Amendment Review",
-    expiration: "March 15, 2027",
-    multiSite: true,
-    participatingSitesCount: 8,
-  },
-];
+export const INITIAL_COMPLIANCE_PROTOCOLS: ProtocolEntity[] = [];
 
 export function useOptimisticCompliance() {
   const queryClient = useQueryClient();
@@ -295,32 +258,7 @@ export interface LabProjectEntity {
   optimisticBadge?: boolean;
 }
 
-export const INITIAL_LAB_PROJECTS: LabProjectEntity[] = [
-  {
-    id: "proj-1",
-    title: "Neuro-Symbolic Deductive Inference Over Large Chemical Spaces",
-    lead: "Imthiyas (PI)",
-    stage: "In Review",
-    targetVenue: "Cell Systems",
-    datasetSize: "42.8 GB",
-  },
-  {
-    id: "proj-2",
-    title: "Zero-Shot Protein Fold Topology Constrained by Horn Clauses",
-    lead: "Dr. Elena Rodriguez",
-    stage: "Experimental Assay",
-    targetVenue: "Nature Methods",
-    datasetSize: "18.2 GB",
-  },
-  {
-    id: "proj-3",
-    title: "Federated Privacy Guarantees in Clinical Biomarker Synthesis",
-    lead: "Marcus Vance",
-    stage: "Preprint Published",
-    targetVenue: "bioRxiv",
-    datasetSize: "94.0 GB",
-  },
-];
+export const INITIAL_LAB_PROJECTS: LabProjectEntity[] = [];
 
 export function useOptimisticLab() {
   const queryClient = useQueryClient();

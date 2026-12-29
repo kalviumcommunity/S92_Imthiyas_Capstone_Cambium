@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useSocket } from "@/lib/hooks/useSocket";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import { getProposals, updateProposal } from "@/lib/api";
 import { PresenceBar } from "./PresenceBar";
 import { LockOverlay } from "./LockOverlay";
@@ -41,38 +42,7 @@ export interface DraftComment {
   isResolved: boolean;
 }
 
-const DEFAULT_COMMENTS: DraftComment[] = [
-  {
-    id: "comm-1",
-    draftId: "draft-satc-2026",
-    section: "aims",
-    authorName: "Dr. Elena Vance",
-    authorRole: "Co-PI & Formal Verification Lead",
-    content: "Aim 2 needs precise bounded model checking bounds (k <= 64 steps) to satisfy the NSF SaTC reviewer rubric.",
-    createdAt: "10 mins ago",
-    isResolved: false,
-  },
-  {
-    id: "comm-2",
-    draftId: "draft-satc-2026",
-    section: "budget",
-    authorName: "Prof. Marcus Thorne",
-    authorRole: "Institutional Research Officer",
-    content: "F&A rate updated to federally negotiated 52.5% MTDC base. Please re-check line item 5.",
-    createdAt: "1 hour ago",
-    isResolved: true,
-  },
-  {
-    id: "comm-3",
-    draftId: "draft-r01-spatial",
-    section: "methodology",
-    authorName: "Co-Author (Sample)",
-    authorRole: "Bioinformatics Reviewer",
-    content: "Consider adding 10x Visium HD 2-micron spatial resolution controls to address cell-type deconvolution challenges.",
-    createdAt: "2 hours ago",
-    isResolved: false,
-  },
-];
+const DEFAULT_COMMENTS: DraftComment[] = [];
 
 export interface ProposalDraft {
   id: string;
@@ -91,50 +61,7 @@ export interface ProposalDraft {
   keywords: string[];
 }
 
-const DEFAULT_DRAFTS: ProposalDraft[] = [
-  {
-    id: "draft-satc-2026",
-    title: "Graph Neural Networks for Cryptographic Protocol Verification",
-    funder: "National Science Foundation (NSF)",
-    program: "Secure and Trustworthy Cyberspace (SaTC)",
-    budget: "$600,000",
-    deadline: "2026-12-15",
-    status: "DRAFTING",
-    lastEdited: "10 mins ago",
-    aims: `Specific Aim 1: Design inductive graph attention representations over abstract syntax trees (ASTs) of cryptographic primitives.
-Specific Aim 2: Train zero-shot neural invariant verifiers capable of detecting timing side-channels and state desynchronizations.
-Specific Aim 3: Empirical evaluation across OpenSSL and WireGuard cryptographic implementations with zero false-negative guarantees.`,
-    significance: `Current automated theorem provers require extensive manual invariant annotations, creating an unbridgeable verification gap for modern cryptographic libraries. By leveraging topological representations, our architecture reduces human formalization effort by 85% while guaranteeing sound invariants.`,
-    methodology: `We will utilize a dual-layer architecture: a neuro-symbolic grammar extractor combined with a bounded model checker (CBMC). All trained representations will be published under open-source Apache-2.0 licenses in compliance with FAIR data principles.`,
-    budgetBreakdown: `• Senior Personnel (Lead PI, 2 months summer): $48,000
-• 2 PhD Graduate Research Assistants (stipend + tuition): $280,000
-• Compute Infrastructure (A100 GPU cluster hours): $110,000
-• Dissemination & IEEE S&P Conference Travel: $22,000
-• Institutional F&A Indirect Costs (52%): $140,000`,
-    keywords: ["Cryptographic Protocols", "Graph Neural Networks", "Formal Methods", "Symbolic Execution"],
-  },
-  {
-    id: "draft-r01-spatial",
-    title: "Foundation Models for Multi-Modal Spatial Transcriptomics in Glioblastoma",
-    funder: "National Institutes of Health (NIH)",
-    program: "R01 Research Project Grant (NCI / NLM)",
-    budget: "$1,850,000",
-    deadline: "2027-02-05",
-    status: "INTERNAL_REVIEW",
-    lastEdited: "Yesterday",
-    aims: `Specific Aim 1: Construct a unified multi-tissue spatial embedding space mapping 10x Visium and MERFISH multiplexed imaging datasets.
-Specific Aim 2: Uncover tumor-microenvironment resistance niches through spatially-resolved cell-cell communication inference.
-Specific Aim 3: Validate predicted therapeutic targets using patient-derived glioblastoma organoid perturbation assays.`,
-    significance: `Glioblastoma heterogeneity remains the primary obstacle to durable immunotherapy. Existing spatial pipelines analyze gene expression in isolation from histological morphology. Our multi-modal foundation model enables joint latent inference, pinpointing invasive margin niches that escape surgical resection.`,
-    methodology: `We leverage a masked autoencoder architecture trained on over 4.2 million spatial transcriptomic spots. Downstream validation is performed in collaboration with the Department of Neurosurgery and validated against clinical progression-free survival records.`,
-    budgetBreakdown: `• Principal Investigators (Sample MPI team, 25% calendar): $160,000/yr
-• Postdoctoral Computational Biologist & Staff Bioinformatician: $240,000/yr
-• Sequencing & Spatial Consumables (10x Genomics Visium CytAssist): $450,000
-• Laboratory Animal Organoid Perturbations: $280,000
-• Institutional Overhead & Compliance Audits: $720,000`,
-    keywords: ["Spatial Transcriptomics", "Foundation Models", "Glioblastoma", "Single-Cell Biology"],
-  },
-];
+const DEFAULT_DRAFTS: ProposalDraft[] = [];
 
 interface ProposalDraftsDeskProps {
   injectedDraft?: {
@@ -145,9 +72,15 @@ interface ProposalDraftsDeskProps {
 }
 
 export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
+  const currentUser = useAuthStore((s) => s.user);
+  const currentUserId = currentUser?.id || "anon";
+  const currentUserName = currentUser?.fullName || currentUser?.name || "Fellow Scholar";
+  const draftsStorageKey = getUserScopedStorageKey("cambium_workspace_drafts_v2", currentUser?.id);
+  const commentsStorageKey = getUserScopedStorageKey("cambium_draft_comments_v1", currentUser?.id);
+
   const [drafts, setDrafts] = useState<ProposalDraft[]>(() => {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("cambium_workspace_drafts_v2");
+      const stored = localStorage.getItem(draftsStorageKey);
       if (stored) {
         try {
           return JSON.parse(stored);
@@ -207,12 +140,12 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
 
       const updated = [newDraft, ...prev];
       if (typeof window !== "undefined") {
-        localStorage.setItem("cambium_workspace_drafts_v2", JSON.stringify(updated));
+        localStorage.setItem(draftsStorageKey, JSON.stringify(updated));
       }
       return updated;
     });
     setSelectedId(selected);
-  }, [injectedDraft]);
+  }, [injectedDraft, draftsStorageKey]);
 
   // Sync live proposals from PostgreSQL when authenticated
   useEffect(() => {
@@ -263,7 +196,7 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
   const saveDraftsToStorage = (updated: ProposalDraft[]) => {
     setDrafts(updated);
     if (typeof window !== "undefined") {
-      localStorage.setItem("cambium_workspace_drafts_v2", JSON.stringify(updated));
+      localStorage.setItem(draftsStorageKey, JSON.stringify(updated));
     }
     const target = updated.find((d) => d.id === selectedId);
     if (target && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(target.id)) {
@@ -298,11 +231,6 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
 
   const activeDraft = drafts.find((d) => d.id === selectedId) || drafts[0];
 
-  // User identity for real-time collaboration
-  const currentUser = useAuthStore((s) => s.user);
-  const currentUserId = currentUser?.id || "scholar-local-user";
-  const currentUserName = currentUser?.fullName || currentUser?.name || "Fellow Scholar";
-
   // Real-time socket & presence connection
   const { joinRoom, leaveRoom, emitEvent, onEvent } = useSocket({ namespace: "/chat" });
   const editorContainerRef = useRef<HTMLDivElement>(null);
@@ -311,7 +239,7 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
   // Comments state
   const [comments, setComments] = useState<DraftComment[]>(() => {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("cambium_draft_comments_v1");
+      const stored = localStorage.getItem(commentsStorageKey);
       if (stored) {
         try {
           return JSON.parse(stored);
@@ -330,7 +258,7 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
   const saveComments = (newComments: DraftComment[]) => {
     setComments(newComments);
     if (typeof window !== "undefined") {
-      localStorage.setItem("cambium_draft_comments_v1", JSON.stringify(newComments));
+      localStorage.setItem(commentsStorageKey, JSON.stringify(newComments));
     }
   };
 
@@ -369,7 +297,7 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
           if (prev.some((c) => c.id === data.id)) return prev;
           const updated = [data, ...prev];
           if (typeof window !== "undefined") {
-            localStorage.setItem("cambium_draft_comments_v1", JSON.stringify(updated));
+            localStorage.setItem(commentsStorageKey, JSON.stringify(updated));
           }
           return updated;
         });
@@ -382,7 +310,7 @@ export function ProposalDraftsDesk({ injectedDraft }: ProposalDraftsDeskProps) {
           c.id === data.commentId ? { ...c, isResolved: true } : c
         );
         if (typeof window !== "undefined") {
-          localStorage.setItem("cambium_draft_comments_v1", JSON.stringify(updated));
+          localStorage.setItem(commentsStorageKey, JSON.stringify(updated));
         }
         return updated;
       });
