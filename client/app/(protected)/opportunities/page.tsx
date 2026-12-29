@@ -22,6 +22,11 @@ import { panelVariants } from "@/lib/motion/variants";
 import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { getUserScopedStorageKey } from "@/lib/auth-redirect";
+import {
+  useCurrentTime,
+  computeDaysUntil,
+  formatRelativeDaysLabel,
+} from "@/lib/hooks/use-current-time";
 
 // ─── Utility ──────────────────────────────────────────────────────────────────
 
@@ -481,7 +486,7 @@ function OpportunityCard({
             "text-[11px] font-semibold px-1.5 py-0.5 rounded",
             u === "urgent" ? "bg-urgent-bg text-urgent" : u === "soon" ? "bg-amber-bg text-amber" : "bg-soft text-faint"
           )}>
-            {opp.daysLeft} days left
+            {formatRelativeDaysLabel(opp.daysLeft, "long")}
           </span>
         </div>
         {opp.funding && <span className="text-ink2">{opp.funding}</span>}
@@ -617,7 +622,7 @@ function CompactRow({
 
       <div className="text-right shrink-0 hidden lg:block min-w-[90px]">
         <p className={cn("text-xs font-medium", deadlineTextClass(opp.daysLeft))}>{opp.deadline}</p>
-        <p className={cn("text-[11px]", deadlineDimClass(opp.daysLeft))}>{opp.daysLeft}d left</p>
+        <p className={cn("text-[11px]", deadlineDimClass(opp.daysLeft))}>{formatRelativeDaysLabel(opp.daysLeft, "short")}</p>
       </div>
 
       <button
@@ -760,7 +765,7 @@ function DetailPanel({
                 <p className="text-[10px] font-semibold text-faint uppercase tracking-widest mb-1">Deadline</p>
                 <p className={cn("text-sm font-semibold", deadlineTextClass(opp.daysLeft))}>{opp.deadline}</p>
                 <span className={cn("text-[11px] font-medium px-1.5 py-0.5 rounded mt-1 inline-block", deadlineBgClass(opp.daysLeft))}>
-                  {opp.daysLeft} days left
+                  {formatRelativeDaysLabel(opp.daysLeft, "long")}
                 </span>
               </div>
               {opp.funding && (
@@ -1148,11 +1153,17 @@ function RightRail({
   trackedIds: Map<string, TrackStatus>;
   onSelectOpp: (id: string) => void;
 }) {
+  const nowMs = useCurrentTime();
   const appStatusStyle: Record<AppItem["status"], string> = {
     "In progress": "text-accent bg-accent-light",
     "Saved": "text-muted bg-soft",
     "Draft": "text-amber bg-amber-bg",
   };
+  const liveDeadlines = DEADLINES.map((d) => {
+    const match = ALL_OPPS.find((o) => o.title.toLowerCase().includes(d.title.toLowerCase().slice(0, 8)));
+    const computed = nowMs !== null && match?.deadline ? computeDaysUntil(match.deadline, nowMs) : d.daysLeft;
+    return { ...d, daysLeft: computed ?? d.daysLeft };
+  });
 
   return (
     <aside className="w-80 shrink-0 border-l border-border bg-bg h-full overflow-y-auto scrollbar-hide hidden xl:block" aria-label="Intelligence rail">
@@ -1161,10 +1172,10 @@ function RightRail({
         <section>
           <div className="flex items-baseline justify-between mb-4">
             <h2 className="text-[13px] font-semibold text-ink">Upcoming deadlines</h2>
-            <button className="text-xs text-accent hover:text-accent2 transition-colors cursor-pointer">View calendar</button>
+            <Link href="/os#calendar" className="text-xs text-accent hover:text-accent2 transition-colors no-underline">View calendar</Link>
           </div>
           <div className="space-y-3">
-            {DEADLINES.map((d) => (
+            {liveDeadlines.map((d) => (
               <button
                 type="button"
                 key={`${d.title}-${d.date}`}
@@ -1179,7 +1190,7 @@ function RightRail({
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-xs font-medium text-ink leading-snug group-hover:text-accent transition-colors">{d.title}</p>
-                  <p className={cn("text-[11px] mt-0.5", deadlineDimClass(d.daysLeft))}>{d.daysLeft} days</p>
+                  <p className={cn("text-[11px] mt-0.5", deadlineDimClass(d.daysLeft))}>{formatRelativeDaysLabel(d.daysLeft, "long")}</p>
                 </div>
               </button>
             ))}
@@ -1541,7 +1552,10 @@ function OpportunityHubContent() {
       org: String(raw.org || raw.organization || "Research Funder"),
       kind: (raw.kind || raw.type || "Grant") as OpportunityKind,
       deadline: String(raw.deadline || "Open Call"),
-      daysLeft: typeof raw.daysLeft === "number" ? raw.daysLeft : 30,
+      daysLeft:
+        typeof raw.daysLeft === "number"
+          ? raw.daysLeft
+          : computeDaysUntil(raw.deadline, Date.now()) ?? 30,
       funding: raw.funding || raw.amount || undefined,
       eligibility: raw.eligibility || "Principal Investigators & Researchers",
       location: raw.location || "International",

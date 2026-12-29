@@ -15,7 +15,12 @@ import {
   CalendarEventItem,
 } from "@/lib/calendar-export";
 import { useToast } from "@/components/ui/toast";
-import { useCurrentTime } from "@/lib/hooks/use-current-time";
+import {
+  useCurrentTime,
+  getCurrentWeekDays,
+  getMonthCalendarGrid,
+  toLocalDateKey,
+} from "@/lib/hooks/use-current-time";
 import {
   LayoutGrid,
   Search,
@@ -25,6 +30,7 @@ import {
   Clock,
   ExternalLink,
   Check,
+  ChevronLeft,
   ChevronRight,
   Plus,
   Trash2,
@@ -71,7 +77,7 @@ const WEEK_EVENTS = [
 
 const AGENDA_EVENTS = [
   {
-    date: "Today, Aug 13",
+    date: "Today",
     items: [
       { time: "09:00", label: "Literature Review", type: "research", duration: "1h" },
       { time: "11:30", label: "Lab Meeting", type: "meeting", duration: "1h" },
@@ -79,7 +85,7 @@ const AGENDA_EVENTS = [
     ],
   },
   {
-    date: "Tomorrow, Aug 14",
+    date: "Tomorrow",
     items: [
       { time: "10:00", label: "Writing Session", type: "research", duration: "2h" },
       { time: "15:00", label: "Collaborator Meeting", type: "meeting", duration: "1h" },
@@ -246,11 +252,15 @@ function SegControl<T extends string>({
 // ─── Calendars ────────────────────────────────────────────────────────────────
 
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
-const DAYS = ["Mon 10", "Tue 11", "Wed 12", "Thu 13", "Fri 14"];
 
-function WeekCalendar() {
+function WeekCalendar({ nowMs }: { nowMs: number | null }) {
   const totalHours = HOURS.length;
   const rowH = 48;
+  const weekDays = nowMs !== null ? getCurrentWeekDays(nowMs) : [];
+  const fallbackLabels = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+  const nowDate = nowMs !== null ? new Date(nowMs) : null;
+  const nowHourFloat = nowDate ? nowDate.getHours() + nowDate.getMinutes() / 60 : null;
+  const showNowLine = nowHourFloat !== null && nowHourFloat >= HOURS[0] && nowHourFloat <= HOURS[HOURS.length - 1] + 1;
 
   return (
     <div className="overflow-x-auto">
@@ -258,21 +268,21 @@ function WeekCalendar() {
         {/* Day headers */}
         <div className="flex border-b border-edge-default">
           <div className="w-16 shrink-0" />
-          {DAYS.map((d, i) => (
+          {(weekDays.length === 5 ? weekDays : fallbackLabels.map((l, idx) => ({ label: l, isToday: false, dayIndex: idx, dateKey: l }))).map((d) => (
             <div
-              key={i}
+              key={d.dateKey}
               className={`flex-1 text-center py-2.5 text-[11px] font-bold tracking-wider uppercase ${
-                i === 3 ? "text-moss-700" : "text-ink-tertiary"
+                d.isToday ? "text-moss-700" : "text-ink-tertiary"
               }`}
             >
               <span
                 className={
-                  i === 3
+                  d.isToday
                     ? "inline-block px-2.5 py-0.5 rounded-full bg-moss-50 border border-moss-200 text-moss-700"
                     : ""
                 }
               >
-                {d}
+                {d.label}
               </span>
             </div>
           ))}
@@ -292,51 +302,83 @@ function WeekCalendar() {
           </div>
 
           {/* Day columns */}
-          {DAYS.map((_, dayIdx) => (
-            <div
-              key={dayIdx}
-              className="flex-1 relative border-l border-edge-default"
-              style={{ height: totalHours * rowH }}
-            >
-              {/* Hour lines */}
-              {HOURS.map((_, hi) => (
-                <div
-                  key={hi}
-                  style={{ top: hi * rowH, height: rowH }}
-                  className="absolute inset-x-0 border-b border-edge-default border-dashed opacity-40 pointer-events-none"
-                />
-              ))}
-
-              {/* Events */}
-              {WEEK_EVENTS.filter((e) => e.day - 1 === dayIdx).map((ev) => {
-                const top = (ev.start - HOURS[0]) * rowH;
-                const height = ev.duration * rowH - 2;
-                const col = EVENT_COLORS[ev.type] || EVENT_COLORS.personal;
-                return (
+          {Array.from({ length: 5 }, (_, dayIdx) => {
+            const isTodayCol = weekDays[dayIdx]?.isToday ?? false;
+            return (
+              <div
+                key={dayIdx}
+                className={`flex-1 relative border-l border-edge-default ${isTodayCol ? "bg-moss-50/20" : ""}`}
+                style={{ height: totalHours * rowH }}
+              >
+                {/* Hour lines */}
+                {HOURS.map((_, hi) => (
                   <div
-                    key={ev.id}
-                    style={{ top, height }}
-                    className={`absolute left-1 right-1 rounded border px-2 py-1 overflow-hidden cursor-pointer transition-shadow hover:shadow-xs ${col.bg} ${col.text} ${col.border}`}
+                    key={hi}
+                    style={{ top: hi * rowH, height: rowH }}
+                    className="absolute inset-x-0 border-b border-edge-default border-dashed opacity-40 pointer-events-none"
+                  />
+                ))}
+
+                {/* Live current-time indicator */}
+                {isTodayCol && showNowLine && nowHourFloat !== null && (
+                  <div
+                    style={{ top: (nowHourFloat - HOURS[0]) * rowH }}
+                    className="absolute inset-x-0 z-10 flex items-center pointer-events-none"
                   >
-                    <p className="text-[11px] font-semibold truncate leading-tight">
-                      {ev.label}
-                    </p>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${col.dot}`} />
-                      <span className="text-[10px] opacity-80 capitalize">{ev.type}</span>
-                    </div>
+                    <span className="w-2 h-2 -ml-1 rounded-full bg-[#B33D35] dark:bg-[#F87171]" />
+                    <div className="flex-1 h-[1.5px] bg-[#B33D35] dark:bg-[#F87171]" />
                   </div>
-                );
-              })}
-            </div>
-          ))}
+                )}
+
+                {/* Events */}
+                {WEEK_EVENTS.filter((e) => e.day - 1 === dayIdx).map((ev) => {
+                  const top = (ev.start - HOURS[0]) * rowH;
+                  const height = ev.duration * rowH - 2;
+                  const col = EVENT_COLORS[ev.type] || EVENT_COLORS.personal;
+                  return (
+                    <div
+                      key={ev.id}
+                      style={{ top, height }}
+                      className={`absolute left-1 right-1 rounded border px-2 py-1 overflow-hidden cursor-pointer transition-shadow hover:shadow-xs ${col.bg} ${col.text} ${col.border}`}
+                    >
+                      <p className="text-[11px] font-semibold truncate leading-tight">
+                        {ev.label}
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${col.dot}`} />
+                        <span className="text-[10px] opacity-80 capitalize">{ev.type}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
   );
 }
 
-function AgendaCalendar({ bookmarkEvents = [] }: { bookmarkEvents?: CalendarEventItem[] }) {
+function AgendaCalendar({
+  bookmarkEvents = [],
+  nowMs,
+}: {
+  bookmarkEvents?: CalendarEventItem[];
+  nowMs: number | null;
+}) {
+  const todayLabel =
+    nowMs !== null
+      ? `Today, ${new Date(nowMs).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+      : "Today";
+  const tomorrowLabel =
+    nowMs !== null
+      ? `Tomorrow, ${new Date(nowMs + 86_400_000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+      : "Tomorrow";
+  const resolvedAgenda = AGENDA_EVENTS.map((group, idx) => ({
+    ...group,
+    date: idx === 0 ? todayLabel : idx === 1 ? tomorrowLabel : group.date,
+  }));
   return (
     <div className="space-y-6">
       {/* Live Synced Deadlines from Opportunities */}
@@ -384,7 +426,7 @@ function AgendaCalendar({ bookmarkEvents = [] }: { bookmarkEvents?: CalendarEven
         </div>
       )}
 
-      {AGENDA_EVENTS.map((group) => (
+      {resolvedAgenda.map((group) => (
         <div key={group.date}>
           <p className="text-[11px] font-bold tracking-wider uppercase text-ink-tertiary mb-2">
             {group.date}
@@ -417,43 +459,122 @@ function AgendaCalendar({ bookmarkEvents = [] }: { bookmarkEvents?: CalendarEven
   );
 }
 
-function MonthCalendar() {
-  const daysInMonth = Array.from({ length: 31 }, (_, i) => i + 1);
+function MonthCalendar({
+  nowMs,
+  bookmarkEvents = [],
+}: {
+  nowMs: number | null;
+  bookmarkEvents?: CalendarEventItem[];
+}) {
+  const initialDate = nowMs !== null ? new Date(nowMs) : new Date();
+  const [viewYear, setViewYear] = useState(initialDate.getFullYear());
+  const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
+  const syncedRef = useRef(false);
+
+  useEffect(() => {
+    if (!syncedRef.current && nowMs !== null) {
+      syncedRef.current = true;
+      const d = new Date(nowMs);
+      setViewYear(d.getFullYear());
+      setViewMonth(d.getMonth());
+    }
+  }, [nowMs]);
+
+  const { leadingBlanks, days, monthLabel } = getMonthCalendarGrid(viewYear, viewMonth);
+  const todayKey = nowMs !== null ? toLocalDateKey(new Date(nowMs)) : "";
+  const deadlineKeys = new Set(
+    bookmarkEvents.map((e) => toLocalDateKey(new Date(e.startDate))),
+  );
+
+  const handlePrev = () => {
+    if (viewMonth === 0) {
+      setViewYear((y) => y - 1);
+      setViewMonth(11);
+    } else {
+      setViewMonth((m) => m - 1);
+    }
+  };
+
+  const handleNext = () => {
+    if (viewMonth === 11) {
+      setViewYear((y) => y + 1);
+      setViewMonth(0);
+    } else {
+      setViewMonth((m) => m + 1);
+    }
+  };
+
+  const handleToday = () => {
+    const d = nowMs !== null ? new Date(nowMs) : new Date();
+    setViewYear(d.getFullYear());
+    setViewMonth(d.getMonth());
+  };
+
   return (
     <div className="space-y-3">
+      <div className="flex items-center justify-between pb-2 border-b border-edge-default">
+        <h3 className="font-serif text-base font-normal text-ink-primary m-0">
+          {monthLabel}
+        </h3>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handlePrev}
+            aria-label="Previous month"
+            className="p-1.5 rounded-md border border-edge-default bg-surface-raised hover:bg-surface-sunken text-ink-secondary cursor-pointer"
+          >
+            <ChevronLeft size={14} />
+          </button>
+          <button
+            type="button"
+            onClick={handleToday}
+            className="px-2.5 py-1 rounded-md border border-edge-default bg-surface-raised hover:bg-surface-sunken text-xs font-medium text-ink-secondary cursor-pointer"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            onClick={handleNext}
+            aria-label="Next month"
+            className="p-1.5 rounded-md border border-edge-default bg-surface-raised hover:bg-surface-sunken text-ink-secondary cursor-pointer"
+          >
+            <ChevronRight size={14} />
+          </button>
+        </div>
+      </div>
+
       <div className="grid grid-cols-7 gap-1 text-center font-bold text-[11px] uppercase text-ink-tertiary py-1 border-b border-edge-default">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
           <div key={d}>{d}</div>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-1.5">
-        {/* Leading blanks for month start */}
-        <div className="h-16 rounded border border-transparent bg-transparent" />
-        <div className="h-16 rounded border border-transparent bg-transparent" />
-        <div className="h-16 rounded border border-transparent bg-transparent" />
-        {daysInMonth.map((day) => {
-          const isToday = day === 13;
-          const hasEvent = [10, 11, 12, 13, 14, 18, 26].includes(day);
+        {Array.from({ length: leadingBlanks }, (_, idx) => (
+          <div key={`blank-${idx}`} className="h-16 rounded border border-transparent bg-transparent" />
+        ))}
+        {days.map((day) => {
+          const cellKey = toLocalDateKey(new Date(viewYear, viewMonth, day));
+          const isToday = cellKey === todayKey;
+          const hasDeadline = deadlineKeys.has(cellKey);
           return (
             <div
               key={day}
-              className={`h-16 p-1.5 rounded-md border transition-all cursor-pointer flex flex-col justify-between ${
+              className={`h-16 p-1.5 rounded-md border transition-all flex flex-col justify-between ${
                 isToday
                   ? "bg-moss-50 border-moss-300 shadow-xs"
                   : "bg-surface-raised border-edge-default hover:border-edge-strong"
               }`}
             >
               <span
-                className={`text-[11px] font-semibold ${
-                  isToday ? "text-moss-700" : "text-ink-secondary"
+                className={`text-[11px] font-semibold inline-flex items-center justify-center ${
+                  isToday ? "w-5 h-5 rounded-full bg-moss-600 text-white" : "text-ink-secondary"
                 }`}
               >
                 {day}
               </span>
-              {hasEvent && (
+              {hasDeadline && (
                 <div className="flex gap-1 items-center justify-start">
-                  <span className="w-1.5 h-1.5 rounded-full bg-moss-600" />
-                  {day === 13 && <span className="w-1.5 h-1.5 rounded-full bg-amber" />}
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber" title="Grant deadline" />
                 </div>
               )}
             </div>
@@ -884,7 +1005,11 @@ function ResearchActivityHeatmap() {
 
   useEffect(() => {
     let isMounted = true;
-    getContributionSummary({ year: 2026, timezone: "UTC" })
+    const tz =
+      typeof Intl !== "undefined"
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
+        : "UTC";
+    getContributionSummary({ year: new Date().getFullYear(), timezone: tz })
       .then((data) => {
         if (isMounted) {
           setSummary(data);
@@ -1186,13 +1311,22 @@ export default function PersonalResearchOSPage() {
               subtitle="Here's what deserves your attention."
             />
             <div className="flex items-stretch gap-3.5 flex-wrap sm:flex-nowrap">
-              {/* Date Card */}
-              <div className="flex flex-col justify-center px-5 py-4 rounded-lg border border-edge-default bg-surface-raised min-w-[140px] shadow-xs">
+              {/* Live Date & Time Card */}
+              <div className="flex flex-col justify-center px-5 py-4 rounded-lg border border-edge-default bg-surface-raised min-w-[156px] shadow-xs">
                 <p className="text-[10px] font-bold tracking-widest uppercase text-ink-tertiary mb-1">
-                  Thursday
+                  {currentTime !== null
+                    ? new Date(currentTime).toLocaleDateString("en-US", { weekday: "long" })
+                    : "Today"}
                 </p>
                 <p className="font-serif text-2xl sm:text-[28px] text-ink-primary leading-none font-normal">
-                  August 13
+                  {currentTime !== null
+                    ? new Date(currentTime).toLocaleDateString("en-US", { month: "long", day: "numeric" })
+                    : "—"}
+                </p>
+                <p className="text-[11px] font-mono text-ink-tertiary mt-1.5 m-0">
+                  {currentTime !== null
+                    ? new Date(currentTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+                    : ""}
                 </p>
               </div>
 
@@ -1269,9 +1403,9 @@ export default function PersonalResearchOSPage() {
 
             <div className="rounded-lg border border-edge-default overflow-hidden bg-surface-raised shadow-xs">
               <div className="p-5">
-                {calView === "week" && <WeekCalendar />}
-                {calView === "agenda" && <AgendaCalendar bookmarkEvents={liveBookmarkEvents} />}
-                {calView === "month" && <MonthCalendar />}
+                {calView === "week" && <WeekCalendar nowMs={currentTime} />}
+                {calView === "agenda" && <AgendaCalendar bookmarkEvents={liveBookmarkEvents} nowMs={currentTime} />}
+                {calView === "month" && <MonthCalendar nowMs={currentTime} bookmarkEvents={liveBookmarkEvents} />}
               </div>
             </div>
 
