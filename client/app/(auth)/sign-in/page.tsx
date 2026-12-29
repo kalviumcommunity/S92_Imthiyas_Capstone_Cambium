@@ -292,21 +292,31 @@ export default function SignInPage() {
           className="text-[13px] font-sans text-[#B33D35] dark:text-[#F87171] m-0 p-3 bg-[#FBF1F0] dark:bg-[#2B1B1A] rounded-lg border border-[#B33D35]/30 flex flex-col gap-1.5"
         >
           <span>{error}</span>
-          {error.toLowerCase().includes("invalid credentials") && (
+          {(error.toLowerCase().includes("invalid credentials") ||
+            error.toLowerCase().includes("too many failed") ||
+            error.toLowerCase().includes("locked")) && (
             <span className="text-[12px] text-[#62685E] dark:text-[#A3B899]">
-              New to Cambium or signed up via Google?{" "}
+              Signed up via Google or forgot your password?{" "}
+              <Link
+                href="/forgot-password"
+                className="font-medium text-[#3E6248] dark:text-[#4ADE80] underline underline-offset-2"
+              >
+                Reset / set password
+              </Link>
+              ,{" "}
               <Link
                 href={createAccountHref}
                 className="font-medium text-[#3E6248] dark:text-[#4ADE80] underline underline-offset-2"
               >
-                Create an account
+                create an account
               </Link>
               {googleConfigured ? (
                 <>
-                  {" "}
-                  or use <strong>Sign in with Google</strong> above.
+                  , or use <strong>Sign in with Google</strong> above.
                 </>
-              ) : null}
+              ) : (
+                "."
+              )}
             </span>
           )}
         </div>

@@ -83,6 +83,20 @@ export class AuthService {
     private readonly dataSource?: DataSource,
   ) {}
 
+  private async clearLoginLockouts(email?: string | null, username?: string | null): Promise<void> {
+    if (typeof (this.redisService as any)?.resetFailedLogins !== 'function') return;
+    const keys = new Set<string>();
+    if (email && email.trim()) keys.add(email.trim().toLowerCase());
+    if (username && username.trim()) keys.add(username.trim().toLowerCase());
+    for (const key of keys) {
+      try {
+        await this.redisService.resetFailedLogins(key);
+      } catch {
+        // Non-blocking lockout cleanup
+      }
+    }
+  }
+
   private deriveDeviceLabel(userAgent?: string): string {
     const ua = String(userAgent || '').toLowerCase();
     if (ua.includes('edg/')) return 'Edge Browser Session';
@@ -303,7 +317,7 @@ export class AuthService {
         const currentLock = await this.redisService.isLoginLocked(identifier, 5);
         if (currentLock.locked) {
           throw new UnauthorizedException(
-            'Account temporarily locked due to 5 consecutive failed login attempts. Please try again in 15 minutes.',
+            'Too many failed login attempts. Wait 15 minutes, use Sign in with Google, or reset your password to unlock immediately.',
           );
         }
       }
@@ -374,7 +388,7 @@ export class AuthService {
       }
       if (locked || remaining <= 0) {
         throw new UnauthorizedException(
-          'Account temporarily locked due to 5 consecutive failed login attempts. Please try again in 15 minutes.',
+          'Too many failed login attempts. Wait 15 minutes, use Sign in with Google, or reset your password to unlock immediately.',
         );
       }
       throw new UnauthorizedException(`Invalid credentials. ${remaining} attempts remaining.`);
@@ -428,14 +442,9 @@ export class AuthService {
       }
     }
 
-    // Reset failed login attempts on valid authentication
-    try {
-      if (typeof (this.redisService as any)?.resetFailedLogins === 'function') {
-        await this.redisService.resetFailedLogins(identifier);
-      }
-    } catch {
-      // Non-blocking
-    }
+    // Reset failed login attempts on valid authentication (email + username)
+    await this.clearLoginLockouts(user.email, user.username);
+    await this.clearLoginLockouts(identifier, null);
 
     const sessionId = await this.createUserSession(user.id, meta);
     const tokens = this.generateTokenPair(
@@ -593,6 +602,7 @@ export class AuthService {
     }
 
     const effectiveRole = user.role || UserRole.RESEARCHER;
+    await this.clearLoginLockouts(user.email, user.username);
     const sessionId = await this.createUserSession(user.id, meta);
     const tokens = this.generateTokenPair(
       user.id,
@@ -767,6 +777,7 @@ export class AuthService {
     }
 
     const effectiveRole = user.role || UserRole.RESEARCHER;
+    await this.clearLoginLockouts(user.email, user.username);
     const sessionId = await this.createUserSession(user.id, meta);
     const tokens = this.generateTokenPair(
       user.id,
@@ -1035,6 +1046,7 @@ export class AuthService {
     user.tokenVersion = (user.tokenVersion || 1) + 1;
     await this.userRepo.save(user);
     await this.revokeAllDbSessions(user.id);
+    await this.clearLoginLockouts(user.email, user.username);
 
     return {
       success: true,
@@ -1375,6 +1387,7 @@ export class AuthService {
     user.tokenVersion = (user.tokenVersion ?? 1) + 1;
     await this.userRepo.save(user);
     await this.revokeAllDbSessions(user.id);
+    await this.clearLoginLockouts(user.email, user.username);
 
     const nowSec = Math.floor(Date.now() / 1000);
     const remainingTtl = decoded.exp ? Math.max(decoded.exp - nowSec, 60) : 600;

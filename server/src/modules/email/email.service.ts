@@ -71,7 +71,13 @@ export class EmailService {
           };
         } else {
           const errText = await response.text();
-          this.logger.warn(`Resend API returned status ${response.status}: ${errText}. Using console fallback.`);
+          if (response.status === 403 || response.status === 422) {
+            this.logger.warn(
+              `Resend rejected sender "${this.getSenderEmail()}" (HTTP ${response.status}). Verify your domain in Resend or set EMAIL_FROM=onboarding@resend.dev for single-recipient testing. Response: ${errText}`,
+            );
+          } else {
+            this.logger.warn(`Resend API returned status ${response.status}: ${errText}. Using console fallback.`);
+          }
         }
       } catch (err: any) {
         this.logger.warn(`Failed to connect to Resend API: ${err.message}. Using console fallback.`);
