@@ -231,4 +231,42 @@ describe('Suite 35: Per-User Isolation, Blank-Slate Defaults & Creator Boundary 
     expect(settings).toContain('sessionsStatus === "error"');
     expect(settings).toContain('key={s.id || i}');
   });
+
+  it('removes remaining static demo prefill from os/page.tsx and ProjectDigitalTwinOverview.tsx', () => {
+    const osPage = read('client/app/(protected)/os/page.tsx');
+    for (const leaked of [
+      '0000-0002-1234-5678',
+      'Chennai, India',
+      '18-Day Active Streak',
+      '7 saved papers',
+      'MICCAI 2026',
+      'Cellular Topology Lab Meeting',
+      'Preprint Peer Review Session',
+      'Foundation Models',
+      'Medical Imaging',
+      '?? 6',
+    ]) {
+      expect(osPage).not.toContain(leaked);
+    }
+    expect(osPage).toContain('const COLLECTIONS: Array<');
+    expect(osPage).toContain('const WEEK_EVENTS: Array<');
+    expect(osPage).toContain('const AGENDA_EVENTS: Array<');
+    expect(osPage).toContain('No collections yet.');
+    expect(osPage).toContain('No upcoming events or deadlines yet.');
+    expect(osPage).toContain('Manage sessions');
+
+    const twin = read('client/components/workspace/ProjectDigitalTwinOverview.tsx');
+    for (const leaked of [
+      'NSF #240891',
+      'NSF Cyber-Physical Systems Award #240891',
+      'brats-2024-t1t2-norm.h5',
+      '$165.5k',
+      'Multimodal Foundation Models for Low-Resource Clinical Imaging',
+    ]) {
+      expect(twin).not.toContain(leaked);
+    }
+    expect(twin).toContain('const INITIAL_DATASETS: DatasetVaultEntry[] = [];');
+    expect(twin).toContain('No datasets linked yet');
+    expect(twin).toContain('No linked grant');
+  });
 });

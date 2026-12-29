@@ -79,32 +79,7 @@ function readMilestonesFromStorage(key: string): ProjectMilestoneItem[] {
   }
 }
 
-const INITIAL_DATASETS: DatasetVaultEntry[] = [
-  {
-    id: "ds-1",
-    name: "brats-2024-t1t2-norm.h5",
-    size: "14.2 GB",
-    samples: "2,400 3D MRI volumes",
-    sha256: "Sample preview metadata (no checksum computed)",
-    verified: false,
-  },
-  {
-    id: "ds-2",
-    name: "oasis-3-multisite-longitudinal.zst",
-    size: "8.6 GB",
-    samples: "1,820 longitudinal scans",
-    sha256: "Sample preview metadata (no checksum computed)",
-    verified: false,
-  },
-  {
-    id: "ds-3",
-    name: "adni-clinical-eval-split.csv",
-    size: "420 MB",
-    samples: "600 held-out patient scans",
-    sha256: "Sample preview metadata (no checksum computed)",
-    verified: false,
-  },
-];
+const INITIAL_DATASETS: DatasetVaultEntry[] = [];
 
 export function ProjectDigitalTwinOverview() {
   const router = useRouter();
@@ -155,17 +130,11 @@ export function ProjectDigitalTwinOverview() {
 
   const handleExportStatus = () => {
     const payload = {
-      project: "Multimodal Foundation Models for Low-Resource Clinical Imaging",
+      project: "Untitled research project",
       institution: "Institutional Workspace",
       readinessScore: `${readinessScore}%`,
       auditReadiness: `${auditReadiness}%`,
-      connectedGrant: {
-        award: "NSF Cyber-Physical Systems Award #240891",
-        budget: "$380,000",
-        expended: "$214,500",
-        remaining: "$165,500",
-        daysRemaining: 184,
-      },
+      connectedGrant: null,
       milestones,
       datasets: INITIAL_DATASETS,
       timestamp: new Date().toISOString(),
@@ -180,7 +149,7 @@ export function ProjectDigitalTwinOverview() {
   };
 
   const handleInjectIntoProposal = () => {
-    const statusSummary = `PROJECT DIGITAL TWIN STATUS:\nReadiness: ${readinessScore}%\nCompleted Milestones: ${milestones.filter(m => m.done).length} / ${milestones.length}\nAudit Compliance: ${auditReadiness}%\nActive Grant: NSF Award #240891 ($165,500 remaining, 184 days)`;
+    const statusSummary = `PROJECT DIGITAL TWIN STATUS:\nReadiness: ${readinessScore}%\nCompleted Milestones: ${milestones.filter((m) => m.done).length} / ${milestones.length}\nAudit Compliance: ${auditReadiness}%\nLinked Grant: None`;
     localStorage.setItem(injectedTwinKey, statusSummary);
     setCopiedStatus(true);
     setTimeout(() => {
@@ -202,13 +171,13 @@ export function ProjectDigitalTwinOverview() {
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-moss-50 border border-moss-200/80 text-moss-800 text-xs font-mono font-semibold tracking-wide">
               <ShieldCheck size={14} className="text-moss-700" />
-              <span>PROJECT DIGITAL TWIN · LOCAL PREVIEW CHECKLIST</span>
+              <span>PROJECT DIGITAL TWIN · LOCAL CHECKLIST</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-serif font-bold text-ink-primary tracking-tight">
-              Multimodal Foundation Models for Low-Resource Clinical Imaging
+              Untitled research project
             </h2>
             <p className="text-xs sm:text-sm text-ink-secondary leading-relaxed max-w-3xl">
-              Sample preview checklist stored in your browser. Illustrates project milestones, sample datasets, and grant tracking notes.
+              Personal workspace checklist stored in your browser. Track project milestones, linked datasets, and grant notes.
             </p>
           </div>
 
@@ -272,22 +241,22 @@ export function ProjectDigitalTwinOverview() {
               <span className="text-xs font-mono uppercase tracking-wider text-ink-tertiary">
                 Active Grant Budget
               </span>
-              <span className="text-[11px] font-mono text-moss-700 bg-moss-50 px-2 py-0.5 rounded border border-moss-200/60">
-                NSF #240891
+              <span className="text-[11px] font-mono text-ink-tertiary bg-surface-sunken px-2 py-0.5 rounded border border-edge-default">
+                No linked grant
               </span>
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-serif font-bold text-ink-primary">
-                $165.5k
+                $0
               </span>
               <span className="text-xs font-medium text-ink-tertiary">
-                remaining of $380k
+                No grant linked yet
               </span>
             </div>
             <div className="w-full h-2 rounded-full bg-surface-sunken overflow-hidden">
               <div
                 className="h-full bg-amber transition-all duration-500 rounded-full"
-                style={{ width: "56%" }}
+                style={{ width: "0%" }}
               />
             </div>
             <div className="text-[11px] text-ink-tertiary flex items-center justify-between pt-1">
@@ -295,7 +264,7 @@ export function ProjectDigitalTwinOverview() {
                 <Clock size={12} className="text-ink-tertiary" />
                 <span>Closeout Window:</span>
               </span>
-              <span className="font-mono font-semibold text-ink-secondary">184 Days Left</span>
+              <span className="font-mono font-semibold text-ink-secondary">—</span>
             </div>
           </div>
 
@@ -307,23 +276,25 @@ export function ProjectDigitalTwinOverview() {
               </span>
               <span className="text-[11px] font-mono text-ink-tertiary flex items-center gap-1">
                 <Lock size={11} />
-                <span>Sample preview</span>
+                <span>Unlinked</span>
               </span>
             </div>
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-serif font-bold text-ink-primary">
-                3
+                {INITIAL_DATASETS.length}
               </span>
               <span className="text-xs font-medium text-ink-tertiary">
-                Sample entries (23.2 GB)
+                {INITIAL_DATASETS.length === 0 ? "No datasets linked yet" : "linked entries"}
               </span>
             </div>
             <div className="text-[11px] text-ink-secondary font-mono bg-surface-sunken p-1.5 rounded border border-edge-default truncate">
-              Sample preview — no checksum computed
+              No checksums recorded
             </div>
             <div className="text-[11px] text-ink-tertiary flex items-center justify-between pt-1">
               <span>Status:</span>
-              <span className="font-semibold text-ink-secondary">Sample preview metadata</span>
+              <span className="font-semibold text-ink-secondary">
+                {INITIAL_DATASETS.length === 0 ? "Awaiting upload" : "Linked"}
+              </span>
             </div>
           </div>
         </div>
@@ -450,43 +421,55 @@ export function ProjectDigitalTwinOverview() {
           <div className="flex items-center gap-2">
             <Database size={18} className="text-moss-700" />
             <h2 className="text-base font-semibold text-ink-primary">
-              Sample dataset manifest (preview)
+              Linked datasets
             </h2>
           </div>
           <span className="text-xs font-mono text-ink-tertiary">
-            Sample preview metadata
+            {INITIAL_DATASETS.length} linked
           </span>
         </div>
 
         <div className="space-y-3">
-          {INITIAL_DATASETS.map((ds) => (
-            <div
-              key={ds.id}
-              className="p-3.5 rounded-xl border border-edge-default bg-surface-base flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold font-mono text-ink-primary">
-                    {ds.name}
-                  </span>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-sunken text-ink-tertiary">
-                    {ds.size} · {ds.samples}
-                  </span>
-                </div>
-                <div className="text-[11px] font-mono text-ink-secondary flex items-center gap-1.5">
-                  <Lock size={11} className="text-moss-600" />
-                  <span className="text-ink-tertiary">SHA-256:</span>
-                  <span className="truncate max-w-sm sm:max-w-md">{ds.sha256}</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-full bg-surface-sunken text-ink-secondary border border-edge-default">
-                  <span>Sample preview</span>
-                </span>
-              </div>
+          {INITIAL_DATASETS.length === 0 ? (
+            <div className="p-8 rounded-xl border border-dashed border-edge-default bg-surface-base text-center space-y-1.5">
+              <Database size={20} className="mx-auto text-ink-tertiary" />
+              <p className="text-sm font-medium text-ink-primary">
+                No datasets linked yet
+              </p>
+              <p className="text-xs text-ink-secondary max-w-md mx-auto">
+                Register datasets in Data Management to track integrity checksums alongside this project.
+              </p>
             </div>
-          ))}
+          ) : (
+            INITIAL_DATASETS.map((ds) => (
+              <div
+                key={ds.id}
+                className="p-3.5 rounded-xl border border-edge-default bg-surface-base flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold font-mono text-ink-primary">
+                      {ds.name}
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-sunken text-ink-tertiary">
+                      {ds.size} · {ds.samples}
+                    </span>
+                  </div>
+                  <div className="text-[11px] font-mono text-ink-secondary flex items-center gap-1.5">
+                    <Lock size={11} className="text-moss-600" />
+                    <span className="text-ink-tertiary">SHA-256:</span>
+                    <span className="truncate max-w-sm sm:max-w-md">{ds.sha256}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-full bg-surface-sunken text-ink-secondary border border-edge-default">
+                    <span>Linked</span>
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

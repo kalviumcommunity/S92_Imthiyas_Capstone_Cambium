@@ -6,8 +6,15 @@ import { useTheme } from "@/lib/theme-provider";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useQuery } from "@tanstack/react-query";
-import { getMyBookmarks, getContributionSummary, ContributionSummaryResponse } from "@/lib/api";
-import { HexContributionGraph, HexContributionDay } from "@/components/portfolio/HexContributionGraph";
+import {
+  getMyBookmarks,
+  getContributionSummary,
+  ContributionSummaryResponse,
+} from "@/lib/api";
+import {
+  HexContributionGraph,
+  HexContributionDay,
+} from "@/components/portfolio/HexContributionGraph";
 import {
   generateIcsContent,
   downloadIcsFile,
@@ -51,7 +58,13 @@ import {
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type CalendarView = "week" | "month" | "agenda";
-type SavedTab = "all" | "papers" | "researchers" | "opportunities" | "projects" | "topics";
+type SavedTab =
+  | "all"
+  | "papers"
+  | "researchers"
+  | "opportunities"
+  | "projects"
+  | "topics";
 type PrefTab =
   | "appearance"
   | "notifications"
@@ -64,69 +77,94 @@ type PrefTab =
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
-const WEEK_EVENTS = [
-  { id: 1, day: 1, start: 9, duration: 1, label: "Literature Review", type: "research" },
-  { id: 2, day: 1, start: 11.5, duration: 1, label: "Lab Meeting", type: "meeting" },
-  { id: 3, day: 2, start: 10, duration: 1.5, label: "Experiment Run", type: "experiment" },
-  { id: 4, day: 3, start: 9, duration: 1, label: "Writing Session", type: "research" },
-  { id: 5, day: 3, start: 14, duration: 1, label: "Collaborator Meeting", type: "meeting" },
-  { id: 6, day: 4, start: 11, duration: 0.75, label: "Paper Review", type: "research" },
-  { id: 7, day: 4, start: 15, duration: 1, label: "Grant Review", type: "deadline" },
-  { id: 8, day: 5, start: 9, duration: 2, label: "Friday Paper Review", type: "research" },
-];
+const WEEK_EVENTS: Array<{
+  id: number;
+  day: number;
+  start: number;
+  duration: number;
+  label: string;
+  type: string;
+}> = [];
 
-const AGENDA_EVENTS = [
-  {
-    date: "Today",
-    items: [
-      { time: "09:00", label: "Literature Review", type: "research", duration: "1h" },
-      { time: "11:30", label: "Lab Meeting", type: "meeting", duration: "1h" },
-      { time: "14:00", label: "Experiment Run", type: "experiment", duration: "1.5h" },
-    ],
-  },
-  {
-    date: "Tomorrow",
-    items: [
-      { time: "10:00", label: "Writing Session", type: "research", duration: "2h" },
-      { time: "15:00", label: "Collaborator Meeting", type: "meeting", duration: "1h" },
-    ],
-  },
-  {
-    date: "Sep 18",
-    items: [
-      { time: "All day", label: "Early Career Research Fellowship deadline", type: "deadline", duration: "" },
-    ],
-  },
-  {
-    date: "Oct 04",
-    items: [
-      { time: "All day", label: "MICCAI 2026 Paper Submission", type: "deadline", duration: "" },
-    ],
-  },
-];
+const AGENDA_EVENTS: Array<{
+  date: string;
+  items: Array<{
+    time: string;
+    label: string;
+    type: string;
+    duration: string;
+  }>;
+}> = [];
 
-const EVENT_COLORS: Record<string, { bg: string; text: string; dot: string; border: string }> = {
-  research: { bg: "bg-moss-50", text: "text-moss-700", dot: "bg-moss-600", border: "border-moss-200" },
-  meeting: { bg: "bg-iris-light", text: "text-iris", dot: "bg-iris", border: "border-iris/20" },
-  experiment: { bg: "bg-purple-50", text: "text-purple-700", dot: "bg-purple-600", border: "border-purple-200" },
-  deadline: { bg: "bg-amber-light", text: "text-amber", dot: "bg-amber", border: "border-amber/20" },
-  personal: { bg: "bg-surface-sunken", text: "text-ink-secondary", dot: "bg-ink-tertiary", border: "border-edge-default" },
+const EVENT_COLORS: Record<
+  string,
+  { bg: string; text: string; dot: string; border: string }
+> = {
+  research: {
+    bg: "bg-moss-50",
+    text: "text-moss-700",
+    dot: "bg-moss-600",
+    border: "border-moss-200",
+  },
+  meeting: {
+    bg: "bg-iris-light",
+    text: "text-iris",
+    dot: "bg-iris",
+    border: "border-iris/20",
+  },
+  experiment: {
+    bg: "bg-purple-50",
+    text: "text-purple-700",
+    dot: "bg-purple-600",
+    border: "border-purple-200",
+  },
+  deadline: {
+    bg: "bg-amber-light",
+    text: "text-amber",
+    dot: "bg-amber",
+    border: "border-amber/20",
+  },
+  personal: {
+    bg: "bg-surface-sunken",
+    text: "text-ink-secondary",
+    dot: "bg-ink-tertiary",
+    border: "border-edge-default",
+  },
 };
 
-const COLLECTIONS = [
-  { id: 1, name: "Medical Imaging", desc: "Core literature for imaging research", items: "42 papers · 8 researchers · 3 datasets", updated: "2h ago", color: "bg-moss-50 border-moss-200 text-moss-700" },
-  { id: 2, name: "Foundation Models", desc: "Large-scale pretrained model literature", items: "28 papers · 5 researchers", updated: "1d ago", color: "bg-iris-light border-iris/20 text-iris" },
-  { id: 3, name: "Papers to Read", desc: "Reading queue", items: "14 papers", updated: "3h ago", color: "bg-surface-sunken border-edge-default text-ink-primary" },
-  { id: 4, name: "Potential Collaborators", desc: "Researchers to reach out to", items: "9 researchers · 3 labs", updated: "4d ago", color: "bg-purple-50 border-purple-200 text-purple-700" },
-  { id: 5, name: "Funding Opportunities", desc: "Active grants and fellowships", items: "6 grants · 4 fellowships", updated: "2d ago", color: "bg-amber-light border-amber/20 text-amber" },
-  { id: 6, name: "Conference Shortlist", desc: "Target venues for 2026", items: "8 conferences", updated: "1w ago", color: "bg-crimson-light border-crimson/20 text-crimson" },
-];
+const COLLECTIONS: Array<{
+  id: number;
+  name: string;
+  desc: string;
+  items: string;
+  updated: string;
+  color: string;
+}> = [];
 
-const SAVED_ITEMS: Array<{ id: number; title: string; type: string; saved: string; context: string; tab: string }> = [];
+const SAVED_ITEMS: Array<{
+  id: number;
+  title: string;
+  type: string;
+  saved: string;
+  context: string;
+  tab: string;
+}> = [];
 
-const NOTIFS_INITIAL: Array<{ id: number; text: string; time: string; category: string; read: boolean }> = [];
+const NOTIFS_INITIAL: Array<{
+  id: number;
+  text: string;
+  time: string;
+  category: string;
+  read: boolean;
+}> = [];
 
-const ROUTINES_INITIAL: Array<{ id: number; name: string; duration: string; schedule: string; active: boolean }> = [];
+const ROUTINES_INITIAL: Array<{
+  id: number;
+  name: string;
+  duration: string;
+  schedule: string;
+  active: boolean;
+}> = [];
 
 const PREF_TABS: { id: PrefTab; label: string }[] = [
   { id: "appearance", label: "Appearance" },
@@ -150,29 +188,49 @@ const NOTIF_PREFS = [
   { id: "product", label: "Product updates" },
 ];
 
-const INTEGRATIONS = [
-  { name: "ORCID", connected: true, detail: "0000-0002-1234-5678" },
-  { name: "Google Scholar", connected: true, detail: "View profile" },
+const INTEGRATIONS_DEFAULT = [
+  { name: "ORCID", connected: false, detail: "" },
+  { name: "Google Scholar", connected: false, detail: "" },
   { name: "GitHub", connected: false, detail: "" },
   { name: "LinkedIn", connected: false, detail: "" },
-  { name: "ResearchGate", connected: true, detail: "View profile" },
+  { name: "ResearchGate", connected: false, detail: "" },
   { name: "Semantic Scholar", connected: false, detail: "" },
-  { name: "Calendar", connected: true, detail: "Google Calendar" },
+  { name: "Calendar", connected: false, detail: "" },
 ];
 
 // ─── Primitive Helpers ────────────────────────────────────────────────────────
 
 function TypeBadge({ type }: { type: string }) {
   const map: Record<string, { label: string; cls: string }> = {
-    paper: { label: "Paper", cls: "bg-moss-50 text-moss-700 border border-moss-200" },
-    opportunity: { label: "Opportunity", cls: "bg-amber-light text-amber border border-amber/20" },
-    researcher: { label: "Researcher", cls: "bg-iris-light text-iris border border-iris/20" },
-    project: { label: "Project", cls: "bg-purple-50 text-purple-700 border border-purple-200" },
-    topic: { label: "Topic", cls: "bg-surface-sunken text-ink-secondary border border-edge-default" },
+    paper: {
+      label: "Paper",
+      cls: "bg-moss-50 text-moss-700 border border-moss-200",
+    },
+    opportunity: {
+      label: "Opportunity",
+      cls: "bg-amber-light text-amber border border-amber/20",
+    },
+    researcher: {
+      label: "Researcher",
+      cls: "bg-iris-light text-iris border border-iris/20",
+    },
+    project: {
+      label: "Project",
+      cls: "bg-purple-50 text-purple-700 border border-purple-200",
+    },
+    topic: {
+      label: "Topic",
+      cls: "bg-surface-sunken text-ink-secondary border border-edge-default",
+    },
   };
-  const t = map[type] || { label: type, cls: "bg-surface-sunken text-ink-secondary border border-edge-default" };
+  const t = map[type] || {
+    label: type,
+    cls: "bg-surface-sunken text-ink-secondary border border-edge-default",
+  };
   return (
-    <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${t.cls}`}>
+    <span
+      className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${t.cls}`}
+    >
       {t.label}
     </span>
   );
@@ -193,7 +251,11 @@ function SectionHeading({
         <h2 className="font-serif text-[26px] text-ink-primary leading-tight font-normal">
           {title}
         </h2>
-        {subtitle && <p className="text-ink-tertiary text-xs sm:text-[13px] mt-1">{subtitle}</p>}
+        {subtitle && (
+          <p className="text-ink-tertiary text-xs sm:text-[13px] mt-1">
+            {subtitle}
+          </p>
+        )}
       </div>
       {action}
     </div>
@@ -259,8 +321,13 @@ function WeekCalendar({ nowMs }: { nowMs: number | null }) {
   const weekDays = nowMs !== null ? getCurrentWeekDays(nowMs) : [];
   const fallbackLabels = ["Mon", "Tue", "Wed", "Thu", "Fri"];
   const nowDate = nowMs !== null ? new Date(nowMs) : null;
-  const nowHourFloat = nowDate ? nowDate.getHours() + nowDate.getMinutes() / 60 : null;
-  const showNowLine = nowHourFloat !== null && nowHourFloat >= HOURS[0] && nowHourFloat <= HOURS[HOURS.length - 1] + 1;
+  const nowHourFloat = nowDate
+    ? nowDate.getHours() + nowDate.getMinutes() / 60
+    : null;
+  const showNowLine =
+    nowHourFloat !== null &&
+    nowHourFloat >= HOURS[0] &&
+    nowHourFloat <= HOURS[HOURS.length - 1] + 1;
 
   return (
     <div className="overflow-x-auto">
@@ -268,7 +335,15 @@ function WeekCalendar({ nowMs }: { nowMs: number | null }) {
         {/* Day headers */}
         <div className="flex border-b border-edge-default">
           <div className="w-16 shrink-0" />
-          {(weekDays.length === 5 ? weekDays : fallbackLabels.map((l, idx) => ({ label: l, isToday: false, dayIndex: idx, dateKey: l }))).map((d) => (
+          {(weekDays.length === 5
+            ? weekDays
+            : fallbackLabels.map((l, idx) => ({
+                label: l,
+                isToday: false,
+                dayIndex: idx,
+                dateKey: l,
+              }))
+          ).map((d) => (
             <div
               key={d.dateKey}
               className={`flex-1 text-center py-2.5 text-[11px] font-bold tracking-wider uppercase ${
@@ -345,8 +420,12 @@ function WeekCalendar({ nowMs }: { nowMs: number | null }) {
                         {ev.label}
                       </p>
                       <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${col.dot}`} />
-                        <span className="text-[10px] opacity-80 capitalize">{ev.type}</span>
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${col.dot}`}
+                        />
+                        <span className="text-[10px] opacity-80 capitalize">
+                          {ev.type}
+                        </span>
                       </div>
                     </div>
                   );
@@ -386,7 +465,10 @@ function AgendaCalendar({
         <div className="p-4 rounded-xl bg-[#FAF7F0] dark:bg-[#151D16] border border-[#3E6248]/30 space-y-2.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold tracking-wider uppercase text-[#3E6248] dark:text-[#4ADE80]">
-              <Bookmark size={13} className="fill-[#3E6248] dark:fill-[#4ADE80]" />
+              <Bookmark
+                size={13}
+                className="fill-[#3E6248] dark:fill-[#4ADE80]"
+              />
               Monitored Research Deadlines (Auto-Synced from /opportunities)
             </span>
             <span className="text-[10px] font-mono text-[#3E6248] bg-[#DCE6D7] px-2.5 py-0.5 rounded-full font-semibold">
@@ -407,7 +489,11 @@ function AgendaCalendar({
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899]">
-                    {new Date(evt.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                    {new Date(evt.startDate).toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
                   </span>
                   <a
                     href={generateGoogleCalendarUrl(evt)}
@@ -423,6 +509,23 @@ function AgendaCalendar({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {bookmarkEvents.length === 0 && resolvedAgenda.length === 0 && (
+        <div className="text-center py-10 border border-dashed border-edge-default rounded-lg">
+          <p className="text-sm font-semibold text-ink-primary mb-1">
+            No upcoming events or deadlines yet.
+          </p>
+          <p className="text-xs text-ink-tertiary">
+            Save opportunities to sync grant deadlines directly into your agenda.
+          </p>
+          <Link
+            href="/opportunities"
+            className="inline-block mt-4 px-4 py-1.5 rounded-md border border-edge-default text-xs font-semibold text-moss-700 hover:bg-moss-50 transition-colors shadow-xs"
+          >
+            Browse opportunities
+          </Link>
         </div>
       )}
 
@@ -442,12 +545,16 @@ function AgendaCalendar({
                   <span className="text-[11px] text-ink-tertiary w-14 shrink-0 font-mono font-medium">
                     {item.time}
                   </span>
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${col.dot}`} />
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${col.dot}`}
+                  />
                   <span className="text-xs sm:text-[13px] text-ink-primary font-medium flex-1 truncate">
                     {item.label}
                   </span>
                   {item.duration && (
-                    <span className="text-[11px] text-ink-tertiary font-mono">{item.duration}</span>
+                    <span className="text-[11px] text-ink-tertiary font-mono">
+                      {item.duration}
+                    </span>
                   )}
                 </div>
               );
@@ -480,7 +587,10 @@ function MonthCalendar({
     }
   }, [nowMs]);
 
-  const { leadingBlanks, days, monthLabel } = getMonthCalendarGrid(viewYear, viewMonth);
+  const { leadingBlanks, days, monthLabel } = getMonthCalendarGrid(
+    viewYear,
+    viewMonth,
+  );
   const todayKey = nowMs !== null ? toLocalDateKey(new Date(nowMs)) : "";
   const deadlineKeys = new Set(
     bookmarkEvents.map((e) => toLocalDateKey(new Date(e.startDate))),
@@ -550,7 +660,10 @@ function MonthCalendar({
       </div>
       <div className="grid grid-cols-7 gap-1.5">
         {Array.from({ length: leadingBlanks }, (_, idx) => (
-          <div key={`blank-${idx}`} className="h-16 rounded border border-transparent bg-transparent" />
+          <div
+            key={`blank-${idx}`}
+            className="h-16 rounded border border-transparent bg-transparent"
+          />
         ))}
         {days.map((day) => {
           const cellKey = toLocalDateKey(new Date(viewYear, viewMonth, day));
@@ -567,14 +680,19 @@ function MonthCalendar({
             >
               <span
                 className={`text-[11px] font-semibold inline-flex items-center justify-center ${
-                  isToday ? "w-5 h-5 rounded-full bg-moss-600 text-white" : "text-ink-secondary"
+                  isToday
+                    ? "w-5 h-5 rounded-full bg-moss-600 text-white"
+                    : "text-ink-secondary"
                 }`}
               >
                 {day}
               </span>
               {hasDeadline && (
                 <div className="flex gap-1 items-center justify-start">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber" title="Grant deadline" />
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-amber"
+                    title="Grant deadline"
+                  />
                 </div>
               )}
             </div>
@@ -588,25 +706,43 @@ function MonthCalendar({
 // ─── Preferences Component ────────────────────────────────────────────────────
 
 function PreferencesPanel() {
+  const currentUser = useAuthStore((state) => state.user);
   const [tab, setTab] = useState<PrefTab>("appearance");
   const { theme, setTheme } = useTheme();
-  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
-  const [notifToggles, setNotifToggles] = useState<Record<string, boolean>>(
-    Object.fromEntries(NOTIF_PREFS.map((p) => [p.id, p.id !== "product"]))
+  const [density, setDensity] = useState<"comfortable" | "compact">(
+    "comfortable",
   );
-  const [interests, setInterests] = useState([
-    "Medical Imaging",
-    "Computer Vision",
-    "Machine Learning",
-    "Federated Learning",
-    "Deep Learning",
-  ]);
+  const [notifToggles, setNotifToggles] = useState<Record<string, boolean>>(
+    Object.fromEntries(NOTIF_PREFS.map((p) => [p.id, p.id !== "product"])),
+  );
+  const initialInterests = Array.isArray(currentUser?.researchInterests)
+    ? currentUser.researchInterests
+        .map((i) => (typeof i === "string" ? i : i?.name))
+        .filter((v): v is string => Boolean(v))
+    : Array.isArray(currentUser?.interests)
+      ? currentUser.interests
+      : [];
+  const [interests, setInterests] = useState<string[]>(initialInterests);
+  const userOrcid = currentUser?.orcid || currentUser?.orcidId || "";
+  const integrations = INTEGRATIONS_DEFAULT.map((intg) =>
+    intg.name === "ORCID" && userOrcid
+      ? { ...intg, connected: true, detail: userOrcid }
+      : intg,
+  );
   const [newInterestInput, setNewInterestInput] = useState("");
   const [showAddInterest, setShowAddInterest] = useState(false);
-  const [profileVisibility, setProfileVisibility] = useState<"public" | "members" | "private">("members");
-  const [activityVisibility, setActivityVisibility] = useState<"show" | "limit" | "hide">("show");
-  const [collabAvailability, setCollabAvailability] = useState<"available" | "selective" | "unavailable">("selective");
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [profileVisibility, setProfileVisibility] = useState<
+    "public" | "members" | "private"
+  >("members");
+  const [activityVisibility, setActivityVisibility] = useState<
+    "show" | "limit" | "hide"
+  >("show");
+  const [collabAvailability, setCollabAvailability] = useState<
+    "available" | "selective" | "unavailable"
+  >("selective");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  );
 
   const handleSave = () => {
     setSaveState("saving");
@@ -619,7 +755,10 @@ function PreferencesPanel() {
   };
 
   const addInterest = () => {
-    if (newInterestInput.trim() && !interests.includes(newInterestInput.trim())) {
+    if (
+      newInterestInput.trim() &&
+      !interests.includes(newInterestInput.trim())
+    ) {
       setInterests([...interests, newInterestInput.trim()]);
       setNewInterestInput("");
       setShowAddInterest(false);
@@ -684,8 +823,15 @@ function PreferencesPanel() {
                 Typography
               </p>
               <p className="text-xs text-ink-secondary">
-                Global SSOT: <span className="font-serif font-bold text-ink-primary">Source Serif 4</span> (Headings) &{" "}
-                <span className="font-sans font-semibold text-ink-primary">Manrope</span> (UI & Body).
+                Global SSOT:{" "}
+                <span className="font-serif font-bold text-ink-primary">
+                  Source Serif 4
+                </span>{" "}
+                (Headings) &{" "}
+                <span className="font-sans font-semibold text-ink-primary">
+                  Manrope
+                </span>{" "}
+                (UI & Body).
               </p>
             </div>
             <div>
@@ -693,12 +839,19 @@ function PreferencesPanel() {
                 Accessibility
               </p>
               <div className="space-y-3 max-w-md">
-                {["Reduced motion", "Larger text", "High contrast"].map((opt) => (
-                  <div key={opt} className="flex items-center justify-between">
-                    <span className="text-xs text-ink-primary font-medium">{opt}</span>
-                    <Toggle on={false} onToggle={() => {}} />
-                  </div>
-                ))}
+                {["Reduced motion", "Larger text", "High contrast"].map(
+                  (opt) => (
+                    <div
+                      key={opt}
+                      className="flex items-center justify-between"
+                    >
+                      <span className="text-xs text-ink-primary font-medium">
+                        {opt}
+                      </span>
+                      <Toggle on={false} onToggle={() => {}} />
+                    </div>
+                  ),
+                )}
               </div>
             </div>
           </div>
@@ -711,7 +864,9 @@ function PreferencesPanel() {
                 key={p.id}
                 className="flex items-center justify-between py-2.5 border-b border-edge-default last:border-0"
               >
-                <span className="text-xs text-ink-primary font-medium">{p.label}</span>
+                <span className="text-xs text-ink-primary font-medium">
+                  {p.label}
+                </span>
                 <Toggle
                   on={notifToggles[p.id]}
                   onToggle={() =>
@@ -726,7 +881,8 @@ function PreferencesPanel() {
         {tab === "interests" && (
           <div>
             <p className="text-xs text-ink-secondary mb-4 leading-relaxed">
-              Your research interests guide Cambium&apos;s intelligent recommendations, literature matching, and fellowship discovery.
+              Your research interests guide Cambium&apos;s intelligent
+              recommendations, literature matching, and fellowship discovery.
             </p>
             <div className="flex flex-wrap gap-2 mb-4">
               {interests.map((interest) => (
@@ -820,7 +976,9 @@ function PreferencesPanel() {
               },
             ].map((item) => (
               <div key={item.label}>
-                <p className="text-xs font-semibold text-ink-primary mb-2">{item.label}</p>
+                <p className="text-xs font-semibold text-ink-primary mb-2">
+                  {item.label}
+                </p>
                 <SegControl
                   value={item.value}
                   options={item.options as { id: string; label: string }[]}
@@ -833,15 +991,19 @@ function PreferencesPanel() {
 
         {tab === "integrations" && (
           <div className="space-y-2 max-w-lg">
-            {INTEGRATIONS.map((intg) => (
+            {integrations.map((intg) => (
               <div
                 key={intg.name}
                 className="flex items-center justify-between py-2.5 border-b border-edge-default last:border-0"
               >
                 <div>
-                  <p className="text-xs font-semibold text-ink-primary">{intg.name}</p>
+                  <p className="text-xs font-semibold text-ink-primary">
+                    {intg.name}
+                  </p>
                   {intg.detail && (
-                    <p className="text-[11px] text-ink-tertiary mt-0.5">{intg.detail}</p>
+                    <p className="text-[11px] text-ink-tertiary mt-0.5">
+                      {intg.detail}
+                    </p>
                   )}
                 </div>
                 <div className="flex items-center gap-3">
@@ -889,7 +1051,10 @@ function PreferencesPanel() {
                 <span className="text-xs text-ink-primary group-hover:text-moss-700 font-medium">
                   {action}
                 </span>
-                <Download size={14} className="text-ink-tertiary group-hover:text-moss-700" />
+                <Download
+                  size={14}
+                  className="text-ink-tertiary group-hover:text-moss-700"
+                />
               </button>
             ))}
             <div className="mt-8 pt-6 border-t border-edge-default">
@@ -916,7 +1081,9 @@ function PreferencesPanel() {
                 key={item.label}
                 className="flex items-center justify-between py-2.5 border-b border-edge-default"
               >
-                <span className="text-xs text-ink-primary font-medium">{item.label}</span>
+                <span className="text-xs text-ink-primary font-medium">
+                  {item.label}
+                </span>
                 <button
                   type="button"
                   className="text-xs text-moss-700 font-semibold hover:underline"
@@ -929,31 +1096,16 @@ function PreferencesPanel() {
               <p className="text-xs font-bold tracking-wider uppercase text-ink-tertiary mb-3">
                 Active sessions
               </p>
-              <div className="space-y-2">
-                {[
-                  { label: "Chrome on Windows", meta: "Active now · Chennai, India", current: true },
-                  { label: "Safari on iPhone", meta: "2 days ago · Chennai, India", current: false },
-                ].map((s) => (
-                  <div
-                    key={s.label}
-                    className="flex items-center justify-between py-2 px-3 rounded-md bg-surface-sunken border border-edge-default text-xs"
-                  >
-                    <div>
-                      <p className="font-semibold text-ink-primary">{s.label}</p>
-                      <p className="text-[11px] text-ink-tertiary mt-0.5">{s.meta}</p>
-                    </div>
-                    {s.current ? (
-                      <span className="text-[11px] text-moss-700 font-semibold">Current</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="text-xs text-ink-tertiary hover:text-crimson transition-colors"
-                      >
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                ))}
+              <div className="flex items-center justify-between py-3 px-3.5 rounded-md bg-surface-sunken border border-edge-default text-xs">
+                <p className="text-ink-secondary">
+                  View and revoke active device sessions in Account Settings.
+                </p>
+                <Link
+                  href="/settings"
+                  className="text-xs text-moss-700 font-semibold hover:underline shrink-0 ml-3"
+                >
+                  Manage sessions
+                </Link>
               </div>
             </div>
           </div>
@@ -961,7 +1113,9 @@ function PreferencesPanel() {
 
         {tab === "language" && (
           <div className="max-w-xs">
-            <p className="text-xs text-ink-secondary mb-2 font-medium">Display language</p>
+            <p className="text-xs text-ink-secondary mb-2 font-medium">
+              Display language
+            </p>
             <select className="w-full text-xs text-ink-primary bg-surface-raised border border-edge-default rounded-md px-3 py-2 outline-none focus:border-moss-600">
               <option>English (US)</option>
               <option>English (UK)</option>
@@ -1000,7 +1154,9 @@ function PreferencesPanel() {
 
 // ─── Research Activity Contribution Heatmap ──────────────────────────────────
 function ResearchActivityHeatmap() {
-  const [summary, setSummary] = useState<ContributionSummaryResponse | null>(null);
+  const [summary, setSummary] = useState<ContributionSummaryResponse | null>(
+    null,
+  );
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -1024,11 +1180,15 @@ function ResearchActivityHeatmap() {
     };
   }, []);
 
-  const hexDays: HexContributionDay[] = (summary?.dailyHeatmap || []).map((c) => ({
-    date: c.date,
-    count: c.count,
-    level: c.level,
-  }));
+  const hexDays: HexContributionDay[] = (summary?.dailyHeatmap || []).map(
+    (c) => ({
+      date: c.date,
+      count: c.count,
+      level: c.level,
+    }),
+  );
+
+  const currentYear = new Date().getFullYear();
 
   return (
     <div className="p-6 rounded-3xl border border-[#E4DCCB] bg-white shadow-2xs">
@@ -1045,17 +1205,17 @@ function ResearchActivityHeatmap() {
           <p className="text-xs text-[#62685E] font-sans mt-0.5 m-0">
             {loading
               ? "Loading activity…"
-              : `${summary?.metrics.totalContributions ?? 6} verified milestones across ${
-                  summary?.metrics.activeDays ?? 5
-                } active days in 2026`}
+              : `${summary?.metrics.totalContributions ?? 0} verified milestones across ${
+                  summary?.metrics.activeDays ?? 0
+                } active days in ${currentYear}`}
           </p>
         </div>
         <div className="flex items-center gap-3 text-xs font-mono">
           <span className="text-[#3E6248] bg-[#DCE6D7] px-3 py-1 rounded-full border border-[#66866A]/30 font-semibold">
-            ✦ Active Days: {summary?.metrics.activeDays ?? 5}
+            ✦ Active Days: {summary?.metrics.activeDays ?? 0}
           </span>
           <span className="text-[#62685E] hidden sm:inline">
-            Distinct Works: {summary?.metrics.distinctOutputs ?? 4}
+            Distinct Works: {summary?.metrics.distinctOutputs ?? 0}
           </span>
         </div>
       </div>
@@ -1063,8 +1223,8 @@ function ResearchActivityHeatmap() {
       {/* Monthly-Separated Pointy-Topped Honeycomb Tessellation */}
       <HexContributionGraph
         data={hexDays}
-        year={2026}
-        title="2026 Research Activity Cadence"
+        year={currentYear}
+        title={`${currentYear} Research Activity Cadence`}
         showLegend={true}
         showCategories={true}
         showDayLabels={false}
@@ -1112,26 +1272,17 @@ export default function PersonalResearchOSPage() {
       };
     });
 
-  const allCalendarEvents: CalendarEventItem[] = [
-    ...liveBookmarkEvents,
-    ...(currentTime === null ? [] : [{
-      id: "meet-1",
-      title: "Cellular Topology Lab Meeting",
-      description: "Weekly sync on neuro-symbolic validation and compute cluster allocations.",
-      startDate: new Date(currentTime + 86400000 * 2),
-      endDate: new Date(currentTime + 86400000 * 2 + 3600000),
-      category: "lab_meeting" as const,
-      location: "Room 32-G475 / Cambium Audio Space",
-    },
-    {
-      id: "rev-1",
-      title: "Preprint Peer Review Session",
-      description: "Reviewing Foundation Models in Multi-Center MRI Volumetric Tomography.",
-      startDate: new Date(currentTime + 86400000 * 4),
-      endDate: new Date(currentTime + 86400000 * 4 + 7200000),
-      category: "peer_review" as const,
-    }]),
-  ];
+  const allCalendarEvents: CalendarEventItem[] = [...liveBookmarkEvents];
+
+  const nextUpcomingDeadline =
+    currentTime === null
+      ? undefined
+      : [...liveBookmarkEvents]
+          .filter((e) => new Date(e.startDate).getTime() >= currentTime - 86_400_000)
+          .sort(
+            (a, b) =>
+              new Date(a.startDate).getTime() - new Date(b.startDate).getTime(),
+          )[0];
 
   const handleExportIcs = () => {
     const icsContent = generateIcsContent(allCalendarEvents);
@@ -1157,13 +1308,17 @@ export default function PersonalResearchOSPage() {
 
   const filteredSearch = searchQuery.trim()
     ? SAVED_ITEMS.filter((s) =>
-        s.title.toLowerCase().includes(searchQuery.toLowerCase())
+        s.title.toLowerCase().includes(searchQuery.toLowerCase()),
       )
     : [];
 
   useEffect(() => {
     function handleKeyDown(e: globalThis.KeyboardEvent) {
-      if (e.key === "/" && !searchOpen && document.activeElement?.tagName !== "INPUT") {
+      if (
+        e.key === "/" &&
+        !searchOpen &&
+        document.activeElement?.tagName !== "INPUT"
+      ) {
         e.preventDefault();
         setSearchOpen(true);
       }
@@ -1197,11 +1352,15 @@ export default function PersonalResearchOSPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) =>
-                  e.key === "Escape" && (setSearchOpen(false), setSearchQuery(""))
+                  e.key === "Escape" &&
+                  (setSearchOpen(false), setSearchQuery(""))
                 }
                 className="w-72 sm:w-80 h-9 pl-9 pr-8 rounded-full border border-moss-400 bg-surface-raised text-xs text-ink-primary outline-none focus:ring-2 focus:ring-moss-600/20 shadow-xs transition-all"
               />
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-tertiary" />
+              <Search
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-tertiary"
+              />
               {searchQuery && (
                 <button
                   type="button"
@@ -1280,10 +1439,14 @@ export default function PersonalResearchOSPage() {
             <h1 className="font-serif text-4xl sm:text-[46px] text-[#202920] leading-[1.12] font-normal mb-3">
               Your research,
               <br />
-              <span className="italic text-[#3E6248]">organized around you.</span>
+              <span className="italic text-[#3E6248]">
+                organized around you.
+              </span>
             </h1>
             <p className="text-sm sm:text-base text-[#62685E] max-w-2xl font-sans leading-relaxed">
-              A unified personal research environment bringing your calendar, collections, routines, and research assets into one living surface.
+              A unified personal research environment bringing your calendar,
+              collections, routines, and research assets into one living
+              surface.
             </p>
           </div>
 
@@ -1297,9 +1460,29 @@ export default function PersonalResearchOSPage() {
                 Research intelligence
               </p>
               <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-xs text-moss-700/90 font-medium">
-                <p>• You have 7 saved papers related to your current Medical Imaging project.</p>
-                <p>• Two upcoming deadlines overlap with your planned paper schedule.</p>
-                <p>• You haven&apos;t reviewed your &apos;Foundation Models&apos; collection in 18 days.</p>
+                {bookmarkedItems && bookmarkedItems.length > 0 ? (
+                  <>
+                    <p>
+                      • {bookmarkedItems.length} saved{" "}
+                      {bookmarkedItems.length === 1
+                        ? "opportunity"
+                        : "opportunities"}{" "}
+                      synced to your workspace.
+                    </p>
+                    <p>
+                      • {liveBookmarkEvents.length} tracked{" "}
+                      {liveBookmarkEvents.length === 1
+                        ? "deadline"
+                        : "deadlines"}{" "}
+                      shown in your calendar.
+                    </p>
+                  </>
+                ) : (
+                  <p>
+                    • Your personal intelligence feed updates as you save
+                    opportunities, papers, and deadlines.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1315,36 +1498,79 @@ export default function PersonalResearchOSPage() {
               <div className="flex flex-col justify-center px-5 py-4 rounded-lg border border-edge-default bg-surface-raised min-w-[156px] shadow-xs">
                 <p className="text-[10px] font-bold tracking-widest uppercase text-ink-tertiary mb-1">
                   {currentTime !== null
-                    ? new Date(currentTime).toLocaleDateString("en-US", { weekday: "long" })
+                    ? new Date(currentTime).toLocaleDateString("en-US", {
+                        weekday: "long",
+                      })
                     : "Today"}
                 </p>
                 <p className="font-serif text-2xl sm:text-[28px] text-ink-primary leading-none font-normal">
                   {currentTime !== null
-                    ? new Date(currentTime).toLocaleDateString("en-US", { month: "long", day: "numeric" })
+                    ? new Date(currentTime).toLocaleDateString("en-US", {
+                        month: "long",
+                        day: "numeric",
+                      })
                     : "—"}
                 </p>
                 <p className="text-[11px] font-mono text-ink-tertiary mt-1.5 m-0">
                   {currentTime !== null
-                    ? new Date(currentTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+                    ? new Date(currentTime).toLocaleTimeString("en-US", {
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })
                     : ""}
                 </p>
               </div>
 
               {/* Stats Row */}
               {[
-                { label: "Research tasks", value: "3 remaining", color: "text-ink-primary" },
-                { label: "Upcoming deadline", value: "MICCAI 2026", sub: "Paper submission · Oct 4", color: "text-amber" },
-                { label: "Saved reading", value: "4 papers", color: "text-iris" },
-                { label: "Unread messages", value: "2", color: "text-ink-primary" },
+                {
+                  label: "Research tasks",
+                  value: "0 remaining",
+                  color: "text-ink-primary",
+                },
+                {
+                  label: "Upcoming deadline",
+                  value: nextUpcomingDeadline
+                    ? nextUpcomingDeadline.title
+                    : "None scheduled",
+                  sub: nextUpcomingDeadline
+                    ? new Date(
+                        nextUpcomingDeadline.startDate,
+                      ).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })
+                    : "Save opportunities to track deadlines",
+                  color: nextUpcomingDeadline
+                    ? "text-amber"
+                    : "text-ink-primary",
+                },
+                {
+                  label: "Saved items",
+                  value: `${bookmarkedItems?.length ?? 0} saved`,
+                  color: "text-iris",
+                },
+                {
+                  label: "Unread messages",
+                  value: `${unreadCount}`,
+                  color: "text-ink-primary",
+                },
               ].map((stat) => (
                 <div
                   key={stat.label}
                   className="flex-1 min-w-[130px] flex flex-col justify-between p-4 rounded-lg border border-edge-default bg-surface-raised hover:border-edge-strong transition-colors shadow-xs cursor-pointer"
                 >
-                  <p className="text-[11px] text-ink-tertiary font-semibold">{stat.label}</p>
-                  <p className={`text-[15px] font-bold mt-1 ${stat.color}`}>{stat.value}</p>
+                  <p className="text-[11px] text-ink-tertiary font-semibold">
+                    {stat.label}
+                  </p>
+                  <p className={`text-[15px] font-bold mt-1 ${stat.color}`}>
+                    {stat.value}
+                  </p>
                   {stat.sub && (
-                    <p className="text-[11px] text-ink-tertiary mt-0.5 truncate">{stat.sub}</p>
+                    <p className="text-[11px] text-ink-tertiary mt-0.5 truncate">
+                      {stat.sub}
+                    </p>
                   )}
                 </div>
               ))}
@@ -1367,20 +1593,22 @@ export default function PersonalResearchOSPage() {
                     <span>Export .ICS Calendar</span>
                   </button>
                   <div className="flex items-center gap-1 p-0.5 bg-surface-sunken rounded-md border border-edge-default">
-                    {(["week", "month", "agenda"] as CalendarView[]).map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => setCalView(v)}
-                        className={`px-3 py-1.5 rounded text-xs font-semibold capitalize transition-all ${
-                          calView === v
-                            ? "bg-surface-raised text-ink-primary shadow-xs border border-edge-default/60"
-                            : "text-ink-tertiary hover:text-ink-primary"
-                        }`}
-                      >
-                        {v}
-                      </button>
-                    ))}
+                    {(["week", "month", "agenda"] as CalendarView[]).map(
+                      (v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setCalView(v)}
+                          className={`px-3 py-1.5 rounded text-xs font-semibold capitalize transition-all ${
+                            calView === v
+                              ? "bg-surface-raised text-ink-primary shadow-xs border border-edge-default/60"
+                              : "text-ink-tertiary hover:text-ink-primary"
+                          }`}
+                        >
+                          {v}
+                        </button>
+                      ),
+                    )}
                   </div>
                 </div>
               }
@@ -1395,8 +1623,12 @@ export default function PersonalResearchOSPage() {
                 deadline: "Deadline",
               }).map(([type, label]) => (
                 <div key={type} className="flex items-center gap-1.5">
-                  <span className={`w-2 h-2 rounded-full ${EVENT_COLORS[type].dot}`} />
-                  <span className="text-[11px] text-ink-secondary font-medium">{label}</span>
+                  <span
+                    className={`w-2 h-2 rounded-full ${EVENT_COLORS[type].dot}`}
+                  />
+                  <span className="text-[11px] text-ink-secondary font-medium">
+                    {label}
+                  </span>
                 </div>
               ))}
             </div>
@@ -1404,8 +1636,18 @@ export default function PersonalResearchOSPage() {
             <div className="rounded-lg border border-edge-default overflow-hidden bg-surface-raised shadow-xs">
               <div className="p-5">
                 {calView === "week" && <WeekCalendar nowMs={currentTime} />}
-                {calView === "agenda" && <AgendaCalendar bookmarkEvents={liveBookmarkEvents} nowMs={currentTime} />}
-                {calView === "month" && <MonthCalendar nowMs={currentTime} bookmarkEvents={liveBookmarkEvents} />}
+                {calView === "agenda" && (
+                  <AgendaCalendar
+                    bookmarkEvents={liveBookmarkEvents}
+                    nowMs={currentTime}
+                  />
+                )}
+                {calView === "month" && (
+                  <MonthCalendar
+                    nowMs={currentTime}
+                    bookmarkEvents={liveBookmarkEvents}
+                  />
+                )}
               </div>
             </div>
 
@@ -1420,13 +1662,14 @@ export default function PersonalResearchOSPage() {
                   Research Contribution & Activity Streak
                 </h2>
                 <p className="text-xs text-[#62685E] font-sans mt-1 m-0">
-                  Continuous record of laboratory output, hypotheses, citations, literature synthesis, and peer reviews.
+                  Continuous record of laboratory output, hypotheses, citations,
+                  literature synthesis, and peer reviews.
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs font-mono">
                 <span className="text-[#3E6248] bg-[#DCE6D7] px-3.5 py-1.5 rounded-full border border-[#66866A]/30 font-semibold text-xs shadow-2xs flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#3E6248]" />
-                  🔥 18-Day Active Streak
+                  Live activity ledger
                 </span>
               </div>
             </div>
@@ -1450,42 +1693,56 @@ export default function PersonalResearchOSPage() {
                 </button>
               }
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {COLLECTIONS.map((col) => (
-                <div
-                  key={col.id}
-                  className="flex flex-col justify-between p-5 rounded-lg border border-edge-default bg-surface-raised hover:border-edge-strong hover:shadow-sm transition-all duration-150 cursor-pointer group"
-                >
-                  <div>
-                    <div className="flex items-start justify-between mb-3">
-                      <div
-                        className={`w-8 h-8 rounded-md flex items-center justify-center border shrink-0 ${col.color}`}
-                      >
-                        <BookOpen size={15} />
-                      </div>
-                      <ChevronRight
-                        size={14}
-                        className="text-ink-tertiary opacity-0 group-hover:opacity-100 transition-opacity"
-                      />
-                    </div>
+            {COLLECTIONS.length === 0 ? (
+              <div className="text-center py-12 border border-dashed border-edge-default rounded-lg">
+                <p className="text-sm font-semibold text-ink-primary mb-1">
+                  No collections yet.
+                </p>
+                <p className="text-xs text-ink-tertiary">
+                  Group papers, researchers, and grants into collections as your
+                  work grows.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {COLLECTIONS.map((col) => (
+                  <div
+                    key={col.id}
+                    className="flex flex-col justify-between p-5 rounded-lg border border-edge-default bg-surface-raised hover:border-edge-strong hover:shadow-sm transition-all duration-150 cursor-pointer group"
+                  >
                     <div>
-                      <p className="text-sm font-semibold text-ink-primary group-hover:text-moss-700 transition-colors">
-                        {col.name}
+                      <div className="flex items-start justify-between mb-3">
+                        <div
+                          className={`w-8 h-8 rounded-md flex items-center justify-center border shrink-0 ${col.color}`}
+                        >
+                          <BookOpen size={15} />
+                        </div>
+                        <ChevronRight
+                          size={14}
+                          className="text-ink-tertiary opacity-0 group-hover:opacity-100 transition-opacity"
+                        />
+                      </div>
+                      <div>
+                        <p className="text-sm font-semibold text-ink-primary group-hover:text-moss-700 transition-colors">
+                          {col.name}
+                        </p>
+                        <p className="text-xs text-ink-secondary mt-1 line-clamp-2">
+                          {col.desc}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="pt-4 mt-2 border-t border-edge-default/60 flex items-center justify-between">
+                      <p className="text-[11px] text-ink-tertiary font-medium">
+                        {col.items}
                       </p>
-                      <p className="text-xs text-ink-secondary mt-1 line-clamp-2">
-                        {col.desc}
-                      </p>
+                      <span className="text-[11px] text-moss-700 font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
+                        Open →
+                      </span>
                     </div>
                   </div>
-                  <div className="pt-4 mt-2 border-t border-edge-default/60 flex items-center justify-between">
-                    <p className="text-[11px] text-ink-tertiary font-medium">{col.items}</p>
-                    <span className="text-[11px] text-moss-700 font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
-                      Open →
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* ── Section 04: Saved Research ── */}
@@ -1493,22 +1750,29 @@ export default function PersonalResearchOSPage() {
             <SectionHeading title="Saved research" />
             {/* Tabs */}
             <div className="flex items-center gap-1 mb-5 border-b border-edge-default overflow-x-auto">
-              {(["all", "papers", "researchers", "opportunities", "projects", "topics"] as SavedTab[]).map(
-                (t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setSavedTab(t)}
-                    className={`px-4 py-2 text-xs font-semibold capitalize border-b-2 -mb-px transition-colors duration-150 whitespace-nowrap ${
-                      savedTab === t
-                        ? "text-moss-700 border-moss-600 font-bold"
-                        : "text-ink-tertiary border-transparent hover:text-ink-primary"
-                    }`}
-                  >
-                    {t}
-                  </button>
-                )
-              )}
+              {(
+                [
+                  "all",
+                  "papers",
+                  "researchers",
+                  "opportunities",
+                  "projects",
+                  "topics",
+                ] as SavedTab[]
+              ).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setSavedTab(t)}
+                  className={`px-4 py-2 text-xs font-semibold capitalize border-b-2 -mb-px transition-colors duration-150 whitespace-nowrap ${
+                    savedTab === t
+                      ? "text-moss-700 border-moss-600 font-bold"
+                      : "text-ink-tertiary border-transparent hover:text-ink-primary"
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
             </div>
 
             <div className="space-y-1.5">
@@ -1529,7 +1793,9 @@ export default function PersonalResearchOSPage() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0 ml-4">
-                    <span className="text-[11px] text-ink-tertiary">{item.saved}</span>
+                    <span className="text-[11px] text-ink-tertiary">
+                      {item.saved}
+                    </span>
                     <button
                       type="button"
                       className="text-ink-tertiary hover:text-crimson opacity-0 group-hover:opacity-100 transition-all p-1"
@@ -1542,9 +1808,12 @@ export default function PersonalResearchOSPage() {
               ))}
               {filteredSaved.length === 0 && (
                 <div className="text-center py-12 border border-dashed border-edge-default rounded-lg">
-                  <p className="text-sm font-semibold text-ink-primary mb-1">Nothing saved yet.</p>
+                  <p className="text-sm font-semibold text-ink-primary mb-1">
+                    Nothing saved yet.
+                  </p>
                   <p className="text-xs text-ink-tertiary">
-                    Save papers, researchers and opportunities to build your personal research library.
+                    Save papers, researchers and opportunities to build your
+                    personal research library.
                   </p>
                   <Link
                     href="/discover"
@@ -1636,60 +1905,60 @@ export default function PersonalResearchOSPage() {
               }
             />
 
-            {/* AI Suggestion */}
-            <div className="mb-4 flex items-start gap-3 px-4 py-3 rounded-lg border border-iris/20 bg-iris-light text-iris">
-              <Sparkles size={14} className="mt-0.5 shrink-0" />
-              <p className="text-xs leading-snug font-medium">
-                You&apos;ve been reviewing papers every morning. Would you like to create a recurring{" "}
-                <strong className="font-semibold text-iris">Literature Review</strong> routine?{" "}
-                <button type="button" className="underline hover:no-underline font-bold">
-                  Create routine
-                </button>{" "}
-                ·{" "}
-                <button type="button" className="underline hover:no-underline font-normal">
-                  Dismiss routine suggestion
-                </button>
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              {routines.map((r) => (
-                <div
-                  key={r.id}
-                  className="flex items-center justify-between py-3.5 px-5 rounded-lg border border-edge-default bg-surface-raised hover:border-edge-strong transition-colors duration-150 shadow-xs"
-                >
-                  <div className="flex items-center gap-4">
-                    <Toggle
-                      on={r.active}
-                      onToggle={() =>
-                        setRoutines((rs) =>
-                          rs.map((x) => (x.id === r.id ? { ...x, active: !x.active } : x))
-                        )
-                      }
-                    />
-                    <div>
-                      <p
-                        className={`text-xs sm:text-sm font-semibold ${
-                          r.active ? "text-ink-primary" : "text-ink-tertiary line-through"
-                        }`}
-                      >
-                        {r.name}
-                      </p>
-                      <p className="text-[11px] text-ink-tertiary mt-0.5 font-medium">
-                        {r.duration} · {r.schedule}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={`More options for ${r.name}`}
-                    className="text-ink-tertiary hover:text-ink-primary transition-colors p-1"
+            {routines.length === 0 ? (
+              <div className="text-center py-10 border border-dashed border-edge-default rounded-lg">
+                <p className="text-sm font-semibold text-ink-primary mb-1">
+                  No routines configured yet.
+                </p>
+                <p className="text-xs text-ink-tertiary">
+                  Create recurring blocks for reading, writing, or lab meetings
+                  when you are ready.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {routines.map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex items-center justify-between py-3.5 px-5 rounded-lg border border-edge-default bg-surface-raised hover:border-edge-strong transition-colors duration-150 shadow-xs"
                   >
-                    <MoreVertical size={14} />
-                  </button>
-                </div>
-              ))}
-            </div>
+                    <div className="flex items-center gap-4">
+                      <Toggle
+                        on={r.active}
+                        onToggle={() =>
+                          setRoutines((rs) =>
+                            rs.map((x) =>
+                              x.id === r.id ? { ...x, active: !x.active } : x,
+                            ),
+                          )
+                        }
+                      />
+                      <div>
+                        <p
+                          className={`text-xs sm:text-sm font-semibold ${
+                            r.active
+                              ? "text-ink-primary"
+                              : "text-ink-tertiary line-through"
+                          }`}
+                        >
+                          {r.name}
+                        </p>
+                        <p className="text-[11px] text-ink-tertiary mt-0.5 font-medium">
+                          {r.duration} · {r.schedule}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`More options for ${r.name}`}
+                      className="text-ink-tertiary hover:text-ink-primary transition-colors p-1"
+                    >
+                      <MoreVertical size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
 
           {/* ── Section 07: Preferences ── */}
