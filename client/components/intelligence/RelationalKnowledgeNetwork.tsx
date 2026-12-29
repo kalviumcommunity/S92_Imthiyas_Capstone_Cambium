@@ -39,18 +39,18 @@ export interface NetworkNode {
 export const KNOWLEDGE_NODES: NetworkNode[] = [
   // Primary Center
   {
-    id: "imthiyas",
+    id: "scholar-root",
     x: 480,
     y: 260,
     type: "scholar",
-    label: "Imthiyas",
-    sub: "Cambium Architect · AI & Res...",
+    label: "Your Research Node",
+    sub: "Interactive Knowledge Map",
     color: "#3E6248",
     drift: "animate-drift-1",
     isPrimary: true,
     href: "/portfolio",
-    abstract: "Principal architect of Cambium Research Operating System. Advancing neuro-symbolic representation learning and epistemic citation synthesis.",
-    metrics: "MIT CSAIL Postdoc · 24 Papers · h-index 18"
+    abstract: "Connect your papers, datasets, collaborators, and funding opportunities in one relational map.",
+    metrics: "Personal Graph Anchor"
   },
   // Scholars
   {
@@ -235,7 +235,7 @@ export const KNOWLEDGE_NODES: NetworkNode[] = [
     x: 290,
     y: 320,
     type: "lab",
-    label: "MIT CSAIL Lab",
+    label: "Research Lab Node",
     sub: "Institutional Node",
     color: "#365F8D",
     drift: "animate-drift-2",
@@ -315,12 +315,12 @@ export const KNOWLEDGE_NODES: NetworkNode[] = [
 ];
 
 export const KNOWLEDGE_EDGES = [
-  ["imthiyas", "paper1"],
-  ["imthiyas", "paper2"],
-  ["imthiyas", "topic1"],
-  ["imthiyas", "lab1"],
-  ["imthiyas", "lab2"],
-  ["imthiyas", "grant1"],
+  ["scholar-root", "paper1"],
+  ["scholar-root", "paper2"],
+  ["scholar-root", "topic1"],
+  ["scholar-root", "lab1"],
+  ["scholar-root", "lab2"],
+  ["scholar-root", "grant1"],
   ["aris", "paper2"],
   ["aris", "grant2"],
   ["aris", "topic2"],

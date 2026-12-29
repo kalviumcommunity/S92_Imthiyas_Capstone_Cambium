@@ -30,6 +30,8 @@ import {
   rejectExpenseRequest,
 } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
+import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 
 interface GrantAward {
   id: string;
@@ -46,53 +48,11 @@ interface GrantAward {
   totalMilestones: number;
 }
 
-const ACTIVE_GRANTS: GrantAward[] = [
-  {
-    id: "g-1",
-    grantNumber: "NSF-IIS-2409812",
-    funder: "National Science Foundation (CISE Directorate)",
-    title: "Neuro-Symbolic Reasoning Foundations for Structural RNA Modeling",
-    allocatedAmount: 1200000,
-    expendedAmount: 742000,
-    startDate: "Oct 2024",
-    endDate: "Sep 2027",
-    pi: "Imthiyas (Lead PI)",
-    publicationsCount: 6,
-    milestonesMet: 7,
-    totalMilestones: 10,
-  },
-  {
-    id: "g-2",
-    grantNumber: "NIH-R01-HG012903",
-    funder: "National Institutes of Health (NHGRI)",
-    title: "High-Throughput Clinical Tomography with Privacy-Preserving Enclaves",
-    allocatedAmount: 1850000,
-    expendedAmount: 980000,
-    startDate: "Jan 2025",
-    endDate: "Dec 2028",
-    pi: "Imthiyas & Broad Clinical Fellows",
-    publicationsCount: 8,
-    milestonesMet: 5,
-    totalMilestones: 12,
-  },
-  {
-    id: "g-3",
-    grantNumber: "WELLCOME-DISC-98",
-    funder: "Wellcome Trust Discovery Award",
-    title: "Open Frontier Genetic Foundation Architectures",
-    allocatedAmount: 650000,
-    expendedAmount: 410000,
-    startDate: "Jun 2025",
-    endDate: "May 2027",
-    pi: "Imthiyas",
-    publicationsCount: 3,
-    milestonesMet: 4,
-    totalMilestones: 6,
-  },
-];
+const ACTIVE_GRANTS: GrantAward[] = [];
 
 export default function GrantManagementPage() {
   const { toast } = useToast();
+  const user = useAuthStore((s) => s.user);
   const [activeTab, setActiveTab] = useState<"post-award" | "form-builder" | "proposals">("post-award");
   const [uploadedIRB, setUploadedIRB] = useState<UploadedArtifact | null>(null);
   const [isUploadingIRB, setIsUploadingIRB] = useState(false);
@@ -155,10 +115,11 @@ export default function GrantManagementPage() {
     };
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem("cambium_published_cfps") || "[]";
+        const cfpsKey = getUserScopedStorageKey("cambium_published_cfps", user?.id);
+        const stored = localStorage.getItem(cfpsKey) || "[]";
         const cfps = JSON.parse(stored);
         cfps.push(cfp);
-        localStorage.setItem("cambium_published_cfps", JSON.stringify(cfps));
+        localStorage.setItem(cfpsKey, JSON.stringify(cfps));
       } catch (e) {
         console.error(e);
       }
@@ -187,8 +148,8 @@ export default function GrantManagementPage() {
     const ffrReport = {
       form: "Standard Form 425 (SF-425) Federal Financial Report",
       reportingPeriodEnd: "2026-09-30",
-      institution: "Massachusetts Institute of Technology & Cambium Sponsored Projects",
-      leadInvestigator: "Shaik Mohamed Imthiyas T",
+      institution: user?.institution || "Unassigned Institution",
+      leadInvestigator: user?.fullName || user?.username || "Researcher",
       awards: ACTIVE_GRANTS.map((g) => ({
         grantNumber: g.grantNumber,
         funder: g.funder,

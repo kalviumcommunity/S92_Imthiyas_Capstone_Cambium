@@ -101,7 +101,7 @@ interface EvidenceBasedContributionsProps {
 }
 
 export function EvidenceBasedContributions({
-  scholarId = "00000000-0000-0000-0000-000000000001",
+  scholarId,
   onSummaryLoaded,
 }: EvidenceBasedContributionsProps) {
   const [selectedYear, setSelectedYear] = useState<number | undefined>(2026);
@@ -125,6 +125,12 @@ export function EvidenceBasedContributions({
 
   useEffect(() => {
     let active = true;
+    if (!scholarId) {
+      setSummary(null);
+      setItems([]);
+      setLoading(false);
+      return;
+    }
     const loadData = async () => {
       try {
         const [sumRes, itemsRes] = await Promise.all([

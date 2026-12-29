@@ -12,6 +12,7 @@ import {
   SavedSearchItem,
 } from "@/lib/api";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import OpportunityCard from "@/components/OpportunityCard";
 import {
   Bookmark,
@@ -51,7 +52,10 @@ export interface UnifiedBookmark {
 }
 
 function BookmarksPageContent() {
-  const { isAuthenticated } = useAuthStore();
+  const { isAuthenticated, user } = useAuthStore();
+  const bookmarksKey = getUserScopedStorageKey("cambium_bookmarks", user?.id);
+  const oppsSavedKey = getUserScopedStorageKey("cambium_opportunities_saved", user?.id);
+  const discoverSavedKey = getUserScopedStorageKey("cambium_discover_saved", user?.id);
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [localBookmarks, setLocalBookmarks] = useState<UnifiedBookmark[]>([]);
@@ -68,7 +72,7 @@ function BookmarksPageContent() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem("cambium_bookmarks");
+        const stored = localStorage.getItem(bookmarksKey);
         if (stored) {
           setLocalBookmarks(JSON.parse(stored));
         }
@@ -76,7 +80,7 @@ function BookmarksPageContent() {
         console.error(e);
       }
     }
-  }, []);
+  }, [bookmarksKey]);
 
   const showToast = useCallback(
     (msg: string, variant: "success" | "error" | "info" | "warning" = "success") => {
@@ -176,21 +180,21 @@ function BookmarksPageContent() {
     setLocalBookmarks(next);
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem("cambium_bookmarks", JSON.stringify(next));
+        localStorage.setItem(bookmarksKey, JSON.stringify(next));
         // Also update opportunities / discover sets
-        const oppsSaved = localStorage.getItem("cambium_opportunities_saved");
+        const oppsSaved = localStorage.getItem(oppsSavedKey);
         if (oppsSaved) {
           const arr: string[] = JSON.parse(oppsSaved);
           localStorage.setItem(
-            "cambium_opportunities_saved",
+            oppsSavedKey,
             JSON.stringify(arr.filter((item) => item !== id))
           );
         }
-        const discSaved = localStorage.getItem("cambium_discover_saved");
+        const discSaved = localStorage.getItem(discoverSavedKey);
         if (discSaved) {
           const arr: string[] = JSON.parse(discSaved);
           localStorage.setItem(
-            "cambium_discover_saved",
+            discoverSavedKey,
             JSON.stringify(arr.filter((item) => item !== id))
           );
         }
@@ -221,9 +225,9 @@ function BookmarksPageContent() {
     setLocalBookmarks([]);
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem("cambium_bookmarks", "[]");
-        localStorage.setItem("cambium_opportunities_saved", "[]");
-        localStorage.setItem("cambium_discover_saved", "[]");
+        localStorage.setItem(bookmarksKey, "[]");
+        localStorage.setItem(oppsSavedKey, "[]");
+        localStorage.setItem(discoverSavedKey, "[]");
       } catch (e) {
         console.error(e);
       }

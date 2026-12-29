@@ -20,6 +20,8 @@ import {
 import { m } from "framer-motion";
 import { panelVariants } from "@/lib/motion/variants";
 import { useToast } from "@/components/ui/toast";
+import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 
 // ─── Utility ──────────────────────────────────────────────────────────────────
 
@@ -1266,18 +1268,22 @@ function OpportunityHubContent() {
   const urlQ = searchParams.get("q") || searchParams.get("search") || "";
 
   const [activeTab, setActiveTab] = useState<TabId>("for-you");
+  const authUserId = useAuthStore((s) => s.user?.id) || "anon";
+  const oppsSavedKey = getUserScopedStorageKey("cambium_opportunities_saved", authUserId);
+  const bookmarksKey = getUserScopedStorageKey("cambium_bookmarks", authUserId);
+  const injectedEligibilityKey = getUserScopedStorageKey("cambium_injected_eligibility", authUserId);
   const [savedIds, setSavedIds] = useState<Set<string>>(() => {
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem("cambium_opportunities_saved");
+        const stored = localStorage.getItem(oppsSavedKey);
         if (stored) return new Set(JSON.parse(stored));
       } catch (e) {
         console.error(e);
       }
     }
-    return new Set(["sm1"]);
+    return new Set();
   });
-  const [trackedIds, setTrackedIds] = useState<Map<string, TrackStatus>>(new Map<string, TrackStatus>([["sm1", "Preparing"]]));
+  const [trackedIds, setTrackedIds] = useState<Map<string, TrackStatus>>(() => new Map<string, TrackStatus>());
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
@@ -1424,9 +1430,9 @@ function OpportunityHubContent() {
 
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem("cambium_opportunities_saved", JSON.stringify(Array.from(next)));
+          localStorage.setItem(oppsSavedKey, JSON.stringify(Array.from(next)));
           if (oppObj) {
-            const rawBookmarks = localStorage.getItem("cambium_bookmarks") || "[]";
+            const rawBookmarks = localStorage.getItem(bookmarksKey) || "[]";
             let bookmarksList: any[] = JSON.parse(rawBookmarks);
             if (isSaving) {
               if (!bookmarksList.some((b) => b.id === id)) {
@@ -1444,7 +1450,7 @@ function OpportunityHubContent() {
             } else {
               bookmarksList = bookmarksList.filter((b) => b.id !== id);
             }
-            localStorage.setItem("cambium_bookmarks", JSON.stringify(bookmarksList));
+            localStorage.setItem(bookmarksKey, JSON.stringify(bookmarksList));
           }
         } catch (e) {
           console.error(e);
@@ -2110,7 +2116,7 @@ function OpportunityHubContent() {
         onClose={() => setShowEligibilityModal(false)}
         opportunity={eligibilityOpp}
         onInjectProposal={(attestation) => {
-          localStorage.setItem("cambium_injected_eligibility", attestation);
+          localStorage.setItem(injectedEligibilityKey, attestation);
           handleToast("Eligibility attestation injected into active proposal draft ✓");
         }}
       />

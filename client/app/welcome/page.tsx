@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, ReactElement } from "react";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -752,7 +753,7 @@ function ConnectORCID({
                 </button>
               </div>
               <p className="text-xs text-ink-secondary leading-relaxed bg-surface-base p-3 rounded-lg border border-edge-default">
-                Found <strong>5 publications</strong> and verified affiliation with <strong>MIT CSAIL</strong>. We will import these in the upcoming steps.
+                ORCID identifier connected. Continue to configure your research interests and profile details.
               </p>
             </div>
           )}
@@ -1580,12 +1581,14 @@ export default function WelcomeOnboardingPage() {
     });
 
     if (typeof window !== "undefined") {
-      localStorage.setItem("cambium_onboarding_completed", "true");
-      localStorage.setItem("cambium_setup_data", JSON.stringify(setupData));
+      localStorage.setItem(getUserScopedStorageKey("cambium_onboarding_completed", user?.id), "true");
+      localStorage.setItem(getUserScopedStorageKey("cambium_setup_data", user?.id), JSON.stringify(setupData));
     }
 
     if (user?.id) {
       try {
+        const cleanOrcid = setupData.orcidId?.trim().toUpperCase();
+        const validOrcid = cleanOrcid && /^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(cleanOrcid) ? cleanOrcid : undefined;
         await apiFetch(`${resolveApiV1Base()}/users/${user.id}`, {
           method: "PUT",
           headers: {
@@ -1594,6 +1597,7 @@ export default function WelcomeOnboardingPage() {
           body: JSON.stringify({
             researchInterests: setupData.interests,
             institution: user.institution || undefined,
+            ...(validOrcid ? { orcidId: validOrcid } : {}),
           }),
         });
       } catch {

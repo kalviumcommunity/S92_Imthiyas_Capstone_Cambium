@@ -38,21 +38,15 @@ export interface OrcidLoginModalProps {
 const PRESET_SCHOLARS = [
   {
     orcid: "0000-0002-1825-0097",
-    name: "Dr. Elena Vance",
-    institution: "Stanford Bio-X & Academic Lab",
-    field: "Structural Biology & RNA Dynamics",
+    name: "Dr. Josiah Carberry",
+    institution: "Brown University (ORCID Sandbox Example)",
+    field: "Psychoceramics & Scholarly Identifier Demo",
   },
   {
     orcid: "0000-0001-9161-999X",
     name: "Dr. Jennifer Doudna",
     institution: "University of California, Berkeley",
     field: "CRISPR-Cas Systems & Genome Editing",
-  },
-  {
-    orcid: "0009-0007-8247-495X",
-    name: "Shaik Mohamed Imthiyas",
-    institution: "Cambium Research Lab",
-    field: "Enterprise Research Systems & AI Reasoning",
   },
 ];
 

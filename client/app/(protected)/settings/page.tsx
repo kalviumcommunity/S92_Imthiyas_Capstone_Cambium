@@ -878,8 +878,10 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
 
 // ─── Section: Integrations ────────────────────────────────────────────────────
 function IntegrationsSection() {
+  const user = useAuthStore((s) => s.user);
+  const hasOrcid = Boolean(user?.orcid || user?.orcidId);
   const [connected, setConnected] = useState<Record<string, boolean>>({
-    orcid: true,
+    orcid: hasOrcid,
     github: false,
     notion: false,
   });
@@ -1070,14 +1072,9 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
 
   const [sessionList, setSessionList] = useState<
     { id?: string; device: string; location: string; lastSeen: string; current: boolean }[]
-  >([
-    {
-      device: "Current Browser Session",
-      location: "Active connection",
-      lastSeen: "Active now",
-      current: true,
-    },
-  ]);
+  >([]);
+  const [sessionsStatus, setSessionsStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [sessionsError, setSessionsError] = useState<string | null>(null);
   const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
   const [totpCode, setTotpCode] = useState("");
   const [totpLoading, setTotpLoading] = useState(false);
@@ -1095,9 +1092,16 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
       .catch(() => {});
     apiFetch(`${resolveApiV1Base()}/auth/sessions`)
       .then(async (res) => {
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) {
+            setSessionsError("Unable to load active sessions right now.");
+            setSessionsStatus("error");
+          }
+          return;
+        }
         const json = await res.json();
-        if (!cancelled && Array.isArray(json?.data) && json.data.length > 0) {
+        if (cancelled) return;
+        if (Array.isArray(json?.data)) {
           setSessionList(
             json.data.map((s: any, idx: number) => ({
               id: s.id,
@@ -1107,9 +1111,19 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
               current: idx === 0,
             }))
           );
+          setSessionsError(null);
+          setSessionsStatus("ready");
+        } else {
+          setSessionsError("Unable to load active sessions right now.");
+          setSessionsStatus("error");
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) {
+          setSessionsError("Unable to reach the server to load active sessions.");
+          setSessionsStatus("error");
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -1421,36 +1435,50 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
           Active Research Sessions
         </div>
         <div className="flex flex-col gap-2.5">
-          {sessionList.map((s, i) => (
-            <div
-              key={i}
-              className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] shadow-sm"
-            >
-              <div>
-                <div className="flex items-center gap-2 text-[13px] font-medium text-[#202920] dark:text-[#EDEAE2] font-sans">
-                  {s.device}
-                  {s.current && (
-                    <span className="rounded bg-[#3E6248]/10 dark:bg-[#1A281E] border border-[#3E6248]/20 dark:border-[#4ADE80]/30 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#3E6248] dark:text-[#4ADE80]">
-                      This session
-                    </span>
-                  )}
-                </div>
-                <div className="mt-0.5 text-xs text-[#62685E] dark:text-[#A3B899] font-mono">
-                  {s.location} · {s.lastSeen}
-                </div>
-              </div>
-              {!s.current && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50 text-xs font-mono uppercase tracking-wider cursor-pointer"
-                  onClick={() => revokeSession(i)}
-                >
-                  Revoke
-                </Button>
-              )}
+          {sessionsStatus === "loading" ? (
+            <div className="p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] text-xs text-[#62685E] dark:text-[#A3B899] font-sans">
+              Loading active sessions…
             </div>
-          ))}
+          ) : sessionsStatus === "error" ? (
+            <div className="p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] text-xs text-red-700 dark:text-red-400 font-sans">
+              {sessionsError || "Unable to load active sessions right now."}
+            </div>
+          ) : sessionList.length === 0 ? (
+            <div className="p-4 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] text-xs text-[#62685E] dark:text-[#A3B899] font-sans">
+              No active sessions returned yet.
+            </div>
+          ) : (
+            sessionList.map((s, i) => (
+              <div
+                key={s.id || i}
+                className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-[#E4DCCB] dark:border-[#233327] bg-white dark:bg-[#18231B] shadow-sm"
+              >
+                <div>
+                  <div className="flex items-center gap-2 text-[13px] font-medium text-[#202920] dark:text-[#EDEAE2] font-sans">
+                    {s.device}
+                    {s.current && (
+                      <span className="rounded bg-[#3E6248]/10 dark:bg-[#1A281E] border border-[#3E6248]/20 dark:border-[#4ADE80]/30 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#3E6248] dark:text-[#4ADE80]">
+                        This session
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 text-xs text-[#62685E] dark:text-[#A3B899] font-mono">
+                    {s.location} · {s.lastSeen}
+                  </div>
+                </div>
+                {!s.current && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50 text-xs font-mono uppercase tracking-wider cursor-pointer"
+                    onClick={() => revokeSession(i)}
+                  >
+                    Revoke
+                  </Button>
+                )}
+              </div>
+            ))
+          )}
         </div>
         {sessionList.length > 1 && (
           <div className="mt-3 flex justify-end">

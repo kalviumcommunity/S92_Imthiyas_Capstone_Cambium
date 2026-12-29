@@ -3,6 +3,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useTheme } from "@/lib/theme-provider";
+import { useAuthStore } from "@/lib/store/useAuthStore";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { useQuery } from "@tanstack/react-query";
 import { getMyBookmarks, getContributionSummary, ContributionSummaryResponse } from "@/lib/api";
 import { HexContributionGraph, HexContributionDay } from "@/components/portfolio/HexContributionGraph";
@@ -114,31 +116,11 @@ const COLLECTIONS = [
   { id: 6, name: "Conference Shortlist", desc: "Target venues for 2026", items: "8 conferences", updated: "1w ago", color: "bg-crimson-light border-crimson/20 text-crimson" },
 ];
 
-const SAVED_ITEMS = [
-  { id: 1, title: "Foundation Models for Medical Image Understanding", type: "paper", saved: "2 hours ago", context: "Relates to your Medical Imaging project", tab: "papers" },
-  { id: 2, title: "Early Career Research Fellowship 2026", type: "opportunity", saved: "Yesterday", context: "Matches your career stage and research area", tab: "opportunities" },
-  { id: 3, title: "Dr. Elena Rodriguez", type: "researcher", saved: "Monday", context: "Expertise overlaps with your Federated Learning work", tab: "researchers" },
-  { id: 4, title: "Segment Anything for Medical Imaging: A Systematic Review", type: "paper", saved: "3 days ago", context: "Saved because it relates to your Medical Imaging project", tab: "papers" },
-  { id: 5, title: "Low-Resource Medical Image Segmentation", type: "project", saved: "1 week ago", context: "Active collaboration project", tab: "projects" },
-  { id: 6, title: "Federated Learning for Clinical Data", type: "paper", saved: "1 week ago", context: "Core to your Federated Learning collection", tab: "papers" },
-  { id: 7, title: "Prof. James Chen", type: "researcher", saved: "2 weeks ago", context: "Potential collaborator in Computer Vision", tab: "researchers" },
-  { id: 8, title: "NIH R01 Grant — Biomedical Imaging", type: "opportunity", saved: "3 weeks ago", context: "Matches your funding profile", tab: "opportunities" },
-];
+const SAVED_ITEMS: Array<{ id: number; title: string; type: string; saved: string; context: string; tab: string }> = [];
 
-const NOTIFS_INITIAL = [
-  { id: 1, text: "Dr. Elena Rodriguez commented on your research update in Low-Resource Medical Image Segmentation.", time: "5 min ago", category: "Collaboration", read: false },
-  { id: 2, text: "A new fellowship matches your Medical Imaging research profile.", time: "1h ago", category: "Opportunities", read: false },
-  { id: 3, text: "Your collaborator added 3 references to Low-Resource Medical Image Segmentation.", time: "3h ago", category: "Research", read: false },
-  { id: 4, text: "MICCAI 2026 submission deadline is 52 days away.", time: "Yesterday", category: "Deadlines", read: false },
-  { id: 5, text: "Prof. James Chen accepted your connection request.", time: "2 days ago", category: "Collaboration", read: true },
-  { id: 6, text: "Your paper citation count increased by 12 this week.", time: "3 days ago", category: "Research", read: true },
-];
+const NOTIFS_INITIAL: Array<{ id: number; text: string; time: string; category: string; read: boolean }> = [];
 
-const ROUTINES_INITIAL = [
-  { id: 1, name: "Morning literature review", duration: "30 min", schedule: "Every weekday", active: true },
-  { id: 2, name: "Weekly research planning", duration: "45 min", schedule: "Monday", active: true },
-  { id: 3, name: "Friday paper review", duration: "60 min", schedule: "Friday", active: false },
-];
+const ROUTINES_INITIAL: Array<{ id: number; name: string; duration: string; schedule: string; active: boolean }> = [];
 
 const PREF_TABS: { id: PrefTab; label: string }[] = [
   { id: "appearance", label: "Appearance" },
@@ -970,6 +952,7 @@ function ResearchActivityHeatmap() {
 // ─── Main Personal OS Page Component ──────────────────────────────────────────
 
 export default function PersonalResearchOSPage() {
+  const currentUser = useAuthStore((state) => state.user);
   const currentTime = useCurrentTime();
   const { toast } = useToast();
   const [calView, setCalView] = useState<CalendarView>("week");
@@ -1151,10 +1134,15 @@ export default function PersonalResearchOSPage() {
           {/* User Badge */}
           <Link
             href="/profile"
-            className="w-8 h-8 rounded-full bg-moss-100 border border-moss-300 flex items-center justify-center hover:opacity-90 transition-opacity"
-            title="Imthiyas (Profile)"
+            className="rounded-full hover:opacity-90 transition-opacity"
+            title="Profile"
           >
-            <span className="text-moss-700 text-[11px] font-bold font-sans">IM</span>
+            <UserAvatar
+              src={currentUser?.photo || currentUser?.avatarUrl}
+              name={currentUser?.fullName || currentUser?.username}
+              size="sm"
+              className="border border-moss-300"
+            />
           </Link>
         </div>
       </header>

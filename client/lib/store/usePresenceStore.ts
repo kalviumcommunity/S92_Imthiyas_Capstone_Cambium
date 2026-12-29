@@ -14,6 +14,7 @@ interface PresenceState {
   removeUserFromRoom: (roomId: string, userId: string) => void;
   getUsersInRoom: (roomId: string) => PresenceUser[];
   clearRoom: (roomId: string) => void;
+  resetAll: () => void;
 }
 
 export const usePresenceStore = create<PresenceState>((set, get) => ({
@@ -43,5 +44,9 @@ export const usePresenceStore = create<PresenceState>((set, get) => ({
       const { [roomId]: _, ...rest } = state.rooms;
       return { rooms: rest };
     });
+  },
+
+  resetAll: () => {
+    set({ rooms: {} });
   },
 }));

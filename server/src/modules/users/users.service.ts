@@ -23,7 +23,14 @@ export class UsersService {
   private sanitizeUser(user: User) {
     const { passwordHash: _ph, ...safe } = user;
     void _ph;
-    return safe;
+    return {
+      ...safe,
+      photo: safe.avatarUrl || undefined,
+      orcid: safe.orcidId || undefined,
+      researchGoals: Array.isArray(safe.researchGoals) ? safe.researchGoals : [],
+      skills: Array.isArray(safe.skills) ? safe.skills : [],
+      links: safe.links && typeof safe.links === 'object' ? safe.links : {},
+    };
   }
 
   async findAll() {
@@ -131,6 +138,53 @@ export class UsersService {
     if (dto.fullName !== undefined) user.fullName = dto.fullName;
     if (dto.email !== undefined) user.email = dto.email;
     if (dto.institution !== undefined) user.institution = dto.institution;
+
+    const incomingAvatar = dto.avatarUrl !== undefined ? dto.avatarUrl : dto.photo;
+    if (incomingAvatar !== undefined) {
+      const cleaned = incomingAvatar ? incomingAvatar.trim() : null;
+      if (cleaned && !/^https?:\/\//i.test(cleaned)) {
+        throw new BadRequestException('Avatar URL must start with http:// or https://');
+      }
+      user.avatarUrl = cleaned || null;
+    }
+
+    if (dto.headline !== undefined) user.headline = dto.headline?.trim() || null;
+    if (dto.bio !== undefined) user.bio = dto.bio?.trim() || null;
+    if (dto.city !== undefined) user.city = dto.city?.trim() || null;
+    if (dto.country !== undefined) user.country = dto.country?.trim() || null;
+    if (dto.position !== undefined) user.position = dto.position?.trim() || null;
+    if (dto.academicLevel !== undefined) user.academicLevel = dto.academicLevel?.trim() || null;
+    if (dto.researchLab !== undefined) user.researchLab = dto.researchLab?.trim() || null;
+    if (dto.startYear !== undefined) user.startYear = dto.startYear?.trim() || null;
+    if (dto.graduation !== undefined) user.graduation = dto.graduation?.trim() || null;
+    if (dto.researchDescription !== undefined) {
+      user.researchDescription = dto.researchDescription?.trim() || null;
+    }
+    if (dto.researchGoals !== undefined) {
+      user.researchGoals = dto.researchGoals.map((g) => g.trim()).filter(Boolean).slice(0, 30);
+    }
+    if (dto.skills !== undefined) {
+      user.skills = dto.skills.map((s) => s.trim()).filter(Boolean).slice(0, 50);
+    }
+    if (dto.links !== undefined) {
+      const safeLinks: Record<string, string> = {};
+      for (const [key, val] of Object.entries(dto.links)) {
+        if (typeof key !== 'string' || typeof val !== 'string') continue;
+        const cleanKey = key.trim().slice(0, 40);
+        const cleanVal = val.trim().slice(0, 500);
+        if (!cleanKey || !cleanVal) continue;
+        if (/^(javascript|data|vbscript):/i.test(cleanVal)) continue;
+        safeLinks[cleanKey] = cleanVal;
+      }
+      user.links = safeLinks;
+    }
+    if (dto.orcidId !== undefined) {
+      const cleanedOrcid = dto.orcidId ? dto.orcidId.trim().toUpperCase() : null;
+      if (cleanedOrcid && !/^\d{4}-\d{4}-\d{4}-\d{3}[\dX]$/.test(cleanedOrcid)) {
+        throw new BadRequestException('ORCID iD must match XXXX-XXXX-XXXX-XXXX');
+      }
+      user.orcidId = cleanedOrcid || null;
+    }
 
     if (dto.researchInterests !== undefined) {
       user.researchInterests = await this.resolveInterests(dto.researchInterests);

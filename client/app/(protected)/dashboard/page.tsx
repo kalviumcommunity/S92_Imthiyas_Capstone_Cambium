@@ -56,184 +56,17 @@ interface FeedItem {
 
 // ─── Static data ──────────────────────────────────────────────────────────────
 
-const ATTENTION_CARDS: AttentionCardData[] = [
-  {
-    badge: "OPPORTUNITY",
-    title: "NSF Graduate Research Fellowship — Climate AI Track",
-    description:
-      "Applications open for the 2027 cohort. Strong alignment with your work on predictive ecological modeling and ML-driven climate data pipelines.",
-    match: 94,
-    meta: "Deadline: Oct 18, 2026 · $37,000/yr",
-    href: "/opportunities",
-  },
-  {
-    badge: "PAPER",
-    title: "Emergent Representations in Sparse Transformer Architectures",
-    description:
-      "A preprint exploring how sparse attention heads develop structured internal representations without explicit supervision.",
-    match: 88,
-    meta: "arXiv · Sep 9, 2026",
-    authors: "Park et al. · DeepMind",
-    href: "/agent-reader?title=Emergent%20Representations%20in%20Sparse%20Transformer%20Architectures",
-  },
-  {
-    badge: "COLLABORATION",
-    title: "Cross-disciplinary group: Language Models for Climate Risk",
-    description:
-      "A new working group at the intersection of NLP and climate science is forming ahead of NeurIPS 2026. 11 researchers already enrolled.",
-    match: 91,
-    meta: "Virtual · Kickoff Oct 2, 2026",
-    href: "/workspace",
-  },
-  {
-    badge: "DATASET",
-    title: "ERA5-ML: High-Resolution Reanalysis Embeddings (2000–2025)",
-    description:
-      "ECMWF releases a new embedding-first version of ERA5, pre-processed for direct ingestion into ML pipelines — covers the time range of your dissertation study.",
-    match: 85,
-    meta: "6.4 TB · CC BY 4.0 · ecmwf.int",
-    authors: "ECMWF Copernicus Team",
-    href: "/workspace/upload",
-  },
-];
+const ATTENTION_CARDS: AttentionCardData[] = [];
 
-const FOR_YOU_ITEMS: FeedItem[] = [
-  {
-    initials: "JL",
-    badgeLabel: "RESEARCH UPDATE",
-    author: "Dr. James Liu",
-    role: "Stanford · Climate Informatics",
-    date: "2h ago",
-    title: "New findings on feedback loops in Arctic sea-ice extent under SSP5-8.5",
-    body: "We've been running updated CESM2 simulations incorporating new albedo parameterizations. Early results suggest non-linear tipping behavior appearing 8-12 years earlier than IPCC AR6 projections. Preprint incoming this week.",
-    likes: 47,
-    comments: 12,
-    reposts: 9,
-    tags: ["climateml", "arcticice", "CESM2"],
-  },
-  {
-    initials: "NK",
-    badgeLabel: "PAPER DISCUSSION",
-    author: "Nadia Kowalski",
-    role: "PhD Candidate · Oxford",
-    date: "5h ago",
-    title: 'Thoughts on "Scaling Laws for Biological Sequence Models" (Nguyen et al., 2026)',
-    body: "The analogy to LLM scaling laws is compelling, but I think the authors underestimate the distribution shift problem in cross-species transfer. Happy to share annotated notes — DM me or comment below.",
-    likes: 31,
-    comments: 24,
-    reposts: 6,
-    tags: ["bioinformatics", "scalinglaws", "sequencemodels"],
-  },
-  {
-    initials: "RV",
-    badgeLabel: "OPEN QUESTION",
-    author: "Rajan Varma",
-    role: "Postdoc · MPI-IS",
-    date: "Yesterday",
-    title: "What evaluation protocols do you trust for long-horizon climate forecasting?",
-    body: "Benchmark fragmentation in the climate-ML space is getting worse. We're building an evaluation toolkit and would love input from practitioners before we finalize the metric set. What do you actually trust in your own work?",
-    likes: 62,
-    comments: 38,
-    reposts: 17,
-    tags: ["evaluation", "climateforecasting", "openscience"],
-  },
-];
+const FOR_YOU_ITEMS: FeedItem[] = [];
 
-const FOLLOWING_ITEMS: FeedItem[] = [
-  {
-    initials: "AR",
-    badgeLabel: "COLLABORATOR PREPRINT",
-    author: "Dr. Aisha Rahman",
-    role: "MIT CSAIL · Computational Linguistics",
-    date: "45m ago",
-    title: "Latent Alignment in Cross-Modal Scientific Foundations: From Genes to Text",
-    body: "Delighted to share our preprint with Jonas Keller's lab! We map latent manifold representations of biochemical sequences directly to natural language descriptions with 94.2% retrieval accuracy on benchmarks.",
-    likes: 89,
-    comments: 21,
-    reposts: 34,
-    tags: ["multimodal", "genomics", "representationlearning"],
-  },
-  {
-    initials: "JK",
-    badgeLabel: "METHODOLOGY NOTE",
-    author: "Prof. Jonas Keller",
-    role: "ETH Zürich · Environmental AI",
-    date: "3h ago",
-    title: "Validation protocols for high-dimensional spatiotemporal kriging",
-    body: "Our lab has released a standardized Python package for spatial cross-validation under non-stationary covariate distributions. Tested across 40 years of European meteorological telemetry.",
-    likes: 54,
-    comments: 16,
-    reposts: 12,
-    tags: ["spatialstatistics", "geospatial", "opensource"],
-  },
-  {
-    initials: "SC",
-    badgeLabel: "BENCHMARK RELEASE",
-    author: "Sophia Chen",
-    role: "Stanford University · AI for Science",
-    date: "6h ago",
-    title: "Carbon-Eval: An empirical benchmark for transformer inference energy cost",
-    body: "We evaluated 18 open foundation models across 5 hardware architectures to calculate FLOP-to-carbon coefficients. Full dataset and code repository are now public on Cambium OS.",
-    likes: 112,
-    comments: 42,
-    reposts: 28,
-    tags: ["greenai", "benchmarking", "sustainability"],
-  },
-];
+const FOLLOWING_ITEMS: FeedItem[] = [];
 
-const TRENDING_ITEMS: FeedItem[] = [
-  {
-    initials: "NC",
-    badgeLabel: "NATURE BREAKTHROUGH",
-    author: "Nature Computational Science",
-    role: "Editorial Spotlight · Published Today",
-    date: "1h ago",
-    title: "De Novo Design of Macrocyclic Inhibitors Guided by Diffusion Priors",
-    body: "A milestone study demonstrating atomically verified binding affinity for targeted oncology therapeutics designed entirely via continuous-time diffusion models without crystal seed structures.",
-    likes: 248,
-    comments: 87,
-    reposts: 95,
-    tags: ["drugdiscovery", "diffusionmodels", "biophysics"],
-  },
-  {
-    initials: "ML",
-    badgeLabel: "OPEN ACCESS DISPATCH",
-    author: "Open Science Collective",
-    role: "Global Research Network",
-    date: "4h ago",
-    title: "NIH & Horizon Europe Announce Unified Open Data Standard for 2027",
-    body: "Starting January 2027, all funded researchers must provide machine-actionable metadata and open tensor checkpoints in FAIR-compliant repositories with persistent identifier (PID) minting.",
-    likes: 183,
-    comments: 65,
-    reposts: 74,
-    tags: ["policy", "openscience", "FAIRdata"],
-  },
-  {
-    initials: "EP",
-    badgeLabel: "NEURIPS SPOTLIGHT",
-    author: "Elena Petrova",
-    role: "Oxford University · Vector Institute",
-    date: "7h ago",
-    title: "Equivariant Graph Neural Networks for Dynamic Atmospheric Flow",
-    body: "By enforcing SO(3) symmetry constraints directly into the message-passing layers, our model tracks turbulent eddy propagation with 100x lower variance than standard numerical PDE integrators.",
-    likes: 139,
-    comments: 29,
-    reposts: 41,
-    tags: ["geometricdl", "climateai", "pdelearning"],
-  },
-];
+const TRENDING_ITEMS: FeedItem[] = [];
 
-const EVENTS = [
-  { month: "SEP", day: 14, title: "NeurIPS Paper Deadline", time: "11:59 PM AoE", type: "Deadline" },
-  { month: "SEP", day: 18, title: "Lab Meeting — Climate Models", time: "2:00 PM · Zoom", type: "Meeting" },
-  { month: "SEP", day: 22, title: "EMNLP Early Submission", time: "5:00 PM PST", type: "Deadline" },
-];
+const EVENTS: Array<{ month: string; day: number; title: string; time: string; type: string }> = [];
 
-const RESEARCHERS = [
-  { initials: "AR", name: "Dr. Aisha Rahman", role: "Computational Linguistics · MIT" },
-  { initials: "JK", name: "Prof. Jonas Keller", role: "Climate Informatics · ETH Zürich" },
-  { initials: "SC", name: "Sophia Chen", role: "AI for Science · Stanford" },
-];
+const RESEARCHERS: Array<{ initials: string; name: string; role: string }> = [];
 
 const EXPLORING = [
   { icon: Cpu, label: "Large Language Models in Biology" },
@@ -573,7 +406,7 @@ function MainContent() {
   const [activeTab, setActiveTab] = useState("For You");
   const [attentionCards, setAttentionCards] = useState<AttentionCardData[]>(ATTENTION_CARDS);
   const user = useAuthStore((state) => state.user);
-  const displayName = user?.fullName || user?.name || user?.username || (user?.email ? user.email.split("@")[0] : "Imthiyas");
+  const displayName = user?.fullName || user?.name || user?.username || (user?.email ? user.email.split("@")[0] : "Researcher");
   const userInterest = user?.interests && user.interests.length > 0 ? user.interests[0] : "climate artificial intelligence";
 
   useEffect(() => {

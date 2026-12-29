@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { getInitials, resolveSafeAvatarUrl } from "@/components/ui/user-avatar";
 import CambiumLogo from "@/components/CambiumLogo";
 import { NetworkStatusPill } from "@/components/ui/NetworkStatusPill";
 import {
@@ -84,14 +85,16 @@ export default function Navbar({ onOpenCreate }: NavbarProps) {
                 className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-md border border-border bg-card hover:bg-accent/40 text-xs text-foreground transition-colors"
               >
                 <Avatar className="w-6 h-6 border border-border overflow-hidden" style={{ width: 24, height: 24, minWidth: 24, minHeight: 24 }}>
-                  <img
-                    src={user?.photo || "/Profile.png"}
-                    alt={user?.fullName || "Scholar Profile"}
-                    style={{ width: 24, height: 24, objectFit: "cover" }}
-                    className="w-full h-full object-cover"
-                  />
+                  {resolveSafeAvatarUrl(user?.photo || user?.avatarUrl) ? (
+                    <AvatarImage
+                      src={resolveSafeAvatarUrl(user?.photo || user?.avatarUrl)!}
+                      alt={user?.fullName || "Scholar Profile"}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : null}
                   <AvatarFallback className="bg-primary/10 text-primary text-[10px] font-bold">
-                    {user?.fullName ? user.fullName[0].toUpperCase() : "S"}
+                    {getInitials(user?.fullName || user?.name || user?.username)}
                   </AvatarFallback>
                 </Avatar>
                 <span className="font-medium truncate max-w-[110px]">

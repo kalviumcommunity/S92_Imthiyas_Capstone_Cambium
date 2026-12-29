@@ -72,6 +72,48 @@ export class User {
   @Column({ type: 'varchar', length: 255, nullable: true })
   institution?: string;
 
+  @Column({ name: 'avatar_url', type: 'text', nullable: true })
+  avatarUrl?: string | null;
+
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  headline?: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  bio?: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  city?: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  country?: string | null;
+
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  position?: string | null;
+
+  @Column({ name: 'academic_level', type: 'varchar', length: 120, nullable: true })
+  academicLevel?: string | null;
+
+  @Column({ name: 'research_lab', type: 'varchar', length: 255, nullable: true })
+  researchLab?: string | null;
+
+  @Column({ name: 'start_year', type: 'varchar', length: 16, nullable: true })
+  startYear?: string | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  graduation?: string | null;
+
+  @Column({ name: 'research_description', type: 'text', nullable: true })
+  researchDescription?: string | null;
+
+  @Column({ name: 'research_goals', type: 'jsonb', default: () => "'[]'::jsonb" })
+  researchGoals?: string[];
+
+  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  skills?: string[];
+
+  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" })
+  links?: Record<string, string>;
+
   @Index({ unique: true, where: '"orcid_id" IS NOT NULL' })
   @Column({ name: 'orcid_id', type: 'varchar', length: 32, nullable: true })
   orcidId?: string | null;

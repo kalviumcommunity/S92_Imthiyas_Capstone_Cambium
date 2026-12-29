@@ -140,7 +140,7 @@ export class DeadlineDigestWorker implements OnModuleInit, OnModuleDestroy {
       if (generalUpcoming.length > 0) {
         const fallbackResult = await this.emailService.sendWeeklyDeadlineDigest(
           'scholar@cambium.edu',
-          'Imthiyas',
+          'Researcher',
           generalUpcoming,
         );
         dispatches.push(fallbackResult);

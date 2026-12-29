@@ -212,9 +212,11 @@ const INITIAL_PROJECTS: CollaborativeProject[] = [
 ];
 
 export function CollaborativeProjectsDesk() {
+  const authUserId = useAuthStore((s) => s.user?.id) || "anon";
+  const projectsStorageKey = `cambium_collaborative_projects_v2:${authUserId}`;
   const [projects, setProjects] = useState<CollaborativeProject[]>(() => {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("cambium_collaborative_projects_v2");
+      const stored = localStorage.getItem(`cambium_collaborative_projects_v2:${useAuthStore.getState().user?.id || "anon"}`);
       if (stored) {
         try {
           return JSON.parse(stored);
@@ -223,34 +225,38 @@ export function CollaborativeProjectsDesk() {
         }
       }
     }
-    return INITIAL_PROJECTS;
+    return [];
   });
   const { toast } = useToast();
-  const [selectedProjectId, setSelectedProjectId] = useState<string>("proj-1");
+  const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [pendingRevoke, setPendingRevoke] = useState<{
     member: ProjectMemberDisplay;
     index: number;
   } | null>(null);
 
-  // BroadcastChannel for live cross-tab synchrony
+  // BroadcastChannel for live cross-tab synchrony scoped strictly to the current userId
   useEffect(() => {
     if (typeof window === "undefined" || !("BroadcastChannel" in window)) return;
     const channel = new BroadcastChannel("cambium_collaborative_projects");
     channel.onmessage = (event) => {
-      if (event.data?.type === "PROJECTS_UPDATED" && Array.isArray(event.data.projects)) {
+      if (
+        event.data?.type === "PROJECTS_UPDATED" &&
+        event.data?.userId === authUserId &&
+        Array.isArray(event.data.projects)
+      ) {
         setProjects(event.data.projects);
       }
     };
     return () => channel.close();
-  }, []);
+  }, [authUserId]);
 
   const saveProjectsAndBroadcast = (updated: CollaborativeProject[]) => {
     setProjects(updated);
     if (typeof window !== "undefined") {
-      localStorage.setItem("cambium_collaborative_projects_v2", JSON.stringify(updated));
+      localStorage.setItem(projectsStorageKey, JSON.stringify(updated));
       if ("BroadcastChannel" in window) {
         const channel = new BroadcastChannel("cambium_collaborative_projects");
-        channel.postMessage({ type: "PROJECTS_UPDATED", projects: updated });
+        channel.postMessage({ type: "PROJECTS_UPDATED", userId: authUserId, projects: updated });
         channel.close();
       }
     }

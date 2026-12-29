@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -43,80 +45,39 @@ export interface DatasetVaultEntry {
   verified: boolean;
 }
 
-const INITIAL_MILESTONES: ProjectMilestoneItem[] = [
-  {
-    id: "m-1",
-    stageNum: 1,
-    stageName: "Hypothesis & Literature Synthesis",
-    task: "Ingest 20+ Seminal Papers & Synthesize Conflicting Claims",
-    description: "Map state-of-the-art baselines across MICCAI/Nature MI and establish empirical hypothesis.",
-    done: true,
-    requiredForAudit: true,
-  },
-  {
-    id: "m-2",
-    stageNum: 1,
-    stageName: "Hypothesis & Literature Synthesis",
-    task: "Formalize Specific Aims & Mathematical Problem Formulation",
-    description: "Define objective function, constraints, and statistical power calculations (N >= 4,000).",
-    done: true,
-    requiredForAudit: true,
-  },
-  {
-    id: "m-3",
-    stageNum: 2,
-    stageName: "Empirical Collection & Model Training",
-    task: "Record dataset checksum manifest",
-    description: "Store SHA-256 checksums for uploaded dataset files in the workspace.",
-    done: true,
-    requiredForAudit: true,
-  },
-  {
-    id: "m-4",
-    stageNum: 2,
-    stageName: "Empirical Collection & Model Training",
-    task: "Train Foundation ViT Backbone with 5-Fold Stratified Cross-Validation",
-    description: "Execute 100 epochs on GPU cluster; log loss curves and checkpoint weights.",
-    done: true,
-    requiredForAudit: true,
-  },
-  {
-    id: "m-5",
-    stageNum: 3,
-    stageName: "Peer Review & Verification Audit",
-    task: "Run Statistical p-value Replication & Permutation Test",
-    description: "Demonstrate p < 0.001 effect size over 3D U-Net baseline with Bonferroni correction.",
-    done: false,
-    requiredForAudit: true,
-  },
-  {
-    id: "m-6",
-    stageNum: 3,
-    stageName: "Peer Review & Verification Audit",
-    task: "Internal Double-Blind Lab Critique & Safety Failure Mode Stress Test",
-    description: "Evaluate model against 0.5T low-field scanner hardware drift and synthetic noise artifacts.",
-    done: false,
-    requiredForAudit: false,
-  },
-  {
-    id: "m-7",
-    stageNum: 4,
-    stageName: "Compliance & Institutional Defense",
-    task: "Prepare ethics & de-identification checklist",
-    description: "Review institutional de-identification notes before external sharing.",
-    done: false,
-    requiredForAudit: true,
-  },
-  {
-    id: "m-8",
-    stageNum: 5,
-    stageName: "Dissemination & Grant Closeout",
-    task: "Publish Open-Access Preprint & Deposit Code Capsule to Zenodo/GitHub",
-    description: "Generate DOI, archive frozen Docker container, and submit final expenditure report.",
-    done: false,
-    requiredForAudit: true,
-  },
-];
+const INITIAL_MILESTONES: ProjectMilestoneItem[] = [];
+
+export function parseStoredMilestones(raw: string | null): ProjectMilestoneItem[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is ProjectMilestoneItem =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as ProjectMilestoneItem).id === "string" &&
+        typeof (item as ProjectMilestoneItem).stageNum === "number" &&
+        Number.isFinite((item as ProjectMilestoneItem).stageNum) &&
+        typeof (item as ProjectMilestoneItem).stageName === "string" &&
+        typeof (item as ProjectMilestoneItem).task === "string" &&
+        typeof (item as ProjectMilestoneItem).description === "string" &&
+        typeof (item as ProjectMilestoneItem).done === "boolean" &&
+        typeof (item as ProjectMilestoneItem).requiredForAudit === "boolean"
+    );
+  } catch {
+    return [];
+  }
+}
+
+function readMilestonesFromStorage(key: string): ProjectMilestoneItem[] {
+  if (typeof window === "undefined") return INITIAL_MILESTONES;
+  try {
+    return parseStoredMilestones(localStorage.getItem(key));
+  } catch {
+    return [];
+  }
+}
 
 const INITIAL_DATASETS: DatasetVaultEntry[] = [
   {
@@ -147,27 +108,31 @@ const INITIAL_DATASETS: DatasetVaultEntry[] = [
 
 export function ProjectDigitalTwinOverview() {
   const router = useRouter();
-  const [milestones, setMilestones] = useState<ProjectMilestoneItem[]>(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("cambium_digital_twin_milestones");
-      if (stored) {
-        try {
-          return JSON.parse(stored);
-        } catch {}
-      }
-    }
-    return INITIAL_MILESTONES;
-  });
+  const userId = useAuthStore((s) => s.user?.id);
+  const milestonesKey = getUserScopedStorageKey("cambium_digital_twin_milestones", userId);
+  const injectedTwinKey = getUserScopedStorageKey("cambium_injected_digital_twin", userId);
+  const [milestones, setMilestones] = useState<ProjectMilestoneItem[]>(() =>
+    readMilestonesFromStorage(milestonesKey)
+  );
+  const loadedKeyRef = useRef<string>(milestonesKey);
 
   const [filterStage, setFilterStage] = useState<number | "all">("all");
   const [copiedStatus, setCopiedStatus] = useState(false);
 
-  // Sync to local storage
+  // Reload on scope switch and sync to local storage safely
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      localStorage.setItem("cambium_digital_twin_milestones", JSON.stringify(milestones));
+    if (typeof window === "undefined") return;
+    if (loadedKeyRef.current !== milestonesKey) {
+      loadedKeyRef.current = milestonesKey;
+      setMilestones(readMilestonesFromStorage(milestonesKey));
+      return;
     }
-  }, [milestones]);
+    try {
+      localStorage.setItem(milestonesKey, JSON.stringify(milestones));
+    } catch {
+      // Ignore storage write errors in restricted browsing modes
+    }
+  }, [milestones, milestonesKey]);
 
   const toggleMilestone = (id: string) => {
     setMilestones((prev) =>
@@ -183,6 +148,7 @@ export function ProjectDigitalTwinOverview() {
 
   const auditReadiness = useMemo(() => {
     const required = milestones.filter((m) => m.requiredForAudit);
+    if (required.length === 0) return 0;
     const completedRequired = required.filter((m) => m.done).length;
     return Math.round((completedRequired / required.length) * 100);
   }, [milestones]);
@@ -190,7 +156,7 @@ export function ProjectDigitalTwinOverview() {
   const handleExportStatus = () => {
     const payload = {
       project: "Multimodal Foundation Models for Low-Resource Clinical Imaging",
-      institution: "MIT CSAIL & Cambium Scholarly Consortia",
+      institution: "Institutional Workspace",
       readinessScore: `${readinessScore}%`,
       auditReadiness: `${auditReadiness}%`,
       connectedGrant: {
@@ -215,7 +181,7 @@ export function ProjectDigitalTwinOverview() {
 
   const handleInjectIntoProposal = () => {
     const statusSummary = `PROJECT DIGITAL TWIN STATUS:\nReadiness: ${readinessScore}%\nCompleted Milestones: ${milestones.filter(m => m.done).length} / ${milestones.length}\nAudit Compliance: ${auditReadiness}%\nActive Grant: NSF Award #240891 ($165,500 remaining, 184 days)`;
-    localStorage.setItem("cambium_injected_digital_twin", statusSummary);
+    localStorage.setItem(injectedTwinKey, statusSummary);
     setCopiedStatus(true);
     setTimeout(() => {
       setCopiedStatus(false);
@@ -401,64 +367,80 @@ export function ProjectDigitalTwinOverview() {
 
         {/* Milestone Checklist Table */}
         <div className="space-y-2.5">
-          {filteredMilestones.map((m) => (
-            <div
-              key={m.id}
-              onClick={() => toggleMilestone(m.id)}
-              className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3.5 ${
-                m.done
-                  ? "bg-moss-50/30 border-moss-200/80 hover:border-moss-300"
-                  : "bg-surface-base border-edge-default hover:border-edge-strong"
-              }`}
-            >
-              <button
-                type="button"
-                className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center transition-all shrink-0 ${
-                  m.done
-                    ? "bg-moss-600 border-moss-600 text-white"
-                    : "border-edge-strong hover:border-moss-600 bg-surface-raised"
-                }`}
-                aria-label={`Toggle milestone ${m.task}`}
-              >
-                {m.done && <Check size={13} strokeWidth={2.5} />}
-              </button>
-
-              <div className="flex-1 min-w-0 space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded bg-surface-sunken border border-edge-default text-ink-secondary">
-                    Stage {m.stageNum} · {m.stageName}
-                  </span>
-                  {m.requiredForAudit && (
-                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-amber-light text-amber border border-amber/20">
-                      Audit Required
-                    </span>
-                  )}
-                </div>
-                <div
-                  className={`text-sm font-semibold leading-snug transition-colors ${
-                    m.done ? "text-ink-primary line-through opacity-75" : "text-ink-primary"
-                  }`}
-                >
-                  {m.task}
-                </div>
-                <p className="text-xs text-ink-secondary leading-relaxed">
-                  {m.description}
-                </p>
-              </div>
-
-              <div className="shrink-0 self-center">
-                <span
-                  className={`text-[11px] font-mono px-2.5 py-1 rounded-full border ${
-                    m.done
-                      ? "bg-moss-50 text-moss-700 border-moss-200"
-                      : "bg-surface-sunken text-ink-tertiary border-edge-default"
-                  }`}
-                >
-                  {m.done ? "COMPLETED" : "PENDING"}
-                </span>
-              </div>
+          {filteredMilestones.length === 0 ? (
+            <div className="p-8 rounded-xl border border-dashed border-edge-default bg-surface-base text-center space-y-1.5">
+              <Circle size={20} className="mx-auto text-ink-tertiary" />
+              <p className="text-sm font-medium text-ink-primary">
+                {milestones.length === 0
+                  ? "No milestones recorded yet"
+                  : `No milestones in stage ${filterStage}`}
+              </p>
+              <p className="text-xs text-ink-secondary max-w-md mx-auto">
+                {milestones.length === 0
+                  ? "This checklist starts empty until milestones are added to the workspace."
+                  : "Select another stage or All to view existing milestones."}
+              </p>
             </div>
-          ))}
+          ) : (
+            filteredMilestones.map((m) => (
+              <div
+                key={m.id}
+                onClick={() => toggleMilestone(m.id)}
+                className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-3.5 ${
+                  m.done
+                    ? "bg-moss-50/30 border-moss-200/80 hover:border-moss-300"
+                    : "bg-surface-base border-edge-default hover:border-edge-strong"
+                }`}
+              >
+                <button
+                  type="button"
+                  className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center transition-all shrink-0 ${
+                    m.done
+                      ? "bg-moss-600 border-moss-600 text-white"
+                      : "border-edge-strong hover:border-moss-600 bg-surface-raised"
+                  }`}
+                  aria-label={`Toggle milestone ${m.task}`}
+                >
+                  {m.done && <Check size={13} strokeWidth={2.5} />}
+                </button>
+
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded bg-surface-sunken border border-edge-default text-ink-secondary">
+                      Stage {m.stageNum} · {m.stageName}
+                    </span>
+                    {m.requiredForAudit && (
+                      <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-amber-light text-amber border border-amber/20">
+                        Audit Required
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className={`text-sm font-semibold leading-snug transition-colors ${
+                      m.done ? "text-ink-primary line-through opacity-75" : "text-ink-primary"
+                    }`}
+                  >
+                    {m.task}
+                  </div>
+                  <p className="text-xs text-ink-secondary leading-relaxed">
+                    {m.description}
+                  </p>
+                </div>
+
+                <div className="shrink-0 self-center">
+                  <span
+                    className={`text-[11px] font-mono px-2.5 py-1 rounded-full border ${
+                      m.done
+                        ? "bg-moss-50 text-moss-700 border-moss-200"
+                        : "bg-surface-sunken text-ink-tertiary border-edge-default"
+                    }`}
+                  >
+                    {m.done ? "COMPLETED" : "PENDING"}
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 

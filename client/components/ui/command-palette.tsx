@@ -25,6 +25,7 @@ import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
 import { queryRagEngine, RagResponse } from "@/lib/ai/rag-engine";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import { useBrowserStorageValue, writeBrowserStorageValue } from "@/lib/hooks/use-browser-storage";
 import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 
@@ -316,33 +317,15 @@ const ITEMS: PaletteItem[] = [
     keywords: ["wellcome", "uk", "genetics", "microbial"],
   },
 
-  // RESEARCHERS
+  // RESEARCHERS (live profiles appear from workspace/directory API)
   {
-    id: "res-1",
+    id: "res-builder",
     category: "researchers",
-    title: "Dr. Elena Rostova",
-    subtitle: "Lead Scientist, Living Architecture Lab · ETH Zürich",
-    href: "/portfolio",
-    badge: "SCHOLAR",
-    keywords: ["eth", "zurich", "materials", "bio"],
-  },
-  {
-    id: "res-2",
-    category: "researchers",
-    title: "Shaik Mohamed Imthiyas",
-    subtitle: "Builder & Lead Architect of Cambium · Research OS Infrastructure",
+    title: "About Cambium",
+    subtitle: "Platform architecture and builder note",
     href: "/about",
-    badge: "BUILDER",
-    keywords: ["founder", "architect", "engineer", "cambium"],
-  },
-  {
-    id: "res-3",
-    category: "researchers",
-    title: "Marcus Thorne, PhD",
-    subtitle: "Principal Investigator · Harvard Quantum Informatics Initiative",
-    href: "/portfolio",
-    badge: "SCHOLAR",
-    keywords: ["harvard", "quantum", "thorne"],
+    badge: "INFO",
+    keywords: ["about", "builder", "architecture", "cambium"],
   },
 
   // ACTIONS
@@ -401,11 +384,7 @@ const ITEMS: PaletteItem[] = [
   },
 ];
 
-const DEFAULT_RECENT_SEARCHES = [
-  "Attention Is All You Need",
-  "Horizon Europe Quantum",
-  "Living Architecture Lab",
-];
+const DEFAULT_RECENT_SEARCHES: string[] = [];
 
 function parseRecentSearches(value: string | null): string[] {
   if (!value) return DEFAULT_RECENT_SEARCHES;
@@ -427,8 +406,10 @@ export function CommandPalette() {
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<PaletteCategory>("all");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const authUserId = useAuthStore((s) => s.user?.id);
+  const recentSearchesKey = getUserScopedStorageKey("cambium_recent_searches", authUserId);
   const [recentSearchesOverride, setRecentSearchesOverride] = useState<string[] | null>(null);
-  const storedRecentSearches = useBrowserStorageValue("local", "cambium_recent_searches");
+  const storedRecentSearches = useBrowserStorageValue("local", recentSearchesKey);
   const recentSearches = recentSearchesOverride ?? parseRecentSearches(storedRecentSearches);
 
   const router = useRouter();
@@ -656,7 +637,7 @@ export function CommandPalette() {
     const updated = [text.trim(), ...recentSearches.filter((s) => s !== text.trim())].slice(0, 5);
     setRecentSearchesOverride(updated);
     try {
-      writeBrowserStorageValue("local", "cambium_recent_searches", JSON.stringify(updated));
+      writeBrowserStorageValue("local", recentSearchesKey, JSON.stringify(updated));
     } catch (error) {
       console.error("[CommandPalette] Unable to persist recent searches:", error);
     }

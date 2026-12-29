@@ -83,6 +83,40 @@ export class AuthService {
     private readonly dataSource?: DataSource,
   ) {}
 
+  private buildAuthUserPayload(user: User, fallbackPhoto?: string) {
+    const resolvedPhoto = user.avatarUrl || fallbackPhoto || undefined;
+    return {
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      name: user.fullName,
+      email: user.email,
+      role: user.role || UserRole.RESEARCHER,
+      institution: user.institution,
+      organizationId: user.organizationId || null,
+      departmentId: user.departmentId || null,
+      avatarUrl: user.avatarUrl || fallbackPhoto || null,
+      photo: resolvedPhoto,
+      orcid: user.orcidId || undefined,
+      orcidId: user.orcidId || null,
+      headline: user.headline || null,
+      bio: user.bio || null,
+      city: user.city || null,
+      country: user.country || null,
+      position: user.position || null,
+      academicLevel: user.academicLevel || null,
+      researchLab: user.researchLab || null,
+      startYear: user.startYear || null,
+      graduation: user.graduation || null,
+      researchDescription: user.researchDescription || null,
+      researchGoals: Array.isArray(user.researchGoals) ? user.researchGoals : [],
+      skills: Array.isArray(user.skills) ? user.skills : [],
+      links: user.links && typeof user.links === 'object' ? user.links : {},
+      researchInterests: user.researchInterests ? user.researchInterests.map((i) => i.name) : [],
+      createdAt: user.createdAt,
+    };
+  }
+
   private async clearLoginLockouts(email?: string | null, username?: string | null): Promise<void> {
     if (typeof (this.redisService as any)?.resetFailedLogins !== 'function') return;
     const keys = new Set<string>();
@@ -290,18 +324,7 @@ export class AuthService {
       message: 'User registered successfully!',
       token: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      user: {
-        id: saved.id,
-        username: saved.username,
-        fullName: saved.fullName,
-        email: saved.email,
-        role: saved.role,
-        institution: saved.institution,
-        organizationId: saved.organizationId || null,
-        departmentId: saved.departmentId || null,
-        researchInterests: saved.researchInterests.map((i) => i.name),
-        createdAt: saved.createdAt,
-      },
+      user: this.buildAuthUserPayload(saved),
     };
   }
 
@@ -335,8 +358,24 @@ export class AuthService {
       status: true,
       tokenVersion: true,
       institution: true,
+      avatarUrl: true,
+      orcidId: true,
+      headline: true,
+      bio: true,
+      city: true,
+      country: true,
+      position: true,
+      academicLevel: true,
+      researchLab: true,
+      startYear: true,
+      graduation: true,
+      researchDescription: true,
+      researchGoals: true,
+      skills: true,
+      links: true,
       organizationId: true,
       departmentId: true,
+      createdAt: true,
     } as const;
 
     let user: User | null = null;
@@ -463,17 +502,7 @@ export class AuthService {
       message: 'Login successful!',
       token: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      user: {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-        institution: user.institution,
-        organizationId: user.organizationId || null,
-        departmentId: user.departmentId || null,
-        researchInterests: user.researchInterests ? user.researchInterests.map((i) => i.name) : [],
-      },
+      user: this.buildAuthUserPayload(user),
     };
   }
 
@@ -575,6 +604,7 @@ export class AuthService {
           fullName,
           passwordHash,
           institution: 'Independent Scholar',
+          avatarUrl: photoUrl || null,
           role: UserRole.RESEARCHER,
           researchInterests: [],
         });
@@ -586,13 +616,24 @@ export class AuthService {
           fullName,
           passwordHash,
           institution: 'Independent Scholar',
+          avatarUrl: photoUrl || null,
           role: UserRole.RESEARCHER,
         });
         user = await this.userRepo.save(newUser);
       }
-    } else if (fullName && (user.fullName === 'Google User' || user.fullName === 'Verified Scholar' || !user.fullName)) {
-      user.fullName = fullName;
-      await this.userRepo.save(user);
+    } else {
+      let dirty = false;
+      if (fullName && (user.fullName === 'Google User' || user.fullName === 'Verified Scholar' || !user.fullName)) {
+        user.fullName = fullName;
+        dirty = true;
+      }
+      if (photoUrl && /^https?:\/\//i.test(photoUrl) && !user.avatarUrl) {
+        user.avatarUrl = photoUrl;
+        dirty = true;
+      }
+      if (dirty) {
+        await this.userRepo.save(user);
+      }
     }
 
     if (user.status && user.status !== UserAccountStatus.ACTIVE) {
@@ -620,19 +661,7 @@ export class AuthService {
       message: 'Google login successful!',
       token: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      user: {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName,
-        name: user.fullName,
-        email: user.email,
-        role: effectiveRole,
-        institution: user.institution,
-        organizationId: user.organizationId || null,
-        departmentId: user.departmentId || null,
-        photo: photoUrl || undefined,
-      researchInterests: user.researchInterests ? user.researchInterests.map((i) => i.name) : [],
-      },
+      user: this.buildAuthUserPayload(user, photoUrl),
     };
   }
 
@@ -796,17 +825,8 @@ export class AuthService {
       token: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       user: {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName,
-        name: user.fullName,
-        email: user.email,
-        orcid: cleanOrcid,
-        role: effectiveRole,
-        institution: user.institution,
-        organizationId: user.organizationId || null,
-        departmentId: user.departmentId || null,
-        researchInterests: user.researchInterests ? user.researchInterests.map((i) => i.name) : [],
+        ...this.buildAuthUserPayload(user),
+        orcid: user.orcidId || cleanOrcid,
       },
     };
   }
@@ -920,17 +940,7 @@ export class AuthService {
       message: 'Session refreshed successfully with rotating token pair',
       token: newTokens.accessToken,
       refreshToken: newTokens.refreshToken,
-      user: {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-        institution: user.institution,
-        organizationId: user.organizationId || null,
-        departmentId: user.departmentId || null,
-        researchInterests: user.researchInterests ? user.researchInterests.map((i) => i.name) : [],
-      },
+      user: this.buildAuthUserPayload(user),
     };
   }
 
@@ -1001,7 +1011,22 @@ export class AuthService {
     return {
       success: true,
       message: 'User authorization verified via Bearer JWT',
-      user: safeUser,
+      user: {
+        ...safeUser,
+        name: safeUser.fullName,
+        photo: safeUser.avatarUrl || undefined,
+        avatarUrl: safeUser.avatarUrl || null,
+        orcid: safeUser.orcidId || undefined,
+        orcidId: safeUser.orcidId || null,
+        researchGoals: Array.isArray(safeUser.researchGoals) ? safeUser.researchGoals : [],
+        skills: Array.isArray(safeUser.skills) ? safeUser.skills : [],
+        links: safeUser.links && typeof safeUser.links === 'object' ? safeUser.links : {},
+        researchInterests: Array.isArray(safeUser.researchInterests)
+          ? safeUser.researchInterests
+              .map((i: any) => (typeof i === 'string' ? i : i?.name))
+              .filter(Boolean)
+          : [],
+      },
     };
   }
 
@@ -1448,7 +1473,13 @@ export class AuthService {
     if (!userRes.ok) {
       throw new UnauthorizedException('Unable to retrieve GitHub user profile.');
     }
-    const ghUser = (await userRes.json()) as { login: string; name?: string; email?: string; company?: string };
+    const ghUser = (await userRes.json()) as {
+      login: string;
+      name?: string;
+      email?: string;
+      company?: string;
+      avatar_url?: string;
+    };
 
     let verifiedEmail = ghUser.email;
     if (!verifiedEmail) {
@@ -1482,6 +1513,11 @@ export class AuthService {
       });
     }
 
+    const ghPhotoUrl =
+      typeof ghUser.avatar_url === 'string' && /^https?:\/\//i.test(ghUser.avatar_url)
+        ? ghUser.avatar_url
+        : undefined;
+
     if (!user) {
       const baseUsername = (ghUser.login || normalizedEmail.split('@')[0])
         .replace(/[^a-zA-Z0-9._-]/g, '_')
@@ -1499,11 +1535,15 @@ export class AuthService {
         passwordHash: placeholderHash,
         fullName: ghUser.name || ghUser.login,
         institution: ghUser.company || undefined,
+        avatarUrl: ghPhotoUrl || null,
         role: UserRole.RESEARCHER,
         status: UserAccountStatus.ACTIVE,
         tokenVersion: 1,
       });
       user = await this.userRepo.save(user);
+    } else if (ghPhotoUrl && !user.avatarUrl) {
+      user.avatarUrl = ghPhotoUrl;
+      await this.userRepo.save(user);
     }
 
     if (user.status !== UserAccountStatus.ACTIVE) {
@@ -1527,17 +1567,7 @@ export class AuthService {
       message: 'GitHub OAuth authentication successful',
       token: tokens.accessToken,
       refreshToken: tokens.refreshToken,
-      user: {
-        id: user.id,
-        username: user.username,
-        fullName: user.fullName,
-        email: user.email,
-        role: user.role,
-        institution: user.institution,
-        organizationId: user.organizationId || null,
-        departmentId: user.departmentId || null,
-        researchInterests: user.researchInterests ? user.researchInterests.map((i) => i.name) : [],
-      },
+      user: this.buildAuthUserPayload(user, ghPhotoUrl),
     };
   }
 

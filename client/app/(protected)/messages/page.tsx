@@ -334,7 +334,7 @@ export default function ScholarMessagesPage() {
     handleSendMessage(undefined, {
       type: "paper",
       title: "Neuro-Symbolic Deductive Inference Over Large Chemical Spaces",
-      subtitle: "Nature Machine Intelligence · Imthiyas, Rodriguez, & Vance · 142 Citations",
+      subtitle: "Sample Preprint Reference · DOI attached",
       badge: "DOI: 10.1016/j.cels.2025.04.002",
       link: "/agent-reader?doi=10.1016/j.cels.2025.04.002",
       metadata: "Verified laboratory benchmark preprint",

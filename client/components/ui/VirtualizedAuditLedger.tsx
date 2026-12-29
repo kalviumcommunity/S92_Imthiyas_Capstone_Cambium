@@ -24,66 +24,6 @@ export interface VirtualAuditEvent {
   severity: "Low" | "Medium" | "High" | "Critical";
 }
 
-// Generate 10,000 deterministic sample audit events for preview scrolling
-export function generate10kAuditEvents(): VirtualAuditEvent[] {
-  const actions = [
-    "SSO.SignIn.Attempt",
-    "IRB.Protocol.DraftUpdate",
-    "Dataset.Metadata.Save",
-    "Grant.Budget.Update",
-    "Workspace.Quota.Update",
-    "Manuscript.CRediT.Update",
-    "PeerReview.Draft.Submit",
-    "Export.JSON.Request",
-    "API.Key.RevokeAttempt",
-    "SearchIndex.Refresh",
-  ];
-
-  const actors = [
-    { name: "Sample Investigator", email: "sample-pi@example.org", role: "Principal Investigator", institution: "Example Lab" },
-    { name: "Sample Reviewer", email: "sample-rev@example.org", role: "Reviewer", institution: "Example University" },
-    { name: "Sample Data Steward", email: "sample-steward@example.org", role: "Data Steward", institution: "Example Institute" },
-    { name: "Automated assistant worker", email: "assistant@example.org", role: "Service Principal", institution: "Cambium" },
-    { name: "Sample Ethics Coordinator", email: "sample-irb@example.org", role: "Ethics Coordinator", institution: "Example Hospital" },
-  ];
-
-  const statuses: ("Success" | "Flagged" | "Blocked" | "Audited")[] = ["Success", "Success", "Success", "Flagged", "Audited"];
-  const severities: ("Low" | "Medium" | "High" | "Critical")[] = ["Low", "Low", "Medium", "High", "Critical"];
-
-  const events: VirtualAuditEvent[] = [];
-  const baseTime = new Date("2026-10-15T12:00:00Z").getTime();
-
-  for (let i = 1; i <= 10000; i++) {
-    const actor = actors[i % actors.length];
-    const action = actions[i % actions.length];
-    const status = statuses[i % statuses.length];
-    const severity = severities[i % severities.length];
-    const timeOffset = i * 45000; // ~45s apart
-    const eventTime = new Date(baseTime - timeOffset).toISOString().replace("T", " ").substring(0, 19) + " UTC";
-
-    // Simple deterministic pseudo-sha256 hex string
-    const hex = (i * 2654435761).toString(16).padStart(8, "0") +
-      ((i + 1) * 2246822519).toString(16).padStart(8, "0") +
-      ((i + 2) * 3266489917).toString(16).padStart(8, "0") +
-      ((i + 3) * 668265263).toString(16).padStart(8, "0") +
-      ((i + 4) * 374761393).toString(16).padStart(8, "0");
-
-    events.push({
-      id: `evt-${100000 - i}`,
-      timestamp: eventTime,
-      actor,
-      action,
-      target: `${action.split(".")[0]}-Entity-Asset-${(i % 300) + 1}`,
-      ipAddress: `192.168.${(i % 254) + 1}.${(i % 128) + 1}`,
-      sha256: hex.padEnd(64, "a").substring(0, 64),
-      status,
-      severity,
-    });
-  }
-
-  return events;
-}
-
 export default function VirtualizedAuditLedger({
   events,
   searchTerm = "",

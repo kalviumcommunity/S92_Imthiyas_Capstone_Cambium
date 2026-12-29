@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useOptimisticLab, LabProjectEntity } from "@/lib/hooks/useOptimisticQueries";
+import { useAuthStore } from "@/lib/store/useAuthStore";
 import { getInstitutionOverview, exportInstitutionReport } from "@/lib/api";
 import {
   Building2,
@@ -50,79 +51,22 @@ export interface CampusDepartment {
 
 const CAMPUS_DEPARTMENTS: CampusDepartment[] = [
   {
-    id: "mit_csail",
-    campusName: "MIT CSAIL & Broad Institute",
-    departmentName: "Cambium Neuro-Symbolic Bio-Intelligence Lab",
-    leadPI: "Imthiyas (PI)",
-    totalFunding: "$3,450,000",
-    activeArticles: "7 Articles",
-    gpuCluster: "8x H100 SXM5 (sample)",
-    utilization: "Sample preview",
-    rorId: "0428wax08",
-    scratchStorage: "140 TB (sample)",
-    slurmPartition: "Sample compute pool A",
-    activeGrant: "Sample grant reference",
-  },
-  {
-    id: "harvard_biox",
-    campusName: "Harvard Bio-X & Wyss Institute",
-    departmentName: "Quantitative Systems Biology & Molecular Machine Intelligence",
-    leadPI: "Sample Co-PI",
-    totalFunding: "$4,200,000",
-    activeArticles: "9 Articles",
-    gpuCluster: "16x A100 80GB (sample)",
-    utilization: "Sample preview",
-    rorId: "03vek6s52",
-    scratchStorage: "200 TB (sample)",
-    slurmPartition: "Sample compute pool B",
-    activeGrant: "Sample grant reference",
-  },
-  {
-    id: "stanford_sail",
-    campusName: "Stanford AI Lab (SAIL) & Medical Consortia",
-    departmentName: "Clinical Foundation Models & Planetary Digital Twins",
-    leadPI: "Sample Lead",
-    totalFunding: "$5,100,000",
-    activeArticles: "12 Articles",
-    gpuCluster: "12x H100 SXM5 (sample)",
-    utilization: "Sample preview",
-    rorId: "00f54p054",
-    scratchStorage: "250 TB (sample)",
-    slurmPartition: "Sample compute pool C",
-    activeGrant: "Sample grant reference",
+    id: "default_lab",
+    campusName: "Primary Institution",
+    departmentName: "Configure your laboratory department",
+    leadPI: "Unassigned",
+    totalFunding: "$0",
+    activeArticles: "0 Articles",
+    gpuCluster: "Not configured",
+    utilization: "—",
+    rorId: "Not linked",
+    scratchStorage: "—",
+    slurmPartition: "—",
+    activeGrant: "None linked",
   },
 ];
 
-const LAB_MEMBERS: LabMember[] = [
-  {
-    name: "Imthiyas",
-    role: "Principal Investigator (PI)",
-    orcid: "0009-0004-9812-4112",
-    activeProjects: 4,
-    avatarColor: "bg-[#3E6248]",
-  },
-  {
-    name: "Sample Fellow",
-    role: "Post-Doctoral Fellow",
-    orcid: "Sample record",
-    activeProjects: 3,
-    avatarColor: "bg-[#173F35]",
-  },
-  {
-    name: "Marcus Vance",
-    role: "Senior Computational Biologist",
-    orcid: "0000-0001-9281-3341",
-    activeProjects: 2,
-    avatarColor: "bg-[#A36A4F]",
-  },
-  {
-    name: "Sarah Lindqvist",
-    role: "Doctoral Researcher",
-    orcid: "0000-0003-4412-8921",
-    activeProjects: 2,
-    avatarColor: "bg-[#66866A]",
-  },
-];
+const LAB_MEMBERS: LabMember[] = [];
 
 export default function UniversityLabWorkspacePage() {
   const [activeTab, setActiveTab] = useState<"projects" | "compute" | "members">("projects");
@@ -152,11 +96,15 @@ export default function UniversityLabWorkspacePage() {
     }
   };
 
+  const authUserId = useAuthStore((s) => s.user?.id) || "anon";
+  const labDeptKey = `cambium_lab_selected_dept:${authUserId}`;
+  const labMembersKey = `cambium_lab_members_v2:${authUserId}`;
+
   const [selectedDeptId, setSelectedDeptId] = useState<string>(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("cambium_lab_selected_dept") || "mit_csail";
+      return localStorage.getItem(labDeptKey) || "default_lab";
     }
-    return "mit_csail";
+    return "default_lab";
   });
 
   const currentDept = useMemo(() => {
@@ -166,13 +114,13 @@ export default function UniversityLabWorkspacePage() {
   const handleDeptChange = (deptId: string) => {
     setSelectedDeptId(deptId);
     if (typeof window !== "undefined") {
-      localStorage.setItem("cambium_lab_selected_dept", deptId);
+      localStorage.setItem(labDeptKey, deptId);
     }
   };
 
   const [members, setMembers] = useState<LabMember[]>(() => {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("cambium_lab_members_v2");
+      const stored = localStorage.getItem(labMembersKey);
       if (stored) {
         try {
           return JSON.parse(stored);
@@ -203,7 +151,7 @@ export default function UniversityLabWorkspacePage() {
     const updated = [newM, ...members];
     setMembers(updated);
     if (typeof window !== "undefined") {
-      localStorage.setItem("cambium_lab_members_v2", JSON.stringify(updated));
+      localStorage.setItem(labMembersKey, JSON.stringify(updated));
     }
     setIsInviteOpen(false);
     setNewMemberName("");
@@ -271,11 +219,11 @@ export default function UniversityLabWorkspacePage() {
               type="button"
               onClick={() => {
                 addProject({
-                  title: `Neuro-Symbolic Deductive Assay v${projects.length + 1}`,
-                  lead: "Imthiyas (PI)",
+                  title: `Research Project v${projects.length + 1}`,
+                  lead: useAuthStore.getState().user?.fullName || "Principal Investigator",
                   stage: "In Review",
-                  targetVenue: "Nature Machine Intelligence",
-                  datasetSize: "28.4 GB",
+                  targetVenue: "TBD",
+                  datasetSize: "0 GB",
                 });
               }}
               className="px-4 py-2.5 rounded-full bg-[#3E6248] hover:bg-[#173F35] text-white font-mono text-xs uppercase tracking-wider font-semibold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"

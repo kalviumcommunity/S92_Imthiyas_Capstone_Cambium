@@ -49,72 +49,39 @@ export interface SubscriptionState {
   addTokens: (amount: number, costDisplay: string) => void;
   consumeTokens: (amount: number) => boolean;
   setLabName: (name: string) => void;
-  resetSubscriptionState: () => void;
+  resetSubscriptionState: (removePersisted?: boolean) => void;
   checkFeatureAccess: (feature: "unlimited_drafts" | "deep_rag" | "team_collaboration" | "latex_export" | "merkle_audit" | "multi_site_irb") => FeatureAccessResult;
 }
 
-const STORAGE_KEY = "cambium_subscription_v2";
+const STORAGE_KEY_PREFIX = "cambium_subscription_v2";
 
-const defaultInvoicesUSD: InvoiceItem[] = [
-  {
-    id: "INV-2026-09",
-    invoiceNumber: "CAMB-90214",
-    date: "Sep 1, 2026",
-    amount: "$1.00",
-    plan: "Scholar Pro (Starting Stage)",
-    status: "Paid",
-    method: "University P-Card (•••• 4242)",
-  },
-  {
-    id: "INV-2026-08",
-    invoiceNumber: "CAMB-89102",
-    date: "Aug 1, 2026",
-    amount: "$1.00",
-    plan: "Scholar Pro (Starting Stage)",
-    status: "Paid",
-    method: "University P-Card (•••• 4242)",
-  },
-];
-
-const defaultInvoicesINR: InvoiceItem[] = [
-  {
-    id: "INV-2026-09",
-    invoiceNumber: "CAMB-90214",
-    date: "Sep 1, 2026",
-    amount: "₹89.00",
-    plan: "Scholar Pro (Starting Stage)",
-    status: "Paid",
-    method: "UPI (scholar@okaxis)",
-  },
-  {
-    id: "INV-2026-08",
-    invoiceNumber: "CAMB-89102",
-    date: "Aug 1, 2026",
-    amount: "₹89.00",
-    plan: "Scholar Pro (Starting Stage)",
-    status: "Paid",
-    method: "UPI (scholar@okaxis)",
-  },
-];
+function getScopedStorageKey(): string {
+  if (typeof window === "undefined") return `${STORAGE_KEY_PREFIX}:anon`;
+  try {
+    const rawUser = localStorage.getItem("cambium_user");
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser);
+      if (parsed?.id) return `${STORAGE_KEY_PREFIX}:${parsed.id}`;
+    }
+  } catch {
+    // ignore malformed user JSON
+  }
+  return `${STORAGE_KEY_PREFIX}:anon`;
+}
 
 export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
-  let initialPlan: SubscriptionTier = "pro"; // Default to Scholar Pro subsidized entry
+  let initialPlan: SubscriptionTier = "free";
   let initialCycle: BillingCycle = "monthly";
   let initialCurrency: Currency = "USD";
-  let initialTokensUsed = 8450;
-  let initialTokensTotal = 10000;
-  const initialLabMembers = 3;
-  const initialMaxMembers = 8;
-  let initialPaymentMethod: PaymentMethodInfo | null = {
-    type: "card",
-    label: "University Purchasing Card",
-    identifier: "•••• 4242",
-    expDate: "12/28",
-  };
-  let initialInvoices = defaultInvoicesUSD;
+  let initialTokensUsed = 0;
+  let initialTokensTotal = 1000;
+  const initialLabMembers = 1;
+  const initialMaxMembers = 1;
+  let initialPaymentMethod: PaymentMethodInfo | null = null;
+  let initialInvoices: InvoiceItem[] = [];
 
   if (typeof window !== "undefined") {
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(getScopedStorageKey());
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -126,7 +93,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
         if (parsed.paymentMethod) initialPaymentMethod = parsed.paymentMethod;
         if (Array.isArray(parsed.invoices)) initialInvoices = parsed.invoices;
       } catch {
-        // use defaults
+        // use clean free defaults
       }
     }
   }
@@ -144,7 +111,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
           invoices: get().invoices,
           ...data,
         };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+        localStorage.setItem(getScopedStorageKey(), JSON.stringify(current));
       } catch {
         // ignore
       }
@@ -157,16 +124,17 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
     currency: initialCurrency,
     tokensUsed: initialTokensUsed,
     tokensTotal: initialTokensTotal,
-    renewalDate: "Nov 1, 2026",
-    labName: "Institutional Research Lab",
+    renewalDate: "—",
+    labName: "Personal Workspace",
     activeLabMembers: initialLabMembers,
     maxLabMembers: initialMaxMembers,
     paymentMethod: initialPaymentMethod,
     invoices: initialInvoices,
 
-    resetSubscriptionState: () => {
-      if (typeof window !== "undefined") {
-        localStorage.removeItem(STORAGE_KEY);
+    resetSubscriptionState: (removePersisted = false) => {
+      if (removePersisted && typeof window !== "undefined") {
+        localStorage.removeItem(getScopedStorageKey());
+        localStorage.removeItem(STORAGE_KEY_PREFIX);
       }
       set({
         currentPlan: "free",
@@ -174,7 +142,8 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
         currency: "USD",
         tokensUsed: 0,
         tokensTotal: 1000,
-        labName: "Institutional Research Lab",
+        renewalDate: "—",
+        labName: "Personal Workspace",
         activeLabMembers: 1,
         maxLabMembers: 1,
         paymentMethod: null,
@@ -234,8 +203,9 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
         method: `${payment.label} (${payment.identifier})`,
       };
 
+      let updatedInvoices: InvoiceItem[] = [];
       set((state) => {
-        const updatedInvoices = [newInvoice, ...state.invoices];
+        updatedInvoices = [newInvoice, ...state.invoices];
         return {
           currentPlan: plan,
           billingCycle: cycle,
@@ -252,7 +222,7 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => {
         billingCycle: cycle,
         paymentMethod: payment,
         tokensTotal: totalTokens,
-        invoices: [newInvoice, ...get().invoices],
+        invoices: updatedInvoices,
       });
     },
 

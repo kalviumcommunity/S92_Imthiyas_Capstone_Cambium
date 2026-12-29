@@ -30,6 +30,8 @@ import {
 import RelationalKnowledgeNetwork from "@/components/intelligence/RelationalKnowledgeNetwork";
 import { ResearchLandscapeExplorer } from "@/components/graph/ResearchLandscapeExplorer";
 import { fetchScholarlyWorks, ScholarlyWork } from "@/lib/scholarly-api";
+import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 
 interface GraphNode {
   id: string;
@@ -77,7 +79,7 @@ const INITIAL_NODES: GraphNode[] = [
     category: "Neuro-Symbolic",
     citations: 940,
     year: 2025,
-    authors: "Imthiyas, Chen, & Vance · MIT & Cambium Labs",
+    authors: "Chen & Vance · Sample Bridge Node",
     journal: "Cell Systems 18, 112–129",
     x: 480,
     y: 290,
@@ -1080,9 +1082,10 @@ function SemanticGraphContent() {
                 <button
                   onClick={() => {
                     if (typeof window !== "undefined") {
-                      const existing = JSON.parse(localStorage.getItem("cambium_pinned_proposals") || "[]");
+                      const pinnedKey = getUserScopedStorageKey("cambium_pinned_proposals", useAuthStore.getState().user?.id);
+                      const existing = JSON.parse(localStorage.getItem(pinnedKey) || "[]");
                       localStorage.setItem(
-                        "cambium_pinned_proposals",
+                        pinnedKey,
                         JSON.stringify([...existing, { id: selectedNode.id, title: selectedNode.title, year: selectedNode.year, category: selectedNode.category }])
                       );
                       setCanvasAnnouncement(`Pinned "${selectedNode.title}" to active research workspace proposal.`);

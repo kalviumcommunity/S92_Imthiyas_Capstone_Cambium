@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useAuthStore } from "@/lib/store/useAuthStore";
+import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import {
   Database,
   CloudLightning,
@@ -35,54 +37,19 @@ interface RegisteredDataset {
   lastPolled: string;
 }
 
-const REGISTERED_DATASETS: RegisteredDataset[] = [
-  {
-    id: "ds-1",
-    doi: "10.5281/zenodo.10492810",
-    title: "High-Throughput Cryo-EM Tomograms of Neuro-Symbolic Ribosomal Complexes",
-    repository: "Zenodo",
-    size: "42.8 GB (1,480 raw MRC files)",
-    license: "CC-BY-4.0",
-    fairScore: { total: 96, f: 25, a: 24, i: 23, r: 24 },
-    ontologies: ["GO:0005840 (Ribosome)", "MeSH:D003453 (Cryoelectron Microscopy)"],
-    coarStatus: "Synchronized",
-    lastPolled: "14 mins ago",
-  },
-  {
-    id: "ds-2",
-    doi: "10.5061/dryad.x3ffbg7px",
-    title: "Synthesizable Small-Molecule Binding Affinities on Enamine REAL Diversity Library",
-    repository: "Dryad",
-    size: "3.2 GB (140,000 SDF records)",
-    license: "CC0-1.0",
-    fairScore: { total: 98, f: 25, a: 25, i: 24, r: 24 },
-    ontologies: ["ChEMBL:CHEMBL25 (Target)", "MeSH:D020168 (Chemical Library)"],
-    coarStatus: "Synchronized",
-    lastPolled: "1 hour ago",
-  },
-  {
-    id: "ds-3",
-    doi: "10.6084/m9.figshare.2491028",
-    title: "Long-Read Single-Nucleotide Variant Phasing in Pediatric Rare Encephalopathy",
-    repository: "Figshare",
-    size: "89.4 GB (BAM & VCF callsets)",
-    license: "CC-BY-4.0",
-    fairScore: { total: 92, f: 24, a: 23, i: 22, r: 23 },
-    ontologies: ["HPO:HP:0001298 (Encephalopathy)", "Uberon:UBERON:0000955 (Brain)"],
-    coarStatus: "Validating Checksum",
-    lastPolled: "3 hours ago",
-  },
-];
+const REGISTERED_DATASETS: RegisteredDataset[] = [];
 
 export default function FairDataManagementPage() {
+  const user = useAuthStore((s) => s.user);
+  const datasetsKey = getUserScopedStorageKey("cambium_fair_datasets_v1", user?.id);
   const [activeTab, setActiveTab] = useState<"catalog" | "coar-ingest" | "schema">("catalog");
   const [datasets, setDatasets] = useState<RegisteredDataset[]>(() => {
     if (typeof window !== "undefined") {
       try {
-        const stored = localStorage.getItem("cambium_fair_datasets_v1");
+        const stored = localStorage.getItem(datasetsKey);
         if (stored) return JSON.parse(stored);
       } catch {
-        // Fallback to benchmark datasets
+        // Fallback to blank slate
       }
     }
     return REGISTERED_DATASETS;
@@ -133,7 +100,7 @@ export default function FairDataManagementPage() {
     setDatasets(next);
     if (typeof window !== "undefined") {
       try {
-        localStorage.setItem("cambium_fair_datasets_v1", JSON.stringify(next));
+        localStorage.setItem(datasetsKey, JSON.stringify(next));
       } catch {
         // Ignore storage quota errors
       }
@@ -229,7 +196,7 @@ export default function FairDataManagementPage() {
             }`}
           >
             <Database size={14} />
-            Registered Datasets ({REGISTERED_DATASETS.length})
+            Registered Datasets ({datasets.length})
           </button>
           <button
             onClick={() => setActiveTab("coar-ingest")}
@@ -465,9 +432,9 @@ export default function FairDataManagementPage() {
   "license": "https://creativecommons.org/licenses/by/4.0/",
   "creator": {
     "@type": "Person",
-    "name": "Imthiyas",
-    "sameAs": "https://orcid.org/0009-0004-9812-4112",
-    "affiliation": "MIT CSAIL"
+    "name": "Author Name",
+    "sameAs": "https://orcid.org/0000-0000-0000-0000",
+    "affiliation": "Your Institution"
   },
   "distribution": [
     {

@@ -71,7 +71,7 @@ const PAPERS: Paper[] = [
   {
     id: "p1",
     title: "Foundation Models for Medical Image Understanding",
-    authors: ["Imthiyas", "Daniel Park", "Elena Rodriguez"],
+    authors: ["Sample Author A", "Daniel Park", "Elena Rodriguez"],
     venue: "Journal of Medical AI Research",
     year: 2026,
     doi: "10.xxxx/jmai.2026.001",
@@ -87,7 +87,7 @@ const PAPERS: Paper[] = [
   {
     id: "p2",
     title: "Federated Learning for Privacy-Preserving Clinical AI",
-    authors: ["Soo-Jin Kim", "Aryan Patel", "Imthiyas"],
+    authors: ["Soo-Jin Kim", "Aryan Patel", "Sample Author B"],
     venue: "NeurIPS",
     year: 2025,
     doi: "10.xxxx/neurips.2025.4521",
@@ -129,7 +129,7 @@ const PAPERS: Paper[] = [
   {
     id: "p5",
     title: "Multimodal Foundation Models in Healthcare",
-    authors: ["Daniel Park", "Imthiyas", "Kwame Osei"],
+    authors: ["Daniel Park", "Sample Author C", "Kwame Osei"],
     venue: "Nature Medicine",
     year: 2025,
     abstract:
@@ -142,7 +142,7 @@ const PAPERS: Paper[] = [
   {
     id: "p6",
     title: "Low-Resource Medical Image Analysis with Semi-Supervised Methods",
-    authors: ["Imthiyas", "Hiroshi Wei"],
+    authors: ["Sample Author D", "Hiroshi Wei"],
     venue: "ICCV",
     year: 2025,
     abstract:

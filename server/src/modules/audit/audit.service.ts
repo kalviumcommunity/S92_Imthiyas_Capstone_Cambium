@@ -35,64 +35,6 @@ export interface SignedLedgerProof {
 
 const GENESIS_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
 
-const FALLBACK_AUDIT_EVENTS: Array<Partial<AuditLog>> = [
-  {
-    id: 'evt-sec-001',
-    entityName: 'auth_saml',
-    entityId: 'session-mit-8831',
-    action: 'CREATE',
-    userId: '00000000-0000-0000-0000-000000000001',
-    payload: { method: 'POST', path: '/api/v1/auth/saml/assertion', actor: 'Imthiyas (PI)', institution: 'MIT CSAIL (ROR: 0428wax08)' },
-    previousHash: GENESIS_HASH,
-    currentHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    createdAt: new Date(Date.now() - 3600000 * 5),
-  },
-  {
-    id: 'evt-sec-002',
-    entityName: 'compliance_irb',
-    entityId: 'protocol-irb-2026-0891',
-    action: 'UPDATE',
-    userId: '00000000-0000-0000-0000-000000000002',
-    payload: { method: 'PATCH', path: '/api/v1/compliance/irb/amend', actor: 'Dr. Elena Rodriguez', institution: 'Stanford Medicine' },
-    previousHash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    currentHash: '7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069',
-    createdAt: new Date(Date.now() - 3600000 * 3),
-  },
-  {
-    id: 'evt-sec-003',
-    entityName: 'fair_dataset',
-    entityId: 'zenodo-doi-1049281',
-    action: 'CREATE',
-    userId: '00000000-0000-0000-0000-000000000003',
-    payload: { method: 'POST', path: '/api/v1/workspace/fair/index', actor: 'Autonomous RAG Sync Service', institution: 'Cambium Enterprise Cloud' },
-    previousHash: '7f83b1657ff1fc53b92dc18148a1d65dfc2d4b1fa3d677284addd200126d9069',
-    currentHash: 'a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e',
-    createdAt: new Date(Date.now() - 3600000 * 2),
-  },
-  {
-    id: 'evt-sec-004',
-    entityName: 'grant_budget',
-    entityId: 'nih-r01-nano-42',
-    action: 'UPDATE',
-    userId: '00000000-0000-0000-0000-000000000001',
-    payload: { method: 'PUT', path: '/api/v1/grants/budget/allocation', actor: 'Imthiyas (PI)', quotaUSD: 1450000 },
-    previousHash: 'a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e',
-    currentHash: 'c744c05f88e7b1657aa1d65dfc2d4b1fa3d677284addd200126d90694e92a81b',
-    createdAt: new Date(Date.now() - 3600000),
-  },
-  {
-    id: 'evt-sec-005',
-    entityName: 'peer_review',
-    entityId: 'review-cope-7712',
-    action: 'CREATE',
-    userId: '00000000-0000-0000-0000-000000000002',
-    payload: { method: 'POST', path: '/api/v1/community/reviews', rubric: 'COPE 4-Criterion Standard', recommendation: 'Minor Revisions' },
-    previousHash: 'c744c05f88e7b1657aa1d65dfc2d4b1fa3d677284addd200126d90694e92a81b',
-    currentHash: 'f189d90182c1fc149afbf4c8996fb92427ae41e4649b934ca495991b7852b99a',
-    createdAt: new Date(),
-  },
-];
-
 @Injectable()
 export class AuditService {
   private readonly logger = new Logger(AuditService.name);
@@ -149,26 +91,7 @@ export class AuditService {
       }
     }
 
-    if (process.env.NODE_ENV === 'production') {
-      return { logs: [], total: 0 };
-    }
-
-    // In-memory or initial demo fallback (non-production only)
-    let items = [...FALLBACK_AUDIT_EVENTS];
-    if (params.action) {
-      items = items.filter((e) => e.action === params.action);
-    }
-    if (params.entityName) {
-      items = items.filter((e) => e.entityName === params.entityName);
-    }
-    if (params.userId) {
-      items = items.filter((e) => e.userId === params.userId);
-    }
-
-    return {
-      logs: items.slice(offset, offset + limit),
-      total: items.length,
-    };
+    return { logs: [], total: 0 };
   }
 
   /**
@@ -190,19 +113,16 @@ export class AuditService {
     }
 
     if (records.length === 0) {
-      if (process.env.NODE_ENV === 'production') {
-        return {
-          status: 'NO_RECORDS',
-          totalBlocksVerified: 0,
-          genesisHash: GENESIS_HASH,
-          latestHash: GENESIS_HASH,
-          merkleRoot: GENESIS_HASH,
-          tamperedIndex: null,
-          verifiedAt: new Date().toISOString(),
-          complianceStandard: 'SHA-256 hash-chained event log (no records available to verify)',
-        };
-      }
-      records = [...FALLBACK_AUDIT_EVENTS];
+      return {
+        status: 'NO_RECORDS',
+        totalBlocksVerified: 0,
+        genesisHash: GENESIS_HASH,
+        latestHash: GENESIS_HASH,
+        merkleRoot: GENESIS_HASH,
+        tamperedIndex: null,
+        verifiedAt: new Date().toISOString(),
+        complianceStandard: 'SHA-256 hash-chained event log (no records available to verify)',
+      };
     }
 
     let isIntact = true;

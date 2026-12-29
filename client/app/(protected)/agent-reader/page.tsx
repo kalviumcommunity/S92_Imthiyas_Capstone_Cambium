@@ -66,12 +66,12 @@ function AgenticReaderContent() {
   const { tokensUsed, tokensTotal, consumeTokens } = useSubscriptionStore();
 
   const [manuscript, setManuscript] = useState({
-    title: paramTitle || "Neuro-Symbolic Deductive Inference Over Large Chemical Spaces",
-    journal: "Cell Systems · Research Article · Published April 2025",
-    pages: 18,
-    doi: paramDoi || "10.1016/j.cels.2025.04.002",
-    authors: "Imthiyas, S.",
-    affiliations: "Department of EECS, MIT, Cambridge, MA · Cambium Research Lab",
+    title: paramTitle || "Select a paper to inspect",
+    journal: paramTitle ? "External Source Preview" : "No document loaded",
+    pages: 0,
+    doi: paramDoi || "",
+    authors: "—",
+    affiliations: "Open a manuscript from Discover or upload a PDF to begin.",
   });
 
   const [messages, setMessages] = useState<SynthesisMessage[]>([
