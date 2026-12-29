@@ -483,7 +483,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
           {/* Right Column: Narrative Context, Upgraded Live Command Search & Actions (5 Cols) */}
           <div className="lg:col-span-5 lg:pt-8 flex flex-col items-start gap-6">
             <p data-hero-reveal className="font-sans text-[17px] md:text-[19px] font-normal text-[#202920]/90 dark:text-[#EDEAE2]/90 leading-[1.62] tracking-normal">
-              Discover 250M+ OpenAlex papers, track active NSF/NIH/ERC grants, verify your ORCID identity, map citation networks, and co-author proposals, all in one living research environment.
+              Search 250M+ OpenAlex papers, track active NSF, NIH, and ERC grants, connect your ORCID profile, map citations, and draft proposals in one workspace.
             </p>
 
             {/* Live Smart Search with Tab Ghost Autocomplete, Keyboard Dropdown & Inline Popover */}
@@ -514,7 +514,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
                     href="/sign-up"
                     className="w-full sm:w-auto bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-8 py-3.5 rounded-xl font-sans text-sm font-semibold tracking-tight transition-all shadow-md shadow-[#3E6248]/25 hover:shadow-lg hover:-translate-y-0.5 flex items-center justify-center gap-2 group no-underline border border-[#66866A]/40 dark:border-[#4ADE80]/40"
                   >
-                    <span>Get started, it&apos;s free</span>
+                    <span>Get started</span>
                     <ArrowUpRight className="w-4 h-4 text-[#FAF7F0]/80 dark:text-[#0E140F]/80 group-hover:text-[#FAF7F0] dark:group-hover:text-[#0E140F] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                   </Link>
                   <a
@@ -545,7 +545,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Indexed Publications</div>
             <div className="font-mono text-[11px] text-[#62685E] dark:text-[#A3B899] mt-0.5 flex items-center gap-1.5">
-              <span>OpenAlex external catalog · Europe PMC · Crossref</span>
+              <span>OpenAlex · Europe PMC · Crossref</span>
               <span className="w-1.5 h-1.5 rounded-full bg-[#326B49] dark:bg-[#4ADE80] inline-block" aria-hidden="true" />
             </div>
           </div>
@@ -556,7 +556,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
                 animate={introSettled ? { opacity: 1, y: 0 } : { opacity: 0.25, y: 8 }}
                 transition={{ duration: 0.65, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
               >
-                Live
+                Active
               </m.div>
             </div>
             <div className="font-sans text-xs uppercase tracking-wider text-[#3E6248] dark:text-[#4ADE80] font-semibold mt-1">Grants &amp; CFPs</div>
@@ -605,7 +605,7 @@ function Hero({ introSettled = true }: { introSettled?: boolean }) {
             className="inline-flex items-center gap-2 font-mono text-xs text-[#4A5246] dark:text-[#A3B899] hover:text-[#3E6248] dark:hover:text-[#4ADE80] transition-colors no-underline group cursor-pointer py-1"
           >
             <span className="w-1.5 h-1.5 rounded-full bg-[#66866A] dark:bg-[#4ADE80] group-hover:scale-125 transition-transform" />
-            <span>Explore Relational Knowledge Network</span>
+            <span>Explore the knowledge network</span>
             <span className="group-hover:translate-y-0.5 transition-transform">↓</span>
           </a>
           <div className="flex items-center gap-2 font-mono text-[10.5px] text-[#62685E] dark:text-[#A3B899] uppercase tracking-wider">
@@ -658,7 +658,7 @@ function KnowledgeGraphSection() {
           <div>
             <div className="inline-flex items-center gap-2 font-mono text-xs text-[#4ADE80] font-bold tracking-wider uppercase mb-3">
               <span className="w-2 h-2 rounded-full bg-[#4ADE80] animate-pulse" />
-              03 / Living Intelligence · Relational Knowledge Network
+              01 / Knowledge Network
             </div>
             <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal text-[#F5F4F0] tracking-tight">
               Make the connections visible.
@@ -670,13 +670,13 @@ function KnowledgeGraphSection() {
             </p>
             <div className="flex items-center gap-4 flex-wrap">
               <span className="font-mono text-xs text-[rgba(245,244,240,0.55)]">
-                Integrated across platform at /graph & /intelligence
+                Explore the full interactive graph after signing in.
               </span>
               <Link
                 href="/graph"
                 className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-[#4ADE80] hover:text-white transition-colors underline underline-offset-4"
               >
-                Launch Constellation Explorer ↗
+                Open citation graph ↗
               </Link>
             </div>
           </div>
@@ -688,7 +688,7 @@ function KnowledgeGraphSection() {
             <div className="flex flex-wrap items-center justify-between pb-4 mb-4 border-b border-[#E4DCCB] gap-3 px-2">
               <div className="flex items-center gap-3">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#3E6248] animate-pulse" />
-                <span className="font-mono text-xs uppercase tracking-wider text-[#202920] font-bold">Relational Knowledge Network · Live Graph</span>
+                <span className="font-mono text-xs uppercase tracking-wider text-[#202920] font-bold">Sample knowledge network · Illustrative preview</span>
               </div>
 
               {/* Interactive Category Filter Pills */}
@@ -724,7 +724,7 @@ function KnowledgeGraphSection() {
               </div>
 
               <span className="font-mono text-xs text-[#62685E] hidden md:inline">
-                Active Research Topics: 20 · Cross-Discipline Links: 28
+                20 sample nodes · 28 links
               </span>
             </div>
 
@@ -864,7 +864,7 @@ function ProblemSection() {
               </div>
 
               <p className="text-sm text-[#3A4138] dark:text-[#A3B899] mt-6 leading-relaxed font-sans">
-                Everything your research touches, in one living environment.
+                Everything your research needs, in one connected workspace.
               </p>
             </div>
           </ScrollReveal>
@@ -884,70 +884,70 @@ function LifecycleSection() {
       name: 'Discover',
       tagline: 'Formulate questions & surface hidden connections',
       desc: 'Explore literature with semantic search, find emerging research topics, and trace citation connections across 250M+ indexed research papers.',
-      metrics: ['250M+ OpenAlex Works', 'Semantic Citation Links', 'Daily Funding Alerts'],
+      metrics: ['250M+ OpenAlex Works', 'Semantic Search', 'Funding Alerts'],
       action: 'Query cross-disciplinary literature across Bio & AI',
       targetRoute: '/discover',
-      targetLabel: 'Discover Console',
+      targetLabel: 'Discover',
       accent: '#1A4D38',
     },
     {
       name: 'Explore',
       tagline: 'Trace citation networks & comparative methodologies',
-      desc: 'Deconstruct methodologies, compare experimental benchmarks across disciplines, and map citation cascades across decades of scholarship using the interactive knowledge graph and AI agent reader.',
-      metrics: ['Method Lineage Trees', 'Agent Reader Deep Dives', 'Co-citation Proximity'],
+      desc: 'Deconstruct methodologies, compare experimental benchmarks across disciplines, and map citation cascades across decades of scholarship using the interactive citation graph and document reader.',
+      metrics: ['Citation Graphs', 'Document Reader', 'Related Papers'],
       action: 'Compare transformer architectures for scientific data',
       targetRoute: '/graph',
-      targetLabel: 'Constellation Graph & Reader',
+      targetLabel: 'Graph',
       accent: '#256346',
     },
     {
       name: 'Connect',
       tagline: 'Find co-authors, labs & grants',
       desc: 'Match with researchers working on complementary problems, discover collaborative laboratory groups, and track competitive funding calls across institutional boundaries.',
-      metrics: ['Institutional Graph', 'Collaborator Matching', 'Peer Review Registry'],
+      metrics: ['Lab Workspaces', 'Co-Author Search', 'Peer Review'],
       action: 'Find active labs working on multimodal biomedical vision',
       targetRoute: '/lab',
-      targetLabel: 'Lab Workspace & Peer Review',
+      targetLabel: 'Lab',
       accent: '#1E5638',
     },
     {
       name: 'Work',
       tagline: 'Organize notes, code, datasets & experimental logs',
-      desc: 'A structured, bi-directional research workspace that brings literature notes, experimental hypotheses, and collaborative drafts into one living canvas with conflict-free multi-user editing.',
-      metrics: ['Bi-directional Linking', 'Conflict-Free Sync', 'Zotero & BibTeX Sync'],
+      desc: 'A structured research workspace that brings literature notes, experimental hypotheses, and collaborative drafts into one place.',
+      metrics: ['Linked Notes', 'Shared Drafts', 'BibTeX Export'],
       action: 'Open structured literature matrix with live citations',
       targetRoute: '/workspace',
-      targetLabel: 'Research Workspace',
+      targetLabel: 'Workspace',
       accent: '#1A4D38',
     },
     {
       name: 'Publish',
       tagline: 'Author camera-ready papers and preprints directly',
-      desc: 'Prepare manuscripts with automated citation verification, institutional formatting templates, double-blind peer review desks, and camera-ready exports for top venues.',
-      metrics: ['Automated Reference Formatting', 'Double-Blind Peer Review', 'IRB & Compliance Checks'],
+      desc: 'Prepare manuscripts with automated citation verification, institutional formatting templates, blind peer review desks, and camera-ready exports.',
+      metrics: ['Citation Formatting', 'Blind Peer Review', 'Compliance Checklists'],
       action: 'Compile camera-ready submission for NeurIPS or Nature',
       targetRoute: '/publications',
-      targetLabel: 'Publications & Peer Review',
+      targetLabel: 'Publications',
       accent: '#285C42',
     },
     {
       name: 'Share',
       tagline: 'Distribute datasets, models & findings to the community',
-      desc: 'Disseminate your preprints, interactive benchmarks, and supplementary data with verified digital object identifiers (DOIs) and FAIR-compliant data management plans.',
-      metrics: ['Permanent DOI Minting', 'FAIR Data Repositories', 'Open Access Distribution'],
+      desc: 'Share preprints, benchmarks, and supplementary data metadata with digital object identifiers (DOIs) and FAIR-compliant data checklists.',
+      metrics: ['DOI Metadata', 'FAIR Data Records', 'Open Access Links'],
       action: 'Publish benchmark dataset with interactive visualization',
       targetRoute: '/data-management',
-      targetLabel: 'FAIR Data Bridge',
+      targetLabel: 'Data',
       accent: '#1A4D38',
     },
     {
       name: 'Grow',
-      tagline: 'Compound intellectual capital & academic reputation',
-      desc: 'Track real-time citation velocity, downstream patents and clinical impacts, active funding renewals, and maintain an ORCID-verified academic portfolio with GitHub-style research cadence.',
-      metrics: ['Citation Velocity Metrics', 'ORCID Verified Profile', '52-Week Cadence Heatmap'],
+      tagline: 'Build your academic record over time',
+      desc: 'Track citations, funding renewals, and maintain an ORCID-linked portfolio with a 52-week research activity map.',
+      metrics: ['Citation Tracking', 'ORCID Profile', '52-Week Activity Map'],
       action: 'Generate academic impact report',
       targetRoute: '/portfolio',
-      targetLabel: 'Scholar Portfolio & Grants',
+      targetLabel: 'Portfolio',
       accent: '#123927',
     },
   ]
@@ -962,7 +962,7 @@ function LifecycleSection() {
       <div style={{ maxWidth: 1280, margin: '0 auto', textAlign: 'center', position: 'relative', zIndex: 10 }}>
         <ScrollReveal variant="fade-up">
           <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.12em', color: '#4ADE80', textTransform: 'uppercase', marginBottom: 16 }}>
-            Scholarly Workflow Engine
+            Research Lifecycle
           </p>
           <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal text-[#F5F4F0] tracking-tight mb-4">
             One system for the entire research lifecycle.
@@ -1057,7 +1057,7 @@ function LifecycleSection() {
                 href={current.targetRoute}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#3E6248] hover:bg-[#293E30] active:scale-95 text-white text-xs font-semibold uppercase tracking-wider no-underline transition-all shadow-xs"
               >
-                Inspect Live Module: {current.targetLabel} ↗
+                Open {current.targetLabel} ↗
               </Link>
             </div>
           </div>
@@ -1092,7 +1092,7 @@ function IdentitySection() {
           <ScrollReveal variant="slide-left" className="pt-6">
             <div className="inline-flex items-center gap-2 font-mono text-xs font-bold tracking-wider uppercase text-[#3E6248] dark:text-[#4ADE80] mb-4">
               <span className="w-2 h-2 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" />
-              02 / Academic Identity & Scholar Ledger
+              02 / Academic Identity
             </div>
             <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal text-[#202920] dark:text-[#EDEAE2] tracking-tight leading-tight mb-6">
               More than a profile.<br />Your research identity.
@@ -1102,11 +1102,11 @@ function IdentitySection() {
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 36 }}>
               {[
-                'ORCID-verified provenance & digital identifier sync',
-                'GitHub-style 52-week research cadence & contribution ledger',
-                'Interactive pinned artifacts with code, preprints & licenses',
-                'Real-time citation velocity & institutional co-author graph',
-                'Tenure dossier export and verified portfolio activity',
+                'ORCID-linked profile & digital identifier sync',
+                '52-week research activity map',
+                'Pinned artifacts with code, preprints & licenses',
+                'Citation counts & co-author network view',
+                'Exportable academic CV and portfolio summary',
               ].map((item) => (
                 <div key={item} className="flex items-center gap-3 text-sm text-[#62685E] dark:text-[#A3B899]">
                   <div className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] shrink-0" />
@@ -1118,7 +1118,7 @@ function IdentitySection() {
               href="/portfolio"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#3E6248] hover:bg-[#293E30] active:scale-95 dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] font-sans text-xs font-semibold uppercase tracking-wider transition-all shadow-xs no-underline"
             >
-              Explore Live Scholar Portfolio Page ↗
+              Open portfolio ↗
             </Link>
           </ScrollReveal>
 
@@ -1158,7 +1158,7 @@ function IdentitySection() {
                 ORCID: 0000-0002-1825-0097
               </div>
               <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontFamily: 'monospace', position: 'relative', zIndex: 2 }}>
-                ORCID Profile Preview
+                Sample profile
               </span>
             </div>
 
@@ -1192,17 +1192,17 @@ function IdentitySection() {
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <h3 className="text-lg font-bold text-[#202920] dark:text-[#EDEAE2] tracking-tight m-0">
-                    Imthiyas
+                    Researcher (Sample)
                   </h3>
                   <span className="text-[10px] font-bold px-2 py-0.5 bg-[#DCE6D7] dark:bg-[#131C15] text-[#3E6248] dark:text-[#4ADE80] rounded uppercase">
-                    Verified Fellow
+                    Sample scholar
                   </span>
                 </div>
                 <div className="text-xs text-[#3E463C] dark:text-[#A3B899] mt-1 font-medium">
                   PhD Researcher · Computer Vision & Medical AI
                 </div>
                 <div className="text-xs text-[#62685E] dark:text-[#7E8B7B] mt-0.5">
-                  MIT Computer Science & CSAIL Affiliate · Stanford Bio-X Collaborator
+                  Illustrative academic profile · Connect your ORCID after sign-in
                 </div>
 
                 <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
@@ -1229,7 +1229,7 @@ function IdentitySection() {
               {/* Tabs */}
               <div style={{ display: 'flex', gap: 4, marginTop: 14 }}>
                 {[
-                  { id: 'Heatmap', label: '52-Wk Cadence' },
+                  { id: 'Heatmap', label: 'Activity map' },
                   { id: 'Pinned', label: 'Pinned Artifacts' },
                   { id: 'Publications', label: 'Recent Publications' },
                 ].map(({ id, label }) => (
@@ -1440,7 +1440,7 @@ function WorkspaceSection() {
         <ScrollReveal variant="fade-up" className="text-center mb-10">
           <div className="inline-flex items-center gap-2 font-mono text-xs font-bold tracking-wider uppercase text-[#4ADE80] mb-3 drop-shadow-[0_1px_6px_rgba(0,0,0,0.8)] min-h-[18px]">
             <span className="w-2 h-2 rounded-full bg-[#4ADE80] animate-pulse" />
-            <span>01 /</span>
+            <span>03 / Research Workspace · </span>
             <TypedPhrase
               phrases={[
                 "Literature Synthesis & Live Research Horizon",
@@ -1483,7 +1483,7 @@ function WorkspaceSection() {
               <div className="flex items-center gap-2.5 shrink-0">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" />
                 <span className="font-mono text-xs font-bold tracking-wider text-[#202920] dark:text-[#EDEAE2] uppercase">
-                  LIVE RESEARCH DESK
+                  SAMPLE WORKSPACE PREVIEW
                 </span>
               </div>
 
@@ -1544,8 +1544,8 @@ function WorkspaceSection() {
                     IM
                   </div>
                   <div className="text-left">
-                    <div className="text-xs font-bold text-[#202920] dark:text-[#EDEAE2] leading-tight">Imthiyas</div>
-                    <div className="text-[10px] text-[#62685E] dark:text-[#A3B899] font-mono leading-tight">MIT CSAIL · Postdoc</div>
+                    <div className="text-xs font-bold text-[#202920] dark:text-[#EDEAE2] leading-tight">Researcher</div>
+                    <div className="text-[10px] text-[#62685E] dark:text-[#A3B899] font-mono leading-tight">Sample workspace</div>
                   </div>
                 </div>
               </div>
@@ -1631,10 +1631,10 @@ function WorkspaceSection() {
                   {/* Greeting (Wednesday, October 7 — Photo 2 Match) */}
                   <div className="mb-6">
                     <h3 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-[38px] font-normal text-[#202920] dark:text-[#EDEAE2] tracking-tight leading-tight m-0">
-                      Good evening, <span className="italic font-serif text-[#3E6248] dark:text-[#4ADE80]">Imthiyas.</span>
+                      Good evening, <span className="italic font-serif text-[#3E6248] dark:text-[#4ADE80]">Researcher.</span>
                     </h3>
                     <p className="font-sans text-xs md:text-sm text-[#62685E] dark:text-[#A3B899] mt-1.5 mb-0">
-                      Here is your live research synthesis and active scholarly horizon for Wednesday, October 7.
+                      Sample workspace preview showing alerts, drafts, and upcoming deadlines.
                     </p>
                   </div>
 
@@ -1761,7 +1761,7 @@ function WorkspaceSection() {
 
                 {/* Sub-bar synchronization ledger */}
                 <div className="pt-4 mt-4 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center justify-between text-[11px] text-[#62685E] dark:text-[#A3B899]">
-                  <span>Scholarly Ledger synchronized with MIT CSAIL, NSF, and arXiv registries</span>
+                  <span>Sample data for preview. Connect your account to see live listings.</span>
                   <Link href="/dashboard" className="text-[#3E6248] dark:text-[#4ADE80] hover:text-[#202920] dark:hover:text-[#EDEAE2] font-semibold no-underline">
                     Open live dashboard ↗
                   </Link>
@@ -2008,28 +2008,33 @@ function CommunitySection() {
 
           {/* Post 2: Collaboration request */}
           <ScrollReveal variant="pop-scale" delayMs={180}>
-            <div className="bg-white dark:bg-[#18231B] border-l border-r border-b border-[#E4DCCB] dark:border-[#233327] border-t-[3px] border-t-[#3E6248] dark:border-t-[#4ADE80] rounded-xl p-6 shadow-sm">
-              <div className="flex gap-2 mb-3 items-center">
-                <span className="text-xs font-semibold px-2.5 py-1 bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] rounded-md">Looking for collaborators</span>
+            <div className="w-full">
+              <div className="bg-white dark:bg-[#18231B] border-l border-r border-b border-[#E4DCCB] dark:border-[#233327] border-t-[3px] border-t-[#3E6248] dark:border-t-[#4ADE80] rounded-xl p-6 shadow-sm">
+                <div className="flex gap-2 mb-3 items-center">
+                  <span className="text-xs font-semibold px-2.5 py-1 bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] rounded-md">Looking for collaborators</span>
+                </div>
+                <p className="text-[14.5px] text-[#62685E] dark:text-[#A3B899] leading-relaxed mb-3.5">
+                  Working on multimodal medical imaging and looking for researchers with expertise in clinical validation. Experience with radiology datasets preferred.
+                </p>
+                <div className="flex gap-2 mb-4 flex-wrap">
+                  {['Medical Imaging', 'Computer Vision', 'Collaboration', 'Clinical AI'].map((t) => (
+                    <span key={t} className="text-xs px-2.5 py-1 border border-[#E4DCCB] dark:border-[#233327] rounded-md text-[#62685E] dark:text-[#A3B899] bg-[#FAF7F0] dark:bg-[#131C15]">{t}</span>
+                  ))}
+                </div>
+                <button
+                  onClick={() => setInterestExpressed(!interestExpressed)}
+                  className={`text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer transition-all border-0 ${
+                    interestExpressed
+                      ? 'bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F]'
+                      : 'bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] hover:bg-[#3E6248] hover:text-white dark:hover:bg-[#4ADE80] dark:hover:text-[#0E140F]'
+                  }`}
+                >
+                  {interestExpressed ? 'Preview: interest saved' : 'Express interest'}
+                </button>
               </div>
-              <p className="text-[14.5px] text-[#62685E] dark:text-[#A3B899] leading-relaxed mb-3.5">
-                Working on multimodal medical imaging and looking for researchers with expertise in clinical validation. Experience with radiology datasets preferred.
+              <p className="text-[11px] font-sans text-[#62685E] dark:text-[#A3B899] mt-2.5 text-right">
+                Illustrative preview posts
               </p>
-              <div className="flex gap-2 mb-4 flex-wrap">
-                {['Medical Imaging', 'Computer Vision', 'Collaboration', 'Clinical AI'].map((t) => (
-                  <span key={t} className="text-xs px-2.5 py-1 border border-[#E4DCCB] dark:border-[#233327] rounded-md text-[#62685E] dark:text-[#A3B899] bg-[#FAF7F0] dark:bg-[#131C15]">{t}</span>
-                ))}
-              </div>
-              <button
-                onClick={() => setInterestExpressed(!interestExpressed)}
-                className={`text-xs font-semibold px-4 py-2 rounded-lg cursor-pointer transition-all border-0 ${
-                  interestExpressed
-                    ? 'bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F]'
-                    : 'bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] hover:bg-[#3E6248] hover:text-white dark:hover:bg-[#4ADE80] dark:hover:text-[#0E140F]'
-                }`}
-              >
-                {interestExpressed ? 'Preview: interest saved' : 'Express interest'}
-              </button>
             </div>
           </ScrollReveal>
         </div>
@@ -2048,7 +2053,7 @@ function ActivitySection() {
           <ScrollReveal variant="slide-left" className="lg:col-span-5 flex flex-col justify-center">
             <div className="inline-flex items-center gap-2 font-mono text-xs text-[#3E6248] dark:text-[#4ADE80] font-bold tracking-wider uppercase mb-4">
               <span className="w-2 h-2 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] animate-pulse" />
-              04 / Verified Scholarly Cadence
+              04 / Research Activity
             </div>
 
             <h2
@@ -2067,17 +2072,17 @@ function ActivitySection() {
               <div className="flex items-center gap-3 text-xs font-sans">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] shrink-0" />
                 <span className="font-semibold text-[#202920] dark:text-[#EDEAE2]">Attributable Milestones:</span>
-                <span className="text-[#62685E] dark:text-[#A3B899]">Backed by DOIs, arXiv, Zenodo & COPE reviews</span>
+                <span className="text-[#62685E] dark:text-[#A3B899]">Backed by DOIs, arXiv records, Zenodo entries, and review logs</span>
               </div>
               <div className="flex items-center gap-3 text-xs font-sans">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] shrink-0" />
-                <span className="font-semibold text-[#202920] dark:text-[#EDEAE2]">Active Calendar Days:</span>
-                <span className="text-[#62685E] dark:text-[#A3B899]">Real cadence decoupled from temporal velocity</span>
+                <span className="font-semibold text-[#202920] dark:text-[#EDEAE2]">Active Research Days:</span>
+                <span className="text-[#62685E] dark:text-[#A3B899]">Track consistent progress across papers, notes, and reviews</span>
               </div>
               <div className="flex items-center gap-3 text-xs font-sans">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#3E6248] dark:bg-[#4ADE80] shrink-0" />
-                <span className="font-semibold text-[#202920] dark:text-[#EDEAE2]">Cellular Honeycomb:</span>
-                <span className="text-[#62685E] dark:text-[#A3B899]">Biological cambium growth layer tessellation</span>
+                <span className="font-semibold text-[#202920] dark:text-[#EDEAE2]">Full-Year Overview:</span>
+                <span className="text-[#62685E] dark:text-[#A3B899]">View monthly activity at a glance in one continuous map</span>
               </div>
             </div>
           </ScrollReveal>
@@ -2087,11 +2092,11 @@ function ActivitySection() {
             <HexContributionGraph
               fillSampleData={true}
               year={2026}
-              title="2026 Research Activity Cadence"
+              title="2026 Research Activity Map"
               showLegend={true}
               showCategories={true}
               showDayLabels={false}
-              subtext="Monthly-separated flat-topped honeycomb tessellation (Biological Growth Layer)"
+              subtext="Sample 12-month activity view showing daily research milestones"
             />
           </ScrollReveal>
         </div>
@@ -2206,7 +2211,7 @@ function OpportunitiesSection() {
               <span className="text-[11px] font-bold tracking-[0.12em] text-[#4ADE80] uppercase">Opportunity Discovery</span>
               <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#131C15] border border-[#4ADE80]/30 text-[#4ADE80] font-mono text-[10px] font-bold">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80] animate-pulse" />
-                Live OpenAlex & Europe PMC Sync
+                {liveItems.length > 0 ? "OpenAlex preview" : "Sample listings"}
               </span>
             </div>
             <h2 style={{ fontFamily: "'Source Serif 4', serif" }} className="text-3xl md:text-5xl font-normal tracking-tight text-[#F5F4F0]">
@@ -2217,7 +2222,7 @@ function OpportunitiesSection() {
             href="/opportunities"
             className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-[#4ADE80] hover:text-white transition-colors underline underline-offset-4"
           >
-            Explore grants and calls for papers ↗
+            Browse opportunities ↗
           </Link>
         </ScrollReveal>
 
@@ -2345,10 +2350,10 @@ function PaperSection() {
   const [activeMetric, setActiveMetric] = useState<string | null>(null)
 
   const metrics = [
-    { id: 'references', label: 'References', count: 84, color: '#3E6248', desc: '84 foundational citations indexed across CrossRef & PubMed' },
-    { id: 'related', label: 'Related Papers', count: 32, color: '#365F8D', desc: '32 high-similarity papers synthesized via SPECTER2 embeddings' },
-    { id: 'citations', label: 'Citations', count: 2418, color: '#3E6248', desc: '2,418 global citations · Top 1% percentile velocity in AI' },
-    { id: 'topics', label: 'Research Topics', count: 12, color: '#805B43', desc: '12 active ontology tags spanning Foundation Models & Scientific ML' },
+    { id: 'references', label: 'References', count: 84, color: '#3E6248', desc: 'Example reference list indexed across Crossref and PubMed' },
+    { id: 'related', label: 'Related Papers', count: 32, color: '#365F8D', desc: 'Related papers surfaced by topic and citation overlap' },
+    { id: 'citations', label: 'Citations', count: 2418, color: '#3E6248', desc: 'Example citation count shown for preview' },
+    { id: 'topics', label: 'Research Topics', count: 12, color: '#805B43', desc: '12 example topic tags spanning Foundation Models and Scientific ML' },
   ]
 
   return (
@@ -2362,7 +2367,7 @@ function PaperSection() {
               <div style={{ marginBottom: 20 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                   <span className="text-[11px] font-bold text-[#62685E] dark:text-[#88998A] tracking-[0.1em] uppercase">
-                    RESEARCH PAPER
+                    SAMPLE PAPER PREVIEW
                   </span>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
@@ -2386,7 +2391,7 @@ function PaperSection() {
                   Foundation Models for Scientific Discovery
                 </h3>
                 <div className="text-[13.5px] text-[#62685E] dark:text-[#9BA39B] flex gap-2 flex-wrap mt-2">
-                  <span>Imthiyas, Arjun Rao, Elena Park · 2026</span>
+                  <span>Sample authors · 2026</span>
                 </div>
               </div>
 
@@ -2469,7 +2474,7 @@ function PaperSection() {
                   href="/agent-reader"
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#202920] dark:bg-[#3E6248] hover:bg-[#3E6248] dark:hover:bg-[#4E7A5A] text-[#FAF7F0] text-xs font-semibold no-underline transition-colors shadow-xs"
                 >
-                  Explore document reader ↗
+                  Open reader ↗
                 </Link>
               </ScrollReveal>
             </div>
@@ -2576,6 +2581,9 @@ function CollaborationSection() {
             )
           })}
         </div>
+        <p className="text-center font-sans text-xs text-[rgba(245,244,240,0.65)] mt-8">
+          Illustrative researcher profiles shown for preview.
+        </p>
       </div>
     </section>
   )
@@ -2617,7 +2625,7 @@ function IntelligenceSection() {
               href="/intelligence"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#3E6248] dark:bg-[#4ADE80] hover:bg-[#293E30] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] text-xs font-semibold uppercase tracking-wider no-underline transition-all shadow-sm"
             >
-              Open research intelligence ↗
+              Open intelligence ↗
             </Link>
           </ScrollReveal>
 
@@ -2627,13 +2635,13 @@ function IntelligenceSection() {
             <ScrollReveal variant="pop-scale" delayMs={90}>
               <div className="bg-white dark:bg-[#18231B] border border-[#E4DCCB] dark:border-[#233327] rounded-2xl p-6 mb-4 shadow-sm">
                 <div className="text-[11px] font-bold text-[#62685E] dark:text-[#A3B899] tracking-wider uppercase mb-1.5">
-                  Currently reading
+                  Sample paper (preview)
                 </div>
                 <div className="text-[17px] font-bold text-[#202920] dark:text-[#EDEAE2] leading-snug tracking-[-0.01em]">
                   Foundation Models for Scientific Discovery
                 </div>
                 <div className="text-[13px] text-[#62685E] dark:text-[#A3B899] mt-1">
-                  Imthiyas, Rao, Park · NeurIPS 2026
+                  Sample authors · 2026
                 </div>
               </div>
             </ScrollReveal>
@@ -2649,7 +2657,7 @@ function IntelligenceSection() {
                   </svg>
                 </div>
                 <div className="text-sm font-bold text-[#3E6248] dark:text-[#4ADE80] tracking-tight">
-                  Cambium Research Insight
+                  Example insight
                 </div>
               </div>
 
@@ -2721,7 +2729,7 @@ function PortfolioSection() {
             href="/portfolio"
             className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-[#3E6248] dark:text-[#4ADE80] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors underline underline-offset-4"
           >
-            Launch Research Portfolio (/portfolio) ↗
+            Open portfolio ↗
           </Link>
         </ScrollReveal>
 
@@ -2907,8 +2915,8 @@ function EcosystemMapSection() {
       ring: 'Secondary Xylem (Ring 3)',
       x: 445,
       y: 235,
-      href: '/datasets',
-      summary: 'Immutable DOI-backed corpora, cohorts, and training benchmarks wired straight into reproducible notebooks.',
+      href: '/data-management',
+      summary: 'Dataset metadata, source DOIs, and FAIR checklists connected to your projects.',
       connections: ['Topics', 'Code & Models', 'Funding'],
     },
     {
@@ -2996,7 +3004,7 @@ function EcosystemMapSection() {
       x: 684,
       y: 664,
       href: '/portfolio',
-      summary: 'COPE-verified referee reports, rebuttal threads, and methodological audits with cryptographic attribution.',
+      summary: 'Structured referee reports, rebuttal threads, and versioned review history.',
       connections: ['Preprints', 'Protocols', 'Patents & IP'],
     },
 
@@ -3036,7 +3044,7 @@ function EcosystemMapSection() {
       x: 520,
       y: 46,
       href: '/reader',
-      summary: 'Archival manuscripts read inside the AI Scholar Reader with equation synthesis and citation graph extraction.',
+      summary: 'Read manuscripts in the document reader with citation links and notes.',
       connections: ['Preprints', 'Journals', 'Notes'],
     },
     {
@@ -3047,7 +3055,7 @@ function EcosystemMapSection() {
       ring: 'Canopy Horizon (Ring 7)',
       x: 251,
       y: 160,
-      href: '/funding-calls',
+      href: '/opportunities',
       summary: 'Targeted federal grants, philanthropic fellowships, institutional seed pools, and eligibility matching.',
       connections: ['Projects', 'Conferences', 'Patents & IP'],
     },
@@ -3079,7 +3087,7 @@ function EcosystemMapSection() {
             Everything connects.
           </h2>
           <p className="text-[17px] text-[rgba(250,249,246,0.72)] mb-12 max-w-[660px] mx-auto leading-relaxed">
-            In botanical nature, the cambium layer is the living meristem of the tree: dividing cells to form annual growth rings and pumping nutrient-rich sap outward to nourish the entire canopy. Cambium Research works identically, nourishing your ideas, linking your artifacts, and expanding your scholarly horizon year after year.
+            Like the cambium layer that helps a tree grow outward year by year, Cambium Research connects your notes, datasets, manuscripts, and funding calls in one growing network.
           </p>
         </ScrollReveal>
 
@@ -3407,7 +3415,7 @@ function EcosystemMapSection() {
             ) : (
               <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-[rgba(24,35,27,0.72)] border border-[rgba(74,222,128,0.2)] text-xs text-[#A3B899]">
                 <span className="w-2 h-2 rounded-full bg-[#4ADE80]" />
-                Hover or click any of the 16 scholarly nodes across 7 growth rings to trace live medullary conduits
+                Hover or click any node to inspect how it connects across Cambium
               </div>
             )}
           </div>
@@ -3452,7 +3460,7 @@ function TestimonialsSection() {
     },
     {
       initials: 'PI',
-      quote: 'Coordinate multi-institution grant proposals, allocate computing credits, and maintain an audit log of student contributions and dataset versions.',
+      quote: 'Coordinate multi-institution grant proposals, track shared AI credits, and maintain an audit log of student contributions and dataset versions.',
       name: 'Principal Investigators',
       role: 'Lab Administration · Post-Award Grant Management',
     },
@@ -3692,8 +3700,8 @@ function CTASection() {
           <TypedPhrase
             phrases={[
               "CAMBIUM RESEARCH · START FREE",
-              "EVERY CITATION COMPOUNDS TOGETHER",
-              "BUILT FOR SCHOLARS & INSTITUTIONS",
+              "DISCOVER · CONNECT · PUBLISH",
+              "BUILT FOR SCHOLARS & TEAMS",
             ]}
             typingSpeedMs={32}
             pauseMs={2800}
@@ -3714,7 +3722,7 @@ function CTASection() {
             href="/sign-up"
             className="text-[15px] font-semibold text-white bg-[#3E6248] hover:bg-[#293E30] hover:-translate-y-0.5 active:scale-95 px-8 py-4 rounded-xl shadow-md hover:shadow-lg transition-all no-underline inline-block border border-[#66866A]/40"
           >
-            Create your research identity
+            Create account
           </Link>
           <Link
             href="/discover"
@@ -3730,7 +3738,7 @@ function CTASection() {
 }
 
 // ─── Footer (Three-Layer Research Ecosystem Directory) ────────────────────────
-function Footer() {
+function Footer({ onReplayIntro }: { onReplayIntro?: () => void }) {
   const divisions = [
     {
       heading: 'Product',
@@ -3875,6 +3883,15 @@ function Footer() {
                 {label}
               </Link>
             ))}
+            {onReplayIntro && (
+              <button
+                type="button"
+                onClick={onReplayIntro}
+                className="text-[13px] text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] bg-transparent border-0 p-0 cursor-pointer transition-colors"
+              >
+                Replay intro
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -3890,9 +3907,11 @@ export default function App() {
     getServerReplayQuerySnapshot
   );
   const [replayDismissed, setReplayDismissed] = useState(false);
+  const [manualReplayCount, setManualReplayCount] = useState(0);
+  const [manualReplayOpen, setManualReplayOpen] = useState(false);
   const [introSettled, setIntroSettled] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
-  const replayIntro = hasReplayQuery && !replayDismissed;
+  const replayIntro = (hasReplayQuery && !replayDismissed) || manualReplayOpen;
 
   useEffect(() => {
     document.title = "Cambium Research · The Research Operating System";
@@ -3967,10 +3986,11 @@ export default function App() {
     <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] transition-colors duration-200" style={{ fontFamily: "var(--font-sans), 'Instrument Sans', system-ui, sans-serif" }}>
       <ScrollProgressBar />
       <CambiumIntroPreloader
-        key={replayIntro ? "intro-replay" : "intro-initial"}
+        key={manualReplayCount > 0 ? `intro-manual-${manualReplayCount}` : replayIntro ? "intro-replay" : "intro-initial"}
         forceShow={replayIntro}
         onComplete={() => {
           setReplayDismissed(true);
+          setManualReplayOpen(false);
           setIntroSettled(true);
         }}
       />
@@ -3996,7 +4016,14 @@ export default function App() {
         <TestimonialsSection />
         <CTASection />
       </main>
-      <Footer />
+      <Footer
+        onReplayIntro={() => {
+          setIntroSettled(false);
+          setReplayDismissed(false);
+          setManualReplayOpen(true);
+          setManualReplayCount((c) => c + 1);
+        }}
+      />
     </div>
     </MotionProvider>
   )

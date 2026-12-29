@@ -251,7 +251,7 @@ export function LandingMegaNav() {
                   prefetch={true}
                   className="bg-[#3E6248] hover:bg-[#293E30] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-[#FAF7F0] dark:text-[#0E140F] px-5 py-2 rounded-full font-sans text-xs font-semibold tracking-wide uppercase shadow-sm shadow-[#3E6248]/20 transition-all duration-150 hover:-translate-y-0.5 active:scale-95 inline-flex items-center justify-center min-h-[36px] text-center no-underline border border-[#66866A]/30 dark:border-[#4ADE80]/30"
                 >
-                  Create Identity
+                  Create account
                 </Link>
               </>
             )}
@@ -342,7 +342,7 @@ export function LandingMegaNav() {
                         },
                         {
                           title: "Connected Knowledge",
-                          desc: "Trace 2-hop citation lineage in the Citation Graph.",
+                          desc: "Trace citation links and related papers.",
                           href: "/graph",
                           Icon: Network,
                         },
@@ -490,7 +490,7 @@ export function LandingMegaNav() {
                           Icon: BookOpen,
                         },
                         {
-                          title: "Help center",
+                          title: "Help center (sign in)",
                           desc: "Find answers, policies, and support.",
                           href: "/help",
                           Icon: HelpCircle,
@@ -597,7 +597,7 @@ export function LandingMegaNav() {
                     items: [
                       { label: "Grants & Funding", href: "/opportunities" },
                       { label: "Publications", href: "/publications" },
-                      { label: "Constellation Graph", href: "/graph" },
+                      { label: "Citation graph", href: "/graph" },
                     ],
                   },
                   {
@@ -680,7 +680,7 @@ export function LandingMegaNav() {
                       onClick={closeAll}
                       className="bg-[#3E6248] dark:bg-[#4ADE80] text-[#FAF7F0] dark:text-[#0E140F] py-3 rounded-full text-center text-xs font-semibold uppercase tracking-wider no-underline block"
                     >
-                      Create Identity →
+                      Create account →
                     </Link>
                   </>
                 )}

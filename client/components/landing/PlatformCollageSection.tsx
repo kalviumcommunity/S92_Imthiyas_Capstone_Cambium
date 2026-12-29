@@ -210,12 +210,12 @@ export function PlatformCollageSection() {
             className="hidden xl:flex flex-col gap-5 w-[260px] absolute -left-[284px] top-16 opacity-85 pointer-events-none select-none"
           >
             <div className="rounded-2xl bg-[#111A14]/90 border border-[#253629] shadow-[0_28px_70px_rgba(0,0,0,0.85)] p-4">
-              <div className="font-mono text-[10px] text-[#4ADE80] mb-1.5">ORCID · SYNCED</div>
+              <div className="font-mono text-[10px] text-[#4ADE80] mb-1.5">ORCID · LINKED (PREVIEW)</div>
               <div className="font-sans text-xs font-semibold text-[#EDEAE2]">0000-0002-1825-0097</div>
               <div className="mt-2 h-1.5 w-full rounded-full bg-[#19281D] overflow-hidden">
                 <div className="h-full w-4/5 bg-[#4ADE80]/70 rounded-full" />
               </div>
-              <div className="font-mono text-[9.5px] text-[#8FA89B] mt-2">Verified Scholar Provenance</div>
+              <div className="font-mono text-[9.5px] text-[#8FA89B] mt-2">Sample scholar profile</div>
             </div>
 
             <div className="rounded-2xl bg-[#111A14]/90 border border-[#253629] shadow-[0_28px_70px_rgba(0,0,0,0.85)] p-4">
@@ -271,11 +271,11 @@ export function PlatformCollageSection() {
                   <div>
                     <div className="font-sans text-xs font-bold text-[#FAF7F0] flex items-center gap-1.5">
                       <Layers size={14} className="text-[#4ADE80]" />
-                      ProposalDraftsDesk
+                      Proposal drafts
                     </div>
                     <div className="font-mono text-[10px] text-[#8FA89B] flex items-center gap-1.5 mt-0.5">
                       <Lock size={10} className="text-[#4ADE80]" />
-                      draft-satc-2026 · Section Locking
+                      Section locking · Co-author review
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
@@ -440,7 +440,7 @@ export function PlatformCollageSection() {
               <div className="rounded-2xl bg-[#111A14]/95 border border-[#283B2D] shadow-[0_40px_100px_rgba(0,0,0,0.92),0_0_0_1px_rgba(74,222,128,0.14)] p-4 sm:p-5 transition-transform duration-300 hover:-translate-y-1">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#8FA89B]">
-                    Institutional OS · Research Command
+                    Workspace overview
                   </span>
                   <SurfaceHeaderLink href="/os" label="/os" />
                 </div>
@@ -473,9 +473,9 @@ export function PlatformCollageSection() {
 
                   <div className="rounded-xl bg-[#16221A] border border-[#253629] p-3">
                     <div className="flex items-center justify-between text-[10px] text-[#8FA89B] mb-1 font-sans">
-                      <span>Audit Integrity</span>
+                      <span>Audit log</span>
                       <span className="px-1.5 py-0.2 rounded bg-[#4ADE80]/15 text-[#4ADE80] font-mono">
-                        SHA-256
+                        Sample
                       </span>
                     </div>
                     <div className="font-sans text-xl font-bold text-[#FAF7F0] tracking-tight">
@@ -524,7 +524,7 @@ export function PlatformCollageSection() {
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-[#4ADE80]">
                     <Code2 size={12} />
-                    lib/ai/rag-engine.ts · queryRagEngine()
+                    Source-grounded retrieval
                   </span>
                   <SurfaceHeaderLink href="/agent-reader" label="/agent-reader" />
                 </div>
@@ -629,7 +629,7 @@ export function PlatformCollageSection() {
                         Active Agent Persona
                       </div>
                       <div className="font-sans text-[11px] text-[#FAF7F0] bg-[#0C120E] border border-[#253629] rounded-lg px-2.5 py-1.5">
-                        Statistical Rigor · Line Citations
+                        Line-cited summary
                       </div>
                     </div>
                     <div className="relative">

@@ -78,7 +78,7 @@ export function ResearchPrincipleSection() {
             <div className="flex flex-col items-center gap-2 self-end lg:self-center">
               <FloatingCottonSeed targetRef={containerRef} />
               <span className="font-mono text-[10px] uppercase tracking-wider text-[#C2D6BB]">
-                Ideas in Motion
+                Connected ideas
               </span>
             </div>
           </div>
@@ -88,7 +88,7 @@ export function ResearchPrincipleSection() {
         <div id="builders-note" className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pt-2">
           <div className="lg:col-span-4">
             <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#3E6248] dark:text-[#4ADE80] mb-2">
-              A Note on Why Cambium Exists
+              Why we built Cambium
             </p>
             <h2 className="font-serif text-2xl sm:text-3xl font-normal text-[#202920] dark:text-[#EDEAE2] leading-tight m-0">
               Built around the people behind research.

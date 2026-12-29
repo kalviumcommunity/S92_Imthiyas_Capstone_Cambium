@@ -378,7 +378,7 @@ export function HeroSmartSearch({ isAuthenticated }: HeroSmartSearchProps) {
         >
           <div className="px-3 py-1.5 border-b border-[#E4DCCB]/70 dark:border-[#233327] flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#85877B] dark:text-[#7E8B7B]">
             <span>{query.trim() ? "Suggested Research Queries" : "Popular Searches"}</span>
-            <span>↑↓ Navigate · Tab Complete · Enter Preview</span>
+            <span>↑↓ Move · Tab Fill · Enter Search</span>
           </div>
           <div className="py-1 max-h-[240px] overflow-y-auto">
             {suggestions.map((item, idx) => {

@@ -40,4 +40,23 @@ describe('Suite 18: Cambium Signature Intro Experience Invariants', () => {
       expect(fs.existsSync(path.join(rootDir, rel))).toBe(true);
     }
   });
+
+  it('replays intro on browser reload, offers footer replay, and keeps landing routes valid', () => {
+    const intro = read('client/components/landing/CambiumIntroPreloader.tsx');
+    expect(intro).toContain('entries?.[0]?.type === "reload"');
+    expect(intro).toContain('DISCOVER · CONNECT · PUBLISH');
+    expect(intro).not.toContain('LIVING RESEARCH INSTRUMENT');
+
+    const home = read('client/app/HomePageClient.tsx');
+    expect(home).toContain('Replay intro');
+    expect(home).not.toContain("href: '/datasets'");
+    expect(home).not.toContain("href: '/funding-calls'");
+    expect(home).not.toContain('GitHub-style');
+    expect(home).not.toContain('Top 1% percentile');
+    expect(home).not.toContain('COPE-verified');
+    expect(home).toContain('01 / Knowledge Network');
+    expect(home).toContain('02 / Academic Identity');
+    expect(home).toContain('03 / Research Workspace');
+    expect(home).toContain('04 / Research Activity');
+  });
 });

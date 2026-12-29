@@ -72,12 +72,23 @@ export function CambiumIntroPreloader({
     beginExit(prefersReducedMotion ? 0 : 160);
   }, [beginExit, prefersReducedMotion]);
 
-  // Fast-skip policy: honor prefers-reduced-motion immediately and avoid replaying on intra-session return
+  // Fast-skip policy: honor prefers-reduced-motion immediately, replay on browser reload, and skip intra-session SPA returns
   useEffect(() => {
     if (completedRef.current) return;
 
+    const isBrowserReload = (() => {
+      try {
+        const entries = window.performance?.getEntriesByType?.(
+          "navigation",
+        ) as PerformanceNavigationTiming[] | undefined;
+        return entries?.[0]?.type === "reload";
+      } catch {
+        return false;
+      }
+    })();
+
     const alreadySeenInSession = (() => {
-      if (forceShow) return false;
+      if (forceShow || isBrowserReload) return false;
       try {
         return window.sessionStorage.getItem(INTRO_SEEN_STORAGE_KEY) === "1";
       } catch {
@@ -85,7 +96,7 @@ export function CambiumIntroPreloader({
       }
     })();
 
-    if (prefersReducedMotion || alreadySeenInSession) {
+    if ((!forceShow && prefersReducedMotion) || alreadySeenInSession) {
       const raf = window.requestAnimationFrame(() => {
         beginExit(0);
       });
@@ -218,7 +229,8 @@ export function CambiumIntroPreloader({
               >
                 <img
                   src="/public_logo/cambium-logo-dark.svg"
-                  alt="Cambium Research dual Fibonacci spiral mark"
+                  alt=""
+                  aria-hidden="true"
                   className="w-full h-full object-contain"
                 />
               </div>
@@ -333,7 +345,7 @@ export function CambiumIntroPreloader({
           >
             <div className="flex items-center gap-2 text-[10.5px] sm:text-[11px] font-mono text-[#A3B899] tracking-wider uppercase">
               <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80] inline-block shrink-0" />
-              <span>CAMBIUM RESEARCH · LIVING RESEARCH INSTRUMENT</span>
+              <span>DISCOVER · CONNECT · PUBLISH</span>
             </div>
 
             {/* Explicit decorative choreography completion line (GPU scaleX transform) */}
