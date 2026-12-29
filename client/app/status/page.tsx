@@ -21,10 +21,10 @@ interface StatusItem {
 const STATUS_ITEMS: Record<StatusCode, StatusItem> = {
   "200": {
     code: "200",
-    title: "200 OK — Successful Query & Synthesis",
+    title: "200 OK — Request succeeded",
     badge: "Success · Standard Response",
     badgeColor: "bg-[#DCE6D7] dark:bg-[#1A281E] text-[#3E6248] dark:text-[#4ADE80] border-[#66866A]/40 dark:border-[#4ADE80]/30",
-    description: "Returned when a GET/POST request successfully resolves entity records, scholarly graph nodes, or system telemetry.",
+    description: "Returned when a GET/POST request successfully resolves entity records, graph data, or system metrics.",
     exampleUrl: "GET /api (Health Check) & GET /api/research-opportunities",
     previewRoute: "/dashboard",
     samplePayload: {

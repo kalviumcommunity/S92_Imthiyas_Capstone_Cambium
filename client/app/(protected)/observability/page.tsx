@@ -47,7 +47,7 @@ export default function ObservabilityPage() {
         setInstitutionData(await getInstitutionUsageDashboard(30));
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || "Telemetry endpoint unavailable or requires elevated role");
+      setErrorMsg(err?.message || "Metrics unavailable or restricted to your role.");
     } finally {
       setLoading(false);
     }
@@ -402,7 +402,7 @@ export default function ObservabilityPage() {
           !institutionData && (
             <div className="p-6 rounded-2xl bg-white dark:bg-[#151F17] border border-[#E4DCCB] dark:border-[#28382C] text-sm text-[#62685E] dark:text-[#9DA39A] flex items-center gap-3">
               <Clock size={18} />
-              <span>Select a telemetry domain tab above to query live metrics.</span>
+              <span>Select a tab above to load live metrics.</span>
             </div>
           )}
 

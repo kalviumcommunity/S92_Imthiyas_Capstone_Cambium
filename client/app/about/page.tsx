@@ -143,7 +143,7 @@ export default function AboutPage() {
                       </span>
                     </div>
                     <div className="p-3.5 rounded-xl bg-[#FAF7F0] dark:bg-[#0E140F] border border-[#66866A]/30 dark:border-[#4ADE80]/30 text-xs font-sans text-[#202920] dark:text-[#EDEAE2] space-y-1">
-                      <div className="font-semibold text-[#3E6248] dark:text-[#4ADE80]">Unified Topology</div>
+                      <div className="font-semibold text-[#3E6248] dark:text-[#4ADE80]">Connected view</div>
                       <div className="text-[11px] text-[#62685E] dark:text-[#A3B899]">Grants, CFPs, and preprint citations in one relational graph</div>
                     </div>
                     <div className="p-3.5 rounded-xl bg-[#FAF7F0] dark:bg-[#0E140F] border border-[#66866A]/30 dark:border-[#4ADE80]/30 text-xs font-sans text-[#202920] dark:text-[#EDEAE2] space-y-1">
@@ -214,7 +214,7 @@ export default function AboutPage() {
                 </p>
               </div>
               <div className="pt-6 mt-6 border-t border-[#E4DCCB]/60 dark:border-[#233327] flex items-center gap-2 text-xs font-mono text-[#62685E] dark:text-[#A3B899]">
-                <span>Relational Topology · Citation Graph</span>
+                <span>Citation graph</span>
               </div>
             </div>
 
@@ -559,7 +559,7 @@ export default function AboutPage() {
                   {/* Verified Shield Badge */}
                   <div
                     className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 bg-[#3E6248] text-white p-2.5 rounded-full border-2 border-white shadow-lg"
-                    title="Verified Platform Architect"
+                    title="Creator & Lead Architect"
                   >
                     <ShieldCheck size={20} />
                   </div>

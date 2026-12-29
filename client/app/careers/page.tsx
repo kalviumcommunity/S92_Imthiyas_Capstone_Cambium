@@ -357,8 +357,8 @@ export default function CareersPage() {
                       desc: "Curating emerging interdisciplinary taxonomy trees, university laboratory clusters, and multi-year funding cycle monitoring models.",
                     },
                     {
-                      role: "Full-Stack Scholar OS Engineer",
-                      desc: "Building low-latency Next.js and NestJS enterprise services, offline-first scholar notebook sync, and real-time collaboration engines.",
+                      role: "Full-Stack Engineer",
+                      desc: "Building Next.js and NestJS services, offline-first notebook sync, and real-time collaboration.",
                     },
                     {
                       role: "Scholarly Data Ethics & Verification Fellow",

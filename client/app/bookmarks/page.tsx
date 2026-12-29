@@ -202,7 +202,7 @@ function BookmarksPageContent() {
         console.error(e);
       }
     }
-    showToast(apiMatch ? "Bookmark removed from server & ledger" : "Bookmark removed from local ledger");
+    showToast(apiMatch ? "Bookmark removed." : "Bookmark removed locally.");
   };
 
   const handleClearAll = () => {
@@ -236,7 +236,7 @@ function BookmarksPageContent() {
     showToast(
       failedCount > 0
         ? `Local ledger cleared; ${failedCount} server bookmark(s) failed to delete`
-        : "Bookmark ledger cleared"
+        : "Bookmarks cleared"
     );
   };
 
@@ -317,7 +317,7 @@ function BookmarksPageContent() {
     link.download = `cambium-scholar-ledger-${Date.now()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    showToast("Research ledger exported (.csv)");
+    showToast("Bookmarks exported (CSV)");
   };
 
   return (

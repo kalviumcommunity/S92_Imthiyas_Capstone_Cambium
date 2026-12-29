@@ -774,7 +774,7 @@ function AgenticReaderContent() {
       <FeatureGateModal
         isOpen={showGateModal}
         onClose={() => setShowGateModal(false)}
-        featureTitle="Grounded AI Reading & Synthesis Quota"
+        featureTitle="AI credits limit"
         featureDescription="You have reached your current compute token allowance. Upgrade to Scholar Pro ($1/mo) or top up compute tokens to continue querying full-text preprints."
         requiredTier="pro"
       />

@@ -575,10 +575,10 @@ export default function UploadPage() {
                 <button
                   onClick={clearHistoricalArtifacts}
                   className="px-3 py-1.5 rounded-xl border border-[#E4DCCB] dark:border-[#28382C] bg-white dark:bg-[#151F17] text-[#62685E] hover:text-[#B33D35] transition-colors cursor-pointer text-xs font-mono flex items-center gap-1.5 dark:text-[#A3B899]"
-                  title="Clear ledger history"
+                  title="Clear history"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Clear Ledger</span>
+                  <span>Clear history</span>
                 </button>
               )}
             </div>
