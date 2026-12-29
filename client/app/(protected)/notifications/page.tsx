@@ -188,7 +188,7 @@ export default function NotificationsPage() {
         rawType: alert.type,
         category: alert.type.toUpperCase(),
         title: alert.title,
-        sender: "Cambium Notification Ledger",
+        sender: "Cambium",
         senderRole: "Persistent Event Stream",
         avatarInitials: "CB",
         avatarBg: "bg-[#DCE6D7] text-[#3E6248]",
@@ -237,7 +237,7 @@ export default function NotificationsPage() {
     await clearAlerts();
     toast({
       title: "All notifications marked as read",
-      description: "Your inbox ledger has been synchronized.",
+      description: "Inbox updated.",
       variant: "info",
     });
   };
@@ -456,7 +456,7 @@ export default function NotificationsPage() {
                     {selectedNotif.sender || "System Dispatch"}
                   </p>
                   <p className="text-xs text-[#62685E] dark:text-[#A3B899] font-mono m-0">
-                    {selectedNotif.senderRole || "Cambium Research Operating System"}
+                    {selectedNotif.senderRole || "Cambium"}
                   </p>
                 </div>
               </div>

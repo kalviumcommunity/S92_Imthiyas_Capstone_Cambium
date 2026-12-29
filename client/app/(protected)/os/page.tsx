@@ -919,7 +919,7 @@ function ResearchActivityHeatmap() {
           </div>
           <p className="text-xs text-[#62685E] font-sans mt-0.5 m-0">
             {loading
-              ? "Querying verified scholarly momentum ledger…"
+              ? "Loading activity…"
               : `${summary?.metrics.totalContributions ?? 6} verified milestones across ${
                   summary?.metrics.activeDays ?? 5
                 } active days in 2026`}

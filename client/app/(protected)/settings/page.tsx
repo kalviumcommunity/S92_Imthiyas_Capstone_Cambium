@@ -762,7 +762,7 @@ function PrivacySection({ showToast }: { showToast: (m: string) => void }) {
   return (
     <div className="animate-fade-in">
       <SectionTitle
-        title="Privacy & Data Sovereignty"
+        title="Privacy & data"
         subtitle="Decide what scholarly peers and institutional networks can see about your research."
       />
       <ToggleRow
@@ -2105,8 +2105,8 @@ function DataPortabilitySection({ showToast }: { showToast: (m: string) => void 
     <div className="animate-fade-in space-y-8">
       <div>
         <SectionTitle
-          title="Data Portability & Research Sovereignty"
-          subtitle="Maintain full provenance and open ownership of your scholarship. Ingest reference archives with zero lock-in or export complete workspaces in standard academic specifications."
+          title="Import & export"
+          subtitle="Import references or export your data at any time."
         />
 
         {/* Clean Magnetic Artifact Ingestion Dropzone */}
@@ -2115,7 +2115,7 @@ function DataPortabilitySection({ showToast }: { showToast: (m: string) => void 
             label="Drag & drop Zotero (.json, .bib), Mendeley (.xml), or EndNote (.ris) reference libraries"
             acceptedFormats={[".json", ".bib", ".xml", ".ris", ".csv", ".pdf"]}
             onFileIngested={(file) => {
-              showToast(`Imported ${file.name} (${file.size}): schemas normalized with 100% field parity.`);
+              showToast(`Imported ${file.name} (${file.size}).`);
             }}
           />
         </div>

@@ -505,7 +505,7 @@ function Sidebar({
               cursor: "pointer",
               boxShadow: "0 1px 2px rgba(0,0,0,0.03)",
             }}
-            title="Search workspace documents & commands (⌘K)"
+            title="Search workspace (⌘K)"
             aria-label="Search workspace"
           >
             <Icon d={icons.search} size={12} stroke={W.text3} strokeWidth={1.8} />

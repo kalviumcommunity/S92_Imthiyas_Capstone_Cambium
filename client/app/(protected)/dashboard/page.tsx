@@ -194,7 +194,7 @@ function FeedItemCard({ initials, badgeLabel, author, role, date, title, body, l
             type="button"
             disabled
             aria-label="Repost not enabled"
-            title="Reposting is not enabled in this release"
+            title="Reposting isn't available yet"
             className="flex items-center gap-1.5 text-xs text-[#62685E] dark:text-[#A3B899] opacity-80 border-0 bg-transparent cursor-not-allowed"
           >
             <Repeat2 size={15} strokeWidth={1.5} />
@@ -282,7 +282,7 @@ function TopBar() {
               aria-label="Clear search query"
               onClick={() => setDashboardQuery("")}
               className="p-1 rounded-full text-[#62685E] dark:text-[#A3B899] hover:text-[#202920] dark:hover:text-[#EDEAE2] transition-colors cursor-pointer border-0 bg-transparent"
-              title="Clear text"
+              title="Clear search"
             >
               <X size={13} />
             </button>

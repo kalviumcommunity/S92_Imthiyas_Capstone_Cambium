@@ -520,7 +520,7 @@ export default function CommunityPage() {
       reportModalPost.id
     );
     if (!isUuid) {
-      triggerToast("Showcase sample posts cannot be reported to the server ledger.");
+      triggerToast("Sample posts cannot be reported.");
       setReportModalPost(null);
       return;
     }
@@ -1144,7 +1144,7 @@ export default function CommunityPage() {
                         className="flex items-center gap-1.5 hover:text-[#202920] dark:hover:text-[#EDEAE2] cursor-pointer"
                       >
                         <MessageSquare size={14} />
-                        <span>{post.metrics.comments} Peer Comments</span>
+                        <span>{post.metrics.comments} Comments</span>
                       </button>
 
                       <button
@@ -1164,7 +1164,7 @@ export default function CommunityPage() {
                         type="button"
                         onClick={() => setReportModalPost(post)}
                         className="p-1.5 rounded-lg border border-[#E4DCCB] hover:bg-[#FBF2F0] hover:text-[#B33D35] hover:border-[#B33D35]/40 text-[#62685E] transition-colors cursor-pointer"
-                        title="Report post for moderation"
+                        title="Report post"
                         aria-label={`Report post ${post.title}`}
                       >
                         <Flag size={14} />
@@ -1203,11 +1203,11 @@ export default function CommunityPage() {
                 </span>
               </div>
               {modLoading ? (
-                <p className="text-xs text-[#62685E] m-0">Loading open reports...</p>
+                <p className="text-xs text-[#62685E] m-0">Loading reports…</p>
               ) : modError ? (
                 <p role="alert" className="text-xs text-[#B33D35] m-0">{modError}</p>
               ) : modReports.length === 0 ? (
-                <p className="text-xs text-[#62685E] m-0">No open community reports.</p>
+                <p className="text-xs text-[#62685E] m-0">No open reports.</p>
               ) : (
                 <div className="space-y-3">
                   {modReports.slice(0, 5).map((rep) => (

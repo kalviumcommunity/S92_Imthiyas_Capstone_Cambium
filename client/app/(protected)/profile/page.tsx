@@ -547,18 +547,18 @@ export default function ProfileCalibrationPage() {
           <CambiumLogo size="sm" href="/dashboard" />
           <span className="text-[#62685E] dark:text-[#7E8B7B] text-xs">/</span>
           <span className="font-mono text-xs uppercase tracking-wider font-semibold text-[#3E6248] dark:text-[#4ADE80]">
-            Academic Identity Calibration
+            Profile
           </span>
           <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#DCE6D7] dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80]">
             {isLocked ? (
               <>
                 <Lock size={10} />
-                <span>Locked Ledger</span>
+                <span>Saved</span>
               </>
             ) : (
               <>
                 <Unlock size={10} />
-                <span>Edit Mode</span>
+                <span>Editing</span>
               </>
             )}
           </span>
@@ -587,7 +587,7 @@ export default function ProfileCalibrationPage() {
               className="rounded-full bg-[#3E6248] hover:bg-[#2d4734] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] text-xs font-mono uppercase tracking-wider h-8 px-4 flex items-center gap-1.5 shadow-xs cursor-pointer border-none"
             >
               <Lock size={13} />
-              <span>{isSaving ? "Locking..." : "Lock & Save"}</span>
+              <span>{isSaving ? "Saving…" : "Save profile"}</span>
             </Button>
           )}
 
@@ -1113,7 +1113,7 @@ export default function ProfileCalibrationPage() {
                     <Input
                       value={profile.researchLab}
                       onChange={(e) => update({ researchLab: e.target.value })}
-                      placeholder="Cellular Topology & Neural Synthesis Lab"
+                      placeholder="e.g., Computational Biology Lab"
                       className="bg-white dark:bg-[#18231B] border-[#E4DCCB] dark:border-[#233327] text-sm text-[#202920] dark:text-[#EDEAE2]"
                     />
                   </div>
@@ -1334,7 +1334,7 @@ export default function ProfileCalibrationPage() {
                         className="px-4 h-10 rounded-lg bg-[#3E6248] hover:bg-[#2d4734] dark:bg-[#4ADE80] dark:hover:bg-[#22C55E] text-white dark:text-[#0E140F] text-xs font-mono font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-xs shrink-0 border-0"
                       >
                         <Sparkles size={13} className={isSyncingOrcid ? "animate-spin" : ""} />
-                        <span>{isSyncingOrcid ? "Querying..." : "Sync ORCID"}</span>
+                        <span>{isSyncingOrcid ? "Syncing…" : "Sync ORCID"}</span>
                       </button>
                     </div>
                   </div>

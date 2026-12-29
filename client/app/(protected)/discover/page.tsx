@@ -527,7 +527,7 @@ function SearchOverlay({
             aria-label="Search papers, researchers, topics, labs, and datasets"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search papers, researchers, topics, labs, datasets..."
+            placeholder="Search papers, researchers, and topics…"
             className="flex-1 bg-transparent border-0 outline-none text-[15px] text-[#202920] dark:text-[#EDEAE2] placeholder:text-[#62685E] dark:placeholder:text-[#A3B899] font-sans"
           />
           {query && (
@@ -850,7 +850,7 @@ function PaperCardComponent({
             type="button"
             aria-label={saved ? `Remove ${data.title} from reading list` : `Save paper ${data.title}`}
             onClick={() => onSave(data.id)}
-            title={saved ? "Saved in Reading List" : "Save paper"}
+            title={saved ? "Saved" : "Save paper"}
             className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
               saved
                 ? "bg-[#DCE6D7] dark:bg-[#1F2E23] border-[#66866A]/50 text-[#3E6248] dark:text-[#4ADE80]"

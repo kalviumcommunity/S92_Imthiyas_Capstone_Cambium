@@ -93,7 +93,7 @@ export default function GrantManagementPage() {
       setExpenseTitle("");
       setExpenseVendor("");
       setExpenseAmount("");
-      toast({ title: "Purchase commitment recorded in governance ledger.", variant: "success" });
+      toast({ title: "Expense recorded.", variant: "success" });
       await loadLiveFunding();
     } catch (err: any) {
       toast({ title: err?.message || "Failed to commit purchase request", variant: "error" });
@@ -224,7 +224,7 @@ export default function GrantManagementPage() {
         {/* Tab Switcher */}
         <div className="flex items-center gap-2 border-b border-[#E4DCCB] dark:border-[#233327] pb-3 overflow-x-auto">
           {[
-            { id: "post-award", label: "Post-Award Financial & ROI Ledger", icon: TrendingUp },
+            { id: "post-award", label: "Post-award budget", icon: TrendingUp },
             { id: "form-builder", label: "Commission Application Form Builder", icon: Sliders },
             { id: "proposals", label: "Active Submissions & Review Rubrics", icon: FileCheck2 },
           ].map((t) => {

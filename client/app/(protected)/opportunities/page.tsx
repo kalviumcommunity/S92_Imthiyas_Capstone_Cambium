@@ -546,7 +546,7 @@ function OpportunityCard({
           <button
             onClick={() => onCheckEligibility(opp)}
             className="flex items-center gap-1 text-xs font-semibold text-[#3E6248] hover:text-[#293E30] px-2.5 py-2 rounded border border-[#3E6248]/20 bg-[#FAF7F0] hover:bg-[#DCE6D7]/40 transition-colors cursor-pointer"
-            title="Pre-screen career stage and institutional eligibility"
+            title="Check eligibility requirements"
           >
             <ShieldCheck size={13} />
             <span>Eligibility</span>
@@ -1160,7 +1160,7 @@ function RightRail({
 
         <section>
           <div className="flex items-baseline justify-between mb-4">
-            <h2 className="text-[13px] font-semibold text-ink">Deadline radar</h2>
+            <h2 className="text-[13px] font-semibold text-ink">Upcoming deadlines</h2>
             <button className="text-xs text-accent hover:text-accent2 transition-colors cursor-pointer">View calendar</button>
           </div>
           <div className="space-y-3">
