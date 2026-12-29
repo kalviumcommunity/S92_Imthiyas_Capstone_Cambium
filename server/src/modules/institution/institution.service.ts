@@ -88,18 +88,9 @@ export class InstitutionService {
       throw new ForbiddenException('Cannot register departments under an external organization.');
     }
     if (!orgId) {
-      let defaultOrg = await this.orgRepo.findOne({ where: { shortCode: 'AMET' } });
-      if (!defaultOrg) {
-        defaultOrg = await this.orgRepo.save(
-          this.orgRepo.create({
-            name: 'AMET University R&D and Innovation Centre',
-            shortCode: 'AMET',
-            city: 'Chennai',
-            country: 'India',
-          }),
-        );
-      }
-      orgId = defaultOrg.id;
+      throw new BadRequestException(
+        'An organizationId is required before registering a department.',
+      );
     }
 
     const dept = await this.deptRepo.save(

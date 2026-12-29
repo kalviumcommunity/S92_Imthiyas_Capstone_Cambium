@@ -207,7 +207,9 @@ export class AuthController {
     const cookieToken = req.cookies ? req.cookies[REFRESH_COOKIE_NAME] : undefined;
     const refreshToken = cookieToken || bodyRefreshToken;
     const authHeader = req.headers['authorization'];
-    const accessToken = authHeader?.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+    const bearerAccessToken = authHeader?.startsWith('Bearer ') ? authHeader.split(' ')[1] : undefined;
+    const cookieAccessToken = req.cookies ? req.cookies[ACCESS_COOKIE_NAME] : undefined;
+    const accessToken = bearerAccessToken || cookieAccessToken;
 
     this.clearAuthCookies(res);
     return this.authService.logout(refreshToken, accessToken);

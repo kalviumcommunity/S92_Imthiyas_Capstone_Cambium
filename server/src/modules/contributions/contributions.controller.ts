@@ -13,6 +13,7 @@ import {
   HttpStatus,
   UseGuards,
   ParseUUIDPipe,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { ContributionsService } from './contributions.service';
@@ -20,8 +21,6 @@ import { GetContributionsQueryDto } from './dto/get-contributions-query.dto';
 import { CreateManualContributionDto } from './dto/create-manual-contribution.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-
-const DEFAULT_SCHOLAR_ID = '00000000-0000-0000-0000-000000000001';
 
 @ApiTags('Research Contributions & Attribution Ledger')
 @Controller(['contributions', 'api/contributions', 'api/v1/contributions'])
@@ -37,7 +36,10 @@ export class ContributionsController {
   @ApiResponse({ status: 200, description: 'List of verified research contribution events' })
   async getContributions(@Query() query: GetContributionsQueryDto, @Req() req: any) {
     const viewerId = req.user?.id;
-    const actorId = query.actorId || viewerId || DEFAULT_SCHOLAR_ID;
+    const actorId = query.actorId || viewerId;
+    if (!actorId) {
+      throw new UnauthorizedException('Authenticated user identity is required');
+    }
     return this.contributionsService.getContributions(actorId, query, viewerId);
   }
 
@@ -54,7 +56,10 @@ export class ContributionsController {
   })
   async getSummary(@Query() query: GetContributionsQueryDto, @Req() req: any) {
     const viewerId = req.user?.id;
-    const actorId = query.actorId || viewerId || DEFAULT_SCHOLAR_ID;
+    const actorId = query.actorId || viewerId;
+    if (!actorId) {
+      throw new UnauthorizedException('Authenticated user identity is required');
+    }
     return this.contributionsService.getSummary(actorId, query, viewerId);
   }
 

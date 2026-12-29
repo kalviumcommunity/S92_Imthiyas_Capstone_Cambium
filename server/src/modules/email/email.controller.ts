@@ -52,7 +52,7 @@ export class EmailController {
   @ApiOperation({ summary: 'Dispatch simulated weekly deadline digest to test recipient' })
   async triggerDigestTest(@Body() body: TriggerDigestTestDto) {
     const to = body.email || 'scholar@university.edu';
-    const name = body.name || 'Imthiyas';
+    const name = body.name || 'Researcher';
 
     const deadlines = await this.oppService.getUpcomingDeadlines();
     const opportunities = deadlines.data.slice(0, 5);
@@ -65,7 +65,7 @@ export class EmailController {
   @ApiOperation({ summary: 'Dispatch simulated semantic grant match alert' })
   async triggerGrantAlertTest(@Body() body: TriggerGrantAlertTestDto) {
     const to = body.email || 'scholar@university.edu';
-    const name = body.name || 'Imthiyas';
+    const name = body.name || 'Researcher';
 
     const all = await this.oppService.findAll({});
     const sample = all.data[0];
