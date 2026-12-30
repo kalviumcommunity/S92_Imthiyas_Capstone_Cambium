@@ -30,7 +30,7 @@ describe('Suite 33 — Commercial Readiness & Trust Guards', () => {
       path.join(ROOT, 'client/lib/store/useSubscriptionStore.ts'),
       'utf8',
     );
-    expect(src).toContain('(~$1/mo, preview)');
+    expect(src).toContain('($1.00/mo, preview)');
     expect(src).toContain('do not constitute regulatory IRB certification');
   });
 });

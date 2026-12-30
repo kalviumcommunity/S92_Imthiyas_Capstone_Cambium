@@ -34,10 +34,10 @@ export function FeatureGateModal({
   const planName = isTeam ? "Lab Team Workspace" : "Cambium Scholar Pro";
   const priceDisplay = isTeam
     ? currency === "USD"
-      ? "$49 / month"
-      : "₹3,999 / month"
+      ? "$5.00 / month"
+      : "₹449 / month"
     : currency === "USD"
-    ? "$1 / month"
+    ? "$1.00 / month"
     : "₹89 / month";
 
   const benefits = isTeam

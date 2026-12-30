@@ -6,12 +6,12 @@ import { Check, PlusCircle } from "lucide-react";
 import {
   useSubscriptionStore,
   type SubscriptionTier,
-  type BillingCycle,
   type Currency,
   type InvoiceItem,
 } from "@/lib/store/useSubscriptionStore";
 import { PaymentCheckoutModal } from "@/components/billing/PaymentCheckoutModal";
 import { PlansGrid } from "@/components/billing/PlansGrid";
+import { openPrintableReceipt } from "@/lib/billing/receipt";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 
 const DownloadIcon = () => (
@@ -33,6 +33,8 @@ function BillingPageContent() {
 
   const {
     currentPlan,
+    status: subscriptionStatus,
+    isExpired,
     billingCycle,
     currency,
     tokensUsed,
@@ -42,8 +44,8 @@ function BillingPageContent() {
     invoices,
     setCurrency,
     setBillingCycle,
-    addTokens,
-    downgradePlan,
+    hydrateFromServer,
+    refreshFromServer,
   } = useSubscriptionStore();
 
   const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionTier | null>(null);
@@ -53,56 +55,11 @@ function BillingPageContent() {
   const [isCancelling, setIsCancelling] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      apiFetch(`${resolveApiV1Base()}/billing/subscription`).catch(() => null),
-      apiFetch(`${resolveApiV1Base()}/billing/invoices`).catch(() => null),
-    ]).then(async ([subRes, invRes]) => {
-      if (!active) return;
-      if (subRes?.ok) {
-        const subJson = await subRes.json().catch(() => null);
-        const sub = subJson?.subscription || subJson?.data || subJson;
-        if (sub?.tier && ["free", "pro", "team", "enterprise"].includes(sub.tier)) {
-          useSubscriptionStore.setState({
-            currentPlan: sub.tier as SubscriptionTier,
-            billingCycle: (sub.cycle === "annual" ? "annual" : "monthly") as BillingCycle,
-            ...(typeof sub.tokensUsed === "number" ? { tokensUsed: sub.tokensUsed } : {}),
-            ...(typeof sub.tokensTotal === "number" ? { tokensTotal: sub.tokensTotal } : {}),
-            ...(sub.currency === "USD" || sub.currency === "INR" ? { currency: sub.currency as Currency } : {}),
-            ...(sub.renewalDate ? { renewalDate: String(sub.renewalDate) } : {}),
-            ...(sub.paymentMethod !== undefined ? { paymentMethod: sub.paymentMethod } : {}),
-          });
-        }
-      }
-      if (invRes?.ok) {
-        const invJson = await invRes.json().catch(() => null);
-        const invRows = Array.isArray(invJson?.invoices)
-          ? invJson.invoices
-          : Array.isArray(invJson?.data)
-            ? invJson.data
-            : Array.isArray(invJson)
-              ? invJson
-              : [];
-        useSubscriptionStore.setState({
-          invoices: invRows.map((inv: any) => ({
-            id: String(inv.id || inv.invoiceNumber),
-            invoiceNumber: String(inv.invoiceNumber || inv.id),
-            date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString() : inv.date || "—",
-            amount: `${inv.currency === "INR" ? "₹" : "$"}${Number(inv.amount || 0).toFixed(2)}`,
-            plan: String(inv.planName || inv.plan || "Cambium Subscription"),
-            status: (inv.status === "Refunded" || inv.status === "Processing" ? inv.status : "Paid") as InvoiceItem["status"],
-            method: String(inv.paymentMethod || inv.method || "Card"),
-          })),
-        });
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+    void refreshFromServer();
+  }, [refreshFromServer]);
 
   useEffect(() => {
-    if (requestedTier === "pro" || requestedTier === "team" || requestedTier === "enterprise") {
+    if (requestedTier === "pro" || requestedTier === "team") {
       setCheckoutPlan(requestedTier as SubscriptionTier);
     }
   }, [requestedTier]);
@@ -143,7 +100,12 @@ function BillingPageContent() {
         setStatusMessage("Could not update your plan right now. Please try again.");
         return;
       }
-      downgradePlan("free");
+      const data = await res.json().catch(() => null);
+      if (data?.subscription) {
+        hydrateFromServer(data.subscription);
+      } else {
+        await refreshFromServer();
+      }
       setStatusMessage("Your plan has been changed to Scholar Free.");
     } catch {
       setStatusMessage("Unable to reach the billing server. Your plan was not changed.");
@@ -153,50 +115,18 @@ function BillingPageContent() {
   };
 
   const handleDownloadInvoice = (inv: InvoiceItem) => {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) return;
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Receipt — ${inv.invoiceNumber}</title>
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #FAF7F0; color: #202920; padding: 48px; }
-            .card { max-width: 560px; margin: 0 auto; background: white; border: 1px solid #E4DCCB; border-radius: 16px; padding: 36px; }
-            .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #E4DCCB; padding-bottom: 20px; margin-bottom: 20px; }
-            .brand { font-size: 20px; font-weight: 600; color: #3E6248; font-family: Georgia, serif; }
-            .mono { font-family: monospace; font-size: 12px; color: #62685E; }
-            .row { display: flex; justify-content: space-between; margin: 12px 0; font-size: 14px; }
-            .total { border-top: 1px solid #E4DCCB; padding-top: 16px; margin-top: 24px; font-size: 18px; font-weight: 600; }
-            .status { display: inline-block; background: #DCE6D7; color: #2F523B; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 600; }
-          </style>
-        </head>
-        <body>
-          <div class="card">
-            <div class="header">
-              <div class="brand">Cambium Research</div>
-              <div class="status">${inv.status}</div>
-            </div>
-            <div class="mono">Invoice: ${inv.invoiceNumber}</div>
-            <div class="mono">Date: ${inv.date}</div>
-            <div style="height: 20px;"></div>
-            <div class="row"><span>Plan</span><strong>${inv.plan}</strong></div>
-            <div class="row"><span>Payment method</span><span>${inv.method}</span></div>
-            <div class="row total"><span>Total</span><span>${inv.amount}</span></div>
-          </div>
-          <script>window.onload = function() { window.print(); }</script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    openPrintableReceipt(inv);
   };
 
-  const handleAddTokens = (amount: number, costStr: string) => {
-    addTokens(amount, costStr);
-    setStatusMessage(`Added ${amount.toLocaleString()} AI credits to your usage balance.`);
-    setShowTopupModal(false);
-    setTimeout(() => setStatusMessage(""), 4000);
-  };
+  const statusBadgeLabel = isExpired
+    ? "Expired"
+    : subscriptionStatus === "canceled"
+      ? "Canceled"
+      : subscriptionStatus === "past_due"
+        ? "Past due"
+        : subscriptionStatus === "trialing"
+          ? "Trialing"
+          : "Active";
 
   return (
     <div className="min-h-screen bg-[#FAF7F0] dark:bg-[#0E140F] text-[#202920] dark:text-[#EDEAE2] font-sans overflow-y-auto transition-colors duration-200">
@@ -290,7 +220,7 @@ function BillingPageContent() {
                   </h2>
                 </div>
                 <span className="text-[11px] font-medium bg-[#DCE6D7] dark:bg-[#1D2D21] text-[#2F523B] dark:text-[#86EFAC] py-1 px-3 rounded-full">
-                  Active
+                  {statusBadgeLabel}
                 </span>
               </div>
 
@@ -541,7 +471,7 @@ function BillingPageContent() {
                   Add AI credits
                 </h3>
                 <p className="text-xs text-[#62685E] dark:text-[#A3B899] mt-1 m-0">
-                  Sample top-up only. No charge will be made.
+                  Self-service credit top-ups are disabled until live payment processing is connected. Balances are managed strictly by the server.
                 </p>
               </div>
               <button
@@ -555,33 +485,25 @@ function BillingPageContent() {
             </div>
 
             <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={() => handleAddTokens(5000, currency === "USD" ? "$0.50" : "₹45.00")}
-                className="w-full p-4 rounded-xl bg-white dark:bg-[#162018] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#2F523B] dark:hover:border-[#4ADE80] flex items-center justify-between text-left transition-colors cursor-pointer"
-              >
+              <div className="w-full p-4 rounded-xl bg-white/70 dark:bg-[#162018]/70 border border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between text-left opacity-70">
                 <div>
                   <div className="text-sm font-medium text-[#202920] dark:text-[#EDEAE2]">5,000 AI credits</div>
-                  <div className="text-xs text-[#62685E] dark:text-[#A3B899]">About 100 paper audits</div>
+                  <div className="text-xs text-[#62685E] dark:text-[#A3B899]">Unavailable until payment provider enabled</div>
                 </div>
-                <span className="text-sm font-semibold text-[#2F523B] dark:text-[#4ADE80]">
+                <span className="text-sm font-semibold text-[#62685E] dark:text-[#A3B899]">
                   {currency === "USD" ? "$0.50" : "₹45.00"}
                 </span>
-              </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => handleAddTokens(20000, currency === "USD" ? "$1.50" : "₹130.00")}
-                className="w-full p-4 rounded-xl bg-white dark:bg-[#162018] border border-[#E4DCCB] dark:border-[#233327] hover:border-[#2F523B] dark:hover:border-[#4ADE80] flex items-center justify-between text-left transition-colors cursor-pointer"
-              >
+              <div className="w-full p-4 rounded-xl bg-white/70 dark:bg-[#162018]/70 border border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between text-left opacity-70">
                 <div>
                   <div className="text-sm font-medium text-[#202920] dark:text-[#EDEAE2]">20,000 AI credits</div>
-                  <div className="text-xs text-[#62685E] dark:text-[#A3B899]">About 400 paper audits</div>
+                  <div className="text-xs text-[#62685E] dark:text-[#A3B899]">Unavailable until payment provider enabled</div>
                 </div>
-                <span className="text-sm font-semibold text-[#2F523B] dark:text-[#4ADE80]">
+                <span className="text-sm font-semibold text-[#62685E] dark:text-[#A3B899]">
                   {currency === "USD" ? "$1.50" : "₹130.00"}
                 </span>
-              </button>
+              </div>
             </div>
 
             <button

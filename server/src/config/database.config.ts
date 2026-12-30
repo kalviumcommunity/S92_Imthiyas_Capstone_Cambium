@@ -54,6 +54,7 @@ import { ComplianceProtocol } from '../modules/institution/entities/compliance-p
 import { InstitutionMembership } from '../modules/institution/entities/institution-membership.entity';
 import { Subscription } from '../modules/billing/entities/subscription.entity';
 import { Invoice } from '../modules/billing/entities/invoice.entity';
+import { CreditTransaction } from '../modules/billing/entities/credit-transaction.entity';
 import { UserPrivacyPreference } from '../modules/privacy/entities/user-privacy-preference.entity';
 import { ConsentRecord } from '../modules/privacy/entities/consent-record.entity';
 import { PrivacyRequest } from '../modules/privacy/entities/privacy-request.entity';
@@ -159,6 +160,7 @@ export const getDatabaseConfig = (): TypeOrmModuleOptions => {
     InstitutionMembership,
     Subscription,
     Invoice,
+    CreditTransaction,
     UserPrivacyPreference,
     ConsentRecord,
     PrivacyRequest,

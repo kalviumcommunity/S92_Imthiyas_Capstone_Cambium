@@ -18,6 +18,9 @@ export class Invoice {
   @Column({ name: 'user_id', type: 'uuid' })
   userId: string;
 
+  @Column({ name: 'subscription_id', type: 'uuid', nullable: true })
+  subscriptionId?: string | null;
+
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user: User;

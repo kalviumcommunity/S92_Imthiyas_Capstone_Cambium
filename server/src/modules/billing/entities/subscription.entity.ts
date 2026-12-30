@@ -22,6 +22,7 @@ export enum SubscriptionStatus {
   TRIALING = 'trialing',
   PAST_DUE = 'past_due',
   CANCELED = 'canceled',
+  EXPIRED = 'expired',
 }
 
 @Entity('subscriptions')
@@ -63,6 +64,27 @@ export class Subscription {
 
   @Column({ name: 'stripe_subscription_id', type: 'varchar', length: 255, nullable: true })
   stripeSubscriptionId?: string;
+
+  @Column({ name: 'credits_allowance', type: 'integer', default: 1000 })
+  creditsAllowance: number;
+
+  @Column({ name: 'credits_used', type: 'integer', default: 0 })
+  creditsUsed: number;
+
+  @Column({ name: 'credits_bonus', type: 'integer', default: 0 })
+  creditsBonus: number;
+
+  @Column({ type: 'varchar', length: 10, default: 'USD' })
+  currency: 'USD' | 'INR';
+
+  @Column({ name: 'period_start', type: 'timestamptz', nullable: true })
+  periodStart?: Date | null;
+
+  @Column({ name: 'canceled_at', type: 'timestamptz', nullable: true })
+  canceledAt?: Date | null;
+
+  @Column({ name: 'cancel_at_period_end', type: 'boolean', default: false })
+  cancelAtPeriodEnd: boolean;
 
   @Column({ name: 'expires_at', type: 'timestamptz', nullable: true })
   expiresAt?: Date;

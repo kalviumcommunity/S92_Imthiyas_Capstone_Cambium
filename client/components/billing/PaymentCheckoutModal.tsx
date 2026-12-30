@@ -15,13 +15,12 @@ import {
   Info,
   AlertCircle,
 } from "lucide-react";
-import { apiFetch, extractApiErrorMessage, resolveApiBase } from "@/lib/http-client";
+import { apiFetch, extractApiErrorMessage, resolveApiV1Base } from "@/lib/http-client";
 import {
   useSubscriptionStore,
   type SubscriptionTier,
   type BillingCycle,
   type Currency,
-  type PaymentMethodInfo,
 } from "@/lib/store/useSubscriptionStore";
 
 interface PaymentCheckoutModalProps {
@@ -41,7 +40,7 @@ export function PaymentCheckoutModal({
   initialCycle = "monthly",
   onSuccess,
 }: PaymentCheckoutModalProps) {
-  const { currency, setCurrency, upgradePlan } = useSubscriptionStore();
+  const { currency, setCurrency, hydrateFromServer, refreshFromServer } = useSubscriptionStore();
   const [cycle, setCycle] = useState<BillingCycle>(initialCycle);
   const [channel, setChannel] = useState<PaymentChannel>(currency === "INR" ? "upi" : "card");
 
@@ -76,7 +75,7 @@ export function PaymentCheckoutModal({
   const isAnnual = cycle === "annual";
   let planTitle = "Cambium Scholar Pro";
   let priceDisplay = currency === "USD" ? (isAnnual ? "$10.00" : "$1.00") : (isAnnual ? "₹899.00" : "₹89.00");
-  let periodLabel = isAnnual ? "/ year (Save ~16%)" : "/ month";
+  let periodLabel = isAnnual ? "/ year (Save 17%)" : "/ month";
   let highlightNote = "Subsidized entry rate calibrated to bypass institutional grant procurement friction.";
 
   if (targetPlan === "team") {
@@ -118,30 +117,11 @@ export function PaymentCheckoutModal({
         : "Submitting federal grant voucher authorization to Cambium Billing API..."
     );
 
-    let paymentInfo: PaymentMethodInfo = {
-      type: "card",
-      label: "University Purchasing Card",
-      identifier: `•••• ${cardNumber.replace(/\D/g, "").slice(-4) || "card"}`,
-      expDate: cardExp,
-    };
-
-    if (channel === "upi") {
-      paymentInfo = {
-        type: "upi",
-        label: "Instant Scholarly UPI",
-        identifier: upiId.trim(),
-      };
-    } else if (channel === "grant_po") {
-      paymentInfo = {
-        type: "grant_po",
-        label: "Federal Grant PO Voucher",
-        identifier: grantCode.trim(),
-      };
-    }
+    const previewChannelId =
+      channel === "upi" ? "preview_upi" : channel === "grant_po" ? "preview_grant_po" : "preview_card";
 
     try {
-      const apiRoot = resolveApiBase().replace(/\/api$/, "");
-      const res = await apiFetch(`${apiRoot}/billing/subscribe`, {
+      const res = await apiFetch(`${resolveApiV1Base()}/billing/subscribe`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -149,7 +129,8 @@ export function PaymentCheckoutModal({
         body: JSON.stringify({
           tier: targetPlan,
           cycle,
-          paymentMethodId: `${paymentInfo.type}:${paymentInfo.identifier}`,
+          currency,
+          paymentMethodId: previewChannelId,
         }),
       });
 
@@ -163,10 +144,14 @@ export function PaymentCheckoutModal({
         );
       }
 
-      upgradePlan(targetPlan, cycle, paymentInfo);
+      if (payload?.subscription) {
+        hydrateFromServer(payload.subscription);
+      } else {
+        await refreshFromServer();
+      }
       setIsCompleted(true);
       if (onSuccess) {
-        onSuccess(targetPlan);
+        onSuccess(payload?.subscription?.tier ?? targetPlan);
       }
     } catch (err) {
       setBillingError(
@@ -235,7 +220,7 @@ export function PaymentCheckoutModal({
                   <span className="font-bold text-[#202920] dark:text-[#EDEAE2]">{planTitle}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#85877B] dark:text-[#7E8B7B]">Total Charged:</span>
+                  <span className="text-[#85877B] dark:text-[#7E8B7B]">Preview Rate:</span>
                   <span className="font-bold text-[#3E6248] dark:text-[#4ADE80]">{priceDisplay}</span>
                 </div>
                 <div className="flex justify-between">
@@ -349,7 +334,7 @@ export function PaymentCheckoutModal({
                           : "text-[#62685E] dark:text-[#A3B899]"
                       }`}
                     >
-                      Annual (-16%)
+                      Annual (-17%)
                     </button>
                   </div>
                 </div>
@@ -569,7 +554,7 @@ export function PaymentCheckoutModal({
               onClick={handleExecutePayment}
               className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-mono font-bold uppercase tracking-wider bg-[#3E6248] dark:bg-[#4ADE80] text-white dark:text-[#0E140F] hover:bg-[#202920] dark:hover:bg-[#22C55E] transition-all cursor-pointer shadow-md"
             >
-              <span>Pay & Activate ({priceDisplay})</span>
+              <span>Submit preview request ({priceDisplay})</span>
               <ArrowRight size={14} />
             </button>
           </div>

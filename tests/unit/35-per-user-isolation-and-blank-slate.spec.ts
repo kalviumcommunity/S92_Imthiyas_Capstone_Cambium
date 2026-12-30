@@ -67,9 +67,10 @@ describe('Suite 35: Per-User Isolation, Blank-Slate Defaults & Creator Boundary 
 
   it('fixes billing invoices contract bug and defaults useSubscriptionStore to clean free tier', () => {
     const billing = read('client/app/(protected)/billing/page.tsx');
-    expect(billing).toContain('invJson?.invoices');
+    expect(billing).toContain('refreshFromServer');
 
     const subStoreSrc = read('client/lib/store/useSubscriptionStore.ts');
+    expect(subStoreSrc).toContain('invJson?.invoices');
     expect(subStoreSrc).not.toContain('CAMB-90214');
     expect(subStoreSrc).not.toContain('invoices: [newInvoice, ...get().invoices]');
 

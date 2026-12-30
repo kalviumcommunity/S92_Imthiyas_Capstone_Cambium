@@ -63,7 +63,7 @@ function AgenticReaderContent() {
   const [showGateModal, setShowGateModal] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { tokensUsed, tokensTotal, consumeTokens } = useSubscriptionStore();
+  const { tokensUsed, tokensTotal } = useSubscriptionStore();
 
   const [manuscript, setManuscript] = useState({
     title: paramTitle || "Select a paper to inspect",
@@ -257,13 +257,6 @@ function AgenticReaderContent() {
     e.preventDefault();
     const query = inputQuery.trim();
     if (!query || isThinking) return;
-
-    // Deduct compute tokens via Subscription Ledger
-    const canDeduct = consumeTokens(50);
-    if (!canDeduct) {
-      setShowGateModal(true);
-      return;
-    }
 
     const userMsg: SynthesisMessage = {
       id: `usr-${Date.now()}`,
