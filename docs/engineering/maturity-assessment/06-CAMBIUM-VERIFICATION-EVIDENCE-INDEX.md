@@ -101,3 +101,37 @@ Direct file reads performed by the coordinator to confirm highest-severity claim
   - Live PostgreSQL 16 execution of `024_slice3_billing_integrity.sql` and concurrent multi-connection DB load tests remain unverified locally.
   - Full server Vitest run after Slice 3 edits was targeted (8 security/billing suites `81/81`) rather than re-running all 82 files.
   - Live `/assistant/chat` credit deduction hook awaits migration `024` rollout on production DB.
+
+---
+
+## 9. Security Remediation 004 / Slice 4 Verification (`2026-12-30`, Uncommitted)
+
+- **Server Lint (`tsc --noEmit`) & Build (`tsc`):** `EXIT=0` (0 errors).
+- **Targeted Server Security / Auth / SAML / Billing Vitest (11 files):** `112/112` tests passed (`slice4-appsec-hardening.spec.ts`: `8/8`, `slice1-security-boundary.spec.ts`: `18/18`, `slice2-resource-authz.spec.ts`: `18/18`, `slice3-billing-integrity.spec.ts`: `11/11`, `auth.service.spec.ts`: `15/15`, `adversarial-security.spec.ts`: `12/12`, `per-user-isolation.spec.ts`: `8/8`, `release-closure.spec.ts`: `6/6`, `saml.service.spec.ts`: `6/6`, `milestone1-identity.spec.ts`: `5/5`, `workstream-a-hardening.spec.ts`: `5/5`).
+- **Client ESLint (`npm --prefix client run lint`):** `EXIT=0` (`0 errors, 5 pre-existing unrelated warnings`).
+- **Client Production Build (`npm --prefix client run build`):** `EXIT=0` (`59/59` static routes compiled).
+- **Targeted Root Jest (`11`, `26`, `34`):** `3/3` suites, `14/14` tests passed (`EXIT=0`).
+- **Independent Adversarial Review:** Caught 4 blocking gaps — all 4 fixed (`run-schema.js` & `init-db.js` TLS hard-enforcement in prod; `pendingTotpSecrets` preserving active 2FA until `2fa/verify` succeeds; `ChatGateway` JWT `exp` + `try/catch` + session checks on `heartbeat`/`typing`/`cursor_update`/`unlock_section`; `settings/page.tsx` step-up payload for `2fa/setup`).
+- **Honest scope caveats / follow-ups (deferred to Slice 5):**
+  - `scripts/backup-db.mjs`, `scripts/restore-db.mjs`, and `scripts/verify-db.mjs` still use `rejectUnauthorized: false` (`RSK-08` residual / `RSK-16`).
+  - TOTP ±30s counter-step replay guard, `@RateLimit` on 2FA endpoints, and Redis-backed `pendingTotpSecrets` (single-replica today).
+  - `auth.service.ts` `forgotPassword` `deliveryMode` ignores `res.success === false`; `settings-security.controller.ts` `inviteUrl` escaping; `saml.controller.ts` staging gate (`NODE_ENV` != `production`).
+  - Full `xml-crypto` DOM C14N SAML verification, shared replay storage, and DB user/session provisioning remain unimplemented (hard-gated in prod with `503`).
+  - Verify live Render PostgreSQL/Redis TLS handshake succeeds with `rejectUnauthorized: true` upon deploy rollover.
+
+---
+
+## 10. Remediation 005 / Slice 5 Verification — Audit Ledger Integrity (`2026-12-30`, Uncommitted)
+
+- **Server Lint (`tsc --noEmit`) & Build (`tsc`):** `EXIT=0` (0 errors).
+- **Targeted Server Security / Audit / Privacy / Billing Vitest (9 files):** `92/92` tests passed (initial batch: `8/9` passed, `91/92` — fixed missing `actor` arg in `release-closure.spec.ts:118` and re-ran cleanly; `slice5-audit-integrity.spec.ts`: `9/9`, `audit.service.spec.ts`: `5/5`, `slice1`: `18/18`, `slice2`: `18/18`, `slice3`: `11/11`, `slice4`: `8/8`, `privacy-governance`: `5/5`, `adversarial-security`: `12/12`, `release-closure`: `6/6` re-verified below).
+- **Independent Adversarial Review (`B1`–`B6` all fixed):**
+  - `B1`: Replaced `\n`-delimited preimage with canonical JSON array (prevents delimiter injection and `null` vs `""` collision); stripped control chars in `extractAuditEntityName` & `entityId`.
+  - `B2`/`B3`: Added monotonic `chain_seq BIGINT GENERATED ALWAYS AS IDENTITY` in migration `025` and switched head lookup + keyset pagination to `chain_seq` (eliminating same-ms UUIDv4 forks and `TIMESTAMPTZ` microsecond truncation).
+  - `B4`: Guarded migration `025` backfill `UPDATE` to run only pre-trigger and strictly on legacy rows (`hash_version IS NULL OR < 2`); added `BEFORE TRUNCATE` statement trigger & `SET search_path = public, pg_temp`.
+  - `B5`: `exportSignedProof()` requires explicit `actor`, embeds `proofScope`, `verificationStatus`, `completed`, `verifiedBlockCount`, `totalExportedRecords`, `signatureAlgorithm`, and ISO timestamps.
+  - `B6`: `verifyLedgerIntegrity()` returns `VERIFICATION_ERROR` (`completed: false`, `failureCategory: 'DATABASE_ERROR'`) when DB is uninitialized (never `NO_RECORDS`).
+- **Honest limitations / remaining risks:**
+  - Live PostgreSQL 16 execution of `025_slice5_audit_integrity.sql` (including re-run idempotency test) remains unverified locally.
+  - No `REPEATABLE READ READ ONLY` transaction snapshot wraps multi-batch verification yet; `AuditInterceptor` remains async `tap` (best-effort on abrupt shutdown).
+  - DB superusers/owners can disable triggers and rewrite both rows and hashes; no external KMS/timestamp anchoring or cryptographic non-repudiation is claimed.

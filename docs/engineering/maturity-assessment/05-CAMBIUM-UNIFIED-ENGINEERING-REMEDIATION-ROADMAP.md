@@ -85,8 +85,18 @@ Closed at the application layer + additive migration `024_slice3_billing_integri
 - **`RSK-09`**: Eliminated `document.write()`, inline `<script>`, and `window.open` in `billing/page.tsx` via DOM-only `textContent` receipt rendering inside a script-free sandboxed iframe (`client/lib/billing/receipt.ts`).
 - **Honest gap:** No external payment provider (`Stripe`/`Razorpay`) is integrated; live `/assistant/chat` credit deduction awaits migration `024` rollout.
 
-### Exact Next Recommended Slice — Slice 4 (Transport TLS, Session Revocation, 2FA Step-Up, WS & Email/SAML Hardening — `RSK-08`, `RSK-10`, `RSK-12`, `RSK-13`)
-1. Default TLS `rejectUnauthorized: true` in production (`database.config.ts`, `run-migrations.js`, `redis-tls.util.ts`) (`RSK-08`).
-2. Verify JWT signature in `POST /auth/logout`, add step-up auth on `2fa/setup`, check `user_sessions.revoked_at` in WS auth, and make `resetPassword` JTI blacklist atomic (`RSK-10`).
-3. HTML-escape email templates and stop returning silent mock success on Resend HTTP errors in prod (`RSK-13`); keep SAML gated behind `xml-crypto` + Redis replay store (`RSK-12`).
-4. Follow with Slice 5 (audit immutability `RSK-11`, AI retrieval honesty `RSK-15`, RLS recursion fix & activation `RSK-04`, backups/observability `RSK-16`).
+### Slice 4 — COMPLETED LOCALLY (Uncommitted, Pending Approval)
+Closed application-layer gaps with negative security tests + independent adversarial review (all 4 blocking findings fixed):
+- **`RSK-08`**: Forced `rejectUnauthorized: true` default in `database.config.ts`, `run-migrations.js`, `run-schema.js`, `init-db.js`, and `redis-tls.util.ts` (blocks `false` override in `production`).
+- **`RSK-10`**: Signed HS256 `jwt.verify()` on `logout()`; atomic `setIfNotExists('blacklist:jti:...', 'revoked')` on `resetPassword()`; step-up auth on `POST /auth/2fa/setup` (preserving active 2FA secret in `pendingTotpSecrets` until verified; `settings/page.tsx` sends step-up payload); fail-closed `ChatGateway` `isSocketSessionActive` (`exp` + `jti` + `user_sessions.revoked_at` + `verifyActiveSessionState` inside `try/catch`) enforced on all 7 session-bound handlers (`join_room`, `heartbeat`, `send_message`, `typing`, `cursor_update`, `lock_section`, `unlock_section`).
+- **`RSK-12`**: Hard-gated `POST /auth/saml/acs` in `production` (`401` without `SAML_IDP_CERT`, `503` without `SAML_VERIFIED_XML_CRYPTO=true`).
+- **`RSK-13`**: HTML-escaped all dynamic fields & validated `FRONTEND_URL` scheme in `EmailService`; honest `success: false` on Resend errors/missing key in `production`. Escaped `<` as `\u003c` in `client/app/page.tsx` JSON-LD.
+
+### Remediation 005 / Slice 5 — COMPLETED LOCALLY (Uncommitted, Pending Approval & Live PG16 Verification)
+Closed `RSK-11` and `RSK-02` immutable `organization_id` carry-over with canonical `v2` hashing, monotonic `chain_seq` pagination, append-only triggers, and independent adversarial review (all 6 blocking findings `B1`–`B6` fixed):
+- **`RSK-11`**: Added `audit-hash.util.ts` (JSON-array `v2` preimage, `canonicalizeJson`, `timingSafeHexEqual`, honest legacy classification); migration `025` (`chain_seq` identity, `hash_version`, immutable `organization_id`, idempotent legacy-only pre-trigger backfill, `UPDATE`/`DELETE`/`TRUNCATE` triggers); unified `AuditInterceptor` & `BillingService.appendBillingAudit` on `v2`; full keyset-paginated `verifyLedgerIntegrity()` (no 500-cap, `VERIFICATION_ERROR` when DB uninitialized, `INCOMPLETE` on abort/timeout); `exportSignedProof()` embeds explicit `proofScope`, `verificationStatus`, `completed`, and `signatureAlgorithm`.
+
+### Exact Next Recommended Sequence
+1. **Remediation 006:** AI research correctness, `embedding_model` space segregation, retrieval integrity, and removing fictional citations (`RSK-15`, `RSK-21`).
+2. **Remediation 007:** Backup/recovery, streaming DDL+data dumps, `scripts/*-db.mjs` TLS (`RSK-08` residual), and durable file storage (`RSK-16`).
+3. **Remediation 008:** Observability, scheduled jobs, cron machine-token auth, alerting, and RLS recursion fix (`RSK-04`, `RSK-16`).
