@@ -69,3 +69,35 @@ Direct file reads performed by the coordinator to confirm highest-severity claim
 - **Root Jest (`npm run test:jest -- --silent`):** `36/36 suites, 197/197 tests passed`.
 - **Independent Adversarial Review:** Fresh read-only reviewer audited the Slice 1 diff and identified 7 blocking edge cases (`B1`–`B7`), all 7 of which were fixed and covered by negative regression tests.
 - **Still unverified in this slice:** Live PostgreSQL 16 2-tenant HTTP E2E runs (`pg-runtime.pg.spec.ts` remains skipped locally without a live PG URL); RLS (`mig 020` recursion) remains intentionally inactive pending Slice 5 / `data-trust` non-superuser migration.
+
+---
+
+## 7. P0 Security Slice 2 Remediation Verification (`2026-12-30`, Uncommitted)
+
+- **Server Lint (`tsc --noEmit`) & Build (`tsc`):** `EXIT=0` (0 errors).
+- **Full Server Vitest Suite (`npm --prefix server run test`):** `80 passed | 1 skipped (81)` test files, `465 passed | 2 skipped (467)` tests (`EXIT=0`, `126.50s`; `pg-runtime.pg.spec.ts` skipped without local PG URL, 1 skip in `ws4-ai-data-intelligence.spec.ts`).
+- **New Regression Suite:** `server/src/modules/auth/slice2-resource-authz.spec.ts` (`18/18` tests, covering Targets A–E, migration `023` invariants, `B-1`–`B-5`, COI checks, and TypeORM `[rows, rowCount]` tuples).
+- **Two-Pass Independent Adversarial Review:**
+  - Pass 1 caught 5 blocking issues (`B-1`: wrong GUC name `app.current_organization_id`, wrong role `'RDDirector'`, unsplit DML RLS policy, unscoped legacy policies in `023`; `B-2`: assigned `ExternalReviewer` submitting `INTERNAL`/`SUPERVISOR` stages; `B-3`: `submitForReview`/`updateProposal` missing state-transition guards; `B-4`: `submitEvaluation` race without `FOR UPDATE` / constrained `UPDATE`; `B-5`: `recordReviewDecision` missing `pessimistic_write` lock + DB unique index). All 5 fixed.
+  - Pass 2 caught 1 remaining blocking issue: TypeORM `PostgresQueryRunner` returns `[rows, rowCount]` (`[[], 0]` on 0 rows) for `UPDATE ... RETURNING`, silently defeating `!marked?.[0]` guards on real PostgreSQL in `peer-review.controller.ts` (`submitEvaluation`, `recordDecision`) and `proposals.service.ts` (`recordReviewDecision`). Fixed with tuple normalization + regression tests asserting `[[], 0]` and `[[row], 1]`. Also applied 2 non-blocking fixes (`peer_review_credit_matrices` split RLS policies in `023`, and `opportunities.service.ts` failing closed when creator loses org affiliation).
+- **Still unverified in this slice (do NOT claim multi-tenant-safe overall):**
+  - Live PostgreSQL 16 execution of migration `023_slice2_resource_authz.sql` and 2-tenant HTTP E2E tests against a real DB (`pg-runtime.pg.spec.ts` skipped locally).
+  - RLS activation & `mig 020` circular recursion fix (`RSK-04`) remain OPEN.
+  - Deferred non-blocking items: `submitComplianceProtocol` FK check, `targetGrantId` FK ownership check, `AuthorizationPolicyService.assertWorkspaceAccess` `revokedAt` check, intra-org editorial CRediT matrix selection policy, route-level `@UsePipes` `forbidNonWhitelisted` overrides (`RSK-18`), and immutable `audit_logs.organization_id` snapshot (`RSK-11`).
+
+---
+
+## 8. Security Remediation 003 / Slice 3 Verification (`2026-12-30`, Uncommitted)
+
+- **Server Lint (`tsc --noEmit`) & Build (`tsc`):** `EXIT=0` (0 errors).
+- **Targeted Server Security & Billing Vitest (8 files):** `81/81` tests passed (`slice3-billing-integrity.spec.ts`: `11/11`, `slice1-security-boundary.spec.ts`: `18/18`, `slice2-resource-authz.spec.ts`: `18/18`, `adversarial-security.spec.ts`: `12/12`, `workstream-c-ai-privacy.spec.ts`: `7/7`, `db-integrity-day06.spec.ts`: `6/6`, `release-closure.spec.ts`: `6/6`, `pilot-acceptance.spec.ts`: `3/3`).
+- **Client ESLint (`npm --prefix client run lint`):** `EXIT=0` (`0 errors, 5 pre-existing unrelated warnings`).
+- **Client Production Build (`npm --prefix client run build`):** `EXIT=0` (`59/59` static routes compiled).
+- **Two-Pass Independent Adversarial Review (`PASS`):**
+  - Pass 1 caught 4 blocking issues: (1) `appendBillingAudit` swallowing PG errors inside tx & missing `pg_advisory_xact_lock(72819401)`, (2) `adjustCredits`/`consumeCredits` catching `23505` inside tx instead of insert-first `ON CONFLICT DO NOTHING`, (3) `consumeCredits` ignoring canceled/expired `status`/`expires_at` + missing Free-row upsert + `formatSubscriptionSnapshot` `Math.max(1000, bonus)` bug, and (4) `PAST_DUE → cancel → subscribe` bypass. All 4 fixed + quick hardenings (`getAllAndOverride`, prod fail-closed `SubscriptionGuard`, `@NotEquals(0)` / `@Transform` trim DTO, `conrelid` check & `FOR INSERT` ledger RLS policy in `024`, bidi stripping & `afterprint` cleanup in `receipt.ts`, `resolveApiV1Base()` in `PaymentCheckoutModal.tsx`, ignoring `?tier=enterprise` auto-open).
+  - Pass 2 returned **`PASS`** with zero remaining blocking issues.
+- **Honest scope caveats:**
+  - **No external payment provider is integrated** (no `stripe`/`razorpay`/`paddle`/`lemon` deps in `server/package.json`). This remediation secures billing state, entitlements, credits, and receipt rendering — it is **not** a complete commercial payment processing system.
+  - Live PostgreSQL 16 execution of `024_slice3_billing_integrity.sql` and concurrent multi-connection DB load tests remain unverified locally.
+  - Full server Vitest run after Slice 3 edits was targeted (8 security/billing suites `81/81`) rather than re-running all 82 files.
+  - Live `/assistant/chat` credit deduction hook awaits migration `024` rollout on production DB.

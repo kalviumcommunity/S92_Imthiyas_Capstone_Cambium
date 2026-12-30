@@ -66,7 +66,7 @@ flowchart LR
 
 ## 3. Execution Status & Next Recommended Slice
 
-### Slice 1 — COMPLETED LOCALLY (Uncommitted, Pending Approval & Live PG16 Verification)
+### Slice 1 — COMPLETED (`54d8d6f`, Pushed to `origin/main` & `personal/main`, Pending Live PG16 Verification)
 Closed at the application layer with negative 2-tenant unit tests + independent adversarial review (`B1`–`B7` caught and fixed):
 - **`RSK-01`**: `INVITE_ROLE_CEILING`, `assertCanInviteRole`, non-null `organizationId`, `SuperAdmin` invite block, inviter re-verification on redeem, atomic `ACTIVE` `institution_memberships` upsert, `offboardMember` role downgrade + pending invite revocation.
 - **`RSK-02`**: `AuditService` org-scoped `INNER JOIN users`, fail-closed without `orgId`, `SuperAdmin`-only `GET /audit/verify`.
@@ -74,9 +74,19 @@ Closed at the application layer with negative 2-tenant unit tests + independent 
 - **`RSK-07`**: `resolveEffectiveRoles()` cross-org isolation + inactive-membership suppression; `PolicyGuard` query-param spoofing fix.
 - **Open note:** RLS (`RSK-04`, circular recursion in mig `020`) remains **OPEN** — intentionally NOT enabled until non-superuser role & `rlsManager` migration lands.
 
-### Exact Next Recommended Slice — Slice 2 (Resource-Level Authorization & Remaining Cross-Tenant Endpoints)
-1. `ProposalsService.recordReviewDecision` — require assigned reviewer row + org match for `ExternalReviewer` (`RSK-06`).
-2. `PeerReviewController` — org-scope `GET /credit-matrix`, `POST /assignments` (require `authorId`), and `POST /assignments/:id/decision` (`RSK-06`).
-3. `OpportunitiesService.assertOpportunityOwnerOrAdmin` — org-scope `R&DDirector` edits/deletes (`RSK-06`).
-4. `ProjectsService.updateProject` — restrict `visibility`/`status` flips to owner/Lead PI; validate FK ownership (`departmentId`, `projectId`, `proposalId`) across `proposals`, `funding`, `compliance` (`RSK-14`).
-5. Add immutable `organization_id` columns on `audit_logs`, `group_projects`, `project_milestones`, `project_risks` (eliminating org-transfer shift found in `B4`).
+### Slice 2 — COMPLETED LOCALLY (Uncommitted, Pending Approval & Live PG16 Verification)
+Closed at the application layer + additive migration `023_slice2_resource_authz.sql` with 2-institution regression tests + two-pass independent adversarial review (`B-1`–`B-5` and TypeORM `UPDATE ... RETURNING` `[rows, rowCount]` tuple bug caught and fixed):
+- **`RSK-06`**: `proposal_reviewer_assignments` + `uq_proposal_reviews_stage` + split RLS policies (`public.cambium_actor_org_uuid()`, `'R&DDirector'`); `ProposalsService` external stage lock, state-transition allowlist, `pessimistic_write` locking, and `DRAFTING`/review redaction; `PeerReviewController` required `authorId`, `PI` removed from `recordDecision`, org-scoped `getCreditMatrix`/`assignReviewer`/`recordDecision`, COI checks (`reviewer_id === editor.id`, `editor.id === authorId`), `FOR UPDATE` locking, expiry filter, and `[rows, rowCount]` tuple normalization; `OpportunitiesService` fail-closed caller & `R&DDirector` org scoping.
+- **`RSK-14`**: `ProjectsService.updateProject` owner-only `visibility`/`status`/`targetGrantId` + `CHANGED_VISIBILITY` audit log; `UpdateProjectDto` `@IsIn`/`@IsUUID`/`@IsString({ each: true })`/`@ArrayMaxSize(100)`; `validateInstitutionLinkedFks` across `ProposalsService.createProposal` & `FundingService.createAccount`; fail-closed `ExecutionComplianceService.createMilestone`/`createRisk`.
+
+### Slice 3 — COMPLETED LOCALLY (Uncommitted, Pending Approval & Live PG16 Verification)
+Closed at the application layer + additive migration `024_slice3_billing_integrity.sql` with backend/frontend regression tests + two-pass independent adversarial review (`PASS`, all 4 blocking findings fixed):
+- **`RSK-05`**: Removed client-side `upgradePlan`/`downgradePlan`/`addTokens`/`consumeTokens` mutations and `localStorage` plan/credit/invoice persistence from `useSubscriptionStore.ts`; added canonical `plan-entitlements.ts` and `credit_transactions` ledger; hardened `BillingService` (prod `503` fail-closed, `ENTERPRISE`/`PAST_DUE` transition locks, insert-first idempotent `consumeCredits`/`adjustCredits` with `[rows, rowCount]` tuple handling, advisory-locked `audit_logs` chaining, owner-scoped `GET /billing/invoices/:id`, zero raw card/UPI storage) and `SubscriptionGuard` (DB-first, `expiresAt` check, `getAllAndOverride`); reconciled `$5.00/mo` (`₹449/mo`) and `Save 17%` copy.
+- **`RSK-09`**: Eliminated `document.write()`, inline `<script>`, and `window.open` in `billing/page.tsx` via DOM-only `textContent` receipt rendering inside a script-free sandboxed iframe (`client/lib/billing/receipt.ts`).
+- **Honest gap:** No external payment provider (`Stripe`/`Razorpay`) is integrated; live `/assistant/chat` credit deduction awaits migration `024` rollout.
+
+### Exact Next Recommended Slice — Slice 4 (Transport TLS, Session Revocation, 2FA Step-Up, WS & Email/SAML Hardening — `RSK-08`, `RSK-10`, `RSK-12`, `RSK-13`)
+1. Default TLS `rejectUnauthorized: true` in production (`database.config.ts`, `run-migrations.js`, `redis-tls.util.ts`) (`RSK-08`).
+2. Verify JWT signature in `POST /auth/logout`, add step-up auth on `2fa/setup`, check `user_sessions.revoked_at` in WS auth, and make `resetPassword` JTI blacklist atomic (`RSK-10`).
+3. HTML-escape email templates and stop returning silent mock success on Resend HTTP errors in prod (`RSK-13`); keep SAML gated behind `xml-crypto` + Redis replay store (`RSK-12`).
+4. Follow with Slice 5 (audit immutability `RSK-11`, AI retrieval honesty `RSK-15`, RLS recursion fix & activation `RSK-04`, backups/observability `RSK-16`).
