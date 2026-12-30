@@ -215,15 +215,23 @@ export class FundingService {
   }
 
   async listExpenses(user: AuthenticatedUser) {
+    const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
+    if (!isSuperAdmin && isInstitutionWideRole(user.role) && !user.organizationId) {
+      return { success: true, count: 0, data: [] };
+    }
+
     const qb = this.expenseRepo
       .createQueryBuilder('ex')
-      .leftJoin('funding_accounts', 'fa', 'fa.id = ex.funding_account_id')
+      .innerJoin('funding_accounts', 'fa', 'fa.id = ex.funding_account_id')
       .orderBy('ex.createdAt', 'DESC');
 
-    if (user.organizationId && user.role !== UserRole.SUPER_ADMIN) {
-      qb.andWhere('(fa.organization_id = :orgId OR fa.organization_id IS NULL)', {
-        orgId: user.organizationId,
-      });
+    if (!isSuperAdmin) {
+      if (user.organizationId) {
+        qb.andWhere('fa.organization_id = :orgId', { orgId: user.organizationId });
+      } else {
+        // Non-institutional individual user without orgId sees strictly their own requests
+        qb.andWhere('ex.requester_id = :uid', { uid: user.id });
+      }
     }
 
     if (!isInstitutionWideRole(user.role)) {

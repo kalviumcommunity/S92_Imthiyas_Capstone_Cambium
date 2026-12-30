@@ -32,6 +32,10 @@ import { RedisService } from '../../common/redis/redis.service';
 import { EmailService } from '../email/email.service';
 import { getJwtSecret, getJwtRefreshSecret } from './jwt.config';
 import { decryptTotpSecret, verifyTotpCode } from './settings-security.controller';
+import {
+  ALLOWED_INVITE_ROLES,
+  assertCanInviteRole,
+} from './authorization-policy.service';
 
 export interface AuthRequestMeta {
   userAgent?: string;
@@ -191,11 +195,17 @@ export class AuthService {
     }
 
     // Validate optional organization invite token BEFORE creating the user account
-    let pendingInvite: { id: string; organization_id: string | null; role: string; email: string } | null = null;
+    let pendingInvite: {
+      id: string;
+      organization_id: string | null;
+      inviter_id?: string | null;
+      role: string;
+      email: string;
+    } | null = null;
     if (dto.inviteToken && this.dataSource?.isInitialized) {
       const tokenHash = createHash('sha256').update(dto.inviteToken.trim()).digest('hex');
       const rows = await this.dataSource.query(
-        `SELECT id, organization_id, role, email
+        `SELECT id, organization_id, inviter_id, role, email
          FROM public.organization_invites
          WHERE token_hash = $1 AND status = 'PENDING' AND expires_at > NOW()
          LIMIT 1`,
@@ -204,9 +214,42 @@ export class AuthService {
       if (!rows?.[0]) {
         throw new BadRequestException('Invitation token is invalid or expired.');
       }
+      if (!rows[0].organization_id) {
+        throw new BadRequestException('Invitation token is missing an institutional organization.');
+      }
       if (String(rows[0].email).toLowerCase() !== dto.email.trim().toLowerCase()) {
         throw new BadRequestException('Invitation token does not match the provided email address.');
       }
+      if (!ALLOWED_INVITE_ROLES.has(rows[0].role as UserRole)) {
+        throw new BadRequestException('Invitation token specifies a role that cannot be redeemed.');
+      }
+
+      // Re-verify the inviter is still ACTIVE, belongs to the invite org (unless SuperAdmin),
+      // and still holds sufficient authority under INVITE_ROLE_CEILING.
+      if (rows[0].inviter_id) {
+        const inviterRows = await this.dataSource.query(
+          `SELECT role, status, organization_id FROM public.users WHERE id = $1 LIMIT 1`,
+          [rows[0].inviter_id],
+        );
+        const inviter = inviterRows?.[0];
+        if (inviter) {
+          if (inviter.status && inviter.status !== UserAccountStatus.ACTIVE) {
+            throw new BadRequestException('Invitation is no longer valid because the inviter account is inactive.');
+          }
+          if (
+            inviter.role !== UserRole.SUPER_ADMIN &&
+            inviter.organization_id !== rows[0].organization_id
+          ) {
+            throw new BadRequestException('Invitation is no longer valid because the inviter left this organization.');
+          }
+          try {
+            assertCanInviteRole(inviter.role, rows[0].role as UserRole);
+          } catch {
+            throw new BadRequestException('Invitation is no longer valid because the inviter no longer holds authority for this role.');
+          }
+        }
+      }
+
       pendingInvite = rows[0];
     }
 
@@ -216,13 +259,6 @@ export class AuthService {
     const interests = await this.resolveInterests(dto.researchInterests);
 
     const sanitizedFullName = (dto.fullName || dto.username || 'Scholar').trim().slice(0, 100);
-    const allowedInviteRoles = new Set<string>(
-      Object.values(UserRole).filter((r) => r !== UserRole.SUPER_ADMIN),
-    );
-    const invitedRole =
-      pendingInvite?.role && allowedInviteRoles.has(pendingInvite.role)
-        ? (pendingInvite.role as UserRole)
-        : UserRole.RESEARCHER;
 
     let saved: User;
     if (pendingInvite && this.dataSource?.isInitialized) {
@@ -242,12 +278,15 @@ export class AuthService {
           throw new BadRequestException('Invitation token has already been used or expired.');
         }
 
-        const effectiveOrgId = redeemedRows[0].organization_id || pendingInvite!.organization_id || undefined;
+        const effectiveOrgId = redeemedRows[0].organization_id || pendingInvite!.organization_id;
+        if (!effectiveOrgId) {
+          throw new BadRequestException('Invitation token is missing an institutional organization.');
+        }
         const rawInviteRole = redeemedRows[0].role || pendingInvite!.role;
-        const effectiveRole =
-          rawInviteRole && allowedInviteRoles.has(rawInviteRole)
-            ? (rawInviteRole as UserRole)
-            : invitedRole;
+        if (!rawInviteRole || !ALLOWED_INVITE_ROLES.has(rawInviteRole as UserRole)) {
+          throw new BadRequestException('Invitation token specifies a role that cannot be redeemed.');
+        }
+        const effectiveRole = rawInviteRole as UserRole;
 
         const userEntity = createUser({
           username: dto.username.toLowerCase().slice(0, 50),
@@ -260,8 +299,9 @@ export class AuthService {
           researchInterests: interests,
         });
 
+        let savedUser: User;
         try {
-          return await saveUser(userEntity);
+          savedUser = await saveUser(userEntity);
         } catch (err: any) {
           if (err?.code === '23505') {
             throw new BadRequestException('Registration unavailable with the provided account details');
@@ -269,6 +309,17 @@ export class AuthService {
           this.logger.error(`Registration save failed: ${err?.message || err}`);
           throw err;
         }
+
+        // Ensure invited role is backed by an ACTIVE institution_memberships row in the same transaction
+        await query(
+          `INSERT INTO public.institution_memberships (user_id, organization_id, role, status, created_at, updated_at)
+           VALUES ($1, $2, $3, 'ACTIVE', NOW(), NOW())
+           ON CONFLICT (user_id, organization_id)
+           DO UPDATE SET role = EXCLUDED.role, status = 'ACTIVE', updated_at = NOW()`,
+          [savedUser.id, effectiveOrgId, effectiveRole],
+        );
+
+        return savedUser;
       };
 
       if (typeof (this.dataSource as any).transaction === 'function') {

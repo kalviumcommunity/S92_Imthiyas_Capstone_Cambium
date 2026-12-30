@@ -8,6 +8,7 @@ import {
   Req,
   UseGuards,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
   Inject,
   Optional,
@@ -24,7 +25,17 @@ import { Roles } from './decorators/roles.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { EmailService } from '../email/email.service';
 import { UserRole } from '../users/entities/user.entity';
+import { assertCanInviteRole } from './authorization-policy.service';
 import { getJwtSecret } from './jwt.config';
+
+function escapeHtml(raw: string): string {
+  return String(raw)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 const TOTP_ENC_PREFIX = 'enc:v1:';
 
@@ -300,14 +311,27 @@ export class SettingsSecurityController {
   @Get('invites')
   @ApiOperation({ summary: 'List organization invitations issued by the caller' })
   async listInvites(@CurrentUser() user: AuthenticatedUser) {
-    const rows = await this.dataSource.query(
-      `SELECT id, email, role, status, expires_at, created_at
-       FROM public.organization_invites
-       WHERE inviter_id = $1
-       ORDER BY created_at DESC
-       LIMIT 50`,
-      [user.id],
-    );
+    if (user.role !== UserRole.SUPER_ADMIN && !user.organizationId) {
+      return { success: true, count: 0, data: [] };
+    }
+    const rows =
+      user.role === UserRole.SUPER_ADMIN
+        ? await this.dataSource.query(
+            `SELECT id, organization_id, email, role, status, expires_at, created_at
+             FROM public.organization_invites
+             WHERE inviter_id = $1
+             ORDER BY created_at DESC
+             LIMIT 50`,
+            [user.id],
+          )
+        : await this.dataSource.query(
+            `SELECT id, organization_id, email, role, status, expires_at, created_at
+             FROM public.organization_invites
+             WHERE inviter_id = $1 AND organization_id = $2
+             ORDER BY created_at DESC
+             LIMIT 50`,
+            [user.id, user.organizationId],
+          );
     return { success: true, count: rows.length, data: rows };
   }
 
@@ -322,7 +346,16 @@ export class SettingsSecurityController {
   @ApiOperation({ summary: 'Create a persistent organization invitation and send email when RESEND_API_KEY is configured' })
   async createInvite(@Body() dto: CreateOrgInviteDto, @CurrentUser() user: AuthenticatedUser) {
     const email = dto.email.trim().toLowerCase();
-    const role = dto.role || UserRole.RESEARCHER;
+    const role = (dto.role || UserRole.RESEARCHER) as UserRole;
+
+    if (!user.organizationId) {
+      throw new ForbiddenException(
+        'An active institutional organization context is required to create an invitation.',
+      );
+    }
+
+    assertCanInviteRole(user.role, role);
+
     const rawToken = crypto.randomBytes(24).toString('base64url');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
 
@@ -331,8 +364,8 @@ export class SettingsSecurityController {
          organization_id, inviter_id, email, role, token_hash, status, expires_at, created_at
        )
        VALUES ($1, $2, $3, $4, $5, 'PENDING', NOW() + INTERVAL '7 days', NOW())
-       RETURNING id, email, role, status, expires_at, created_at`,
-      [user.organizationId || null, user.id, email, role, tokenHash],
+       RETURNING id, organization_id, email, role, status, expires_at, created_at`,
+      [user.organizationId, user.id, email, role, tokenHash],
     );
 
     let emailDispatched = false;
@@ -354,7 +387,7 @@ export class SettingsSecurityController {
                 </div>
                 <h2 style="color: #202920; margin-top: 0; font-size: 20px;">Workspace invitation</h2>
                 <p style="color: #555; font-size: 14px; line-height: 1.6;">
-                  You have been invited to join a Cambium Research workspace as <strong>${role}</strong>. Accept your invitation below. This link expires in 7 days.
+                  You have been invited to join a Cambium Research workspace as <strong>${escapeHtml(role)}</strong>. Accept your invitation below. This link expires in 7 days.
                 </p>
                 <div style="margin-top: 24px; text-align: center;">
                   <a href="${inviteUrl}" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Accept invitation</a>

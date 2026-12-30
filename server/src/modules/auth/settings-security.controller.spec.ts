@@ -20,7 +20,8 @@ describe('SettingsSecurityController (RFC 6238 TOTP 2FA, Sessions & Org Invites)
   const user = {
     id: '11111111-1111-4111-8111-111111111111',
     email: 'scholar@mit.edu',
-    organizationId: null,
+    role: UserRole.UNIVERSITY_LEADERSHIP,
+    organizationId: 'org-1',
   } as any;
 
   beforeEach(() => {

@@ -144,6 +144,68 @@ export const ROLE_PERMISSION_MAP: Record<UserRole, Set<Permission>> = {
   ]),
 };
 
+export const ALLOWED_INVITE_ROLES: ReadonlySet<UserRole> = new Set<UserRole>(
+  Object.values(UserRole).filter((r) => r !== UserRole.SUPER_ADMIN),
+);
+
+export const INVITE_ROLE_CEILING: Record<UserRole, ReadonlySet<UserRole>> = {
+  [UserRole.SUPER_ADMIN]: new Set<UserRole>([
+    UserRole.UNIVERSITY_LEADERSHIP,
+    UserRole.RD_DIRECTOR,
+    UserRole.FINANCE_OFFICER,
+    UserRole.COMPLIANCE_OFFICER,
+    UserRole.DEPARTMENT_HEAD,
+    UserRole.PI,
+    UserRole.RESEARCHER,
+    UserRole.FELLOW,
+    UserRole.EXTERNAL_REVIEWER,
+  ]),
+  [UserRole.UNIVERSITY_LEADERSHIP]: new Set<UserRole>([
+    UserRole.RD_DIRECTOR,
+    UserRole.FINANCE_OFFICER,
+    UserRole.COMPLIANCE_OFFICER,
+    UserRole.DEPARTMENT_HEAD,
+    UserRole.PI,
+    UserRole.RESEARCHER,
+    UserRole.FELLOW,
+    UserRole.EXTERNAL_REVIEWER,
+  ]),
+  [UserRole.RD_DIRECTOR]: new Set<UserRole>([
+    UserRole.DEPARTMENT_HEAD,
+    UserRole.PI,
+    UserRole.RESEARCHER,
+    UserRole.FELLOW,
+    UserRole.EXTERNAL_REVIEWER,
+  ]),
+  [UserRole.DEPARTMENT_HEAD]: new Set<UserRole>([
+    UserRole.PI,
+    UserRole.RESEARCHER,
+    UserRole.FELLOW,
+    UserRole.EXTERNAL_REVIEWER,
+  ]),
+  [UserRole.FINANCE_OFFICER]: new Set<UserRole>(),
+  [UserRole.COMPLIANCE_OFFICER]: new Set<UserRole>(),
+  [UserRole.PI]: new Set<UserRole>(),
+  [UserRole.RESEARCHER]: new Set<UserRole>(),
+  [UserRole.FELLOW]: new Set<UserRole>(),
+  [UserRole.EXTERNAL_REVIEWER]: new Set<UserRole>(),
+};
+
+export function assertCanInviteRole(callerRole: string | undefined, targetRole: UserRole): void {
+  const normalizedCaller = Object.values(UserRole).find(
+    (r) => r.toLowerCase() === String(callerRole ?? '').trim().toLowerCase(),
+  );
+  if (!normalizedCaller) {
+    throw new ForbiddenException('Access denied: Invalid caller role for organization invitation.');
+  }
+  const allowed = INVITE_ROLE_CEILING[normalizedCaller];
+  if (!allowed || !allowed.has(targetRole)) {
+    throw new ForbiddenException(
+      `Access denied: Role '${normalizedCaller}' is not permitted to invite users as '${targetRole}'.`,
+    );
+  }
+}
+
 /**
  * Canonical centralized RBAC, institution membership, session lifecycle, and workspace policy service.
  */
@@ -246,25 +308,45 @@ export class AuthorizationPolicyService {
     };
 
     const primaryRole = normalizeRole(caller?.role);
-    if (primaryRole) {
+    // SuperAdmin is explicitly global platform administration.
+    if (primaryRole === UserRole.SUPER_ADMIN) {
       roles.add(primaryRole);
     }
 
+    let membershipResolved = false;
+    let membershipStatus: InstitutionMembershipStatus | null = null;
     if (organizationId && caller?.id && this.instMembershipRepo) {
       try {
         const membership = await this.instMembershipRepo.findOne({
           where: {
             userId: caller.id,
             organizationId,
-            status: InstitutionMembershipStatus.ACTIVE,
           },
         });
-        const scopedRole = normalizeRole(membership?.role);
-        if (scopedRole) {
-          roles.add(scopedRole);
+        if (membership) {
+          membershipResolved = true;
+          membershipStatus = membership.status;
+          if (membership.status === InstitutionMembershipStatus.ACTIVE) {
+            const scopedRole = normalizeRole(membership.role);
+            if (scopedRole) {
+              roles.add(scopedRole);
+            }
+          }
         }
       } catch {
         // Non-blocking fallback when mocked repo lacks institution_memberships
+      }
+    }
+
+    if (primaryRole && primaryRole !== UserRole.SUPER_ADMIN) {
+      const sameOrg = Boolean(
+        organizationId && caller?.organizationId && caller.organizationId === organizationId,
+      );
+      const suppressedByInactiveMembership =
+        membershipResolved && membershipStatus !== InstitutionMembershipStatus.ACTIVE;
+
+      if (!suppressedByInactiveMembership && (!organizationId || sameOrg)) {
+        roles.add(primaryRole);
       }
     }
 

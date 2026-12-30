@@ -41,12 +41,18 @@ export class PolicyGuard implements CanActivate {
       throw new ForbiddenException('Access denied: Authenticated scholar context required.');
     }
 
+    // Only accept explicit route param organizationId (or body.organizationId for SuperAdmin).
+    // Never allow an untrusted ?organizationId= query parameter to spoof permission context.
+    const rawParamOrgId = request.params?.organizationId;
+    const rawBodyOrgId = user.role === 'SuperAdmin' ? request.body?.organizationId : undefined;
     const orgId =
-      request.params?.organizationId ||
-      request.body?.organizationId ||
-      request.query?.organizationId ||
-      user.organizationId ||
-      null;
+      typeof rawParamOrgId === 'string' && rawParamOrgId.trim()
+        ? rawParamOrgId.trim()
+        : typeof rawBodyOrgId === 'string' && rawBodyOrgId.trim()
+        ? rawBodyOrgId.trim()
+        : typeof user.organizationId === 'string' && user.organizationId.trim()
+        ? user.organizationId.trim()
+        : null;
 
     for (const permission of requiredPermissions) {
       const ok = await activePolicy.hasPermission(user, permission, orgId);

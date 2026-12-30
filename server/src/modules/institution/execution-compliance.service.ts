@@ -35,17 +35,37 @@ export class ExecutionComplianceService {
   ) {}
 
   async listMilestones(projectId?: string, user?: AuthenticatedUser) {
-    if (projectId && user && this.policyService) {
-      await this.policyService.assertWorkspaceAccess(user, projectId);
+    if (!user?.id) {
+      return { success: true, count: 0, data: [] };
+    }
+    const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
+    if (!isSuperAdmin && isInstitutionWideRole(user.role) && !user.organizationId) {
+      return { success: true, count: 0, data: [] };
+    }
+    if (projectId) {
+      if (this.policyService) {
+        await this.policyService.assertWorkspaceAccess(user, projectId);
+      } else if (!isSuperAdmin) {
+        throw new ForbiddenException('Workspace authorization service unavailable.');
+      }
     }
 
     const qb = this.milestoneRepo.createQueryBuilder('m').orderBy('m.dueDate', 'ASC');
     if (projectId) {
       qb.andWhere('m.project_id = :projectId', { projectId });
     }
-    if (user && !isInstitutionWideRole(user.role)) {
-      if (user.role === UserRole.DEPARTMENT_HEAD && user.departmentId) {
-        qb.andWhere('m.department_id = :deptId', { deptId: user.departmentId });
+    if (!isSuperAdmin) {
+      if (isInstitutionWideRole(user.role)) {
+        qb.innerJoin('departments', 'd', 'd.id = m.department_id AND d.organization_id = :orgId', {
+          orgId: user.organizationId,
+        });
+      } else if (user.role === UserRole.DEPARTMENT_HEAD && user.departmentId) {
+        if (!user.organizationId) {
+          return { success: true, count: 0, data: [] };
+        }
+        qb.innerJoin('departments', 'd', 'd.id = m.department_id AND d.organization_id = :orgId', {
+          orgId: user.organizationId,
+        }).andWhere('m.department_id = :deptId', { deptId: user.departmentId });
       } else if (!projectId) {
         qb.andWhere('m.owner_id = :uid', { uid: user.id });
       }
@@ -83,14 +103,33 @@ export class ExecutionComplianceService {
   }
 
   async completeMilestone(id: string, user: AuthenticatedUser) {
-    const milestone = await this.milestoneRepo.findOne({ where: { id } });
+    const milestone = await this.milestoneRepo.findOne({
+      where: { id },
+      relations: { department: true },
+    });
     if (!milestone) throw new NotFoundException(`Milestone ${id} not found.`);
 
-    assertTenantRecordAccess(
-      user,
-      { departmentId: milestone.departmentId, ownerUserId: milestone.ownerId },
-      'project milestone',
-    );
+    const resolvedOrgId: string | null = milestone.department?.organizationId || null;
+    if (resolvedOrgId) {
+      assertTenantRecordAccess(
+        user,
+        {
+          organizationId: resolvedOrgId,
+          departmentId: milestone.departmentId,
+          ownerUserId: milestone.ownerId,
+        },
+        'project milestone',
+      );
+    } else if (user.role !== UserRole.SUPER_ADMIN && milestone.ownerId !== user.id) {
+      // Do NOT fall back to mutable users.organization_id when department is null.
+      // Require explicit workspace lead/owner authorization instead.
+      if (!this.policyService || !milestone.projectId) {
+        throw new ForbiddenException('Cross-organization access denied for project milestone.');
+      }
+      await this.policyService.assertWorkspaceAccess(user, milestone.projectId, {
+        requireLeadOrOwner: true,
+      });
+    }
 
     milestone.status = 'COMPLETED';
     milestone.progressPercent = 100;
@@ -109,16 +148,33 @@ export class ExecutionComplianceService {
   }
 
   async listRisks(projectId?: string, user?: AuthenticatedUser) {
-    if (projectId && user && this.policyService) {
-      await this.policyService.assertWorkspaceAccess(user, projectId);
+    if (!user?.id) {
+      return { success: true, count: 0, data: [] };
+    }
+    const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
+    if (!isSuperAdmin && isInstitutionWideRole(user.role) && !user.organizationId) {
+      return { success: true, count: 0, data: [] };
+    }
+    if (projectId) {
+      if (this.policyService) {
+        await this.policyService.assertWorkspaceAccess(user, projectId);
+      } else if (!isSuperAdmin) {
+        throw new ForbiddenException('Workspace authorization service unavailable.');
+      }
     }
 
     const qb = this.riskRepo.createQueryBuilder('r').orderBy('r.createdAt', 'DESC');
     if (projectId) {
       qb.andWhere('r.project_id = :projectId', { projectId });
     }
-    if (user && !isInstitutionWideRole(user.role) && !projectId) {
-      qb.andWhere('r.owner_id = :uid', { uid: user.id });
+    if (!isSuperAdmin) {
+      if (isInstitutionWideRole(user.role)) {
+        qb.innerJoin('users', 'u', 'u.id = r.owner_id AND u.organization_id = :orgId', {
+          orgId: user.organizationId,
+        });
+      } else if (!projectId) {
+        qb.andWhere('r.owner_id = :uid', { uid: user.id });
+      }
     }
     const data = await qb.getMany();
     return { success: true, count: data.length, data };
@@ -146,11 +202,19 @@ export class ExecutionComplianceService {
   }
 
   async listComplianceProtocols(user: AuthenticatedUser) {
+    const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
+    if (!isSuperAdmin && isInstitutionWideRole(user.role) && !user.organizationId) {
+      return { success: true, count: 0, data: [] };
+    }
+
     const qb = this.protocolRepo.createQueryBuilder('cp').orderBy('cp.updatedAt', 'DESC');
-    if (user.organizationId) {
-      qb.andWhere('(cp.organization_id = :orgId OR cp.organization_id IS NULL)', {
-        orgId: user.organizationId,
-      });
+    if (!isSuperAdmin) {
+      if (user.organizationId) {
+        qb.andWhere('cp.organization_id = :orgId', { orgId: user.organizationId });
+      } else {
+        // Non-institutional individual user without orgId sees strictly their own submissions
+        qb.andWhere('cp.pi_user_id = :uid', { uid: user.id });
+      }
     }
     if (!isInstitutionWideRole(user.role)) {
       if (user.role === UserRole.DEPARTMENT_HEAD && user.departmentId) {

@@ -27,17 +27,21 @@ export class AuditController {
   })
   @ApiResponse({ status: 200, description: 'Paginated audit logs returned successfully.' })
   async getAuditLogs(
+    @CurrentUser() user: AuthenticatedUser,
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
     @Query('action') action?: string,
     @Query('entityName') entityName?: string,
   ) {
-    return this.auditService.getAuditLogs({
-      limit: limit ? Number(limit) : 50,
-      offset: offset ? Number(offset) : 0,
-      action,
-      entityName,
-    });
+    return this.auditService.getAuditLogs(
+      {
+        limit: limit ? Number(limit) : 50,
+        offset: offset ? Number(offset) : 0,
+        action,
+        entityName,
+      },
+      user,
+    );
   }
 
   @Get('my')
@@ -49,26 +53,24 @@ export class AuditController {
     @Query('limit') limit?: number,
     @Query('offset') offset?: number,
   ) {
-    return this.auditService.getAuditLogs({
-      limit: limit ? Number(limit) : 50,
-      offset: offset ? Number(offset) : 0,
-      userId: user.id,
-    });
+    return this.auditService.getAuditLogs(
+      {
+        limit: limit ? Number(limit) : 50,
+        offset: offset ? Number(offset) : 0,
+        userId: user.id,
+      },
+      user,
+    );
   }
 
   @Get('verify')
-  @Roles(
-    UserRole.SUPER_ADMIN,
-    UserRole.UNIVERSITY_LEADERSHIP,
-    UserRole.RD_DIRECTOR,
-    UserRole.COMPLIANCE_OFFICER,
-  )
+  @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({
-    summary: 'Cryptographically verify the SHA-256 ledger integrity from genesis to head',
+    summary: 'Cryptographically verify the platform-wide SHA-256 ledger integrity (SuperAdmin only)',
   })
   @ApiResponse({ status: 200, description: 'Ledger integrity report returned.' })
-  async verifyLedgerIntegrity() {
-    return this.auditService.verifyLedgerIntegrity();
+  async verifyLedgerIntegrity(@CurrentUser() user: AuthenticatedUser) {
+    return this.auditService.verifyLedgerIntegrity(user);
   }
 
   @Get(['export', 'export/signed'])
@@ -82,7 +84,7 @@ export class AuditController {
     summary: 'Export signed cryptographic ledger proof for regulatory compliance',
   })
   @ApiResponse({ status: 200, description: 'Cryptographic proof package exported.' })
-  async exportSignedProof() {
-    return this.auditService.exportSignedProof();
+  async exportSignedProof(@CurrentUser() user: AuthenticatedUser) {
+    return this.auditService.exportSignedProof(user);
   }
 }

@@ -1,7 +1,9 @@
-import { Injectable, Logger, Optional, Inject } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger, Optional, Inject } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { createHash, createHmac } from 'crypto';
 import { AuditLog, AuditAction } from '../../database/entities/audit-log.entity';
+import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
+import { UserRole } from '../users/entities/user.entity';
 
 export interface AuditVerificationResult {
   status: 'INTACT' | 'TAMPERED' | 'NO_RECORDS';
@@ -46,22 +48,40 @@ export class AuditService {
   ) {}
 
   /**
-   * Retrieve paginated cryptographic audit logs.
+   * Retrieve paginated cryptographic audit logs scoped to the caller's institution (or self on /my).
    */
-  async getAuditLogs(params: {
-    limit?: number;
-    offset?: number;
-    action?: string;
-    entityName?: string;
-    userId?: string;
-  }): Promise<{ logs: any[]; total: number }> {
+  async getAuditLogs(
+    params: {
+      limit?: number;
+      offset?: number;
+      action?: string;
+      entityName?: string;
+      userId?: string;
+    },
+    actor?: AuthenticatedUser,
+  ): Promise<{ logs: any[]; total: number }> {
     const limit = Math.min(params.limit || 50, 100);
     const offset = params.offset || 0;
+
+    // Self-scoped reads (/audit/my) must match actor.id when actor is supplied
+    const isSelfRead = Boolean(actor?.id && params.userId && params.userId === actor.id);
+    const isSuperAdmin = actor?.role === UserRole.SUPER_ADMIN;
+
+    // Fail closed for non-SuperAdmin org-scoped reads lacking organization context
+    if (actor && !isSuperAdmin && !isSelfRead && !actor.organizationId) {
+      return { logs: [], total: 0 };
+    }
 
     if (this.dataSource && this.dataSource.isInitialized) {
       try {
         const repo = this.dataSource.getRepository(AuditLog);
         const query = repo.createQueryBuilder('audit');
+
+        if (actor && !isSuperAdmin && !isSelfRead) {
+          query.innerJoin('users', 'u', 'u.id = audit.user_id AND u.organization_id = :actorOrgId', {
+            actorOrgId: actor.organizationId,
+          });
+        }
 
         if (params.action) {
           query.andWhere('audit.action = :action', { action: params.action });
@@ -95,9 +115,16 @@ export class AuditService {
   }
 
   /**
-   * Cryptographically verifies the SHA-256 hash chain from genesis to head.
+   * Cryptographically verifies the platform-wide SHA-256 hash chain from genesis to head.
+   * Restricted strictly to SuperAdmin because the chain spans all tenants globally.
    */
-  async verifyLedgerIntegrity(): Promise<AuditVerificationResult> {
+  async verifyLedgerIntegrity(actor?: AuthenticatedUser): Promise<AuditVerificationResult> {
+    if (actor && actor.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Platform-wide audit hash-chain verification is restricted to SuperAdmin.',
+      );
+    }
+
     let records: any[] = [];
 
     if (this.dataSource && this.dataSource.isInitialized) {
@@ -169,17 +196,29 @@ export class AuditService {
 
   /**
    * Generates a signed, verifiable JSON audit ledger certificate for compliance auditors.
+   * For non-SuperAdmin actors, exports strictly their own organization's entries and scoped digest.
    */
-  async exportSignedProof(): Promise<SignedLedgerProof> {
-    const { logs } = await this.getAuditLogs({ limit: 100 });
-    const verification = await this.verifyLedgerIntegrity();
+  async exportSignedProof(actor?: AuthenticatedUser): Promise<SignedLedgerProof> {
+    const isSuperAdmin = !actor || actor.role === UserRole.SUPER_ADMIN;
+    if (actor && !isSuperAdmin && !actor.organizationId) {
+      throw new ForbiddenException(
+        'An active institutional organization context is required to export audit proofs.',
+      );
+    }
+
+    const { logs } = await this.getAuditLogs({ limit: 100 }, actor);
+    const merkleRoot = isSuperAdmin
+      ? (await this.verifyLedgerIntegrity(actor)).merkleRoot
+      : createHash('sha256')
+          .update(logs.map((r) => r.currentHash).join(':'))
+          .digest('hex');
 
     const proofPayload = {
       ledgerId: `CAMBIUM-AUDIT-${Date.now().toString(36).toUpperCase()}`,
       issuer: 'Cambium Research Platform',
       issuedAt: new Date().toISOString(),
       complianceCert: 'Self-attestation export (not an external certification)',
-      merkleRoot: verification.merkleRoot,
+      merkleRoot,
       totalEvents: logs.length,
       records: logs.map((l) => ({
         id: l.id,

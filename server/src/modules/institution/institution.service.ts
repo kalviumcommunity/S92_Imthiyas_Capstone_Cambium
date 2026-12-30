@@ -111,56 +111,97 @@ export class InstitutionService {
    * Explicitly separates funding requested, approved, sanctioned, received, committed, spent, and available.
    */
   async getCommandCentreOverview(user: AuthenticatedUser) {
+    const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
     const orgId = user.organizationId || null;
     const deptFilter =
       user.role === UserRole.DEPARTMENT_HEAD && user.departmentId ? user.departmentId : null;
     const ownerFilter = !isInstitutionWideRole(user.role) && !deptFilter ? user.id : null;
 
+    // Fail closed for non-SuperAdmin institution-wide or department-head roles lacking organization context
+    if (!isSuperAdmin && (isInstitutionWideRole(user.role) || user.role === UserRole.DEPARTMENT_HEAD) && !orgId) {
+      throw new ForbiddenException(
+        'An active institutional organization context is required for institution overview.',
+      );
+    }
+
+    const loadMilestones = async () => {
+      if (deptFilter) {
+        return this.milestoneRepo
+          .createQueryBuilder('m')
+          .innerJoin(
+            'departments',
+            'd',
+            'd.id = m.department_id AND d.id = :deptFilter AND d.organization_id = :orgId',
+            { deptFilter, orgId },
+          )
+          .getMany();
+      }
+      if (ownerFilter) {
+        return this.milestoneRepo.find({ where: { ownerId: ownerFilter } });
+      }
+      if (isSuperAdmin && !orgId) {
+        return this.milestoneRepo.find();
+      }
+      return this.milestoneRepo
+        .createQueryBuilder('m')
+        .innerJoin('departments', 'd', 'd.id = m.department_id AND d.organization_id = :orgId', {
+          orgId,
+        })
+        .getMany();
+    };
+
+    const loadProjects = async () => {
+      if (ownerFilter) {
+        return this.projectRepo.find({ where: { ownerId: ownerFilter } });
+      }
+      if (isSuperAdmin && !orgId) {
+        return this.projectRepo.find();
+      }
+      return this.projectRepo
+        .createQueryBuilder('p')
+        .innerJoin('users', 'u', 'u.id = p.owner_id AND u.organization_id = :orgId', {
+          orgId,
+        })
+        .getMany();
+    };
+
     const [departments, proposals, fundingAccounts, milestones, protocols, projects, usersCount] =
       await Promise.all([
-        this.deptRepo.find({
-          where: deptFilter ? { id: deptFilter } : orgId ? { organizationId: orgId } : {},
-        }),
-        this.proposalRepo.find({
-          where: deptFilter
-            ? { departmentId: deptFilter }
-            : ownerFilter
-            ? { leadUserId: ownerFilter }
-            : orgId
-            ? { organizationId: orgId }
-            : {},
-        }),
-        this.fundingRepo.find({
-          where: deptFilter
-            ? { departmentId: deptFilter }
-            : ownerFilter
-            ? { piUserId: ownerFilter }
-            : orgId
-            ? { organizationId: orgId }
-            : {},
-        }),
-        this.milestoneRepo.find({
-          where: deptFilter
-            ? { departmentId: deptFilter }
-            : ownerFilter
-            ? { ownerId: ownerFilter }
-            : {},
-        }),
-        this.protocolRepo.find({
-          where: deptFilter
-            ? { departmentId: deptFilter }
-            : ownerFilter
-            ? { piUserId: ownerFilter }
-            : orgId
-            ? { organizationId: orgId }
-            : {},
-        }),
-        this.projectRepo.find({
-          where: ownerFilter ? { ownerId: ownerFilter } : {},
-        }),
-        orgId && user.role !== UserRole.SUPER_ADMIN
-          ? this.userRepo.count({ where: { organizationId: orgId } })
-          : this.userRepo.count(),
+        deptFilter
+          ? this.deptRepo.find({ where: { id: deptFilter, ...(orgId ? { organizationId: orgId } : {}) } })
+          : ownerFilter
+          ? Promise.resolve([])
+          : isSuperAdmin && !orgId
+          ? this.deptRepo.find()
+          : this.deptRepo.find({ where: { organizationId: orgId! } }),
+        deptFilter
+          ? this.proposalRepo.find({ where: { departmentId: deptFilter, ...(orgId ? { organizationId: orgId } : {}) } })
+          : ownerFilter
+          ? this.proposalRepo.find({ where: { leadUserId: ownerFilter } })
+          : isSuperAdmin && !orgId
+          ? this.proposalRepo.find()
+          : this.proposalRepo.find({ where: { organizationId: orgId! } }),
+        deptFilter
+          ? this.fundingRepo.find({ where: { departmentId: deptFilter, ...(orgId ? { organizationId: orgId } : {}) } })
+          : ownerFilter
+          ? this.fundingRepo.find({ where: { piUserId: ownerFilter } })
+          : isSuperAdmin && !orgId
+          ? this.fundingRepo.find()
+          : this.fundingRepo.find({ where: { organizationId: orgId! } }),
+        loadMilestones(),
+        deptFilter
+          ? this.protocolRepo.find({ where: { departmentId: deptFilter, ...(orgId ? { organizationId: orgId } : {}) } })
+          : ownerFilter
+          ? this.protocolRepo.find({ where: { piUserId: ownerFilter } })
+          : isSuperAdmin && !orgId
+          ? this.protocolRepo.find()
+          : this.protocolRepo.find({ where: { organizationId: orgId! } }),
+        loadProjects(),
+        ownerFilter
+          ? Promise.resolve(1)
+          : isSuperAdmin && !orgId
+          ? this.userRepo.count()
+          : this.userRepo.count({ where: { organizationId: orgId! } }),
       ]);
 
     const fundingTotals = fundingAccounts.reduce(
@@ -305,8 +346,22 @@ export class InstitutionService {
 
       targetUser.organizationId = null;
       targetUser.departmentId = null;
+      if (targetUser.role !== UserRole.SUPER_ADMIN) {
+        targetUser.role = UserRole.RESEARCHER;
+      }
       targetUser.tokenVersion = (targetUser.tokenVersion || 1) + 1;
       await uRepo.save(targetUser);
+
+      // Revoke any pending organization invites issued by the offboarded member
+      const runner = manager ?? this.dataSource;
+      if (runner && typeof runner.query === 'function') {
+        await runner.query(
+          `UPDATE public.organization_invites
+           SET status = 'REVOKED'
+           WHERE inviter_id = $1 AND status = 'PENDING'`,
+          [dto.userId],
+        );
+      }
 
       if (mRepo) {
         const membership = await mRepo.findOne({
