@@ -239,16 +239,20 @@ describe('P0 Security Slice 1 — Identity, Effective Roles & Fail-Closed Multi-
       await expect(service.verifyLedgerIntegrity(complianceOrgA)).rejects.toThrow(ForbiddenException);
       await expect(service.verifyLedgerIntegrity(directorOrgA)).rejects.toThrow(ForbiddenException);
       await expect(service.verifyLedgerIntegrity(superAdmin)).resolves.toMatchObject({
-        status: 'NO_RECORDS',
+        status: 'VERIFICATION_ERROR',
+        completed: false,
+        failureCategory: 'DATABASE_ERROR',
       });
     });
 
-    it('joins users.organization_id for non-SuperAdmin getAuditLogs and fails closed without orgId', async () => {
-      const innerJoin = vi.fn().mockReturnThis();
+    it('prefers immutable audit.organization_id snapshot with legacy users.organization_id fallback and fails closed without orgId', async () => {
+      const leftJoin = vi.fn().mockReturnThis();
+      const andWhere = vi.fn().mockReturnThis();
       const qb: any = {
-        innerJoin,
-        andWhere: vi.fn().mockReturnThis(),
+        leftJoin,
+        andWhere,
         orderBy: vi.fn().mockReturnThis(),
+        addOrderBy: vi.fn().mockReturnThis(),
         skip: vi.fn().mockReturnThis(),
         take: vi.fn().mockReturnThis(),
         getManyAndCount: vi.fn().mockResolvedValue([[], 0]),
@@ -265,10 +269,9 @@ describe('P0 Security Slice 1 — Identity, Effective Roles & Fail-Closed Multi-
       expect(ds.getRepository).not.toHaveBeenCalled();
 
       await service.getAuditLogs({ limit: 10 }, complianceOrgA);
-      expect(innerJoin).toHaveBeenCalledWith(
-        'users',
-        'u',
-        'u.id = audit.user_id AND u.organization_id = :actorOrgId',
+      expect(leftJoin).toHaveBeenCalledWith('users', 'u', 'u.id = audit.user_id');
+      expect(andWhere).toHaveBeenCalledWith(
+        '(audit.organization_id = :actorOrgId OR (audit.organization_id IS NULL AND u.organization_id = :actorOrgId))',
         { actorOrgId: ORG_A },
       );
 

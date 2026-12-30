@@ -10,11 +10,17 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { createHash, randomUUID } from 'crypto';
+import { randomUUID } from 'crypto';
 import { Subscription, SubscriptionTier, SubscriptionStatus } from './entities/subscription.entity';
 import { Invoice } from './entities/invoice.entity';
 import { CreditTransaction, CreditTransactionReason } from './entities/credit-transaction.entity';
 import { AuditLog } from '../../database/entities/audit-log.entity';
+import {
+  AUDIT_CHAIN_LOCK_ID,
+  AUDIT_GENESIS_HASH,
+  AUDIT_HASH_VERSION_V2,
+  computeAuditHashV2,
+} from '../audit/audit-hash.util';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { UserRole } from '../users/entities/user.entity';
 import {
@@ -32,8 +38,7 @@ export interface CreateSubscriptionDto {
   paymentMethodId?: string;
 }
 
-const GENESIS_HASH = '0'.repeat(64);
-const AUDIT_CHAIN_LOCK_ID = 72819401;
+const DEFAULT_CURRENCY: 'USD' = 'USD';
 
 @Injectable()
 export class BillingService {
@@ -84,14 +89,28 @@ export class BillingService {
 
     await manager.query(`SELECT pg_advisory_xact_lock(${AUDIT_CHAIN_LOCK_ID})`);
     const prevRows = await manager.query(
-      `SELECT current_hash FROM public.audit_logs ORDER BY created_at DESC, id DESC LIMIT 1`,
+      `SELECT current_hash FROM public.audit_logs ORDER BY chain_seq DESC LIMIT 1`,
     );
-    const previousHash = prevRows?.[0]?.current_hash || GENESIS_HASH;
-    const timestamp = new Date().toISOString();
-    const serialized = JSON.stringify(payload);
-    const currentHash = createHash('sha256')
-      .update(`${previousHash}||${serialized}||${timestamp}`)
-      .digest('hex');
+    const previousHash = prevRows?.[0]?.current_hash || AUDIT_GENESIS_HASH;
+    const timestamp = new Date();
+    const timestampIso = timestamp.toISOString();
+
+    const userOrgRows = await manager.query(
+      `SELECT organization_id FROM public.users WHERE id = $1 LIMIT 1`,
+      [actorId],
+    );
+    const organizationId: string | null = userOrgRows?.[0]?.organization_id ?? null;
+
+    const currentHash = computeAuditHashV2({
+      previousHash,
+      timestampIso,
+      action,
+      entityName,
+      entityId,
+      userId: actorId,
+      organizationId,
+      payload,
+    });
 
     await auditRepo.save(
       auditRepo.create({
@@ -99,9 +118,12 @@ export class BillingService {
         entityId,
         action,
         userId: actorId,
+        organizationId,
+        hashVersion: AUDIT_HASH_VERSION_V2,
         payload,
         previousHash,
         currentHash,
+        createdAt: timestamp,
       }),
     );
   }
@@ -173,7 +195,7 @@ export class BillingService {
       );
     }
 
-    const currency: 'USD' | 'INR' = dto.currency === 'INR' ? 'INR' : 'USD';
+    const currency: 'USD' | 'INR' = dto.currency === 'INR' ? 'INR' : DEFAULT_CURRENCY;
     const expiresAt = new Date();
     expiresAt.setMonth(expiresAt.getMonth() + (dto.cycle === 'annual' ? 12 : 1));
     const serverPrice = getPlanServerPrice(dto.tier, dto.cycle, currency);

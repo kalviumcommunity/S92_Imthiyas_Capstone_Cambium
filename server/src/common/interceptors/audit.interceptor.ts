@@ -12,8 +12,14 @@ import { tap } from 'rxjs/operators';
 import { DataSource } from 'typeorm';
 import { createHash } from 'crypto';
 import { AuditLog, AuditAction } from '../../database/entities/audit-log.entity';
-
-const GENESIS_HASH = '0000000000000000000000000000000000000000000000000000000000000000';
+import {
+  AUDIT_CHAIN_LOCK_ID,
+  AUDIT_GENESIS_HASH,
+  AUDIT_HASH_VERSION_V2,
+  canonicalizeJson,
+  computeAuditHashV2,
+  extractAuditEntityName,
+} from '../../modules/audit/audit-hash.util';
 
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
@@ -36,8 +42,13 @@ export class AuditInterceptor implements NestInterceptor {
     }
 
     const path = req.originalUrl || req.url;
-    // Skip health checks, auth login/refresh, and testing endpoints
-    if (path.includes('/auth/') || path.includes('/health') || path.includes('/ai-test')) {
+    const pathOnly = String(path || '').split('?')[0];
+    // Skip health checks, auth login/refresh, and testing endpoints (anchored path prefixes only)
+    if (
+      /^\/(?:api\/(?:v\d+\/)?)?auth(?:\/|$)/i.test(pathOnly) ||
+      /^\/(?:api\/(?:v\d+\/)?)?health(?:\/|$)/i.test(pathOnly) ||
+      /^\/(?:api\/(?:v\d+\/)?)?ai-test(?:\/|$)/i.test(pathOnly)
+    ) {
       return next.handle();
     }
 
@@ -74,7 +85,7 @@ export class AuditInterceptor implements NestInterceptor {
       id: rawBody.id,
       fieldKeys: safeKeys.slice(0, 20),
       redactedFieldCount,
-      payloadSha256: createHash('sha256').update(JSON.stringify(rawBody)).digest('hex'),
+      payloadSha256: createHash('sha256').update(canonicalizeJson(rawBody), 'utf8').digest('hex'),
     };
 
     return next.handle().pipe(
@@ -85,6 +96,7 @@ export class AuditInterceptor implements NestInterceptor {
               method,
               path,
               userId: user?.id,
+              organizationId: user?.organizationId ?? null,
               payload: body,
               responseData: resData,
             });
@@ -100,6 +112,7 @@ export class AuditInterceptor implements NestInterceptor {
     method: string;
     path: string;
     userId?: string;
+    organizationId?: string | null;
     payload: any;
     responseData: any;
   }) {
@@ -109,58 +122,69 @@ export class AuditInterceptor implements NestInterceptor {
 
     const appendEntry = async (repo: typeof auditRepo) => {
       const latestRecord = await repo.findOne({
-        order: { createdAt: 'DESC' },
+        order: { chainSeq: 'DESC' as any, createdAt: 'DESC', id: 'DESC' },
       });
 
-      const previousHash = latestRecord?.currentHash || GENESIS_HASH;
+      const previousHash = latestRecord?.currentHash || AUDIT_GENESIS_HASH;
 
       let action: AuditAction = 'UPDATE';
       if (info.method === 'POST') action = 'CREATE';
       if (info.method === 'DELETE') action = 'DELETE';
 
-      const entityName = info.path.split('/')[2] || 'system_resource';
-      const entityId =
-        info.responseData?.data?.id ||
-        info.responseData?.id ||
-        info.payload?.id ||
-        info.path.split('/').pop() ||
-        'unknown-entity';
+      const entityName = extractAuditEntityName(info.path);
+      const responseId = info.responseData?.data?.id ?? info.responseData?.id ?? null;
+      const entityId = String(
+        responseId ??
+          info.payload?.id ??
+          info.path.split('?')[0].split('/').pop() ??
+          'unknown-entity',
+      )
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .slice(0, 100);
 
       const timestamp = new Date();
-      const payloadStr = JSON.stringify({
+      const timestampIso = timestamp.toISOString();
+      const storedPayload = {
         path: info.path,
-        payload: info.payload,
-        responseId: info.responseData?.data?.id || info.responseData?.id,
-      });
+        method: info.method,
+        sample: info.payload,
+        responseId: responseId !== null ? String(responseId) : null,
+      };
 
-      // Compute H_n = SHA256(H_n-1 || payload || timestamp)
-      const currentHash = createHash('sha256')
-        .update(previousHash + payloadStr + timestamp.toISOString())
-        .digest('hex');
+      const currentHash = computeAuditHashV2({
+        previousHash,
+        timestampIso,
+        action,
+        entityName,
+        entityId,
+        userId: info.userId ?? null,
+        organizationId: info.organizationId ?? null,
+        payload: storedPayload,
+      });
 
       const auditEntry = repo.create({
         entityName,
-        entityId: String(entityId),
+        entityId,
         action,
-        userId: info.userId,
-        payload: {
-          path: info.path,
-          method: info.method,
-          sample: info.payload,
-        },
+        userId: info.userId ?? null,
+        organizationId: info.organizationId ?? null,
+        hashVersion: AUDIT_HASH_VERSION_V2,
+        payload: storedPayload,
         previousHash,
         currentHash,
         createdAt: timestamp,
       });
 
       await repo.save(auditEntry);
-      this.logger.debug(` Immutable SHA-256 receipt recorded: [${currentHash.slice(0, 12)}...] for ${action} on ${entityName}`);
+      this.logger.debug(
+        ` Immutable SHA-256 v2 receipt recorded: [${currentHash.slice(0, 12)}...] for ${action} on ${entityName}`,
+      );
     };
 
     if (typeof this.dataSource.transaction === 'function') {
       await this.dataSource.transaction(async (manager) => {
         if (typeof manager.query === 'function') {
-          await manager.query('SELECT pg_advisory_xact_lock(72819401)');
+          await manager.query(`SELECT pg_advisory_xact_lock(${AUDIT_CHAIN_LOCK_ID})`);
         }
         await appendEntry(manager.getRepository(AuditLog));
       });

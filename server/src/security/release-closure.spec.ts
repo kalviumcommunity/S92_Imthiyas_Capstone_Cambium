@@ -115,7 +115,9 @@ describe('Release Closure Sprint — Security & Data Integrity Regressions', () 
     const svc = new AuditService(undefined);
     const result = await svc.getAuditLogs({});
     expect(result).toEqual({ logs: [], total: 0 });
-    await expect(svc.exportSignedProof()).rejects.toThrow('AUDIT_HMAC_SECRET');
+    await expect(
+      svc.exportSignedProof({ id: 'admin-1', role: 'SuperAdmin' } as any),
+    ).rejects.toThrow('AUDIT_HMAC_SECRET');
   });
 
   it('API-01: CommunityService blocks adding comments to HIDDEN posts', async () => {
