@@ -12,6 +12,7 @@ describe('PeerReviewController (Blind Peer Review & CRediT Matrix Persistence)',
     id: '33333333-3333-4333-8333-333333333333',
     email: 'editor@mit.edu',
     role: UserRole.RD_DIRECTOR,
+    organizationId: 'org-mit',
   } as any;
 
   beforeEach(() => {
@@ -32,7 +33,7 @@ describe('PeerReviewController (Blind Peer Review & CRediT Matrix Persistence)',
     dataSource.query
       .mockResolvedValueOnce([{ id: 'assign-1', author_id: author.id, status: 'ASSIGNED' }])
       .mockResolvedValueOnce([{ id: 'pr-1', manuscript_ref: 'CAMBIUM-MS-9204', verdict: 'accept' }])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([{ id: 'assign-1' }]);
 
     const res = await controller.submitEvaluation(
       { manuscriptRef: 'CAMBIUM-MS-9204', verdict: 'accept', originalityScore: 9.2 },
@@ -70,7 +71,15 @@ describe('PeerReviewController (Blind Peer Review & CRediT Matrix Persistence)',
     ).rejects.toThrow(BadRequestException);
 
     // Requires SUBMITTED status for editorial decision
-    dataSource.query.mockResolvedValueOnce([{ id: 'assign-1', status: 'ASSIGNED', author_id: author.id }]);
+    dataSource.query.mockResolvedValueOnce([
+      {
+        id: 'assign-1',
+        status: 'ASSIGNED',
+        author_id: author.id,
+        assigned_by: editor.id,
+        organization_id: 'org-mit',
+      },
+    ]);
     await expect(
       controller.recordDecision(
         '44444444-4444-4444-8444-444444444444',
@@ -81,7 +90,15 @@ describe('PeerReviewController (Blind Peer Review & CRediT Matrix Persistence)',
 
     // Records decision on SUBMITTED assignment
     dataSource.query
-      .mockResolvedValueOnce([{ id: 'assign-1', status: 'SUBMITTED', author_id: author.id }])
+      .mockResolvedValueOnce([
+        {
+          id: 'assign-1',
+          status: 'SUBMITTED',
+          author_id: author.id,
+          assigned_by: editor.id,
+          organization_id: 'org-mit',
+        },
+      ])
       .mockResolvedValueOnce([{ id: 'assign-1', status: 'DECIDED', decision: 'minor' }]);
     const decisionRes = await controller.recordDecision(
       '44444444-4444-4444-8444-444444444444',
@@ -104,7 +121,7 @@ describe('PeerReviewController (Blind Peer Review & CRediT Matrix Persistence)',
       },
       reviewer,
     );
-    const savedJson = JSON.parse(dataSource.query.mock.calls[0][1][2]);
+    const savedJson = JSON.parse(dataSource.query.mock.calls[0][1][3]);
     expect(savedJson).toEqual({ '0-0': 'lead', '1-2': 'supporting' });
   });
 

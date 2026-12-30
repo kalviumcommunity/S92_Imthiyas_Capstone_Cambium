@@ -1,4 +1,13 @@
-import { IsOptional, IsString, IsArray, MaxLength, IsInt } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsArray,
+  ArrayMaxSize,
+  MaxLength,
+  IsInt,
+  IsIn,
+  IsUUID,
+} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateProjectDto {
@@ -14,22 +23,24 @@ export class UpdateProjectDto {
   description?: string;
 
   @ApiPropertyOptional({ example: 'LAB_ONLY', enum: ['PUBLIC', 'LAB_ONLY', 'PRIVATE'] })
-  @IsString()
+  @IsIn(['PUBLIC', 'LAB_ONLY', 'PRIVATE'])
   @IsOptional()
-  visibility?: string;
+  visibility?: 'PUBLIC' | 'LAB_ONLY' | 'PRIVATE';
 
   @ApiPropertyOptional({ example: 'ACTIVE', enum: ['ACTIVE', 'UNDER_REVIEW', 'SUBMITTED', 'ARCHIVED'] })
-  @IsString()
+  @IsIn(['ACTIVE', 'UNDER_REVIEW', 'SUBMITTED', 'ARCHIVED'])
   @IsOptional()
-  status?: string;
+  status?: 'ACTIVE' | 'UNDER_REVIEW' | 'SUBMITTED' | 'ARCHIVED';
 
   @ApiPropertyOptional({ example: '8a91b2c3-4d5e-6f7a-8b9c-0d1e2f3a4b5c' })
-  @IsString()
+  @IsUUID()
   @IsOptional()
   targetGrantId?: string;
 
   @ApiPropertyOptional({ example: ['10.1038/s41586-024-07142-3'] })
   @IsArray()
+  @ArrayMaxSize(100)
+  @IsString({ each: true })
   @IsOptional()
   linkedDois?: string[];
 

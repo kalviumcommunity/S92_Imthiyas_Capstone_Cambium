@@ -773,6 +773,17 @@ export class ProjectsService {
       throw new ForbiddenException('Only project owners or active members can update this workspace.');
     }
 
+    const prevVisibility = project.visibility;
+    const visibilityChanging = dto.visibility !== undefined && dto.visibility !== project.visibility;
+    const statusChanging = dto.status !== undefined && dto.status !== project.status;
+    const grantChanging = dto.targetGrantId !== undefined && dto.targetGrantId !== project.targetGrantId;
+
+    if ((visibilityChanging || statusChanging || grantChanging) && !isOwner) {
+      throw new ForbiddenException(
+        'Only the workspace owner can change visibility, status, or target grant.',
+      );
+    }
+
     if (dto.version !== undefined && project.version !== undefined && project.version !== dto.version) {
       throw new ConflictException(
         'This workspace was updated by another collaborator. Refresh the page to load the latest changes before saving.',
@@ -797,6 +808,17 @@ export class ProjectsService {
           details: `Workspace metadata updated (v${updated.version}).`,
         }),
       );
+
+      if (visibilityChanging) {
+        await ctx.logRepo.save(
+          ctx.logRepo.create({
+            projectId,
+            actorId: requesterId,
+            action: 'CHANGED_VISIBILITY',
+            details: `Visibility changed from ${prevVisibility} to ${updated.visibility} (v${updated.version}).`,
+          }),
+        );
+      }
 
       await ctx.emitOutbox('group_projects', projectId, 'WORKSPACE_UPDATED', {
         projectId,

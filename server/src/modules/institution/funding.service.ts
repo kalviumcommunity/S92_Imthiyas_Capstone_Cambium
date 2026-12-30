@@ -12,7 +12,11 @@ import { BudgetLineItem } from './entities/budget-line-item.entity';
 import { ExpenseRequest } from './entities/expense-request.entity';
 import { CreateFundingAccountDto, CreateExpenseRequestDto } from './dto/institution.dto';
 import { OutboxService } from '../../common/outbox/outbox.service';
-import { assertTenantRecordAccess, isInstitutionWideRole } from './institution-access.util';
+import {
+  assertTenantRecordAccess,
+  isInstitutionWideRole,
+  validateInstitutionLinkedFks,
+} from './institution-access.util';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { UserRole } from '../users/entities/user.entity';
 
@@ -103,6 +107,12 @@ export class FundingService {
     if (!user.role || !creatorAllowed.has(user.role)) {
       throw new ForbiddenException('Insufficient role to register a grant funding account.');
     }
+
+    await validateInstitutionLinkedFks(this.dataSource, user, {
+      departmentId: dto.departmentId,
+      projectId: dto.projectId,
+      proposalId: dto.proposalId,
+    });
 
     const saveAccount = async (
       aRepo: Repository<FundingAccount>,

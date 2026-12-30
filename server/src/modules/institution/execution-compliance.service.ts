@@ -75,8 +75,12 @@ export class ExecutionComplianceService {
   }
 
   async createMilestone(user: AuthenticatedUser, dto: CreateMilestoneDto) {
-    if (this.policyService && dto.projectId) {
-      await this.policyService.assertWorkspaceAccess(user, dto.projectId);
+    if (dto.projectId) {
+      if (this.policyService) {
+        await this.policyService.assertWorkspaceAccess(user, dto.projectId);
+      } else if (user.role !== UserRole.SUPER_ADMIN) {
+        throw new ForbiddenException('Workspace authorization service unavailable.');
+      }
     }
 
     const milestone = await this.milestoneRepo.save(
@@ -184,8 +188,12 @@ export class ExecutionComplianceService {
     user: AuthenticatedUser,
     body: { projectId: string; title: string; severity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'; mitigationPlan?: string },
   ) {
-    if (this.policyService && body.projectId) {
-      await this.policyService.assertWorkspaceAccess(user, body.projectId);
+    if (body.projectId) {
+      if (this.policyService) {
+        await this.policyService.assertWorkspaceAccess(user, body.projectId);
+      } else if (user.role !== UserRole.SUPER_ADMIN) {
+        throw new ForbiddenException('Workspace authorization service unavailable.');
+      }
     }
 
     const risk = await this.riskRepo.save(

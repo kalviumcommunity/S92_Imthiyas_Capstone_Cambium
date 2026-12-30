@@ -142,7 +142,7 @@ export class OpportunitiesController {
     @Body() dto: CreateOpportunityDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const created = await this.oppService.create(dto, user?.id);
+    const created = await this.oppService.create(dto, user?.id, user?.organizationId ?? null);
     this.cloudflarePurge.purgeTags(['cambium-catalog', 'grants-list', 'grants-stats']).catch(() => {});
     return created;
   }
@@ -165,7 +165,11 @@ export class OpportunitiesController {
     @Body() body: BulkCreateOpportunityDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const result = await this.oppService.bulkCreate(body.opportunities, user?.id);
+    const result = await this.oppService.bulkCreate(
+      body.opportunities,
+      user?.id,
+      user?.organizationId ?? null,
+    );
     this.cloudflarePurge.purgeTags(['cambium-catalog', 'grants-list', 'grants-stats']).catch(() => {});
     return result;
   }

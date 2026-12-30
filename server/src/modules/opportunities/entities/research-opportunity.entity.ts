@@ -69,6 +69,10 @@ export class ResearchOpportunity {
   @Column({ name: 'last_verified_at', type: 'timestamptz', nullable: true })
   lastVerifiedAt?: Date | null;
 
+  @Index()
+  @Column({ name: 'organization_id', type: 'uuid', nullable: true })
+  organizationId?: string | null;
+
   @Column({ name: 'created_by_id', type: 'uuid', nullable: true })
   createdById?: string;
 

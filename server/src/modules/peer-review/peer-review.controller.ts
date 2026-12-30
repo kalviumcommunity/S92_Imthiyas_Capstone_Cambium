@@ -26,6 +26,7 @@ import {
   IsOptional,
   IsObject,
   IsUUID,
+  IsISO8601,
 } from 'class-validator';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -52,9 +53,12 @@ export class AssignReviewerDto {
   @IsUUID()
   reviewerId: string;
 
-  @IsOptional()
   @IsUUID()
-  authorId?: string;
+  authorId: string;
+
+  @IsOptional()
+  @IsISO8601()
+  expiresAt?: string;
 
   @IsOptional()
   @IsString()
@@ -123,6 +127,11 @@ export class SaveCreditMatrixDto {
 export class PeerReviewController {
   constructor(@Inject(DataSource) private readonly dataSource: DataSource) {}
 
+  private extractReturningRows(res: any): any[] {
+    if (Array.isArray(res) && Array.isArray(res[0])) return res[0];
+    return Array.isArray(res) ? res : [];
+  }
+
   private normalizeManuscriptRef(raw: string): string {
     const clean = (raw || '').trim();
     if (!/^[A-Za-z0-9._-]{3,120}$/.test(clean)) {
@@ -162,16 +171,25 @@ export class PeerReviewController {
     const manuscriptRef = this.normalizeManuscriptRef(dto.manuscriptRef);
     const runSubmit = async (query: (sql: string, params?: any[]) => Promise<any>) => {
       const assignmentRows = await query(
-        `SELECT id, author_id, status
+        `SELECT id, author_id, status, expires_at
          FROM public.peer_review_assignments
-         WHERE manuscript_ref = $1 AND reviewer_id = $2 AND status <> 'REVOKED'
-         LIMIT 1`,
+         WHERE manuscript_ref = $1
+           AND reviewer_id = $2
+           AND status <> 'REVOKED'
+           AND (expires_at IS NULL OR expires_at > NOW())
+         LIMIT 1
+         FOR UPDATE`,
         [manuscriptRef, user.id],
       );
       const assignment = assignmentRows?.[0];
       if (!assignment) {
         throw new ForbiddenException(
           'Access denied: no active peer review assignment found for this manuscript.',
+        );
+      }
+      if (assignment.expires_at && new Date(assignment.expires_at).getTime() <= Date.now()) {
+        throw new ForbiddenException(
+          'Access denied: peer review assignment has expired.',
         );
       }
       if (assignment.status === 'DECIDED') {
@@ -214,12 +232,20 @@ export class PeerReviewController {
         ],
       );
 
-      await query(
+      const marked = await query(
         `UPDATE public.peer_review_assignments
          SET status = 'SUBMITTED', updated_at = NOW()
-         WHERE id = $1 AND status <> 'REVOKED'`,
+         WHERE id = $1
+           AND status IN ('ASSIGNED', 'SUBMITTED')
+           AND (expires_at IS NULL OR expires_at > NOW())
+         RETURNING id`,
         [assignment.id],
       );
+      if (marked !== undefined && this.extractReturningRows(marked).length === 0) {
+        throw new ConflictException(
+          'Peer review assignment state changed or expired; evaluation was not saved.',
+        );
+      }
 
       return rows[0];
     };
@@ -245,28 +271,45 @@ export class PeerReviewController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const manuscriptRef = this.normalizeManuscriptRef(rawRef);
-    const isPrivilegedEditorial =
-      user.role === UserRole.SUPER_ADMIN ||
+    const isSuperAdmin = user.role === UserRole.SUPER_ADMIN;
+    const isOrgEditorial =
       user.role === UserRole.RD_DIRECTOR ||
       user.role === UserRole.UNIVERSITY_LEADERSHIP ||
       user.role === UserRole.COMPLIANCE_OFFICER;
 
-    const rows = isPrivilegedEditorial
-      ? await this.dataSource.query(
-          `SELECT id, manuscript_ref, owner_id, matrix_json, updated_at
-           FROM public.peer_review_credit_matrices
-           WHERE manuscript_ref = $1
-           ORDER BY updated_at DESC
-           LIMIT 1`,
-          [manuscriptRef],
-        )
-      : await this.dataSource.query(
-          `SELECT id, manuscript_ref, matrix_json, updated_at
-           FROM public.peer_review_credit_matrices
-           WHERE manuscript_ref = $1 AND owner_id = $2
-           LIMIT 1`,
-          [manuscriptRef, user.id],
-        );
+    let rows: any[];
+    if (isSuperAdmin) {
+      rows = await this.dataSource.query(
+        `SELECT id, manuscript_ref, owner_id, organization_id, matrix_json, updated_at
+         FROM public.peer_review_credit_matrices
+         WHERE manuscript_ref = $1
+         ORDER BY updated_at DESC
+         LIMIT 1`,
+        [manuscriptRef],
+      );
+    } else if (isOrgEditorial) {
+      if (!user.organizationId) {
+        return { success: true, data: null };
+      }
+      rows = await this.dataSource.query(
+        `SELECT id, manuscript_ref, owner_id, organization_id, matrix_json, updated_at
+         FROM public.peer_review_credit_matrices
+         WHERE manuscript_ref = $1
+           AND organization_id IS NOT NULL
+           AND organization_id = $2
+         ORDER BY updated_at DESC
+         LIMIT 1`,
+        [manuscriptRef, user.organizationId],
+      );
+    } else {
+      rows = await this.dataSource.query(
+        `SELECT id, manuscript_ref, matrix_json, updated_at
+         FROM public.peer_review_credit_matrices
+         WHERE manuscript_ref = $1 AND owner_id = $2
+         LIMIT 1`,
+        [manuscriptRef, user.id],
+      );
+    }
 
     return {
       success: true,
@@ -291,14 +334,14 @@ export class PeerReviewController {
 
     const rows = await this.dataSource.query(
       `INSERT INTO public.peer_review_credit_matrices (
-         manuscript_ref, owner_id, matrix_json, updated_at
+         manuscript_ref, owner_id, organization_id, matrix_json, updated_at
        )
-       VALUES ($1, $2, $3::jsonb, NOW())
+       VALUES ($1, $2, $3, $4::jsonb, NOW())
        ON CONFLICT (manuscript_ref, owner_id) DO UPDATE
          SET matrix_json = EXCLUDED.matrix_json,
              updated_at = NOW()
        RETURNING id, manuscript_ref, matrix_json, updated_at`,
-      [manuscriptRef, user.id, JSON.stringify(sanitized)],
+      [manuscriptRef, user.id, user.organizationId || null, JSON.stringify(sanitized)],
     );
 
     return {
@@ -312,9 +355,11 @@ export class PeerReviewController {
   @ApiOperation({ summary: 'List blinded manuscript assignments for the authenticated referee (author_id always redacted)' })
   async listAssignments(@CurrentUser() user: AuthenticatedUser) {
     const rows = await this.dataSource.query(
-      `SELECT id, manuscript_ref, title, abstract, blind_alias, status, created_at, updated_at
+      `SELECT id, manuscript_ref, title, abstract, blind_alias, status, expires_at, created_at, updated_at
        FROM public.peer_review_assignments
-       WHERE reviewer_id = $1 AND status <> 'REVOKED'
+       WHERE reviewer_id = $1
+         AND status <> 'REVOKED'
+         AND (expires_at IS NULL OR expires_at > NOW())
        ORDER BY created_at DESC
        LIMIT 50`,
       [user.id],
@@ -341,30 +386,89 @@ export class PeerReviewController {
   ) {
     const manuscriptRef = this.normalizeManuscriptRef(dto.manuscriptRef);
     const reviewerId = dto.reviewerId.trim();
-    const authorId = dto.authorId ? dto.authorId.trim() : null;
+    const authorId = (dto.authorId || '').trim();
 
-    if (authorId && authorId === reviewerId) {
+    if (!authorId) {
+      throw new BadRequestException('authorId is required to assign a blind reviewer.');
+    }
+    if (authorId === reviewerId) {
       throw new BadRequestException(
         'Conflict of interest: a manuscript author cannot be assigned as their own blind reviewer.',
       );
     }
+    if (editor.id === authorId && editor.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Conflict of interest: editors cannot assign reviewers to their own manuscript.',
+      );
+    }
 
-    const rows = await this.dataSource.query(
-      `INSERT INTO public.peer_review_assignments (
-         manuscript_ref, title, abstract, author_id, reviewer_id, assigned_by, blind_alias, status, created_at, updated_at
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'ASSIGNED', NOW(), NOW())
-       RETURNING id, manuscript_ref, title, abstract, blind_alias, status, created_at`,
-      [
-        manuscriptRef,
-        dto.title.trim(),
-        (dto.abstract || '').trim(),
-        authorId,
-        reviewerId,
-        editor.id,
-        (dto.blindAlias || 'Anonymous Reviewer').trim(),
-      ],
+    const isSuperAdmin = editor.role === UserRole.SUPER_ADMIN;
+    if (!isSuperAdmin && !editor.organizationId) {
+      throw new ForbiddenException(
+        'Institutional affiliation is required to assign a peer reviewer.',
+      );
+    }
+
+    let expiresAtIso: string | null = null;
+    if (dto.expiresAt) {
+      const parsed = new Date(dto.expiresAt);
+      if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+        throw new BadRequestException('expiresAt must be a valid future timestamp.');
+      }
+      expiresAtIso = parsed.toISOString();
+    }
+
+    const participantRows = await this.dataSource.query(
+      `SELECT id, organization_id FROM public.users WHERE id = ANY($1::uuid[])`,
+      [[authorId, reviewerId]],
     );
+    const authorRow = participantRows?.find((r: any) => r.id === authorId);
+    const reviewerRow = participantRows?.find((r: any) => r.id === reviewerId);
+    if (!authorRow) {
+      throw new NotFoundException('Manuscript author not found.');
+    }
+    if (!reviewerRow) {
+      throw new NotFoundException('Assigned reviewer not found.');
+    }
+    if (!isSuperAdmin && authorRow.organization_id !== editor.organizationId) {
+      throw new ForbiddenException(
+        'Access denied: editors can only assign reviewers for manuscripts authored within their institution.',
+      );
+    }
+
+    const orgId = isSuperAdmin
+      ? authorRow.organization_id || editor.organizationId || null
+      : editor.organizationId!;
+
+    let rows: any[];
+    try {
+      rows = await this.dataSource.query(
+        `INSERT INTO public.peer_review_assignments (
+           manuscript_ref, title, abstract, author_id, reviewer_id, assigned_by,
+           organization_id, expires_at, blind_alias, status, created_at, updated_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'ASSIGNED', NOW(), NOW())
+         RETURNING id, manuscript_ref, title, abstract, blind_alias, status, expires_at, created_at`,
+        [
+          manuscriptRef,
+          dto.title.trim(),
+          (dto.abstract || '').trim(),
+          authorId,
+          reviewerId,
+          editor.id,
+          orgId,
+          expiresAtIso,
+          (dto.blindAlias || 'Anonymous Reviewer').trim(),
+        ],
+      );
+    } catch (err: any) {
+      if (err?.code === '23505' || err?.driverError?.code === '23505') {
+        throw new ConflictException(
+          'An active peer review assignment already exists for this manuscript and reviewer.',
+        );
+      }
+      throw err;
+    }
     return {
       success: true,
       message: 'Blind reviewer assigned.',
@@ -379,7 +483,6 @@ export class PeerReviewController {
     UserRole.UNIVERSITY_LEADERSHIP,
     UserRole.RD_DIRECTOR,
     UserRole.DEPARTMENT_HEAD,
-    UserRole.PI,
   )
   @ApiOperation({ summary: 'Record an editorial decision on a submitted peer review assignment' })
   async recordDecision(
@@ -388,7 +491,10 @@ export class PeerReviewController {
     @CurrentUser() editor: AuthenticatedUser,
   ) {
     const existing = await this.dataSource.query(
-      `SELECT id, status, author_id FROM public.peer_review_assignments WHERE id = $1 LIMIT 1`,
+      `SELECT id, status, author_id, reviewer_id, assigned_by, organization_id
+       FROM public.peer_review_assignments
+       WHERE id = $1
+       LIMIT 1`,
       [assignmentId],
     );
     const assignment = existing?.[0];
@@ -400,6 +506,40 @@ export class PeerReviewController {
         'Conflict of interest: manuscript authors cannot record editorial decisions on their own submission.',
       );
     }
+    if (
+      assignment.reviewer_id &&
+      assignment.reviewer_id === editor.id &&
+      editor.role !== UserRole.SUPER_ADMIN
+    ) {
+      throw new ForbiddenException(
+        'Conflict of interest: assigned reviewers cannot record the final editorial decision on their own review.',
+      );
+    }
+
+    const isSuperAdmin = editor.role === UserRole.SUPER_ADMIN;
+    if (!isSuperAdmin) {
+      const isEditorialRole =
+        editor.role === UserRole.UNIVERSITY_LEADERSHIP ||
+        editor.role === UserRole.RD_DIRECTOR ||
+        editor.role === UserRole.DEPARTMENT_HEAD;
+      const isAssigner = Boolean(assignment.assigned_by && assignment.assigned_by === editor.id);
+
+      if (assignment.organization_id) {
+        if (!editor.organizationId || editor.organizationId !== assignment.organization_id) {
+          throw new ForbiddenException(
+            'Access denied: editorial decisions require membership in the assignment institution.',
+          );
+        }
+        if (!isEditorialRole && !isAssigner) {
+          throw new ForbiddenException('Insufficient authority to record an editorial decision.');
+        }
+      } else if (!isAssigner) {
+        throw new ForbiddenException(
+          'Access denied: only the assigning editor or a platform administrator can decide unassigned-org reviews.',
+        );
+      }
+    }
+
     if (assignment.status !== 'SUBMITTED') {
       throw new ConflictException(
         `Editorial decision requires status 'SUBMITTED' (current status: '${assignment.status}').`,
@@ -419,14 +559,15 @@ export class PeerReviewController {
       [assignmentId, dto.decision, (dto.notes || '').trim(), editor.id],
     );
 
-    if (!updated?.[0]) {
+    const updatedRows = this.extractReturningRows(updated);
+    if (!updatedRows[0]) {
       throw new ConflictException('Assignment state changed concurrently; decision was not recorded.');
     }
 
     return {
       success: true,
       message: 'Editorial decision recorded.',
-      data: updated[0],
+      data: updatedRows[0],
     };
   }
 }

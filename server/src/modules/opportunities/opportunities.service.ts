@@ -254,7 +254,11 @@ export class OpportunitiesService {
   /**
    * Creates an opportunity with normalized taxonomy tags.
    */
-  async create(dto: CreateOpportunityDto, creatorId?: string) {
+  async create(
+    dto: CreateOpportunityDto,
+    creatorId?: string,
+    organizationId?: string | null,
+  ) {
     const tags = await this.resolveTags(dto.tags);
 
     const opp = this.oppRepo.create({
@@ -265,6 +269,7 @@ export class OpportunitiesService {
       description: dto.description,
       link: dto.link,
       createdById: creatorId,
+      organizationId: organizationId ?? null,
       tags,
     });
 
@@ -280,7 +285,11 @@ export class OpportunitiesService {
   /**
    * Bulk creates opportunities using TypeORM QueryRunner inside an atomic transaction.
    */
-  async bulkCreate(opportunitiesList: CreateOpportunityDto[], creatorId?: string) {
+  async bulkCreate(
+    opportunitiesList: CreateOpportunityDto[],
+    creatorId?: string,
+    organizationId?: string | null,
+  ) {
     if (!Array.isArray(opportunitiesList) || opportunitiesList.length === 0) {
       throw new BadRequestException('Please provide an array of opportunities to insert');
     }
@@ -302,6 +311,7 @@ export class OpportunitiesService {
           description: item.description,
           link: item.link,
           createdById: creatorId,
+          organizationId: organizationId ?? null,
           tags,
         });
 
@@ -326,11 +336,29 @@ export class OpportunitiesService {
   }
 
   private assertOpportunityOwnerOrAdmin(opp: ResearchOpportunity, caller?: AuthenticatedUser): void {
-    if (!caller) return;
-    if (caller.role === UserRole.SUPER_ADMIN || caller.role === UserRole.RD_DIRECTOR) return;
+    if (!caller?.id) {
+      throw new ForbiddenException('Authenticated identity required to modify this opportunity.');
+    }
+    if (caller.role === UserRole.SUPER_ADMIN) return;
+    if (caller.role === UserRole.RD_DIRECTOR) {
+      if (caller.organizationId && opp.organizationId && caller.organizationId === opp.organizationId) {
+        return;
+      }
+      if (opp.createdById && opp.createdById === caller.id && !opp.organizationId) {
+        return;
+      }
+      throw new ForbiddenException(
+        'Access denied: R&D Directors may only modify opportunities belonging to their own institution.',
+      );
+    }
     if (!opp.createdById || opp.createdById !== caller.id) {
       throw new ForbiddenException(
         'Access denied: only the opportunity creator or platform administrator can modify this record.',
+      );
+    }
+    if (opp.organizationId && caller.organizationId !== opp.organizationId) {
+      throw new ForbiddenException(
+        'Access denied: opportunity belongs to a different institution.',
       );
     }
   }

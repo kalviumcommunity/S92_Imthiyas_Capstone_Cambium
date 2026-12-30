@@ -86,9 +86,10 @@ describe('Workstream B — Cross-Tenant IDOR, Fail-Closed Policy & WS ACL Harden
     await expect(fundingSvc.settleExpense('exp-b', financeOrgA, true)).rejects.toThrow(ForbiddenException);
   });
 
-  it('blocks self-review on ProposalsService and prevents EXTERNAL_REVIEWER from seeing DRAFTING proposals', async () => {
+  it('blocks self-review on ProposalsService and restricts EXTERNAL_REVIEWER to active assignments', async () => {
     const qb: any = {
       orderBy: vi.fn().mockReturnThis(),
+      innerJoin: vi.fn().mockReturnThis(),
       andWhere: vi.fn().mockReturnThis(),
       getMany: vi.fn().mockResolvedValue([]),
     };
@@ -101,13 +102,21 @@ describe('Workstream B — Cross-Tenant IDOR, Fail-Closed Policy & WS ACL Harden
         status: 'DRAFTING',
       }),
     };
-    const proposalsSvc = new ProposalsService(proposalRepo, {} as any, {} as any);
+    const mockDs: any = { query: vi.fn().mockResolvedValue([]) };
+    const proposalsSvc = new ProposalsService(proposalRepo, {} as any, {} as any, undefined, mockDs);
 
     await proposalsSvc.listProposals({ id: 'ext-1', role: UserRole.EXTERNAL_REVIEWER, organizationId: 'org-a' });
-    expect(qb.andWhere).toHaveBeenCalledWith(
-      expect.stringContaining('p.status IN'),
-      expect.objectContaining({ reviewStatuses: expect.not.arrayContaining(['DRAFTING']) }),
+    expect(qb.innerJoin).toHaveBeenCalledWith(
+      'proposal_reviewer_assignments',
+      'pra',
+      expect.stringContaining('pra.reviewer_id = :uid'),
+      { uid: 'ext-1' },
     );
+
+    // Fail closed when dataSource is absent for EXTERNAL_REVIEWER
+    const noDsSvc = new ProposalsService(proposalRepo, {} as any, {} as any);
+    const emptyRes = await noDsSvc.listProposals({ id: 'ext-1', role: UserRole.EXTERNAL_REVIEWER, organizationId: 'org-a' });
+    expect(emptyRes).toEqual({ success: true, count: 0, data: [] });
 
     await expect(
       proposalsSvc.recordReviewDecision(
