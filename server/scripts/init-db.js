@@ -41,7 +41,15 @@ async function initDatabase() {
       process.env.DB_SSL !== 'false' &&
       host !== 'localhost' &&
       host !== '127.0.0.1');
-  const sslOption = isSsl ? { rejectUnauthorized: false } : undefined;
+  const sslCa = process.env.DB_SSL_CA?.trim()
+    ? process.env.DB_SSL_CA.replace(/\\n/g, '\n')
+    : undefined;
+  const rejectUnauthorized = isProd
+    ? true
+    : process.env.DB_SSL_REJECT_UNAUTHORIZED === 'false'
+      ? false
+      : true;
+  const sslOption = isSsl ? { rejectUnauthorized, ...(sslCa ? { ca: sslCa } : {}) } : undefined;
 
   console.log(`Connecting to maintenance database 'postgres' at ${host}:${port} as user '${user}'...`);
 

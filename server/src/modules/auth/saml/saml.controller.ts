@@ -12,6 +12,7 @@ import {
   BadRequestException,
   ForbiddenException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiBody } from '@nestjs/swagger';
@@ -61,6 +62,11 @@ export class SamlController {
     if (process.env.NODE_ENV === 'production' && !process.env.SAML_IDP_CERT) {
       throw new UnauthorizedException(
         'SAML 2.0 Assertion Consumer Service requires configured IdP certificate signature verification in production.',
+      );
+    }
+    if (process.env.NODE_ENV === 'production' && process.env.SAML_VERIFIED_XML_CRYPTO !== 'true') {
+      throw new ServiceUnavailableException(
+        'SAML 2.0 ACS is disabled in production until xml-crypto C14N verification, shared replay storage, and DB user provisioning are configured.',
       );
     }
 

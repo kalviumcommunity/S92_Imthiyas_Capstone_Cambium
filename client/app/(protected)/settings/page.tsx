@@ -1131,9 +1131,33 @@ function SecuritySection({ showToast }: { showToast: (m: string) => void }) {
 
   const handleToggleTwoFa = async (next: boolean) => {
     if (next) {
+      const stepUpBody: Record<string, string> = {};
+      if (twoFa) {
+        const currentCode =
+          totpCode.trim() ||
+          window.prompt("Enter your current 6-digit authenticator code to reconfigure 2FA:")?.trim() ||
+          "";
+        if (!/^\d{6}$/.test(currentCode)) {
+          showToast("Current 6-digit authenticator code is required to reconfigure 2FA.");
+          return;
+        }
+        stepUpBody.code = currentCode;
+      } else {
+        const currentPassword =
+          window.prompt("Enter your current password to enable 2FA (leave blank if you sign in only with Google/ORCID):") ||
+          "";
+        if (currentPassword) {
+          stepUpBody.currentPassword = currentPassword;
+        }
+      }
+
       setTotpLoading(true);
       try {
-        const res = await apiFetch(`${resolveApiV1Base()}/auth/2fa/setup`, { method: "POST" });
+        const res = await apiFetch(`${resolveApiV1Base()}/auth/2fa/setup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(stepUpBody),
+        });
         if (!res.ok) {
           const msg = await extractApiErrorMessage(res, "Request could not be completed right now. Try again in a moment.");
           showToast(`Failed to start 2FA setup: ${msg}`);

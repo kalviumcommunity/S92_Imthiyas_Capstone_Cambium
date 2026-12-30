@@ -46,12 +46,11 @@ function buildPgClient() {
   const sslCa = process.env.DB_SSL_CA?.trim()
     ? process.env.DB_SSL_CA.replace(/\\n/g, '\n')
     : undefined;
-  const rejectUnauthorized =
-    process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true'
-      ? true
-      : process.env.DB_SSL_REJECT_UNAUTHORIZED === 'false'
-        ? false
-        : Boolean(sslCa);
+  const rejectUnauthorized = isProd
+    ? true
+    : process.env.DB_SSL_REJECT_UNAUTHORIZED === 'false'
+      ? false
+      : true;
 
   return {
     database,

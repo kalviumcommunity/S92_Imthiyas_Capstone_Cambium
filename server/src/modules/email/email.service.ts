@@ -34,12 +34,27 @@ export class EmailService {
       .trim();
   }
 
+  private escapeHtml(raw: unknown): string {
+    return String(raw ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  private getSafeFrontendUrl(): string {
+    const raw = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '');
+    return /^https?:\/\//i.test(raw) ? this.escapeHtml(raw) : 'http://localhost:3000';
+  }
+
   /**
-   * Generic mail sender integrating Resend with graceful console fallback
+   * Generic mail sender integrating Resend with honest production failure reporting
    */
   async sendMail(to: string, subject: string, html: string): Promise<EmailSendResult> {
     const apiKey = this.getApiKey();
     const textFallback = this.stripHtml(html);
+    const isProd = process.env.NODE_ENV === 'production';
 
     if (apiKey && apiKey !== 'your_resend_api_key_here' && apiKey.startsWith('re_')) {
       try {
@@ -76,12 +91,36 @@ export class EmailService {
               `Resend rejected sender "${this.getSenderEmail()}" (HTTP ${response.status}). Verify your domain in Resend or set EMAIL_FROM=onboarding@resend.dev for single-recipient testing. Response: ${errText}`,
             );
           } else {
-            this.logger.warn(`Resend API returned status ${response.status}: ${errText}. Using console fallback.`);
+            this.logger.warn(`Resend API returned status ${response.status}: ${errText}.`);
+          }
+          if (isProd) {
+            return {
+              success: false,
+              recipient: to,
+              subject,
+              isMockFallback: false,
+            };
           }
         }
       } catch (err: any) {
-        this.logger.warn(`Failed to connect to Resend API: ${err.message}. Using console fallback.`);
+        this.logger.warn(`Failed to connect to Resend API: ${err.message}.`);
+        if (isProd) {
+          return {
+            success: false,
+            recipient: to,
+            subject,
+            isMockFallback: false,
+          };
+        }
       }
+    } else if (isProd) {
+      this.logger.warn(`Email dispatch skipped in production: RESEND_API_KEY is not configured.`);
+      return {
+        success: false,
+        recipient: to,
+        subject,
+        isMockFallback: false,
+      };
     }
 
     // High-fidelity fallback for offline development & staging
@@ -114,12 +153,12 @@ export class EmailService {
         (opp) => `
         <tr style="border-bottom: 1px solid #E5E1D8;">
           <td style="padding: 12px 0;">
-            <div style="font-weight: 600; color: #202920; font-size: 15px;">${opp.title}</div>
+            <div style="font-weight: 600; color: #202920; font-size: 15px;">${this.escapeHtml(opp.title)}</div>
             <div style="color: #636F63; font-size: 13px; margin-top: 2px;">
-              Funder: <strong>${opp.organization}</strong> | Type: <strong>${opp.type}</strong>
+              Funder: <strong>${this.escapeHtml(opp.organization)}</strong> | Type: <strong>${this.escapeHtml(opp.type)}</strong>
             </div>
             <div style="color: #3E6248; font-size: 12px; margin-top: 4px; font-weight: 500;">
-              ⏳ Deadline: ${opp.deadline ? new Date(opp.deadline).toLocaleDateString() : 'Rolling'}
+              ⏳ Deadline: ${opp.deadline ? this.escapeHtml(new Date(opp.deadline).toLocaleDateString()) : 'Rolling'}
             </div>
           </td>
         </tr>`,
@@ -140,14 +179,14 @@ export class EmailService {
             </div>
             <h2 style="color: #202920; margin-top: 0; font-size: 20px;">Upcoming Research Deadlines</h2>
             <p style="color: #555; font-size: 14px; line-height: 1.6;">
-              Hello ${name},<br />
+              Hello ${this.escapeHtml(name)},<br />
               Here are the opportunities you bookmarked that close within the next 14 days:
             </p>
             <table width="100%" style="border-collapse: collapse; margin-top: 16px;">
               ${grantItemsHtml}
             </table>
             <div style="margin-top: 28px; text-align: center;">
-              <a href="${(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')}/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Open Cambium Workspace</a>
+              <a href="${this.getSafeFrontendUrl()}/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-weight: 600; font-size: 14px; display: inline-block;">Open Cambium Workspace</a>
             </div>
             <div style="margin-top: 28px; border-top: 1px solid #E5E1D8; padding-top: 16px; color: #888; font-size: 11px; text-align: center;">
               Cambium Research · You received this email because deadline reminders are enabled in your workspace settings.
@@ -181,15 +220,15 @@ export class EmailService {
           <td>
             <h2 style="color: #202920; margin-top: 0;">New opportunity match</h2>
             <p style="color: #555; font-size: 14px; line-height: 1.6;">
-              Hello ${name},<br />
+              Hello ${this.escapeHtml(name)},<br />
               A funding call or opportunity matches your saved research topics:
             </p>
             <div style="background: #FAF7F0; border-left: 4px solid #3E6248; padding: 16px; border-radius: 4px; margin: 16px 0;">
-              <h3 style="margin: 0 0 6px 0; color: #202920;">${opp.title}</h3>
-              <p style="margin: 0; color: #636F63; font-size: 13px;">Funder: <strong>${opp.organization}</strong></p>
-              <p style="margin: 8px 0 0 0; color: #555; font-size: 13px;">${opp.description || 'No description provided.'}</p>
+              <h3 style="margin: 0 0 6px 0; color: #202920;">${this.escapeHtml(opp.title)}</h3>
+              <p style="margin: 0; color: #636F63; font-size: 13px;">Funder: <strong>${this.escapeHtml(opp.organization)}</strong></p>
+              <p style="margin: 8px 0 0 0; color: #555; font-size: 13px;">${this.escapeHtml(opp.description || 'No description provided.')}</p>
             </div>
-            <a href="${(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '')}/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; font-size: 13px; display: inline-block;">View Opportunity in Cambium</a>
+            <a href="${this.getSafeFrontendUrl()}/opportunities" style="background: #3E6248; color: #FFFFFF; text-decoration: none; padding: 10px 20px; border-radius: 6px; font-weight: 600; font-size: 13px; display: inline-block;">View Opportunity in Cambium</a>
             <div style="margin-top: 28px; border-top: 1px solid #E5E1D8; padding-top: 16px; color: #888; font-size: 11px; text-align: center;">
               Cambium Research · Verify deadlines and eligibility directly with the funder.
             </div>

@@ -996,40 +996,47 @@ export class AuthService {
   }
 
   /**
-   * Logs out user by revoking tokens in Redis blacklist
+   * Logs out user by verifying token signatures and revoking jti/sid server-side.
+   * Never trusts unsigned jwt.decode() payloads (prevents session-revocation DoS).
    */
   async logout(refreshToken?: string, accessToken?: string) {
     if (refreshToken) {
       try {
-        const decoded = jwt.decode(refreshToken) as JwtTokenPayload;
-        if (decoded?.jti && decoded.exp) {
-          const nowSec = Math.floor(Date.now() / 1000);
-          const remainingTtl = Math.max(decoded.exp - nowSec, 60);
-          await this.redisService.blacklistJti(decoded.jti, remainingTtl);
+        const decoded = jwt.verify(refreshToken, this.jwtRefreshSecret, {
+          algorithms: ['HS256'],
+        }) as JwtTokenPayload;
+        if (decoded?.type === 'refresh') {
+          if (decoded.jti && decoded.exp) {
+            const nowSec = Math.floor(Date.now() / 1000);
+            const remainingTtl = Math.max(decoded.exp - nowSec, 60);
+            await this.redisService.blacklistJti(decoded.jti, remainingTtl);
+          }
+          if (decoded.sid && decoded.id && this.dataSource?.isInitialized) {
+            await this.dataSource
+              .query(`UPDATE public.user_sessions SET revoked_at = NOW() WHERE id = $1 AND user_id = $2`, [
+                decoded.sid,
+                decoded.id,
+              ])
+              .catch(() => {});
+          }
         }
-        if (decoded?.sid && decoded?.id && this.dataSource?.isInitialized) {
-          await this.dataSource
-            .query(`UPDATE public.user_sessions SET revoked_at = NOW() WHERE id = $1 AND user_id = $2`, [
-              decoded.sid,
-              decoded.id,
-            ])
-            .catch(() => {});
-        }
-      } catch (err) {
-        // Silently continue
+      } catch {
+        // Expired or invalid signature: ignore without revoking arbitrary sessions
       }
     }
 
     if (accessToken) {
       try {
-        const decoded = jwt.decode(accessToken) as JwtTokenPayload;
-        if (decoded?.jti && decoded.exp) {
+        const decoded = jwt.verify(accessToken, this.jwtSecret, {
+          algorithms: ['HS256'],
+        }) as JwtTokenPayload;
+        if (decoded?.type === 'access' && decoded.jti && decoded.exp) {
           const nowSec = Math.floor(Date.now() / 1000);
           const remainingTtl = Math.max(decoded.exp - nowSec, 60);
           await this.redisService.blacklistJti(decoded.jti, remainingTtl);
         }
-      } catch (err) {
-        // Silently continue
+      } catch {
+        // Expired or invalid signature: ignore without revoking arbitrary JTIs
       }
     }
 
@@ -1448,9 +1455,25 @@ export class AuthService {
       throw new UnauthorizedException('Invalid password reset token.');
     }
 
-    const alreadyUsed = await this.redisService.isBlacklisted(decoded.jti);
-    if (alreadyUsed) {
-      throw new UnauthorizedException('This reset link has already been used.');
+    const nowSec = Math.floor(Date.now() / 1000);
+    const remainingTtl = decoded.exp ? Math.max(decoded.exp - nowSec, 60) : 600;
+
+    // Atomically claim the reset token JTI first to block concurrent single-use replay
+    if (typeof (this.redisService as any).setIfNotExists === 'function') {
+      const claimed = await (this.redisService as any).setIfNotExists(
+        `blacklist:jti:${decoded.jti}`,
+        'revoked',
+        remainingTtl,
+      );
+      if (!claimed) {
+        throw new UnauthorizedException('This reset link has already been used.');
+      }
+    } else {
+      const alreadyUsed = await this.redisService.isBlacklisted(decoded.jti);
+      if (alreadyUsed) {
+        throw new UnauthorizedException('This reset link has already been used.');
+      }
+      await this.redisService.blacklistJti(decoded.jti, remainingTtl);
     }
 
     const user = await this.userRepo.findOne({ where: { id: decoded.id } });
@@ -1464,9 +1487,6 @@ export class AuthService {
     await this.userRepo.save(user);
     await this.revokeAllDbSessions(user.id);
     await this.clearLoginLockouts(user.email, user.username);
-
-    const nowSec = Math.floor(Date.now() / 1000);
-    const remainingTtl = decoded.exp ? Math.max(decoded.exp - nowSec, 60) : 600;
     await this.redisService.blacklistJti(decoded.jti, remainingTtl);
 
     return {

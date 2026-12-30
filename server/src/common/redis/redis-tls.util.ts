@@ -13,14 +13,14 @@ export function buildRedisTlsOptions(redisUrl?: string): { tls?: RedisTlsConfig 
   if (!redisUrl || !redisUrl.startsWith('rediss://')) {
     return {};
   }
+  const isProd = process.env.NODE_ENV === 'production';
   const caRaw = process.env.REDIS_TLS_CA?.trim();
   const ca = caRaw ? caRaw.replace(/\\n/g, '\n') : undefined;
-  const rejectUnauthorized =
-    process.env.REDIS_TLS_REJECT_UNAUTHORIZED === 'true'
-      ? true
-      : process.env.REDIS_TLS_REJECT_UNAUTHORIZED === 'false'
-        ? false
-        : Boolean(ca);
+  const rejectUnauthorized = isProd
+    ? true
+    : process.env.REDIS_TLS_REJECT_UNAUTHORIZED === 'false'
+      ? false
+      : true;
 
   return {
     tls: {

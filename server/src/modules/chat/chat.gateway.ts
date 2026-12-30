@@ -11,7 +11,7 @@ import {
 import { Server, Socket } from 'socket.io';
 import { Logger, Optional, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { ChatMessage } from './entities/chat-message.entity';
@@ -129,6 +129,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     @Optional()
     @Inject(forwardRef(() => NotificationsService))
     private readonly notificationsService?: NotificationsService,
+    @Optional()
+    @Inject(DataSource)
+    private readonly dataSource?: DataSource,
   ) {}
 
   afterInit(_server: Server) {
@@ -211,6 +214,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     const authUser = this.getAuthenticatedUser(client);
     if (!authUser) {
       return { success: false, error: 'AUTH_REQUIRED', message: 'Unauthenticated socket.' };
+    }
+    if (!(await this.isSocketSessionActive(authUser))) {
+      client.disconnect(true);
+      return { success: false, error: 'SESSION_REVOKED', message: 'Session has been revoked.' };
     }
 
     const room = typeof payload?.room === 'string' ? payload.room.trim() : '';
@@ -321,13 +328,17 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   }
 
   @SubscribeMessage('heartbeat')
-  handleHeartbeat(
+  async handleHeartbeat(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { room: string },
   ) {
     const authUser = this.getAuthenticatedUser(client);
     const room = payload?.room;
     if (!authUser || !room) return;
+    if (!(await this.isSocketSessionActive(authUser))) {
+      client.disconnect(true);
+      return;
+    }
 
     const roomMap = this.roomPresence.get(room);
     if (roomMap && roomMap.has(authUser.id)) {
@@ -343,6 +354,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     const authUser = this.getAuthenticatedUser(client);
     if (!authUser) {
       return { success: false, error: 'AUTH_REQUIRED', message: 'Authentication required' };
+    }
+    if (!(await this.isSocketSessionActive(authUser))) {
+      client.disconnect(true);
+      return { success: false, error: 'SESSION_REVOKED', message: 'Session has been revoked.' };
     }
 
     const room = typeof payload?.room === 'string' ? payload.room.trim() : '';
@@ -439,13 +454,17 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   }
 
   @SubscribeMessage('typing')
-  handleTyping(
+  async handleTyping(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: TypingPayload,
   ) {
     const authUser = this.getAuthenticatedUser(client);
     const room = payload?.room;
     if (!authUser || !room || !this.socketRooms.get(client.id)?.has(room)) return;
+    if (!(await this.isSocketSessionActive(authUser))) {
+      client.disconnect(true);
+      return;
+    }
 
     client.to(room).emit('user_typing', {
       room,
@@ -456,12 +475,16 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   }
 
   @SubscribeMessage('cursor_update')
-  handleCursor(
+  async handleCursor(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: CursorPayload,
   ) {
     const authUser = this.getAuthenticatedUser(client);
     if (!authUser || !payload?.room || !this.socketRooms.get(client.id)?.has(payload.room)) return;
+    if (!(await this.isSocketSessionActive(authUser))) {
+      client.disconnect(true);
+      return;
+    }
 
     client.to(payload.room).emit('cursor_moved', {
       room: payload.room,
@@ -481,6 +504,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     const authUser = this.getAuthenticatedUser(client);
     if (!authUser || !payload?.room || !payload?.sectionId) {
       return { success: false, error: 'INVALID_LOCK_REQUEST' };
+    }
+    if (!(await this.isSocketSessionActive(authUser))) {
+      client.disconnect(true);
+      return { success: false, error: 'SESSION_REVOKED', message: 'Session has been revoked.' };
     }
     if (!this.socketRooms.get(client.id)?.has(payload.room)) {
       return { success: false, error: 'FORBIDDEN' };
@@ -520,12 +547,16 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
   }
 
   @SubscribeMessage('unlock_section')
-  handleUnlockSection(
+  async handleUnlockSection(
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { room: string; sectionId: string },
   ) {
     const authUser = this.getAuthenticatedUser(client);
     if (!authUser || !payload?.room || !payload?.sectionId) return;
+    if (!(await this.isSocketSessionActive(authUser))) {
+      client.disconnect(true);
+      return { success: false, error: 'SESSION_REVOKED', message: 'Session has been revoked.' };
+    }
 
     const lockKey = `${payload.room}:${payload.sectionId}`;
     const existingLock = this.sectionLocks.get(lockKey);
@@ -601,6 +632,38 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
     };
   }
 
+  private async isSocketSessionActive(user: AuthenticatedUser): Promise<boolean> {
+    const exp = (user as any)?.exp;
+    if (typeof exp === 'number' && Math.floor(Date.now() / 1000) >= exp) {
+      return false;
+    }
+    try {
+      if (user.jti && this.redisService) {
+        const revoked = await this.redisService.isBlacklisted(user.jti);
+        if (revoked) return false;
+      }
+      if (user.sid && user.id) {
+        if (this.dataSource?.isInitialized) {
+          const sessionRows = await this.dataSource.query(
+            `SELECT revoked_at FROM public.user_sessions WHERE id = $1 AND user_id = $2 LIMIT 1`,
+            [user.sid, user.id],
+          );
+          if (!sessionRows?.[0] || sessionRows[0].revoked_at) {
+            return false;
+          }
+        } else if (process.env.NODE_ENV === 'production') {
+          return false;
+        }
+      }
+      if (this.policyService && user.id) {
+        await this.policyService.verifyActiveSessionState(user.id, (user as any).tokenVersion);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   private async authenticateSocket(client: Socket): Promise<AuthenticatedUser | null> {
     const authToken =
       typeof client.handshake?.auth?.token === 'string'
@@ -622,6 +685,15 @@ export class ChatGateway implements OnGatewayInit, OnGatewayConnection, OnGatewa
       if (decoded.jti && this.redisService) {
         const revoked = await this.redisService.isBlacklisted(decoded.jti);
         if (revoked) return null;
+      }
+      if (decoded.sid && decoded.id && this.dataSource?.isInitialized) {
+        const sessionRows = await this.dataSource.query(
+          `SELECT revoked_at FROM public.user_sessions WHERE id = $1 AND user_id = $2 LIMIT 1`,
+          [decoded.sid, decoded.id],
+        );
+        if (!sessionRows?.[0] || sessionRows[0].revoked_at) {
+          return null;
+        }
       }
       if (this.policyService) {
         await this.policyService.verifyActiveSessionState(decoded.id, (decoded as any).tokenVersion);

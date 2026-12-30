@@ -13,10 +13,12 @@ import {
   Inject,
   Optional,
   ParseUUIDPipe,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
 import * as crypto from 'crypto';
+import * as bcrypt from 'bcryptjs';
 import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { Request } from 'express';
 import { JwtAuthGuard, AuthenticatedUser } from './guards/jwt-auth.guard';
@@ -149,6 +151,18 @@ export class VerifyTotpDto {
   code: string;
 }
 
+export class SetupTwoFactorDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  currentPassword?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'Enter the current 6-digit code from your authenticator app.' })
+  code?: string;
+}
+
 export class CreateOrgInviteDto {
   @IsEmail()
   @MaxLength(255)
@@ -167,6 +181,8 @@ export class CreateOrgInviteDto {
 @UseGuards(JwtAuthGuard)
 @Controller(['api/auth', 'api/v1/auth'])
 export class SettingsSecurityController {
+  private readonly pendingTotpSecrets = new Map<string, { encrypted: string; expiresAt: number }>();
+
   constructor(
     @Inject(DataSource) private readonly dataSource: DataSource,
     @Optional() private readonly emailService?: EmailService,
@@ -187,14 +203,65 @@ export class SettingsSecurityController {
   }
 
   @Post('2fa/setup')
-  @ApiOperation({ summary: 'Generate a new RFC 6238 TOTP secret and otpauth:// enrollment URI' })
-  async setupTwoFactor(@CurrentUser() user: AuthenticatedUser) {
+  @ApiOperation({ summary: 'Generate a new RFC 6238 TOTP secret and otpauth:// enrollment URI (step-up required)' })
+  async setupTwoFactor(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto?: SetupTwoFactorDto,
+  ) {
+    const rows = await this.dataSource.query(
+      `SELECT password_hash, totp_secret, totp_enabled FROM public.users WHERE id = $1 LIMIT 1`,
+      [user.id],
+    );
+    const account = rows?.[0];
+    if (!account) {
+      throw new UnauthorizedException('User account not found.');
+    }
+
+    // Step-up authentication:
+    // 1. If 2FA is already enabled, require a valid current 6-digit TOTP code before replacing the secret.
+    // 2. If password-based account has 2FA disabled, require currentPassword verification.
+    // 3. OAuth-only accounts (no password_hash) with 2FA disabled may enroll initially on an authenticated session.
+    if (account.totp_enabled) {
+      if (!dto?.code || !account.totp_secret) {
+        throw new UnauthorizedException(
+          'Current 6-digit authenticator code is required to reconfigure two-factor authentication.',
+        );
+      }
+      let existingSecret: string;
+      try {
+        existingSecret = decryptTotpSecret(account.totp_secret);
+      } catch {
+        throw new BadRequestException('Stored 2FA secret could not be verified.');
+      }
+      if (!verifyTotpCode(existingSecret, dto.code)) {
+        throw new UnauthorizedException('Invalid current 6-digit authenticator code.');
+      }
+    } else if (account.password_hash) {
+      if (!dto?.currentPassword) {
+        throw new UnauthorizedException(
+          'Current password is required to enroll two-factor authentication.',
+        );
+      }
+      const passwordOk = await bcrypt.compare(dto.currentPassword, account.password_hash);
+      if (!passwordOk) {
+        throw new UnauthorizedException('Current password is incorrect.');
+      }
+    }
+
     const secret = generateBase32Secret(20);
     const encryptedSecret = encryptTotpSecret(secret);
-    await this.dataSource.query(
-      `UPDATE public.users SET totp_secret = $2, totp_enabled = FALSE WHERE id = $1`,
-      [user.id, encryptedSecret],
-    );
+    if (account.totp_enabled) {
+      // Preserve existing active 2FA secret until the new factor is verified via POST /2fa/verify
+      this.pendingTotpSecrets.set(user.id, {
+        encrypted: encryptedSecret,
+        expiresAt: Date.now() + 10 * 60 * 1000,
+      });
+    } else {
+      await this.dataSource.query(
+        `UPDATE public.users SET totp_secret = $2, totp_enabled = FALSE WHERE id = $1`,
+        [user.id, encryptedSecret],
+      );
+    }
     const label = encodeURIComponent(`Cambium:${user.email}`);
     const otpauthUri = `otpauth://totp/${label}?secret=${secret}&issuer=Cambium&algorithm=SHA1&digits=6&period=30`;
     return {
@@ -207,6 +274,29 @@ export class SettingsSecurityController {
   @Post('2fa/verify')
   @ApiOperation({ summary: 'Verify a 6-digit TOTP code and activate 2FA on the account' })
   async verifyTwoFactor(@Body() dto: VerifyTotpDto, @CurrentUser() user: AuthenticatedUser) {
+    const pending = this.pendingTotpSecrets.get(user.id);
+    if (pending && pending.expiresAt > Date.now()) {
+      let pendingSecret: string;
+      try {
+        pendingSecret = decryptTotpSecret(pending.encrypted);
+      } catch {
+        this.pendingTotpSecrets.delete(user.id);
+        throw new BadRequestException('Pending 2FA secret could not be verified. Please re-enroll 2FA.');
+      }
+      if (!verifyTotpCode(pendingSecret, dto.code)) {
+        throw new BadRequestException('Invalid 6-digit authenticator code.');
+      }
+      await this.dataSource.query(
+        `UPDATE public.users SET totp_secret = $2, totp_enabled = TRUE WHERE id = $1`,
+        [user.id, pending.encrypted],
+      );
+      this.pendingTotpSecrets.delete(user.id);
+      return { success: true, enabled: true };
+    }
+    if (pending) {
+      this.pendingTotpSecrets.delete(user.id);
+    }
+
     const rows = await this.dataSource.query(
       `SELECT totp_secret FROM public.users WHERE id = $1 LIMIT 1`,
       [user.id],
