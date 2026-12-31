@@ -77,7 +77,7 @@ export class GeminiEmbeddingService {
    */
   async generateEmbedding(
     text: string,
-    options?: { actorId?: string },
+    options?: { actorId?: string; callerScope?: 'system_ingestion' },
   ): Promise<EmbeddingResult> {
     const startMs = Date.now();
     const apiKey = this.getApiKey();
@@ -99,7 +99,7 @@ export class GeminiEmbeddingService {
       const rawCap = process.env.AI_DAILY_COST_CAP_USD;
       const dailyCap = rawCap !== undefined && rawCap !== '' ? Number(rawCap) : NaN;
       let capAllowsLiveCall = true;
-      if (Number.isFinite(dailyCap) && dailyCap > 0) {
+      if (options?.callerScope !== 'system_ingestion' && Number.isFinite(dailyCap) && dailyCap > 0) {
         if (
           options?.actorId &&
           this.aiObservability &&

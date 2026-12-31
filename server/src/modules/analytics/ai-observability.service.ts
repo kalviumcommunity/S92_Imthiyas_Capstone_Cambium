@@ -243,7 +243,8 @@ export class AiObservabilityService {
       let spentUsd = Number(row?.totalUsd || 0);
       if (!Number.isFinite(spentUsd)) spentUsd = 0;
 
-      // Also include spend recorded in legacy `ai_request_telemetry` so dual-table writes cannot bypass the cap.
+      // Include legacy `ai_request_telemetry` rows ONLY when not already recorded in `ai_telemetry_events`
+      // (prevents double-counting dual-written AssistantService chat turns against AI_DAILY_COST_CAP_USD).
       if (
         options?.legacyTelemetryRepo &&
         typeof options.legacyTelemetryRepo.createQueryBuilder === 'function'
@@ -255,13 +256,20 @@ export class AiObservabilityService {
           .getRawOne();
         const legacySpend = Number(legacyRow?.totalUsd || 0);
         if (Number.isFinite(legacySpend) && legacySpend > 0) {
-          spentUsd = Math.max(spentUsd, spentUsd + legacySpend);
+          spentUsd = Math.max(spentUsd, legacySpend);
         }
       } else if (typeof (this.aiRepo as any).manager?.query === 'function') {
         const legacyRows = await (this.aiRepo as any).manager.query(
-          `SELECT COALESCE(SUM(estimated_cost_usd), 0) AS "totalUsd"
-           FROM ai_request_telemetry
-           WHERE user_id = $1 AND created_at >= $2`,
+          `SELECT COALESCE(SUM(lt.estimated_cost_usd), 0) AS "totalUsd"
+           FROM ai_request_telemetry lt
+           WHERE lt.user_id = $1 AND lt.created_at >= $2
+             AND (
+               lt.request_id IS NULL
+               OR NOT EXISTS (
+                 SELECT 1 FROM ai_telemetry_events e
+                 WHERE e.request_id = lt.request_id
+               )
+             )`,
           [actorId, since],
         );
         const legacySpend = Number(legacyRows?.[0]?.totalUsd || 0);

@@ -26,6 +26,7 @@ export interface HybridSearchOptions {
   funder?: string;
   minRrfScore?: number;
   includeArchived?: boolean;
+  actorId?: string;
 }
 
 @Injectable()
@@ -87,7 +88,9 @@ export class HybridSearchService {
     }
 
     // 1. Generate query embedding (768-dim) and enforce strict embedding-space isolation
-    const embResult = await this.embeddingService.generateEmbedding(cleanQuery);
+    const embResult = await this.embeddingService.generateEmbedding(cleanQuery, {
+      actorId: options.actorId,
+    });
     const {
       embedding: queryEmbedding,
       dimension: queryDimension,

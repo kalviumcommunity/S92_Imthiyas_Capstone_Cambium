@@ -477,7 +477,7 @@ describe('Remediation 006 — AI Integrity, Embedding-Space Isolation & Provenan
     expect(embRes.isMockFallback).toBe(true);
   });
 
-  it('AiObservabilityService sums spend across BOTH ai_telemetry_events and ai_request_telemetry', async () => {
+  it('AiObservabilityService avoids double-counting dual-written chat spend across ai_telemetry_events and ai_request_telemetry', async () => {
     const primaryQb = {
       select: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
@@ -492,8 +492,22 @@ describe('Remediation 006 — AI Integrity, Embedding-Space Isolation & Provenan
     const cap = await obs.isDailyCostCapReached('user-1', 0.5, {
       legacyTelemetryRepo: { createQueryBuilder: () => legacyQb },
     });
-    expect(cap.capped).toBe(true);
-    expect(cap.spentUsd).toBeCloseTo(0.6, 6);
+    expect(cap.capped).toBe(false);
+    expect(cap.spentUsd).toBeCloseTo(0.35, 6);
     expect(cap.checkFailed).toBe(false);
+
+    // SQL manager path must exclude dual-written request_ids via NOT EXISTS
+    const querySpy = vi.fn().mockResolvedValue([{ totalUsd: '0.10' }]);
+    const obsSql = new AiObservabilityService({
+      createQueryBuilder: () => primaryQb,
+      manager: { query: querySpy },
+    } as any);
+    const sqlCap = await obsSql.isDailyCostCapReached('user-1', 0.5);
+    expect(querySpy).toHaveBeenCalledWith(
+      expect.stringContaining('NOT EXISTS'),
+      expect.arrayContaining(['user-1']),
+    );
+    expect(sqlCap.spentUsd).toBeCloseTo(0.45, 6);
+    expect(sqlCap.capped).toBe(false);
   });
 });

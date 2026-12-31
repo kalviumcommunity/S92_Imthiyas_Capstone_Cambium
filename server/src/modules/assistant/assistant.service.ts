@@ -694,7 +694,12 @@ export class AssistantService {
         budget,
         'search_opportunities',
         { query: lastUserMessage, limit: 4 },
-        async () => this.hybridSearch.search({ query: lastUserMessage, limit: 4 }),
+        async () =>
+          this.hybridSearch.search({
+            query: lastUserMessage,
+            limit: 4,
+            actorId: caller?.id,
+          }),
       );
       if (oppExec.ok && oppExec.data?.results) {
         grantSearchResults = oppExec.data.results;

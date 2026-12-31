@@ -208,7 +208,9 @@ export class IngestionService implements OnModuleInit {
 
       // Compute high-dimensional semantic embedding via Google Gemini; never persist non-semantic fallback vectors.
       const embeddingText = `${item.title}. ${item.organization}. ${item.description}`;
-      const embeddingResult = await this.geminiEmbeddingService.generateEmbedding(embeddingText);
+      const embeddingResult = await this.geminiEmbeddingService.generateEmbedding(embeddingText, {
+        callerScope: 'system_ingestion',
+      });
       const hasValidLiveEmbedding =
         !embeddingResult?.isMockFallback &&
         !isFallbackEmbeddingModel(embeddingResult?.model) &&
