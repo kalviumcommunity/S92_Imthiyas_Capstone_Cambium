@@ -96,7 +96,15 @@ Closed application-layer gaps with negative security tests + independent adversa
 Closed `RSK-11` and `RSK-02` immutable `organization_id` carry-over with canonical `v2` hashing, monotonic `chain_seq` pagination, append-only triggers, and independent adversarial review (all 6 blocking findings `B1`–`B6` fixed):
 - **`RSK-11`**: Added `audit-hash.util.ts` (JSON-array `v2` preimage, `canonicalizeJson`, `timingSafeHexEqual`, honest legacy classification); migration `025` (`chain_seq` identity, `hash_version`, immutable `organization_id`, idempotent legacy-only pre-trigger backfill, `UPDATE`/`DELETE`/`TRUNCATE` triggers); unified `AuditInterceptor` & `BillingService.appendBillingAudit` on `v2`; full keyset-paginated `verifyLedgerIntegrity()` (no 500-cap, `VERIFICATION_ERROR` when DB uninitialized, `INCOMPLETE` on abort/timeout); `exportSignedProof()` embeds explicit `proofScope`, `verificationStatus`, `completed`, and `signatureAlgorithm`.
 
+### Remediation 006 / Slice 6 — COMPLETED LOCALLY (Uncommitted, Pending Approval & Live PG16/Gemini Verification)
+Closed `RSK-15` and `RSK-21` with embedding-space isolation, non-destructive vector quarantine (mig `026`), fictional citation removal, exact DOI verification, fail-closed dual-table cost-cap enforcement across chat/autocomplete/embeddings, and two-pass independent adversarial review (`PASS`, all 6 blocking findings resolved; `opportunities/page.tsx` explicitly deferred due to pre-existing unstaged diff).
+
+### Remediation 007 / Slice 7 — COMPLETED LOCALLY (Uncommitted, Pending Approval & Live PG16/S3 Verification)
+Closed `RSK-08` residual (all operational scripts), backup/restore/storage layer of `RSK-16`, and GDPR/upload ordering in `RSK-19`. 2-pass independent adversarial DR review verified Items 1–11 fixed and caught 1 final GUC typo (`app.current_role` → `app.current_user_role` in mig `027`), fixed immediately afterward.
+
+### Remediation 008 / Slice 8 — COMPLETED LOCALLY (Uncommitted, Pending Approval & Operator Secret Setup)
+Closed `RSK-16` (observability, scheduled jobs, cron auth, alerting, runbooks) and the global ops RBAC portion of `RSK-18`. Independent 2-pass adversarial review caught 9 blocking findings (`B1`–`B9`) in Pass 1 (all closed in Pass 2) plus 1 class-level guard concatenation regression (`B6-R1` on `IngestionController`) in Pass 2, fixed immediately afterward with explicit `Reflect.getMetadata` regression checks (no 3rd reviewer pass executed).
+
 ### Exact Next Recommended Sequence
-1. **Remediation 006:** AI research correctness, `embedding_model` space segregation, retrieval integrity, and removing fictional citations (`RSK-15`, `RSK-21`).
-2. **Remediation 007:** Backup/recovery, streaming DDL+data dumps, `scripts/*-db.mjs` TLS (`RSK-08` residual), and durable file storage (`RSK-16`).
-3. **Remediation 008:** Observability, scheduled jobs, cron machine-token auth, alerting, and RLS recursion fix (`RSK-04`, `RSK-16`).
+1. **Fresh Cambium Engineering Maturity Reassessment** to re-score all 8 completed remediation slices (`Slices 1–8`) and establish the verified P2 backlog (including `RSK-04` circular RLS recursion fix + non-superuser DB role activation as its own isolated DB slice).
+2. **External operator setup & live PG16 verification:** Commit/push Slices 6–8 once approved, configure `CAMBIUM_API_URL`, `CAMBIUM_CRON_KEY`, `CRON_API_KEY_SHA256`, `ALERT_WEBHOOK_URL`, `REDIS_URL`, and free-tier R2/Supabase S3 env vars, and run live PG16 migration (`023`–`027`) + `pg_dump`/`pg_restore` drill in Linux/CI.

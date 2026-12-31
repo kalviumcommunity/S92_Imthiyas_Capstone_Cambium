@@ -135,3 +135,53 @@ Direct file reads performed by the coordinator to confirm highest-severity claim
   - Live PostgreSQL 16 execution of `025_slice5_audit_integrity.sql` (including re-run idempotency test) remains unverified locally.
   - No `REPEATABLE READ READ ONLY` transaction snapshot wraps multi-batch verification yet; `AuditInterceptor` remains async `tap` (best-effort on abrupt shutdown).
   - DB superusers/owners can disable triggers and rewrite both rows and hashes; no external KMS/timestamp anchoring or cryptographic non-repudiation is claimed.
+
+---
+
+## 11. Remediation 006 / Slice 6 Verification — AI Research Correctness, Retrieval Integrity & Citation Provenance (`2026-12-30`, Uncommitted)
+
+- **Server Build (`npm --prefix server run build`):** `EXIT=0` (0 errors).
+- **Targeted Server AI / RAG / Eval / Ingestion / Observability Vitest (10 files):** `10/10` files passed, `56 passed | 1 skipped (57)` (`slice6-ai-integrity.spec.ts`: `9/9`, `document-retrieval.spec.ts`: `5/5`, `gemini-embedding.service.spec.ts`: `4/4`, `ai-registry-provider.spec.ts`: `5/5`, `ws4-ai-data-intelligence.spec.ts`: `8/8 + 1 skipped`, `assistant-grounding.spec.ts`: `5/5`, `assistant.service.spec.ts`: `5/5`, `ai-evaluation.harness.spec.ts`: `2/2`, `analytics-observability.spec.ts`: `10/10`, `wave2-provenance-search.spec.ts`: `3/3`).
+- **Targeted Root Jest (`08`, `29`, `38`):** `3/3` suites passed, `13/13` tests passed.
+- **Client Lint (`npm --prefix client run lint`):** `EXIT=0` (`0 errors, 5 pre-existing warnings`).
+- **Client Build (`npm --prefix client run build`):** `EXIT=0` (`59/59` routes compiled cleanly).
+- **Independent Adversarial Review (2-Pass):**
+  - Pass 1 returned `FAIL` with 6 blocking findings (dual-table cost-cap blind spot + unawaited telemetry + `!caller?.id` fallthrough; unmetered Gemini embedding calls; invalid vectors surviving in-memory fallback + unwired `embedding_space_status` + pre-026 default promotion; DOI substring prefix spoofing; remaining fake lines/prose in `agent-reader` & fake researchers/metrics in `scholarly-api`; `p. 0` UI regression).
+  - Pass 2 returned **`PASS`** confirming all 6 blocking findings resolved (with `client/app/(protected)/opportunities/page.tsx` explicitly excluded/deferred due to pre-existing unstaged diff).
+- **Honest limitations / remaining risks:**
+  - Live PostgreSQL 16 execution of `026_slice6_embedding_integrity.sql` and live `GEMINI_API_KEY` vector retrieval quality remain unverified locally.
+  - `client/app/(protected)/opportunities/page.tsx:2065-2071,2279` (synthetic paper deadlines/funding/matchScore and default `88%`) was intentionally left untouched because of a pre-existing unstaged user diff; clean up in a separate targeted task.
+  - Minor non-blocking polish items noted in Pass 2: `agent-reader/page.tsx:319` Markdown export `(p. ${c.page})` & `:473` `Page 1 of 0`; `command-palette.tsx:840` helper copy; `ai-observability.service.ts:253` redundant `Math.max`; `document-parser.service.ts:199` `existing` lookup `ownerId` filter.
+  - `ai_request_telemetry` and `ai_telemetry_events` remain dual tables pending consolidation (though `isDailyCostCapReached` now sums both).
+  - Golden evaluation harness remains an **offline mocked lexical unit harness** (`mode: "offline_mocked_lexical_unit_harness"`, `livePgVectorVerified: false`, `liveGeminiVerified: false`).
+
+---
+
+## 12. Remediation 007 / Slice 7 Verification — Backup, Recovery & Storage Durability (`2026-12-30`, Uncommitted)
+
+- **Script Syntax Checks (`node --check` on 5 `.mjs` scripts):** `EXIT=0`.
+- **Server Build (`npm --prefix server run build`):** `EXIT=0` (0 errors).
+- **Targeted Server DR / Upload / OCR / Privacy Vitest (6 files):** `6/6` files passed, `45/45` tests passed (`disaster-recovery.spec.ts`: `7/7`, `slice7-storage-durability.spec.ts`: `8/8`, `upload.service.spec.ts`: `14/14`, `pdf-ocr.service.spec.ts`: `4/4`, `privacy-governance.spec.ts`: `5/5`, `workstream-c-ai-privacy.spec.ts`: `7/7`).
+- **Independent Adversarial DR Review (2-Pass):**
+  - Pass 1 returned `FAIL` with 12 blocking findings (DR drill alias bypass, `pg_dump` snapshot race, symlink escapes, GDPR TOCTOU + dropped `failedIds`, S3 path-prefixed SigV4, S3 1k pagination truncation, S3 SSRF/plaintext HTTP, TLS/CA gaps, double-backslash `bytea` + missing `ORDER BY`, non-tx `restore-db.sh`, `docker-compose.yml` TLS mismatch, policy-less `FORCE RLS` on `backup_runs`).
+  - Pass 2 verified **Items 1–11 fixed** and caught 1 remaining one-line GUC mismatch in mig `027` (`app.current_role` → `app.current_user_role`), fixed immediately after Pass 2 (no 3rd reviewer pass executed).
+- **Honest limitations / external dependencies:**
+  - `pg_dump`, `pg_restore`, `psql`, and `aws` CLI are **not installed** on this Windows dev host; end-to-end live PG16 `pg_dump -Fc` → `pg_restore` drill remains **pending Linux/CI execution** (do not claim RPO/RTO achieved).
+  - Render starter disk remains ephemeral (`UPLOAD_STORAGE_PERSISTENT=false`) until free-tier Cloudflare R2 or Supabase Storage S3 credentials are configured.
+  - Note: running `scripts/backup-db.mjs` inside the Docker Compose `server` container against plain-TCP `postgres:5432` with `NODE_ENV=production` will still fail closed requiring TLS unless TLS is configured on Compose PostgreSQL or run with a non-production env override inside the private network.
+
+---
+
+## 13. Remediation 008 / Slice 8 Verification — Observability, Scheduled Jobs & Operational Reliability (`2026-12-30`, Uncommitted)
+
+- **Server Build (`npm --prefix server run build`):** `EXIT=0` (0 errors).
+- **Targeted Server Telemetry / Queue / Redis / Outbox / Env / DB / Analytics / Hardening / Release Vitest (11 files):** `11/11` files passed, `64/64` tests passed (`telemetry.service.spec.ts`: `5/5`, `env.validation.spec.ts`: `4/4`, `redis.service.spec.ts`: `4/4`, `database.config.spec.ts`: `3/3`, `day4-database-reliability.spec.ts`: `6/6`, `queue.service.spec.ts`: `4/4`, `outbox-relay.service.spec.ts`: `3/3`, `hardening-closure.spec.ts`: `10/10`, `release-closure.spec.ts`: `6/6`, `analytics-observability.spec.ts`: `10/10`, `slice8-observability-jobs.spec.ts`: `9/9`).
+- **Independent Adversarial Ops Review (2-Pass):**
+  - Pass 1 returned `FAIL` with 9 blocking findings (`B1` pull-only alerting + serial webhook timeout risk; `B2` incomplete SSRF/DNS/redirect/cooldown/body-drain handling in `AlertNotifierService`; `B3` `@Optional()` `new JwtAuthGuard()` revocation-blind fallback in `CronOrAdminGuard`; `B4` `QueueService` zombie concurrent timeout retries + `NaN` timeout; `B5` `DeadlineDigestWorker` unordered `skip`/`take`, silent 10k cap, missing `isArchived: false`, non-isolated sends; `B6` BullMQ summary metrics gap, zero-row `CRON_JOB_MISSED` blind spot, swallowed heartbeat catch + broken upsert, silent `backup_runs` catch; `B7` `StructuredLoggerService` `snake_case`/`kebab-case`/URI/`re_`/`Cookie`/`Basic`/`Error` redaction gaps; `B8` `RedisService` post-destroy reconnect leak, discrete `REDIS_HOST` non-recovery, TLS `err.code` gaps; `B9` unvalidated `CRON_API_KEY_SHA256`, `ALERT_WEBHOOK_URL`, `REDIS_URL`, whitespace `POSTGRES_*`/`ARTIFACT_STORAGE_BACKEND`, comma-separated `CORS_ORIGIN` wildcard).
+  - Pass 2 verified **`B1`–`B5`, `B7`–`B9`, workflow & runbook `CLOSED`**, and caught 1 remaining blocking regression (`B6-R1`: class-level `@UseGuards(JwtAuthGuard, RolesGuard)` on `IngestionController` concatenating ahead of `CronOrAdminGuard` on `archiveExpired()`).
+  - **Fixed immediately post-Pass-2 (no 3rd reviewer pass):** Removed class-level `@UseGuards`/`@Roles` from `IngestionController` (preserving explicit method-level guards), updated `Cookie:` redaction regex to `[^\r\n]+`, and added `Reflect.getMetadata(GUARDS_METADATA, ...)` guard-inheritance checks plus a real fake-timer `QueueService` timeout-to-`DEAD` test in `slice8-observability-jobs.spec.ts`.
+- **Honest limitations / external dependencies:**
+  - External uptime history (`99.5%` API availability SLO) remains **unmeasured**; `TelemetryService` counters/spans remain process-local in-memory.
+  - Operator configuration required for live push alerts (`ALERT_WEBHOOK_URL`), distributed Redis (`REDIS_URL` — previously degraded in live Render `/health`), and weekly archival cron (`CAMBIUM_API_URL`, `CAMBIUM_CRON_KEY`, Render `CRON_API_KEY_SHA256`).
+  - Minor non-blocking items retained: theoretical DNS rebinding TOCTOU window and NAT64 (`64:ff9b::`) prefix check in `AlertNotifierService`; `QueueService.onModuleInit` probing `127.0.0.1:6379` when Redis is unconfigured; BullMQ workers omitting `JOB_EXECUTION_TIMEOUT_MS` / `AbortSignal`.
+  - `RSK-04` (circular RLS recursion in mig `020` & non-superuser DB role activation) remains open as its own isolated DB slice.
