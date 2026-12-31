@@ -837,7 +837,7 @@ export function CommandPalette() {
                 </div>
               ) : (
                 <p className="text-xs text-[#62685E] font-sans m-0">
-                  Ask any question about research grants, preprints, IRB compliance, or FAIR data. Press &ldquo;Synthesize Answer&rdquo; to retrieve grounded line citations.
+                  Ask any question about research grants, preprints, IRB compliance, or FAIR data. Press &ldquo;Synthesize Answer&rdquo; to search local platform reference notes.
                 </p>
               )}
             </div>

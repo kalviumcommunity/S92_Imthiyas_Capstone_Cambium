@@ -10,6 +10,7 @@ import {
   type InvoiceItem,
 } from "@/lib/store/useSubscriptionStore";
 import { PaymentCheckoutModal } from "@/components/billing/PaymentCheckoutModal";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 import { PlansGrid } from "@/components/billing/PlansGrid";
 import { openPrintableReceipt } from "@/lib/billing/receipt";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
@@ -50,6 +51,9 @@ function BillingPageContent() {
 
   const [checkoutPlan, setCheckoutPlan] = useState<SubscriptionTier | null>(null);
   const [showTopupModal, setShowTopupModal] = useState(false);
+  const topupModalRef = useAccessibleModal<HTMLDivElement>(showTopupModal, () =>
+    setShowTopupModal(false),
+  );
   const [statusMessage, setStatusMessage] = useState("");
   const [barWidth, setBarWidth] = useState(0);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -460,6 +464,8 @@ function BillingPageContent() {
       {showTopupModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
           <div
+            ref={topupModalRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="topup-dialog-title"

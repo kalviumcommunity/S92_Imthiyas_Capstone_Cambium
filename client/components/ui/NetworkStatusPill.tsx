@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useSocket, SocketConnectionState } from "@/lib/hooks/useSocket";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 import { getPendingSyncMutations } from "@/lib/storage/offline-store";
 
 interface NetworkStatusPillProps {
@@ -30,6 +31,7 @@ export function NetworkStatusPill({
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPinging, setIsPinging] = useState(false);
+  const modalRef = useAccessibleModal<HTMLDivElement>(isModalOpen, () => setIsModalOpen(false));
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -107,6 +109,8 @@ export function NetworkStatusPill({
       {/* Network Telemetry & Diagnostics Dialog */}
       {isModalOpen && (
         <div
+          ref={modalRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="network-diag-title"

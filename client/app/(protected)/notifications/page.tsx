@@ -191,11 +191,11 @@ export default function NotificationsPage() {
         sender: "Cambium",
         senderRole: "Persistent Event Stream",
         avatarInitials: "CB",
-        avatarBg: "bg-[#DCE6D7] text-[#3E6248]",
+        avatarBg: "bg-[#DCE6D7] text-[#3E6248] dark:bg-[#1F2E23] dark:text-[#4ADE80]",
         icon: <SparkleIcon />,
         summary: (
           <span className="font-sans">
-            <strong className="font-semibold text-[#202920]">{alert.title}</strong>
+            <strong className="font-semibold text-[#202920] dark:text-[#EDEAE2]">{alert.title}</strong>
           </span>
         ),
         timestamp: alert.timestamp ? new Date(alert.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Recent",

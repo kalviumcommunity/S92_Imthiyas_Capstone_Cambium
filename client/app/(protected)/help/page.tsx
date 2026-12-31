@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 import { Input } from "@/components/ui/input";
 import CambiumLogo from "@/components/CambiumLogo";
 import { uploadArtifactsBatch } from "@/lib/api";
@@ -119,6 +120,7 @@ export default function HelpPage() {
   const [uploadedFileCount, setUploadedFileCount] = useState(0);
   const [dragging, setDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const helpModalRef = useAccessibleModal<HTMLDivElement>(modalOpen, () => closeModal());
 
   const filtered = query.trim()
     ? categories.filter(
@@ -373,6 +375,8 @@ export default function HelpPage() {
           onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}
         >
           <div
+            ref={helpModalRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Scholarly Support Inquiry"

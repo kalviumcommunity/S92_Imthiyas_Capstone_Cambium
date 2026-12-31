@@ -20,6 +20,7 @@ import {
 import { EvidenceBasedContributions } from "@/components/portfolio/EvidenceBasedContributions";
 import { UserAvatar, getInitials } from "@/components/ui/user-avatar";
 import type { ContributionSummaryResponse } from "@/lib/api";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 
 function SectionHeading({
@@ -63,6 +64,7 @@ function ShareModal({
   const scholarName = user?.fullName || user?.name || user?.username || "Scholar Profile";
   const scholarAffiliation = user?.institution || "Independent Researcher";
   const scholarOrcid = user?.orcid || user?.orcidId || "";
+  const modalRef = useAccessibleModal<HTMLDivElement>(true, onClose);
   const [copied, setCopied] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
 
@@ -94,6 +96,8 @@ function ShareModal({
 
   return (
     <div
+      ref={modalRef}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-title"

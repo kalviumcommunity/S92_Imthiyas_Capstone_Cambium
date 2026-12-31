@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { UploadedArtifact } from "@/lib/api";
+import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
 import { useCurrentTime } from "@/lib/hooks/use-current-time";
 import { AnimatePresence, m } from "framer-motion";
@@ -58,6 +59,10 @@ export default function UploadPage() {
   const [historySearch, setHistorySearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "pdf" | "data" | "bib">("all");
   const [confirmClearHistoryOpen, setConfirmClearHistoryOpen] = useState(false);
+  const confirmClearRef = useAccessibleModal<HTMLDivElement>(
+    confirmClearHistoryOpen,
+    () => setConfirmClearHistoryOpen(false),
+  );
 
   const loadServerArtifacts = useCallback(async () => {
     setIsLoadingHistory(true);
@@ -726,6 +731,8 @@ export default function UploadPage() {
 
       {confirmClearHistoryOpen && (
         <div
+          ref={confirmClearRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="clear-upload-history-title"

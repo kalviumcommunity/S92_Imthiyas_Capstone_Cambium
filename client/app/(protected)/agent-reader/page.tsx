@@ -316,7 +316,7 @@ function AgenticReaderContent() {
             : `### 🤖 ${m.agentRole || "Cambium Verification Agent"} (${m.timestamp})`;
         const citations = m.citations?.length
           ? `\n\n**Grounded Evidence Citations:**\n` +
-            m.citations.map((c) => `- **${c.section}** (p. ${c.page}, ${c.line}): "${c.snippet}"`).join("\n")
+            m.citations.map((c) => `- **${c.section}** (${c.page && c.page > 0 ? `p. ${c.page}, ` : ""}${c.line}): "${c.snippet}"`).join("\n")
           : "";
         return `${header}\n\n${m.content}${citations}\n`;
       }),
@@ -470,7 +470,9 @@ function AgenticReaderContent() {
           {/* Document Toolbar */}
           <div className="px-4 sm:px-6 py-2.5 bg-white dark:bg-[#18231B] border-b border-[#E4DCCB] dark:border-[#233327] flex items-center justify-between text-xs font-mono text-[#62685E] dark:text-[#A3B899] shrink-0">
             <div className="flex items-center gap-3">
-              <span className="font-semibold text-[#202920] dark:text-[#EDEAE2]">Page 1 of {manuscript.pages}</span>
+              <span className="font-semibold text-[#202920] dark:text-[#EDEAE2]">
+                {manuscript.pages > 0 ? `Page 1 of ${manuscript.pages}` : "No pages loaded"}
+              </span>
               <span>·</span>
               <span className="text-[#3E6248] dark:text-[#4ADE80] max-w-[220px] truncate">{manuscript.title}</span>
             </div>
@@ -486,7 +488,7 @@ function AgenticReaderContent() {
                 Zoom: 100%
               </span>
               <span className="px-2 py-0.5 bg-[#DCE6D7]/60 dark:bg-[#1F2E23] text-[#3E6248] dark:text-[#4ADE80] border border-[#66866A]/20 dark:border-[#4ADE80]/30 rounded text-[11px]">
-                Sample text
+                {manuscript.pages === 0 ? "Upload PDF to begin" : "Loaded manuscript"}
               </span>
             </div>
           </div>

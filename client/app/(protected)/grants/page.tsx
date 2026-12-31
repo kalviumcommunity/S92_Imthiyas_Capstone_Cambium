@@ -124,7 +124,7 @@ export default function GrantManagementPage() {
         console.error(e);
       }
     }
-    toast({ title: "CFP Rubric Schema Published & Synced to Institutional Registry!", variant: "success" });
+    toast({ title: "Saved to local browser preview (not synced to institutional registry).", variant: "info" });
   };
 
   const handleIRBUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {

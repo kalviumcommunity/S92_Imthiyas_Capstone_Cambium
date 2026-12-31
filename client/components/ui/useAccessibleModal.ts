@@ -26,6 +26,11 @@ export function useAccessibleModal<T extends HTMLElement = HTMLDivElement>(
   const internalRef = useRef<T | null>(null);
   const containerRef = externalRef ?? internalRef;
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -47,9 +52,9 @@ export function useAccessibleModal<T extends HTMLElement = HTMLDivElement>(
     const rafId = requestAnimationFrame(focusFirst);
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && onClose) {
+      if (event.key === "Escape" && onCloseRef.current) {
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -83,7 +88,7 @@ export function useAccessibleModal<T extends HTMLElement = HTMLDivElement>(
         previousFocusRef.current.focus();
       }
     };
-  }, [isOpen, onClose, containerRef]);
+  }, [isOpen, containerRef]);
 
   return containerRef;
 }
