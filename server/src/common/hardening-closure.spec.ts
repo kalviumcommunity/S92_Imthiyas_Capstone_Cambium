@@ -98,6 +98,16 @@ describe('Hardening Closure Regression Suite (EW-104, EW-106, EW-204, EW-205, EW
             return row ? [row] : [];
           }
           if (sql.includes('INSERT INTO public.idempotency_keys')) {
+            if (sql.includes("'COMPLETED'")) {
+              const existing = store.get(params[0]) ?? {};
+              store.set(params[0], {
+                ...existing,
+                state: 'COMPLETED',
+                status_code: params[1],
+                response_body: JSON.parse(params[2]),
+              });
+              return [];
+            }
             if (store.has(params[0])) return [];
             store.set(params[0], {
               state: 'PROCESSING',

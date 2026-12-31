@@ -5,6 +5,7 @@ import {
   CallHandler,
   BadRequestException,
   ConflictException,
+  ServiceUnavailableException,
   Logger,
   Optional,
   Inject,
@@ -67,7 +68,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
   }
 
   private async pgAcquire(key: string, lockSeconds: number): Promise<boolean> {
-    if (!this.dataSource?.isInitialized) return true;
+    if (!this.dataSource?.isInitialized) {
+      throw new ServiceUnavailableException(
+        'Idempotency store unavailable; please retry this mutation safely.',
+      );
+    }
     try {
       const rows = await this.dataSource.query(
         `INSERT INTO public.idempotency_keys (key, state, expires_at, created_at, updated_at)
@@ -81,19 +86,24 @@ export class IdempotencyInterceptor implements NestInterceptor {
       );
       return Array.isArray(rows) && rows.length > 0;
     } catch (err: any) {
-      this.logger.warn(`PG idempotency acquire failed: ${err?.message}`);
-      return true;
+      this.logger.warn(`PG idempotency acquire failed (failing closed): ${err?.message}`);
+      throw new ServiceUnavailableException(
+        'Idempotency store temporarily unavailable; please retry this mutation.',
+      );
     }
   }
 
   private async pgComplete(key: string, statusCode: number, body: any, ttlSeconds: number): Promise<void> {
     if (!this.dataSource?.isInitialized) return;
     try {
+      // Upsert so a mid-request Redis -> PG failover never drops completion as a 0-row UPDATE.
       await this.dataSource.query(
-        `UPDATE public.idempotency_keys
-         SET state = 'COMPLETED', status_code = $2, response_body = $3::jsonb,
-             expires_at = NOW() + ($4::text || ' seconds')::interval, updated_at = NOW()
-         WHERE key = $1`,
+        `INSERT INTO public.idempotency_keys (key, state, status_code, response_body, expires_at, created_at, updated_at)
+         VALUES ($1, 'COMPLETED', $2, $3::jsonb, NOW() + ($4::text || ' seconds')::interval, NOW(), NOW())
+         ON CONFLICT (key) DO UPDATE
+           SET state = 'COMPLETED', status_code = EXCLUDED.status_code,
+               response_body = EXCLUDED.response_body, expires_at = EXCLUDED.expires_at,
+               updated_at = NOW()`,
         [key, statusCode, JSON.stringify(body ?? null), String(ttlSeconds)],
       );
     } catch (err: any) {
