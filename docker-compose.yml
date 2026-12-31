@@ -70,6 +70,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       POSTGRES_DB: cambium
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/cambium
+      # Internal isolated Docker bridge network only; stock postgres image does not terminate TLS.
+      DB_SSL: "false"
+      UPLOAD_STORAGE_PERSISTENT: "true"
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_URL: redis://redis:6379
@@ -79,6 +82,8 @@ services:
       CORS_ORIGIN: "http://localhost:3000,http://127.0.0.1:3000"
     ports:
       - "5000:5000"
+    volumes:
+      - cambium_uploads:/app/uploads
     command: ["sh", "-c", "npm run migrate:up && node dist/src/main.js"]
     depends_on:
       postgres:
@@ -151,6 +156,8 @@ volumes:
     name: cambium_pgdata
   cambium_redisdata:
     name: cambium_redisdata
+  cambium_uploads:
+    name: cambium_uploads
 
 # ------------------------------------------------------------------------------
 # Isolated Internal Mesh Network
