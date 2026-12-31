@@ -69,6 +69,9 @@ export class AiAutocompleteController {
       this.privacyService && caller?.id
         ? await this.privacyService.hasAiProcessingConsent(caller.id)
         : false;
-    return this.autocompleteService.autocomplete(dto, { allowExternalAi });
+    return this.autocompleteService.autocomplete(dto, {
+      allowExternalAi,
+      actorId: caller?.id,
+    });
   }
 }

@@ -381,6 +381,9 @@ describe('Cambium Executable AI Evaluation Harness (Golden Dataset)', () => {
     expect(budgetCheck.tokens).toBeLessThanOrEqual(modelRegistry.getSpec('chat_synthesis').maxInputTokens);
 
     const summary = {
+      mode: 'offline_mocked_lexical_unit_harness',
+      livePgVectorVerified: false,
+      liveGeminiVerified: false,
       datasetCases: cases.length,
       irEvaluatedQueries: irEvaluated,
       recallAt4: Number(avgRecall.toFixed(4)),

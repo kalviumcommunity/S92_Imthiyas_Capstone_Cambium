@@ -96,13 +96,29 @@ describe('WS4 — AI, RAG, Ingestion & Evaluation Regressions (EW-401..EW-405)',
           id: 'c1',
           contentHash: 'h1',
           embedding: new Array(768).fill(0.01),
+          embeddingModel: 'gemini-embedding-001',
+          embeddingVersion: 'v1-768d',
+          embeddingSpaceStatus: 'active_verified_model',
           title: 'Matched Chunk',
           content: 'quantum error correction',
         },
       ]),
     };
 
-    const svc = new DocumentRetrievalService({ createQueryBuilder: vi.fn(() => qb) } as any);
+    const fakeEmbedding = {
+      generateEmbedding: vi.fn().mockResolvedValue({
+        embedding: new Array(768).fill(0.01),
+        dimension: 768,
+        model: 'gemini-embedding-001',
+        embeddingVersion: 'v1-768d',
+        isMockFallback: false,
+      }),
+    };
+
+    const svc = new DocumentRetrievalService(
+      { createQueryBuilder: vi.fn(() => qb) } as any,
+      fakeEmbedding as any,
+    );
     const out = await svc.retrieveAuthorizedChunks({
       query: 'quantum error',
       caller: { id: 'u1', organizationId: 'org-1' },
@@ -111,6 +127,8 @@ describe('WS4 — AI, RAG, Ingestion & Evaluation Regressions (EW-401..EW-405)',
 
     expect(out.chunks.length).toBe(1);
     expect(out.chunks[0].chunk.id).toBe('c1');
+    expect(out.retrievalMode).toBe('hybrid');
+    expect(out.usedFallbackEmbedding).toBe(false);
     expect(qb.orderBy).toHaveBeenCalledWith('chunk.createdAt', 'DESC');
   });
 

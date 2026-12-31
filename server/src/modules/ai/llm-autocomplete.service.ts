@@ -4,6 +4,7 @@ import { AiModelRegistry } from './ai-model-registry';
 import { AiPromptRegistry } from './ai-prompt-registry';
 import { GeminiProviderService } from './gemini-provider.service';
 import { redactPiiForExternalLlm } from '../assistant/assistant.service';
+import { AiObservabilityService } from '../analytics/ai-observability.service';
 
 export interface AutocompleteResult {
   prefix: string;
@@ -146,6 +147,7 @@ export class LlmAutocompleteService {
     @Optional() registry?: AiModelRegistry,
     @Optional() promptRegistry?: AiPromptRegistry,
     @Optional() provider?: GeminiProviderService,
+    @Optional() private readonly aiObservability?: AiObservabilityService,
   ) {
     this.registry = registry || new AiModelRegistry();
     this.promptRegistry = promptRegistry || new AiPromptRegistry();
@@ -162,14 +164,14 @@ export class LlmAutocompleteService {
    */
   async autocomplete(
     dto: AutocompleteDto,
-    options?: { allowExternalAi?: boolean },
+    options?: { allowExternalAi?: boolean; actorId?: string },
   ): Promise<AutocompleteResult> {
     const startTime = Date.now();
     const prefix = dto.prefix.trim().slice(0, 500);
     const mode = dto.mode || 'search';
     const limit = Math.max(1, Math.min(dto.limit || 5, 10));
     const context = dto.context?.trim().slice(0, 2000) || '';
-    const allowExternalAi = options?.allowExternalAi !== false;
+    let allowExternalAi = options?.allowExternalAi !== false;
 
     if (!prefix) {
       return {
@@ -182,7 +184,33 @@ export class LlmAutocompleteService {
       };
     }
 
-    // 1. Attempt Live LLM Generation via centralized Provider & Prompt Registry when consent allows
+    // Fail-closed daily cost cap check aligned with AssistantService
+    const rawCap = process.env.AI_DAILY_COST_CAP_USD;
+    const dailyCap = rawCap !== undefined && rawCap !== '' ? Number(rawCap) : NaN;
+    if (allowExternalAi && Number.isFinite(dailyCap) && dailyCap > 0) {
+      if (
+        options?.actorId &&
+        this.aiObservability &&
+        typeof this.aiObservability.isDailyCostCapReached === 'function'
+      ) {
+        const capStatus = await this.aiObservability.isDailyCostCapReached(options.actorId, dailyCap);
+        if (capStatus.capped) {
+          this.logger.warn(
+            capStatus.checkFailed
+              ? `Unable to verify AI_DAILY_COST_CAP_USD for autocomplete; failing closed to local corpus.`
+              : `AI_DAILY_COST_CAP_USD ($${dailyCap}) reached for user ${options.actorId}; routing autocomplete to local corpus.`,
+          );
+          allowExternalAi = false;
+        }
+      } else {
+        this.logger.warn(
+          `AI_DAILY_COST_CAP_USD ($${dailyCap}) configured without readable telemetry ledger; failing closed to local corpus.`,
+        );
+        allowExternalAi = false;
+      }
+    }
+
+    // 1. Attempt Live LLM Generation via centralized Provider & Prompt Registry when consent & budget allow
     if (allowExternalAi && this.provider.isConfigured()) {
       try {
         const promptObj = this.promptRegistry.buildAutocompletePrompt({
@@ -196,6 +224,21 @@ export class LlmAutocompleteService {
           prompt: redactPiiForExternalLlm(promptObj.fullText),
           responseMimeType: 'application/json',
         });
+
+        await this.aiObservability
+          ?.recordAiInteraction({
+            actorId: options?.actorId || null,
+            provider: 'google-gemini',
+            model: providerRes.modelUsed,
+            requestType: 'autocomplete',
+            inputChars: providerRes.estimatedInputTokens * 4,
+            outputChars: providerRes.estimatedOutputTokens * 4,
+            latencyMs: providerRes.latencyMs,
+            outcome: providerRes.ok ? 'SUCCESS' : 'FALLBACK',
+            failureCategory: providerRes.errorCode || null,
+            isLiveProviderCall: providerRes.ok,
+          })
+          .catch(() => {});
 
         if (providerRes.ok && providerRes.text) {
           const cleanJsonText = providerRes.text

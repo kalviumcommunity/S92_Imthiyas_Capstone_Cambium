@@ -81,6 +81,11 @@ export interface AssistantChatResponse {
   promptVersion?: string;
   abstained: boolean;
   uncertaintyNote?: string;
+  ungroundedNumericClaims: string[];
+  unverifiedClaimsRemoved: number;
+  retrievalMode: 'hybrid' | 'lexical_only_fallback' | 'empty';
+  usedFallbackEmbedding: boolean;
+  claimSupportChecked: false;
   toolCallsExecuted: ExecutedToolTrace[];
   evidenceCitations: VerifiedCitation[];
 }
@@ -92,7 +97,8 @@ export interface EligibilityAssessmentResult {
     | 'DEADLINE_EXPIRED'
     | 'INSUFFICIENT_EVIDENCE';
   eligible: boolean | null;
-  evidenceConfidence: number | null;
+  evidenceConfidence: null;
+  evidenceCoverage: 'LOW' | 'MEDIUM' | 'HIGH';
   grantTitle: string;
   funder: string;
   deadline?: string | null;
@@ -207,6 +213,7 @@ export class AssistantService {
         status: 'INSUFFICIENT_EVIDENCE',
         eligible: null,
         evidenceConfidence: null,
+        evidenceCoverage: 'LOW',
         grantTitle: 'Unspecified Opportunity (No solicitation loaded)',
         funder: 'Unverified',
         deadline: null,
@@ -238,7 +245,8 @@ export class AssistantService {
       return {
         status: 'DEADLINE_EXPIRED',
         eligible: false,
-        evidenceConfidence: 1.0,
+        evidenceConfidence: null,
+        evidenceCoverage: 'HIGH',
         grantTitle: grantDetails.title,
         funder: grantDetails.organization || 'Unverified',
         deadline: new Date(grantDetails.deadline).toISOString(),
@@ -258,14 +266,18 @@ export class AssistantService {
         : totalSignals >= 1
           ? 'PARTIAL_MATCH_VERIFY_SOLICITATION'
           : 'INSUFFICIENT_EVIDENCE';
+    const evidenceCoverage: 'LOW' | 'MEDIUM' | 'HIGH' =
+      status === 'ELIGIBILITY_CRITERIA_MATCHED'
+        ? 'HIGH'
+        : status === 'PARTIAL_MATCH_VERIFY_SOLICITATION'
+          ? 'MEDIUM'
+          : 'LOW';
 
     return {
       status,
       eligible: status === 'ELIGIBILITY_CRITERIA_MATCHED' ? true : null,
-      evidenceConfidence:
-        status === 'INSUFFICIENT_EVIDENCE'
-          ? null
-          : Number(Math.min(0.95, 0.35 + totalSignals * 0.12).toFixed(2)),
+      evidenceConfidence: null,
+      evidenceCoverage,
       grantTitle: grantDetails.title,
       funder: grantDetails.organization || 'Unverified',
       deadline: grantDetails.deadline ? new Date(grantDetails.deadline).toISOString() : null,
@@ -448,7 +460,7 @@ export class AssistantService {
               params.status === 'OFFLINE_SYNTHESIS'
             ? 'FALLBACK'
             : 'FAILURE';
-      this.aiObservability
+      await this.aiObservability
         .recordAiInteraction({
           requestId: params.requestId,
           actorId: params.userId || null,
@@ -587,28 +599,53 @@ export class AssistantService {
 
     const rawCap = process.env.AI_DAILY_COST_CAP_USD;
     const dailyCap = rawCap !== undefined && rawCap !== '' ? Number(rawCap) : NaN;
-    if (
-      Number.isFinite(dailyCap) &&
-      dailyCap > 0 &&
-      caller?.id &&
-      this.telemetryRepo &&
-      typeof this.telemetryRepo.createQueryBuilder === 'function'
-    ) {
-      try {
-        const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const row = await this.telemetryRepo
-          .createQueryBuilder('t')
-          .select('COALESCE(SUM(t.estimatedCostUsd), 0)', 'totalUsd')
-          .where('t.userId = :uid AND t.createdAt >= :since', { uid: caller.id, since })
-          .getRawOne();
-        if (Number(row?.totalUsd || 0) >= dailyCap) {
+    if (Number.isFinite(dailyCap) && dailyCap > 0) {
+      if (!caller?.id) {
+        this.logger.warn(
+          `AI_DAILY_COST_CAP_USD ($${dailyCap}) configured without authenticated caller; failing closed to local synthesis.`,
+        );
+        return { allowExternalDispatch: false };
+      }
+      if (this.aiObservability && typeof this.aiObservability.isDailyCostCapReached === 'function') {
+        const capStatus = await this.aiObservability.isDailyCostCapReached(caller.id, dailyCap, {
+          legacyTelemetryRepo: this.telemetryRepo,
+        });
+        if (capStatus.capped) {
           this.logger.warn(
-            `Daily AI cost cap ($${dailyCap}) reached for user ${caller.id}; routing to local synthesis.`,
+            capStatus.checkFailed
+              ? `Unable to verify daily AI cost cap ($${dailyCap}) for user ${caller.id}; failing closed to local synthesis.`
+              : `Daily AI cost cap ($${dailyCap}) reached for user ${caller.id} ($${capStatus.spentUsd}); routing to local synthesis.`,
           );
           return { allowExternalDispatch: false };
         }
-      } catch (err: any) {
-        this.logger.warn(`Unable to verify daily AI cost cap: ${err?.message}`);
+      } else if (
+        this.telemetryRepo &&
+        typeof this.telemetryRepo.createQueryBuilder === 'function'
+      ) {
+        try {
+          const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+          const row = await this.telemetryRepo
+            .createQueryBuilder('t')
+            .select('COALESCE(SUM(t.estimatedCostUsd), 0)', 'totalUsd')
+            .where('t.userId = :uid AND t.createdAt >= :since', { uid: caller.id, since })
+            .getRawOne();
+          if (Number(row?.totalUsd || 0) >= dailyCap) {
+            this.logger.warn(
+              `Daily AI cost cap ($${dailyCap}) reached for user ${caller.id}; routing to local synthesis.`,
+            );
+            return { allowExternalDispatch: false };
+          }
+        } catch (err: any) {
+          this.logger.warn(
+            `Unable to verify daily AI cost cap ($${dailyCap}); failing closed to local synthesis: ${err?.message}`,
+          );
+          return { allowExternalDispatch: false };
+        }
+      } else {
+        this.logger.warn(
+          `AI_DAILY_COST_CAP_USD ($${dailyCap}) configured without readable telemetry ledger; failing closed to local synthesis.`,
+        );
+        return { allowExternalDispatch: false };
       }
     }
 
@@ -635,6 +672,10 @@ export class AssistantService {
 
     let grantSearchResults: ScoredOpportunity[] = [];
     let chunkResults: RetrievedChunkResult[] = [];
+    let chunkRetrievalMode: 'hybrid' | 'lexical_only_fallback' | 'empty' = 'empty';
+    let chunkUsedFallbackEmbedding = false;
+    let oppRetrievalMode: 'hybrid' | 'lexical_only_fallback' | 'empty' = 'empty';
+    let oppUsedFallbackEmbedding = false;
     let eligibilityResult: EligibilityAssessmentResult | undefined;
     let deliverablesResult: Awaited<ReturnType<AssistantService['extractDeliverables']>> | undefined;
 
@@ -657,6 +698,8 @@ export class AssistantService {
       );
       if (oppExec.ok && oppExec.data?.results) {
         grantSearchResults = oppExec.data.results;
+        oppRetrievalMode = oppExec.data.retrievalMode || 'empty';
+        oppUsedFallbackEmbedding = Boolean(oppExec.data.usedFallbackEmbedding);
       }
     }
 
@@ -682,8 +725,18 @@ export class AssistantService {
       );
       if (chunkExec.ok && chunkExec.data?.chunks) {
         chunkResults = chunkExec.data.chunks;
+        chunkRetrievalMode = chunkExec.data.retrievalMode || 'empty';
+        chunkUsedFallbackEmbedding = Boolean(chunkExec.data.usedFallbackEmbedding);
       }
     }
+
+    const usedFallbackEmbedding = chunkUsedFallbackEmbedding || oppUsedFallbackEmbedding;
+    const retrievalMode: 'hybrid' | 'lexical_only_fallback' | 'empty' =
+      chunkRetrievalMode === 'hybrid' || oppRetrievalMode === 'hybrid'
+        ? 'hybrid'
+        : chunkRetrievalMode === 'lexical_only_fallback' || oppRetrievalMode === 'lexical_only_fallback'
+          ? 'lexical_only_fallback'
+          : 'empty';
 
     // 3. Bounded Tool Execution: Rule-based Eligibility Assessment
     if (
@@ -825,6 +878,11 @@ export class AssistantService {
         promptVersion: promptBuild.version,
         abstained: true,
         uncertaintyNote,
+        ungroundedNumericClaims: [],
+        unverifiedClaimsRemoved: 0,
+        retrievalMode,
+        usedFallbackEmbedding,
+        claimSupportChecked: false,
         toolCallsExecuted: budget.getTraces(),
         evidenceCitations: [],
       };
@@ -923,12 +981,28 @@ export class AssistantService {
 
     // 9. Strict Post-Generation Citation Verification
     const verification = this.citationVerifier.verifyCitations(rawReply, authorizedSources);
-    const uncertaintyNote =
-      verification.unverifiedClaimsRemoved > 0
-        ? `Removed ${verification.unverifiedClaimsRemoved} unverified citation/DOI reference(s) outside the retrieved evidence set.`
-        : providerStatus === 'OFFLINE_SYNTHESIS' || providerStatus === 'DEGRADED_FALLBACK'
-          ? 'Generated using deterministic evidence synthesis (external generative model offline or unavailable).'
-          : undefined;
+    const uncertaintyNotes: string[] = [];
+    if (verification.unverifiedClaimsRemoved > 0) {
+      uncertaintyNotes.push(
+        `Removed ${verification.unverifiedClaimsRemoved} unverified citation/DOI reference(s) outside the retrieved evidence set.`,
+      );
+    }
+    if (verification.ungroundedNumericClaims.length > 0) {
+      uncertaintyNotes.push(
+        `Contains numeric claim(s) not matched verbatim in retrieved excerpts (${verification.ungroundedNumericClaims.slice(0, 5).join(', ')}); verify against original sources.`,
+      );
+    }
+    if (retrievalMode === 'lexical_only_fallback') {
+      uncertaintyNotes.push(
+        'Used lexical keyword retrieval only (semantic embedding provider unavailable or fallback vector excluded).',
+      );
+    }
+    if (providerStatus === 'OFFLINE_SYNTHESIS' || providerStatus === 'DEGRADED_FALLBACK') {
+      uncertaintyNotes.push(
+        'Generated using deterministic evidence synthesis (external generative model offline or unavailable).',
+      );
+    }
+    const uncertaintyNote = uncertaintyNotes.length > 0 ? uncertaintyNotes.join(' ') : undefined;
 
     await this.persistConversationTurns({
       conversationId,
@@ -964,6 +1038,11 @@ export class AssistantService {
       promptVersion: promptBuild.version,
       abstained: false,
       ...(uncertaintyNote ? { uncertaintyNote } : {}),
+      ungroundedNumericClaims: verification.ungroundedNumericClaims,
+      unverifiedClaimsRemoved: verification.unverifiedClaimsRemoved,
+      retrievalMode,
+      usedFallbackEmbedding,
+      claimSupportChecked: false,
       toolCallsExecuted: budget.getTraces(),
       evidenceCitations: verification.verifiedCitations,
     };
@@ -992,6 +1071,11 @@ export class AssistantService {
         promptVersion: response.promptVersion,
         abstained: response.abstained,
         uncertaintyNote: response.uncertaintyNote,
+        ungroundedNumericClaims: response.ungroundedNumericClaims,
+        unverifiedClaimsRemoved: response.unverifiedClaimsRemoved,
+        retrievalMode: response.retrievalMode,
+        usedFallbackEmbedding: response.usedFallbackEmbedding,
+        claimSupportChecked: response.claimSupportChecked,
         toolCalls: response.toolCallsExecuted,
         citations: response.evidenceCitations,
       }),

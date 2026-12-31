@@ -59,7 +59,16 @@ describe('Sprint 2: Document Chunking, Parameterized PGVector & ACL Retrieval', 
       getMany: vi.fn(async () => []),
     };
     const oppRepo: any = { createQueryBuilder: vi.fn(() => qb) };
-    const hybrid = new HybridSearchService(oppRepo);
+    const fakeEmb: any = {
+      generateEmbedding: vi.fn(async () => ({
+        embedding: new Array(768).fill(0.01),
+        dimension: 768,
+        model: 'gemini-embedding-001',
+        embeddingVersion: 'v1-768d',
+        isMockFallback: false,
+      })),
+    };
+    const hybrid = new HybridSearchService(oppRepo, fakeEmb);
 
     await hybrid.search({ query: 'quantum error correction', limit: 5 });
     const addSelectCall = qb.addSelect.mock.calls[0]?.[0];
@@ -67,6 +76,10 @@ describe('Sprint 2: Document Chunking, Parameterized PGVector & ACL Retrieval', 
     expect(qb.setParameter).toHaveBeenCalledWith(
       'vectorLiteral',
       expect.stringMatching(/^\[.*\]$/),
+    );
+    expect(qb.andWhere).toHaveBeenCalledWith(
+      'opp.embedding_model = :embeddingModel',
+      { embeddingModel: 'gemini-embedding-001' },
     );
   });
 
@@ -108,7 +121,16 @@ describe('Sprint 2: Document Chunking, Parameterized PGVector & ACL Retrieval', 
       getMany: vi.fn(async () => []),
     };
     const chunkRepo: any = { createQueryBuilder: vi.fn(() => qb) };
-    const retrieval = new DocumentRetrievalService(chunkRepo);
+    const fakeEmb: any = {
+      generateEmbedding: vi.fn(async () => ({
+        embedding: new Array(768).fill(0.02),
+        dimension: 768,
+        model: 'gemini-embedding-001',
+        embeddingVersion: 'v1-768d',
+        isMockFallback: false,
+      })),
+    };
+    const retrieval = new DocumentRetrievalService(chunkRepo, fakeEmb);
 
     const out = await retrieval.retrieveAuthorizedChunks({
       query: 'experimental protocol',

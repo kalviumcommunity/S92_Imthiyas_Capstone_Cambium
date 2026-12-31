@@ -11,7 +11,7 @@ export interface RecordAiTelemetryInput {
   actorId?: string | null;
   provider: string;
   model: string;
-  requestType: 'chat' | 'embedding' | 'rerank' | 'eval';
+  requestType: 'chat' | 'embedding' | 'rerank' | 'eval' | 'autocomplete';
   inputChars: number;
   outputChars: number;
   latencyMs: number;
@@ -33,7 +33,8 @@ export interface RecordAiTelemetryInput {
 const MODEL_COST_PER_MILLION_USD: Record<string, { input: number; output: number }> = {
   'gemini-2.0-flash': { input: 0.1, output: 0.4 },
   'gemini-1.5-flash': { input: 0.075, output: 0.3 },
-  'gemini-embedding-001': { input: 0.0, output: 0.0 },
+  // Aligned with AiModelRegistry ('gemini-embedding-001': $0.00002 / 1k input = $0.02 / 1M).
+  'gemini-embedding-001': { input: 0.02, output: 0.0 },
 };
 
 @Injectable()
@@ -213,6 +214,70 @@ export class AiObservabilityService {
         pricingNote: 'Estimated from character/4 token heuristic and reference Gemini Flash rates; deterministic offline fallbacks cost $0.00.',
       },
     };
+  }
+
+  async isDailyCostCapReached(
+    actorId: string,
+    dailyCapUsd: number,
+    options?: {
+      legacyTelemetryRepo?: { createQueryBuilder: (alias: string) => any };
+    },
+  ): Promise<{ capped: boolean; spentUsd: number | null; checkFailed: boolean }> {
+    if (!Number.isFinite(dailyCapUsd) || dailyCapUsd <= 0) {
+      return { capped: false, spentUsd: 0, checkFailed: false };
+    }
+    if (!actorId) {
+      return { capped: true, spentUsd: null, checkFailed: true };
+    }
+    if (!this.aiRepo || typeof this.aiRepo.createQueryBuilder !== 'function') {
+      // Fail closed when a positive cost cap is explicitly configured but ledger cannot be queried.
+      return { capped: true, spentUsd: null, checkFailed: true };
+    }
+    try {
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const row = await this.aiRepo
+        .createQueryBuilder('t')
+        .select('COALESCE(SUM(t.estimatedCostUsd), 0)', 'totalUsd')
+        .where('t.actorId = :uid AND t.recordedAt >= :since', { uid: actorId, since })
+        .getRawOne();
+      let spentUsd = Number(row?.totalUsd || 0);
+      if (!Number.isFinite(spentUsd)) spentUsd = 0;
+
+      // Also include spend recorded in legacy `ai_request_telemetry` so dual-table writes cannot bypass the cap.
+      if (
+        options?.legacyTelemetryRepo &&
+        typeof options.legacyTelemetryRepo.createQueryBuilder === 'function'
+      ) {
+        const legacyRow = await options.legacyTelemetryRepo
+          .createQueryBuilder('lt')
+          .select('COALESCE(SUM(lt.estimatedCostUsd), 0)', 'totalUsd')
+          .where('lt.userId = :uid AND lt.createdAt >= :since', { uid: actorId, since })
+          .getRawOne();
+        const legacySpend = Number(legacyRow?.totalUsd || 0);
+        if (Number.isFinite(legacySpend) && legacySpend > 0) {
+          spentUsd = Math.max(spentUsd, spentUsd + legacySpend);
+        }
+      } else if (typeof (this.aiRepo as any).manager?.query === 'function') {
+        const legacyRows = await (this.aiRepo as any).manager.query(
+          `SELECT COALESCE(SUM(estimated_cost_usd), 0) AS "totalUsd"
+           FROM ai_request_telemetry
+           WHERE user_id = $1 AND created_at >= $2`,
+          [actorId, since],
+        );
+        const legacySpend = Number(legacyRows?.[0]?.totalUsd || 0);
+        if (Number.isFinite(legacySpend) && legacySpend > 0) {
+          spentUsd += legacySpend;
+        }
+      }
+
+      return {
+        capped: spentUsd >= dailyCapUsd,
+        spentUsd: Number(spentUsd.toFixed(6)),
+        checkFailed: false,
+      };
+    } catch {
+      return { capped: true, spentUsd: null, checkFailed: true };
+    }
   }
 
   async getSummary(windowHours = 24) {

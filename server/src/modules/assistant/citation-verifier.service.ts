@@ -36,7 +36,7 @@ export interface CitationVerificationResult {
 }
 
 const SRC_TAG_REGEX = /\[src:([a-zA-Z0-9_.:-]+)\]/g;
-const DOI_REGEX = /\b10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+\b/g;
+const DOI_REGEX = /\b10\.\d{4,9}\/[-._;()/:A-Za-z0-9]*[A-Za-z0-9]/g;
 const NUMERIC_CLAIM_REGEX = /(?:\$\d[\d,.]*(?:\s?[kmbKMB])?|\b\d+(?:\.\d+)?%)/g;
 
 @Injectable()
@@ -73,8 +73,13 @@ export class CitationVerifierService {
       return '[unverified citation removed]';
     });
 
+    const corpusDois = new Set(
+      (corpusText.match(DOI_REGEX) || []).map((d) => d.replace(/[.,;)]+$/, '').toLowerCase()),
+    );
+
     cleanedText = cleanedText.replace(DOI_REGEX, (doiMatch) => {
-      if (corpusText.includes(doiMatch.toLowerCase())) {
+      const normalized = doiMatch.replace(/[.,;)]+$/, '').toLowerCase();
+      if (corpusDois.has(normalized)) {
         return doiMatch;
       }
       unverifiedClaimsRemoved += 1;
