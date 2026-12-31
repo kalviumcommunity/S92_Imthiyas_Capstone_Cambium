@@ -11,6 +11,7 @@ import { CrossrefCrawler } from './crawlers/crossref.crawler';
 import { DoajCrawler } from './crawlers/doaj.crawler';
 import { IngestionService } from './ingestion.service';
 import { IngestionController } from './ingestion.controller';
+import { CronOrAdminGuard } from '../auth/guards/cron-or-admin.guard';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { IngestionController } from './ingestion.controller';
     CrossrefCrawler,
     DoajCrawler,
     IngestionService,
+    CronOrAdminGuard,
   ],
   exports: [IngestionService],
 })

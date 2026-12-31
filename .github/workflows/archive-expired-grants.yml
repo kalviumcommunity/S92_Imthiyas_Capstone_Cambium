@@ -2,9 +2,13 @@ name: Archive Expired Grants (Weekly)
 
 on:
   schedule:
-    # Runs every Monday at 03:00 UTC (zero-cost GitHub Actions cron for EW-405)
+    # Runs every Monday at 03:00 UTC (zero-cost GitHub Actions cron)
     - cron: '0 3 * * 1'
   workflow_dispatch:
+
+concurrency:
+  group: archive-expired-grants
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -15,31 +19,58 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Trigger expired grant archival endpoint
+      - name: Trigger expired grant archival with scoped machine key
         env:
           EVENT_NAME: ${{ github.event_name }}
-          CAMBIUM_API_URL: ${{ secrets.CAMBIUM_API_URL || 'https://cambium-api-ufj3.onrender.com' }}
-          CAMBIUM_ADMIN_TOKEN: ${{ secrets.CAMBIUM_ADMIN_TOKEN }}
+          CAMBIUM_API_URL: ${{ secrets.CAMBIUM_API_URL }}
+          CAMBIUM_CRON_KEY: ${{ secrets.CAMBIUM_CRON_KEY }}
         run: |
-          if [ -z "$CAMBIUM_ADMIN_TOKEN" ]; then
-            if [ "$EVENT_NAME" = "schedule" ]; then
-              echo "::error::CAMBIUM_ADMIN_TOKEN secret is not configured. Scheduled archival cannot run without a SuperAdmin JWT secret."
-              exit 1
-            fi
-            echo "::notice::CAMBIUM_ADMIN_TOKEN secret is not configured. Manual workflow_dispatch dry check completed without calling the remote endpoint."
-            exit 0
-          fi
-
-          RESPONSE=$(curl -sS -w "\n%{http_code}" --max-time 60 -X POST \
-            -H "Authorization: Bearer ${CAMBIUM_ADMIN_TOKEN}" \
-            -H "Content-Type: application/json" \
-            "${CAMBIUM_API_URL}/api/v1/ingestion/archive-expired")
-
-          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
-          BODY=$(echo "$RESPONSE" | sed '$d')
-          echo "HTTP ${HTTP_CODE}: ${BODY}"
-
-          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-            echo "::error::Archive endpoint returned HTTP ${HTTP_CODE}"
+          if [ -z "$CAMBIUM_API_URL" ]; then
+            echo "::error::CAMBIUM_API_URL secret is not configured. Refusing to send credentials to an implicit host."
             exit 1
           fi
+          case "$CAMBIUM_API_URL" in
+            https://*) ;;
+            *)
+              echo "::error::CAMBIUM_API_URL must start with https://"
+              exit 1
+              ;;
+          esac
+          if [ -z "$CAMBIUM_CRON_KEY" ]; then
+            echo "::error::CAMBIUM_CRON_KEY secret is not configured. Configure CAMBIUM_CRON_KEY before running archival."
+            exit 1
+          fi
+
+          # Bounded retry strictly on transient network or 502/503/504 errors (never retries 401/403/4xx/500).
+          ATTEMPT=1
+          MAX_ATTEMPTS=3
+          while [ "$ATTEMPT" -le "$MAX_ATTEMPTS" ]; do
+            RESPONSE=$(curl -sS -w "\n%{http_code}" --max-time 25 -X POST \
+              -H "X-Cambium-Cron-Key: ${CAMBIUM_CRON_KEY}" \
+              -H "Content-Type: application/json" \
+              "${CAMBIUM_API_URL%/}/api/v1/ingestion/archive-expired") || RESPONSE=$'\n000'
+
+            HTTP_CODE=$(echo "$RESPONSE" | tail -n1 | tr -cd '0-9')
+            [ -z "$HTTP_CODE" ] && HTTP_CODE="000"
+            BODY=$(echo "$RESPONSE" | sed '$d' | head -c 500)
+            echo "Attempt ${ATTEMPT}/${MAX_ATTEMPTS} — HTTP ${HTTP_CODE}: ${BODY}"
+
+            if [ "$HTTP_CODE" -ge 200 ] && [ "$HTTP_CODE" -lt 300 ]; then
+              exit 0
+            fi
+            if [ "$HTTP_CODE" = "401" ] || [ "$HTTP_CODE" = "403" ]; then
+              echo "::error::Archive endpoint rejected cron credential (HTTP ${HTTP_CODE}). Rotate CAMBIUM_CRON_KEY / CRON_API_KEY_SHA256."
+              exit 1
+            fi
+            if [ "$HTTP_CODE" != "000" ] && [ "$HTTP_CODE" != "502" ] && [ "$HTTP_CODE" != "503" ] && [ "$HTTP_CODE" != "504" ]; then
+              echo "::error::Archive endpoint returned non-retryable HTTP ${HTTP_CODE}."
+              exit 1
+            fi
+            if [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; then
+              sleep $((ATTEMPT * 10))
+            fi
+            ATTEMPT=$((ATTEMPT + 1))
+          done
+
+          echo "::error::Archive endpoint failed after ${MAX_ATTEMPTS} attempts."
+          exit 1
