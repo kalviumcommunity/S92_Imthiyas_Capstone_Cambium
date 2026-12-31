@@ -1,184 +1,108 @@
 #!/usr/bin/env node
 /**
  * ==============================================================================
- * CAMBIUM RESEARCH PLATFORM — DISASTER RECOVERY RESTORATION CLI
- * Restores Gzip Backup, Verifies Cryptographic SHA-256 Ledger Integrity
- * Document ID: CLI-RESTORE-CAMBIUM-2026-V2
+ * CAMBIUM RESEARCH PLATFORM — STREAMING DISASTER RECOVERY RESTORATION CLI
+ * - Hard-enforces TLS verification via `scripts/lib/db-tls.mjs` (RSK-08).
+ * - Blocks archive path traversal & symlink escape; verifies SHA-256 constant-time.
+ * - Requires `.meta.json` manifest unless `--allow-unverified` is explicitly set.
+ * - Streams `.sql.gz` decompression via readline with full stream error forwarding.
+ * - Supports `.dump` via `pg_restore --single-transaction --exit-on-error`.
+ * - Verifies post-restore row counts AND `schema_migrations` version parity.
  * ==============================================================================
  */
 
-import fs from 'fs';
-import path from 'path';
-import crypto from 'crypto';
-import zlib from 'zlib';
-import { fileURLToPath } from 'url';
-import { createRequire } from 'module';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import zlib from 'node:zlib';
+import {
+  BACKUP_LIFECYCLE,
+  buildCleanLibpqEnv,
+  buildScriptPgConfig,
+  computeFileSha256Stream,
+  isLocalHost,
+  preparePgSslRootCert,
+  quoteIdent,
+  resolveSafeArchivePath,
+  timingSafeHexEqual,
+} from './lib/db-tls.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
-const backupDir = path.join(rootDir, 'backups');
 
 const require = createRequire(path.join(rootDir, 'server', 'package.json'));
 let Client;
 try {
   ({ Client } = require('pg'));
 } catch {
-  console.error('\x1b[31m[ERROR] PostgreSQL client (pg) not found.\x1b[0m');
+  console.error('[ERROR] PostgreSQL client (pg) not found.');
   process.exit(1);
 }
 
-// ANSI Colors
-const c = {
-  reset: '\x1b[0m',
-  bold: '\x1b[1m',
-  canopy: '\x1b[38;2;62;98;72m',
-  emerald: '\x1b[38;2;74;222;128m',
-  parchment: '\x1b[38;2;250;247;240m',
-  amber: '\x1b[38;2;217;119;6m',
-  crimson: '\x1b[38;2;220;38;38m',
-  cyan: '\x1b[38;2;6;182;212m',
-  gray: '\x1b[38;2;133;135;123m',
-};
+const PG_RESTORE_TIMEOUT_MS = Math.max(10_000, parseInt(process.env.RESTORE_TIMEOUT_MS || '900000', 10));
+const PG_RESTORE_LIST_MAX_BUFFER = 50 * 1024 * 1024;
 
-function getDbConfig() {
-  if (process.env.DATABASE_URL) {
-    try {
-      const url = new URL(process.env.DATABASE_URL);
-      return {
-        host: url.hostname,
-        port: parseInt(url.port || '5432', 10),
-        user: decodeURIComponent(url.username),
-        password: decodeURIComponent(url.password),
-        database: url.pathname.replace(/^\//, ''),
-        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
-      };
-    } catch {}
-  }
+function getBackupDir(env = process.env) {
+  return env.BACKUP_DIR ? path.resolve(env.BACKUP_DIR) : path.join(rootDir, 'backups');
+}
 
-  if (!process.env.POSTGRES_PASSWORD) {
-    throw new Error('POSTGRES_PASSWORD or DATABASE_URL environment variable must be set.');
-  }
-
+function parseArgs(argv) {
+  const getVal = (prefix) => argv.find((a) => a.startsWith(prefix))?.slice(prefix.length) || null;
   return {
-    host: process.env.POSTGRES_HOST || 'localhost',
-    port: parseInt(process.env.POSTGRES_PORT || '5432', 10),
-    user: process.env.POSTGRES_USER || 'postgres',
-    password: process.env.POSTGRES_PASSWORD,
-    database: process.env.POSTGRES_DB || 'cambium',
-    ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : false,
+    archiveArg: getVal('--archive='),
+    confirmTarget: getVal('--confirm-target='),
+    verifyOnly: argv.includes('--verify-only') || argv.includes('--dry-run'),
+    allowUnverified: argv.includes('--allow-unverified'),
+    allowAbsolute: argv.includes('--allow-absolute'),
   };
 }
 
-async function runRestore() {
-  console.log(`\n${c.canopy}${c.bold}════════════════════════════════════════════════════════════════════════════════${c.reset}`);
-  console.log(`${c.canopy}${c.bold}   CAMBIUM DISASTER RECOVERY & ARCHIVE RESTORATION CLI${c.reset}`);
-  console.log(`${c.gray}   Cryptographic Integrity Validation & Deterministic Schema Rebuild${c.reset}`);
-  console.log(`${c.gray}   Note: On an empty database, run 'npm --prefix server run schema:apply && npm --prefix server run migrate:up' first.${c.reset}`);
-  console.log(`${c.canopy}${c.bold}════════════════════════════════════════════════════════════════════════════════${c.reset}\n`);
+function findLatestArchive(dir) {
+  const archives = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith('.dump') || f.endsWith('.sql.gz'))
+    .sort()
+    .reverse();
+  return archives[0] || null;
+}
 
-  if (!fs.existsSync(backupDir)) {
-    console.error(`${c.crimson}[ERROR] No backups directory found at ${backupDir}${c.reset}`);
-    process.exit(1);
-  }
+async function streamSqlGzRestore(client, archivePath) {
+  const fileStream = fs.createReadStream(archivePath);
+  const gunzip = zlib.createGunzip();
+  let streamError = null;
+  const onStreamErr = (err) => {
+    streamError = err;
+    gunzip.destroy(err);
+  };
+  fileStream.once('error', onStreamErr);
+  gunzip.once('error', (err) => {
+    streamError = err;
+  });
+  fileStream.pipe(gunzip);
+  const rl = readline.createInterface({ input: gunzip, crlfDelay: Infinity });
 
-  // Find latest backup or read from argument
-  const args = process.argv.slice(2);
-  let archiveName = null;
-  const archiveArg = args.find(a => a.startsWith('--archive='));
-  if (archiveArg) {
-    archiveName = archiveArg.split('=')[1];
-  } else {
-    const archives = fs.readdirSync(backupDir)
-      .filter(f => f.endsWith('.sql.gz'))
-      .sort()
-      .reverse();
-    if (archives.length === 0) {
-      console.error(`${c.crimson}[ERROR] No .sql.gz archives found in backups/ directory.${c.reset}`);
-      process.exit(1);
-    }
-    archiveName = archives[0];
-  }
+  let buffer = '';
+  let executedCount = 0;
+  let inSingleQuote = false;
+  let dollarTag = null;
 
-  const archivePath = path.isAbsolute(archiveName) ? archiveName : path.join(backupDir, archiveName);
-  const metaPath = archivePath.replace(/\.sql\.gz$/, '.meta.json');
-
-  console.log(`${c.cyan}[1/4] Selected Archive: ${c.bold}${path.basename(archivePath)}${c.reset}`);
-
-  // Validate existence
-  if (!fs.existsSync(archivePath)) {
-    console.error(`${c.crimson}[ERROR] Archive file not found: ${archivePath}${c.reset}`);
-    process.exit(1);
-  }
-
-  // Cryptographic Ledger Verification
-  console.log(`${c.cyan}[2/4] Verifying cryptographic SHA-256 seal...${c.reset}`);
-  const compressedBuffer = fs.readFileSync(archivePath);
-  const actualHash = crypto.createHash('sha256').update(compressedBuffer).digest('hex');
-
-  if (fs.existsSync(metaPath)) {
-    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-    if (meta.sha256 !== actualHash) {
-      console.error(`${c.crimson}${c.bold}[SECURITY ALERT] Cryptographic mismatch! Archive has been tampered with or corrupted!${c.reset}`);
-      console.error(`  Expected SHA-256: ${meta.sha256}`);
-      console.error(`  Computed SHA-256: ${actualHash}`);
-      process.exit(1);
-    }
-    console.log(`      ${c.emerald}✓ SHA-256 checksum matches verified manifest: ${actualHash.slice(0, 16)}...${c.reset}`);
-  } else {
-    console.log(`      ${c.amber}! Warning: No .meta.json found. Calculated SHA-256: ${actualHash.slice(0, 16)}...${c.reset}`);
-  }
-
-  // Decompressing
-  console.log(`${c.cyan}[3/4] Decompressing archive into memory...${c.reset}`);
-  let sqlContent = zlib.gunzipSync(compressedBuffer).toString('utf8');
-  // Sanitize extension creation for environments without native pgvector dll
-  sqlContent = sqlContent.replace(
-    /CREATE EXTENSION IF NOT EXISTS vector;/g,
-    'DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS vector; EXCEPTION WHEN OTHERS THEN NULL; END $$;'
-  );
-  console.log(`      ${c.emerald}✓ Decompressed ${(sqlContent.length / 1024).toFixed(1)} KB of SQL instructions.${c.reset}`);
-
-  // Restore Execution
-  const config = getDbConfig();
-  console.log(`${c.cyan}[4/4] Executing restoration on database: ${c.bold}${config.database}@${config.host}:${config.port}${c.reset}`);
-  const client = new Client(config);
-
+  await client.query('BEGIN;');
   try {
-    await client.connect();
-    console.log(`      ${c.emerald}✓ Connected to PostgreSQL instance.${c.reset}`);
-
-    // Try enabling vector extension cleanly if supported
-    try {
-      await client.query('CREATE EXTENSION IF NOT EXISTS "uuid-ossp";');
-      await client.query('CREATE EXTENSION IF NOT EXISTS vector;');
-    } catch {
-      // Ignored if vector extension dll is not present on host
-    }
-
-    // Quote- and dollar-block-aware statement splitter with SAVEPOINT safety (CAN-14)
-    const IDEMPOTENT_SQLSTATES = new Set(['23505', '42P07', '42710']);
-    const lines = sqlContent.split(/\r?\n/);
-    let buffer = '';
-    let executedCount = 0;
-    let inSingleQuote = false;
-    let dollarTag = null;
-
-    await client.query('BEGIN;');
-
-    for (const line of lines) {
+    for await (const line of rl) {
+      if (streamError) throw streamError;
       const trimmed = line.trim();
       if (!inSingleQuote && !dollarTag && (!trimmed || trimmed.startsWith('--'))) {
         continue;
       }
 
-      // Track single-quoted strings and $tag$...$tag$ (including DO $$ ... $$) blocks across lines
       let lastCodeChar = '';
       for (let i = 0; i < line.length; i++) {
         const ch = line[i];
-        if (!inSingleQuote && !dollarTag && ch === '-' && line[i + 1] === '-') {
-          break; // Ignore rest of line comment outside quotes/dollar blocks
-        }
+        if (!inSingleQuote && !dollarTag && ch === '-' && line[i + 1] === '-') break;
         if (dollarTag) {
           if (line.startsWith(dollarTag, i)) {
             i += dollarTag.length - 1;
@@ -187,11 +111,8 @@ async function runRestore() {
           continue;
         }
         if (ch === "'") {
-          if (inSingleQuote && line[i + 1] === "'") {
-            i++;
-          } else {
-            inSingleQuote = !inSingleQuote;
-          }
+          if (inSingleQuote && line[i + 1] === "'") i++;
+          else inSingleQuote = !inSingleQuote;
           lastCodeChar = ch;
           continue;
         }
@@ -203,59 +124,241 @@ async function runRestore() {
             continue;
           }
         }
-        if (!inSingleQuote && !/\s/.test(ch)) {
-          lastCodeChar = ch;
-        }
+        if (!inSingleQuote && !/\s/.test(ch)) lastCodeChar = ch;
       }
 
       buffer += line + '\n';
       if (!inSingleQuote && !dollarTag && lastCodeChar === ';') {
         const stmt = buffer.trim();
         buffer = '';
-        if (!stmt || stmt.startsWith('CREATE EXTENSION')) {
-          continue;
-        }
-        await client.query('SAVEPOINT restore_stmt;');
-        try {
-          await client.query(stmt);
-          await client.query('RELEASE SAVEPOINT restore_stmt;');
-          executedCount++;
-        } catch (err) {
-          if (err && IDEMPOTENT_SQLSTATES.has(err.code)) {
-            await client.query('ROLLBACK TO SAVEPOINT restore_stmt;');
-            await client.query('RELEASE SAVEPOINT restore_stmt;');
-          } else {
-            await client.query('ROLLBACK TO SAVEPOINT restore_stmt;').catch(() => {});
-            throw err;
-          }
-        }
+        if (!stmt || stmt.startsWith('CREATE EXTENSION')) continue;
+        await client.query(stmt);
+        executedCount++;
       }
     }
 
+    if (streamError) throw streamError;
     if (inSingleQuote || dollarTag) {
-      throw new Error(`Unterminated ${dollarTag ? `dollar-quoted block (${dollarTag})` : 'single-quoted string'} in backup SQL.`);
+      throw new Error(
+        `Unterminated ${dollarTag ? `dollar-quoted block (${dollarTag})` : 'single-quoted string'} in backup SQL.`,
+      );
     }
     if (buffer.trim()) {
       await client.query(buffer.trim());
       executedCount++;
     }
-
     await client.query('COMMIT;');
-
-    console.log(`      ${c.emerald}✓ Processed and applied ${executedCount} SQL commands successfully.${c.reset}`);
-
-    console.log(`\n${c.canopy}${c.bold}════════════════════════════════════════════════════════════════════════════════${c.reset}`);
-    console.log(`${c.emerald}${c.bold}STATUS: DISASTER RECOVERY RESTORATION COMPLETE!${c.reset}`);
-    console.log(`Database "${config.database}" has been successfully restored from ${path.basename(archivePath)}.`);
-    console.log(`${c.canopy}${c.bold}════════════════════════════════════════════════════════════════════════════════${c.reset}\n`);
-
+    return executedCount;
   } catch (err) {
     await client.query('ROLLBACK;').catch(() => {});
-    console.error(`\n${c.crimson}${c.bold}[RESTORATION FAILED] ${err.message}${c.reset}\n`);
-    process.exit(1);
+    throw err;
   } finally {
-    await client.end();
+    rl.close();
+    fileStream.destroy();
   }
 }
 
-runRestore();
+async function runPgRestoreCustom(config, env, archivePath) {
+  const args = [
+    '--single-transaction',
+    '--exit-on-error',
+    '--no-owner',
+    '--no-privileges',
+    '--clean',
+    '--if-exists',
+    '--host', config.host,
+    '--port', String(config.port),
+    '--username', config.user,
+    '--dbname', config.database,
+    archivePath,
+  ];
+  const { caPath, cleanup } = preparePgSslRootCert(config.ssl, env);
+  const childEnv = buildCleanLibpqEnv(env, {
+    PGPASSWORD: config.password,
+    PGSSLMODE: config.ssl ? (config.ssl.rejectUnauthorized ? 'verify-full' : 'require') : 'disable',
+    ...(caPath ? { PGSSLROOTCERT: caPath } : {}),
+  });
+
+  try {
+    await new Promise((resolve, reject) => {
+      const child = spawn('pg_restore', args, { env: childEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+      let stderr = '';
+      child.stderr.on('data', (d) => {
+        stderr += d.toString();
+      });
+      const timer = setTimeout(() => {
+        child.kill('SIGTERM');
+        reject(new Error(`pg_restore timed out after ${PG_RESTORE_TIMEOUT_MS}ms`));
+      }, PG_RESTORE_TIMEOUT_MS);
+
+      child.once('error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+      child.once('close', (code) => {
+        clearTimeout(timer);
+        if (code === 0) resolve();
+        else reject(new Error(`pg_restore exited with code ${code}: ${stderr.trim()}`));
+      });
+    });
+  } finally {
+    cleanup();
+  }
+}
+
+async function verifyPostRestoreCounts(client, meta) {
+  const mismatches = [];
+  let checked = false;
+  if (meta?.tableRowCounts && typeof meta.tableRowCounts === 'object') {
+    checked = true;
+    for (const [table, expectedCount] of Object.entries(meta.tableRowCounts)) {
+      const reg = await client.query(`SELECT to_regclass($1) AS oid`, [`public.${table}`]);
+      if (!reg.rows[0]?.oid) {
+        mismatches.push({ table, expected: expectedCount, actual: null });
+        continue;
+      }
+      const res = await client.query(`SELECT COUNT(*)::bigint AS cnt FROM public.${quoteIdent(table)}`);
+      const actual = parseInt(res.rows[0].cnt, 10);
+      if (actual !== expectedCount) {
+        mismatches.push({ table, expected: expectedCount, actual });
+      }
+    }
+  }
+  if (meta?.schemaVersion) {
+    checked = true;
+    const migReg = await client.query(`SELECT to_regclass('public.schema_migrations') AS oid`);
+    if (!migReg.rows[0]?.oid) {
+      mismatches.push({ table: 'schema_migrations', expected: meta.schemaVersion, actual: null });
+    } else {
+      const mRes = await client.query(
+        `SELECT version FROM public.schema_migrations ORDER BY version DESC LIMIT 1`,
+      );
+      const actualVer = mRes.rows[0]?.version || null;
+      if (actualVer !== meta.schemaVersion) {
+        mismatches.push({
+          table: 'schema_migrations',
+          expected: meta.schemaVersion,
+          actual: actualVer,
+        });
+      }
+    }
+  }
+  return { checked, mismatches };
+}
+
+export async function runRestore({ argv = process.argv.slice(2), env = process.env, pgClient = null } = {}) {
+  const opts = parseArgs(argv);
+  const backupDir = getBackupDir(env);
+  if (!fs.existsSync(backupDir) && !opts.archiveArg) {
+    throw new Error(`No backups directory found at ${backupDir}`);
+  }
+
+  const chosenArg = opts.archiveArg || findLatestArchive(backupDir);
+  if (!chosenArg) {
+    throw new Error('No .dump or .sql.gz archives found in backups/ directory.');
+  }
+
+  const archivePath = resolveSafeArchivePath(backupDir, chosenArg, opts.allowAbsolute);
+  if (!archivePath.endsWith('.dump') && !archivePath.endsWith('.sql.gz')) {
+    throw new Error(`Unsupported archive extension (expected .dump or .sql.gz): ${path.basename(archivePath)}`);
+  }
+  if (!fs.existsSync(archivePath)) {
+    throw new Error(`Archive file not found: ${archivePath}`);
+  }
+
+  const metaPath = archivePath.replace(/\.(dump|sql\.gz)$/, '.meta.json');
+  const actualHash = await computeFileSha256Stream(archivePath);
+  let meta = null;
+
+  if (fs.existsSync(metaPath)) {
+    meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    if (!timingSafeHexEqual(meta.sha256, actualHash)) {
+      throw new Error(
+        `[${BACKUP_LIFECYCLE.CORRUPTED}] SHA-256 mismatch for ${path.basename(archivePath)} (manifest verification failed).`,
+      );
+    }
+  } else if (!opts.allowUnverified) {
+    throw new Error(
+      `[${BACKUP_LIFECYCLE.RESTORE_REJECTED}] Missing manifest ${path.basename(metaPath)}. Refusing unverified restore (pass --allow-unverified only for local dev).`,
+    );
+  }
+
+  if (opts.verifyOnly) {
+    if (archivePath.endsWith('.dump')) {
+      const toc = spawnSync('pg_restore', ['--list', archivePath], {
+        stdio: 'pipe',
+        encoding: 'utf8',
+        maxBuffer: PG_RESTORE_LIST_MAX_BUFFER,
+      });
+      if (toc.status !== 0) {
+        throw new Error(`pg_restore --list verification failed: ${(toc.stderr || '').trim()}`);
+      }
+    } else {
+      await new Promise((resolve, reject) => {
+        const input = fs.createReadStream(archivePath);
+        const gunzip = zlib.createGunzip();
+        input.once('error', reject);
+        gunzip.once('error', reject);
+        gunzip.once('end', resolve);
+        input.pipe(gunzip);
+        gunzip.resume();
+      });
+    }
+    const result = {
+      lifecycleState: BACKUP_LIFECYCLE.VERIFIED,
+      verifyOnly: true,
+      archive: path.basename(archivePath),
+      sha256: actualHash,
+      manifestPresent: Boolean(meta),
+    };
+    console.log(JSON.stringify(result, null, 2));
+    return result;
+  }
+
+  const config = buildScriptPgConfig(env);
+  const requiresConfirmation = env.NODE_ENV === 'production' || !isLocalHost(config.host);
+  if (requiresConfirmation && opts.confirmTarget !== config.database) {
+    throw new Error(
+      `[${BACKUP_LIFECYCLE.RESTORE_REJECTED}] Refusing restore to ${config.database}@${config.host} without --confirm-target=${config.database}.`,
+    );
+  }
+
+  const client = pgClient || new Client(config);
+  try {
+    await client.connect();
+    let executedStatements = null;
+    if (archivePath.endsWith('.dump')) {
+      await runPgRestoreCustom(config, env, archivePath);
+    } else {
+      executedStatements = await streamSqlGzRestore(client, archivePath);
+    }
+
+    const postCheck = await verifyPostRestoreCounts(client, meta);
+    if (postCheck.mismatches.length > 0) {
+      throw new Error(
+        `[${BACKUP_LIFECYCLE.RESTORE_REJECTED}] Post-restore verification mismatch: ${JSON.stringify(postCheck.mismatches)}`,
+      );
+    }
+
+    const result = {
+      lifecycleState: BACKUP_LIFECYCLE.VERIFIED,
+      archive: path.basename(archivePath),
+      database: config.database,
+      sha256: actualHash,
+      executedStatements,
+      postRestoreRowCheck: postCheck.checked ? 'PASSED' : 'SKIPPED_NO_MANIFEST_COUNTS',
+    };
+    console.log(JSON.stringify(result, null, 2));
+    return result;
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+if (isMain) {
+  runRestore().catch((err) => {
+    console.error(`[RESTORE FAILED] ${err.message}`);
+    process.exit(1);
+  });
+}

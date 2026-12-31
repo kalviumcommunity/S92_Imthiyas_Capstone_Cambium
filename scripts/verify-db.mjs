@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { buildScriptPgConfig } from './lib/db-tls.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -70,7 +71,8 @@ function loadEnv() {
     }
   }
   for (const [k, v] of Object.entries(process.env)) {
-    if (v !== undefined && !merged[k]) {
+    if (v !== undefined) {
+      // Ambient process.env ALWAYS takes precedence over local .env files.
       merged[k] = v;
     }
   }
@@ -85,41 +87,15 @@ async function verifyDatabase() {
 
   const env = loadEnv();
 
-  let host = env.POSTGRES_HOST || 'localhost';
-  let port = parseInt(env.POSTGRES_PORT || '5432', 10);
-  let user = env.POSTGRES_USER || 'postgres';
-  let password = env.POSTGRES_PASSWORD || 'postgres';
-  let database = env.POSTGRES_DB || 'cambium';
+  const pgConfig = buildScriptPgConfig(env);
+  const { host, port, user, database } = pgConfig;
+  const isSsl = Boolean(pgConfig.ssl);
 
-  if (env.DATABASE_URL) {
-    try {
-      const parsed = new URL(env.DATABASE_URL);
-      if (parsed.hostname) host = parsed.hostname;
-      if (parsed.port) port = parseInt(parsed.port, 10);
-      if (parsed.username) user = decodeURIComponent(parsed.username);
-      if (parsed.password) password = decodeURIComponent(parsed.password);
-      if (parsed.pathname && parsed.pathname.length > 1) {
-        database = parsed.pathname.replace(/^\//, '');
-      }
-    } catch {}
-  }
-
-  const isProd = env.NODE_ENV === 'production';
-  const isSsl =
-    env.DB_SSL === 'true' ||
-    (isProd && env.DB_SSL !== 'false' && host !== 'localhost' && host !== '127.0.0.1');
-  const sslOption = isSsl ? { rejectUnauthorized: false } : undefined;
-
-  console.log(`${CYAN}ℹ Connecting to:${RESET} ${user}@${host}:${port}/${database} ${isSsl ? `(${GREEN}TLS Enabled${RESET})` : ''}`);
+  console.log(`${CYAN}ℹ Connecting to:${RESET} ${user}@${host}:${port}/${database} ${isSsl ? `(${GREEN}TLS Verified${RESET})` : ''}`);
 
   const startTime = Date.now();
   const client = new Client({
-    host,
-    port,
-    user,
-    password,
-    database,
-    ssl: sslOption,
+    ...pgConfig,
     connectionTimeoutMillis: 5000,
   });
 
@@ -178,7 +154,7 @@ async function verifyDatabase() {
     checks.errors++;
   }
 
-  // 3. Schema & Tables Inventory (18 Tables)
+  // 3. Schema & Tables Inventory (Critical Core & Governance Tables)
   const EXPECTED_TABLES = [
     'users',
     'research_interests',
@@ -199,6 +175,18 @@ async function verifyDatabase() {
     'scholar_connections',
     'scholar_follows',
     'research_contributions',
+    'upload_artifacts',
+    'document_chunks',
+    'ai_conversations',
+    'ai_messages',
+    'ai_telemetry_events',
+    'proposal_reviewer_assignments',
+    'subscriptions',
+    'invoices',
+    'credit_transactions',
+    'organization_invites',
+    'institution_memberships',
+    'privacy_requests',
   ];
 
   try {
@@ -258,16 +246,26 @@ async function verifyDatabase() {
       checks.warnings++;
     }
 
-    const embedRes = await client.query(
-      'SELECT count(*) AS embedded FROM research_opportunities WHERE embedding IS NOT NULL;'
-    );
-    const embeddedCount = parseInt(embedRes.rows[0].embedded, 10);
-
-    if (embeddedCount === totalCount && totalCount > 0) {
-      console.log(`  ${GREEN}✔${RESET} ${BOLD}${'768-dim Vector Embeddings'.padEnd(28)}${RESET} 100% records indexed (${embeddedCount}/${totalCount})`);
+    const embedColRes = await client.query(`
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'research_opportunities' AND column_name = 'embedding_space_status';
+    `);
+    if (embedColRes.rows.length > 0) {
+      const statusRes = await client.query(`
+        SELECT embedding_space_status, COUNT(*)::int AS cnt
+        FROM research_opportunities
+        GROUP BY embedding_space_status
+        ORDER BY embedding_space_status;
+      `);
+      const summary = statusRes.rows.map((r) => `${r.embedding_space_status}: ${r.cnt}`).join(', ') || 'none';
+      console.log(`  ${CYAN}ℹ${RESET} ${BOLD}${'Embedding Space Status'.padEnd(28)}${RESET} ${summary} (fallback SHA-256 vectors intentionally excluded)`);
       checks.passed++;
     } else {
-      console.log(`  ${YELLOW}⚠${RESET} ${BOLD}${'768-dim Vector Embeddings'.padEnd(28)}${RESET} ${embeddedCount}/${totalCount} records possess vector embeddings.`);
+      const embedRes = await client.query(
+        'SELECT count(*) AS embedded FROM research_opportunities WHERE embedding IS NOT NULL;',
+      );
+      const embeddedCount = parseInt(embedRes.rows[0].embedded, 10);
+      console.log(`  ${CYAN}ℹ${RESET} ${BOLD}${'Vector Embeddings Present'.padEnd(28)}${RESET} ${embeddedCount}/${totalCount} records (mig 026 not yet applied)`);
       checks.warnings++;
     }
   } catch (err) {
