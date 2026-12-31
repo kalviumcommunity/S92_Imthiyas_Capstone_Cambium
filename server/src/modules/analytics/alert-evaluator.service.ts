@@ -25,6 +25,12 @@ export interface AlertEvaluationInput {
   openCircuitBreakers?: string[];
   aiCallsCount?: number;
   aiFailureOrFallbackRatePct?: number;
+  redisStatus?: 'connected' | 'degraded';
+  redisReason?: string;
+  latestBackupAgeHours?: number | null;
+  latestArchiveCronAgeDays?: number | null;
+  storageDurable?: boolean;
+  isProduction?: boolean;
 }
 
 @Injectable()
@@ -86,7 +92,7 @@ export class AlertEvaluatorService {
         summary: 'Database connection pool utilization >= 85% or blocking locks >= 5.',
         metricValue: `pool=${Math.round(poolRatio * 100)}%, locks=${input.activeLocks || 0}`,
         threshold: 'pool >= 85% or locks >= 5',
-        runbookId: 'RB-OBS-03',
+        runbookId: 'RB-OBS-02',
       });
     } else if ((input.slowQueriesCount || 0) >= 3) {
       alerts.push({
@@ -96,7 +102,7 @@ export class AlertEvaluatorService {
         summary: 'Multiple active queries exceeded 1000ms runtime.',
         metricValue: input.slowQueriesCount || 0,
         threshold: '>= 3 queries > 1000ms',
-        runbookId: 'RB-OBS-03',
+        runbookId: 'RB-OBS-02',
       });
     }
 
@@ -132,7 +138,7 @@ export class AlertEvaluatorService {
         summary: `Degraded upstream services operating in fallback mode: ${input.openCircuitBreakers.join(', ')}`,
         metricValue: input.openCircuitBreakers.length,
         threshold: '0 OPEN breakers',
-        runbookId: 'RB-OBS-05',
+        runbookId: 'RB-OBS-07',
       });
     }
 
@@ -144,6 +150,74 @@ export class AlertEvaluatorService {
         summary: 'Gemini provider calls degraded into fallback/error above 25%.',
         metricValue: `${input.aiFailureOrFallbackRatePct}%`,
         threshold: '> 25%',
+        runbookId: 'RB-OBS-07',
+      });
+    }
+
+    if (input.redisStatus === 'degraded') {
+      alerts.push({
+        id: 'REDIS_DEGRADED',
+        severity: input.redisReason === 'unconfigured' ? 'INFO' : 'WARNING',
+        title: 'Redis Cache & Broker Degraded',
+        summary: `Operating in single-replica in-memory fallback (reason: ${input.redisReason || 'unknown'}).`,
+        metricValue: input.redisReason || 'degraded',
+        threshold: 'connected',
+        runbookId: 'RB-OBS-03',
+      });
+    }
+
+    if (input.latestBackupAgeHours !== undefined) {
+      if (input.latestBackupAgeHours === null || input.latestBackupAgeHours > 72) {
+        alerts.push({
+          id: 'BACKUP_STALE_OR_MISSING',
+          severity: 'CRITICAL',
+          title: 'Verified Database Backup Missing or Stale',
+          summary: 'No verified backup recorded within the last 72 hours.',
+          metricValue: input.latestBackupAgeHours === null ? 'missing' : `${input.latestBackupAgeHours}h`,
+          threshold: '<= 72h',
+          runbookId: 'RB-OBS-05',
+        });
+      } else if (input.latestBackupAgeHours > 36) {
+        alerts.push({
+          id: 'BACKUP_STALE_OR_MISSING',
+          severity: 'WARNING',
+          title: 'Database Backup Older Than 36h',
+          summary: 'Expected daily backup window appears overdue.',
+          metricValue: `${input.latestBackupAgeHours}h`,
+          threshold: '<= 36h',
+          runbookId: 'RB-OBS-05',
+        });
+      }
+    }
+
+    if (input.latestArchiveCronAgeDays !== undefined) {
+      if (input.latestArchiveCronAgeDays === null || input.latestArchiveCronAgeDays > 8) {
+        alerts.push({
+          id: 'CRON_JOB_MISSED',
+          severity: 'WARNING',
+          title: 'Weekly Archive Cron Execution Overdue',
+          summary:
+            input.latestArchiveCronAgeDays === null
+              ? 'No completed POST /api/v1/ingestion/archive-expired run has been recorded yet.'
+              : 'POST /api/v1/ingestion/archive-expired has not completed in > 8 days.',
+          metricValue:
+            input.latestArchiveCronAgeDays === null
+              ? 'never'
+              : `${input.latestArchiveCronAgeDays.toFixed(1)}d`,
+          threshold: '<= 8d',
+          runbookId: 'RB-OBS-04',
+        });
+      }
+    }
+
+    if (input.isProduction && input.storageDurable === false) {
+      alerts.push({
+        id: 'STORAGE_NON_DURABLE',
+        severity: 'WARNING',
+        title: 'Upload Storage Is Non-Durable',
+        summary: 'Artifact uploads use ephemeral local disk and will be lost on redeploy.',
+        metricValue: 'local_ephemeral',
+        threshold: 'durable=true',
         runbookId: 'RB-OBS-06',
       });
     }

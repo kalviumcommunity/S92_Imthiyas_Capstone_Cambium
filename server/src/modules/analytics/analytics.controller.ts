@@ -10,12 +10,16 @@ import {
   UseGuards,
   Optional,
   ForbiddenException,
+  BadRequestException,
+  OnModuleInit,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
 import { ProductAnalyticsService } from './product-analytics.service';
 import { AiObservabilityService } from './ai-observability.service';
 import { AlertEvaluatorService } from './alert-evaluator.service';
+import { AlertNotifierService } from './alert-notifier.service';
 import { runDeterministicRagEvaluation } from './ai-eval-dataset';
 import { RecordClientErrorDto, RecordClientEventDto } from './dto/analytics.dto';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
@@ -26,11 +30,19 @@ import { UserRole } from '../users/entities/user.entity';
 import { TelemetryService } from '../../common/telemetry/telemetry.service';
 import { QueueService } from '../../common/queues/queue.service';
 import { CircuitBreakerService } from '../../common/resilience/circuit-breaker.service';
+import { RedisService } from '../../common/redis/redis.service';
+import { UploadService } from '../upload/upload.service';
 import { PrivacyService } from '../privacy/privacy.service';
+import { StructuredLoggerService } from '../../common/logging/structured-logger.service';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @ApiTags('Product Analytics & Observability')
 @Controller('api/v1')
-export class AnalyticsController {
+export class AnalyticsController implements OnModuleInit, OnModuleDestroy {
+  private alertEvalTimer: NodeJS.Timeout | null = null;
+  private isEvaluatingAlerts = false;
+
   constructor(
     private readonly productAnalytics: ProductAnalyticsService,
     private readonly aiObservability: AiObservabilityService,
@@ -40,7 +52,45 @@ export class AnalyticsController {
     @Optional() private readonly circuitBreaker?: CircuitBreakerService,
     @Optional() private readonly dataSource?: DataSource,
     @Optional() private readonly privacyService?: PrivacyService,
+    @Optional() private readonly redisService?: RedisService,
+    @Optional() private readonly uploadService?: UploadService,
+    @Optional() private readonly alertNotifier?: AlertNotifierService,
+    @Optional() private readonly structuredLogger?: StructuredLoggerService,
   ) {}
+
+  onModuleInit() {
+    if (process.env.NODE_ENV === 'test' || process.env.ALERT_EVAL_ENABLED === 'false') return;
+    if (!this.alertNotifier) return;
+    const rawInterval = Number.parseInt(process.env.ALERT_EVAL_INTERVAL_MS || '300000', 10);
+    const intervalMs = Number.isFinite(rawInterval) && rawInterval >= 60_000 ? rawInterval : 300_000;
+    this.alertEvalTimer = setInterval(() => {
+      if (this.isEvaluatingAlerts) return;
+      this.isEvaluatingAlerts = true;
+      this.collectEngineeringSnapshot()
+        .then((snapshot) =>
+          snapshot.alerts.length > 0 ? this.alertNotifier?.dispatchAlerts(snapshot.alerts) : undefined,
+        )
+        .catch((err) => {
+          this.structuredLogger?.emit({
+            severity: 'WARN',
+            operation: 'alert.background_eval_failed',
+            errorCategory: 'ALERT_EVAL_ERROR',
+            message: err?.message || String(err),
+          });
+        })
+        .finally(() => {
+          this.isEvaluatingAlerts = false;
+        });
+    }, intervalMs);
+    this.alertEvalTimer.unref?.();
+  }
+
+  onModuleDestroy() {
+    if (this.alertEvalTimer) {
+      clearInterval(this.alertEvalTimer);
+      this.alertEvalTimer = null;
+    }
+  }
 
   @Get('analytics/dashboards/product')
   @ApiBearerAuth()
@@ -59,19 +109,8 @@ export class AnalyticsController {
     return this.productAnalytics.getProductDashboardMetrics(parsedDays);
   }
 
-  @Get('analytics/dashboards/engineering')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(
-    UserRole.SUPER_ADMIN,
-    UserRole.RD_DIRECTOR,
-    UserRole.UNIVERSITY_LEADERSHIP,
-    UserRole.COMPLIANCE_OFFICER,
-  )
-  @ApiOperation({
-    summary: 'Engineering observability dashboard: API latency, DB connections/locks, queue lag, circuit breakers & alerts',
-  })
-  async getEngineeringDashboard() {
+  private async collectEngineeringSnapshot() {
+    const alertCheckErrors: string[] = [];
     const telemetry = this.telemetryService?.getMetrics() || {
       totalRequests: 0,
       totalErrors: 0,
@@ -93,7 +132,8 @@ export class AnalyticsController {
     let idleConnections = 0;
     let waitingLocksCount = 0;
     let slowQueriesCount = 0;
-    const maxConnections = parseInt(process.env.DB_POOL_MAX || '50', 10);
+    const rawPoolMax = Number.parseInt(process.env.DB_POOL_MAX || '20', 10);
+    const maxConnections = Number.isFinite(rawPoolMax) && rawPoolMax > 0 ? rawPoolMax : 20;
 
     if (this.dataSource?.isInitialized) {
       try {
@@ -111,8 +151,14 @@ export class AnalyticsController {
           waitingLocksCount = Number(rows[0].locks || 0);
           slowQueriesCount = Number(rows[0].slow || 0);
         }
-      } catch {
-        // Resilient fallback if stats view unavailable
+      } catch (err: any) {
+        alertCheckErrors.push('pg_stat_activity_unavailable');
+        this.structuredLogger?.emit({
+          severity: 'WARN',
+          operation: 'analytics.pg_stat_activity_failed',
+          errorCategory: 'ALERT_CHECK_DEGRADED',
+          message: err?.message || String(err),
+        });
       }
     }
 
@@ -122,7 +168,59 @@ export class AnalyticsController {
       .map(([name]) => name);
 
     const aiSummary = await this.aiObservability.getSummary(24);
-    const clientErrors = await this.productAnalytics.getRecentClientErrors(20);
+    const redisHealth = this.redisService ? await this.redisService.getHealthInfo() : null;
+    const storageStatus = this.uploadService ? this.uploadService.getStorageStatus() : null;
+
+    let latestBackupAgeHours: number | null | undefined;
+    let latestArchiveCronAgeDays: number | null | undefined;
+    if (this.dataSource?.isInitialized) {
+      try {
+        const bReg = await this.dataSource.query(`SELECT to_regclass('public.backup_runs') AS oid`);
+        if (bReg?.[0]?.oid) {
+          const bRows = await this.dataSource.query(
+            `SELECT verified_at, completed_at FROM backup_runs
+             WHERE lifecycle_state IN ('VERIFIED', 'COMPLETED', 'RETAINED')
+             ORDER BY COALESCE(verified_at, completed_at) DESC LIMIT 1`,
+          );
+          const ts = bRows?.[0]?.verified_at || bRows?.[0]?.completed_at;
+          latestBackupAgeHours = ts
+            ? Number(((Date.now() - new Date(ts).getTime()) / 3_600_000).toFixed(2))
+            : null;
+        }
+      } catch (err: any) {
+        latestBackupAgeHours = undefined;
+        alertCheckErrors.push('backup_runs_query_failed');
+        this.structuredLogger?.emit({
+          severity: 'WARN',
+          operation: 'analytics.backup_runs_check_failed',
+          errorCategory: 'ALERT_CHECK_DEGRADED',
+          message: err?.message || String(err),
+        });
+      }
+
+      try {
+        const jReg = await this.dataSource.query(`SELECT to_regclass('public.background_jobs') AS oid`);
+        if (jReg?.[0]?.oid) {
+          const jRows = await this.dataSource.query(
+            `SELECT completed_at FROM background_jobs
+             WHERE queue_name = 'cron' AND job_name = 'archive-expired' AND status = 'COMPLETED'
+             ORDER BY completed_at DESC LIMIT 1`,
+          );
+          latestArchiveCronAgeDays = jRows?.[0]?.completed_at
+            ? (Date.now() - new Date(jRows[0].completed_at).getTime()) / 86_400_000
+            : null;
+        }
+      } catch (err: any) {
+        latestArchiveCronAgeDays = undefined;
+        alertCheckErrors.push('background_jobs_cron_check_failed');
+        this.structuredLogger?.emit({
+          severity: 'WARN',
+          operation: 'analytics.cron_check_failed',
+          errorCategory: 'ALERT_CHECK_DEGRADED',
+          message: err?.message || String(err),
+        });
+      }
+    }
 
     const alerts = this.alertEvaluator.evaluate({
       totalRequests: telemetry.totalRequests,
@@ -138,10 +236,19 @@ export class AnalyticsController {
       aiCallsCount: aiSummary.totalCalls,
       aiFailureOrFallbackRatePct:
         aiSummary.outcomes.fallbackRatePct + aiSummary.outcomes.failureRatePct,
+      ...(redisHealth
+        ? {
+            redisStatus: redisHealth.status === 'CONNECTED' ? 'connected' : 'degraded',
+            redisReason: redisHealth.reason,
+          }
+        : {}),
+      ...(latestBackupAgeHours !== undefined ? { latestBackupAgeHours } : {}),
+      ...(latestArchiveCronAgeDays !== undefined ? { latestArchiveCronAgeDays } : {}),
+      ...(storageStatus ? { storageDurable: storageStatus.durable } : {}),
+      isProduction: process.env.NODE_ENV === 'production',
     });
 
     return {
-      generatedAt: new Date().toISOString(),
       telemetry,
       database: {
         connected: Boolean(this.dataSource?.isInitialized),
@@ -151,24 +258,53 @@ export class AnalyticsController {
         waitingLocksCount,
         slowQueriesCount,
       },
-      queues: queueMetrics,
-      circuitBreakers: breakers,
-      clientErrors,
+      redisHealth,
+      storageStatus,
+      queueMetrics,
+      breakers,
       alerts,
+      alertCheckErrors,
+    };
+  }
+
+  @Get('analytics/dashboards/engineering')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({
+    summary: 'Engineering observability dashboard: API latency, DB connections/locks, queue lag, circuit breakers & alerts (SuperAdmin only)',
+  })
+  async getEngineeringDashboard() {
+    const snapshot = await this.collectEngineeringSnapshot();
+    const clientErrors = await this.productAnalytics.getRecentClientErrors(20);
+
+    // Non-blocking dispatch so slow webhooks never hit RequestTimeoutInterceptor on dashboard load.
+    if (this.alertNotifier && snapshot.alerts.length > 0) {
+      void this.alertNotifier.dispatchAlerts(snapshot.alerts).catch(() => {});
+    }
+
+    return {
+      generatedAt: new Date().toISOString(),
+      telemetry: snapshot.telemetry,
+      database: snapshot.database,
+      ...(snapshot.redisHealth
+        ? { redis: { status: snapshot.redisHealth.status, reason: snapshot.redisHealth.reason } }
+        : {}),
+      ...(snapshot.storageStatus ? { storage: snapshot.storageStatus } : {}),
+      queues: snapshot.queueMetrics,
+      circuitBreakers: snapshot.breakers,
+      clientErrors,
+      alerts: snapshot.alerts,
+      ...(snapshot.alertCheckErrors.length > 0 ? { alertCheckErrors: snapshot.alertCheckErrors } : {}),
     };
   }
 
   @Get('analytics/dashboards/ai')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(
-    UserRole.SUPER_ADMIN,
-    UserRole.RD_DIRECTOR,
-    UserRole.UNIVERSITY_LEADERSHIP,
-    UserRole.COMPLIANCE_OFFICER,
-  )
+  @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({
-    summary: 'AI & RAG observability dashboard: live/fallback rates, estimated tokens/cost & versioned eval dataset scores',
+    summary: 'AI & RAG observability dashboard: live/fallback rates, estimated tokens/cost & versioned eval dataset scores (SuperAdmin only)',
   })
   async getAiDashboard(@Query('windowHours') windowHours?: string) {
     const hours = Math.min(168, Math.max(1, Number(windowHours) || 24));
@@ -199,6 +335,10 @@ export class AnalyticsController {
     @Query('organizationId') requestedOrgId?: string,
     @Query('windowDays') windowDays?: string,
   ) {
+    if (user.role === UserRole.SUPER_ADMIN && requestedOrgId && !UUID_REGEX.test(requestedOrgId)) {
+      throw new BadRequestException('organizationId must be a valid UUID.');
+    }
+
     const targetOrgId =
       user.role === UserRole.SUPER_ADMIN && requestedOrgId
         ? requestedOrgId

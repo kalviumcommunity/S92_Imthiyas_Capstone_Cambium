@@ -7,6 +7,7 @@ import { ClientErrorEvent } from './entities/client-error-event.entity';
 import { ProductAnalyticsService } from './product-analytics.service';
 import { AiObservabilityService } from './ai-observability.service';
 import { AlertEvaluatorService } from './alert-evaluator.service';
+import { AlertNotifierService } from './alert-notifier.service';
 import { AnalyticsController } from './analytics.controller';
 import { StructuredLoggerService } from '../../common/logging/structured-logger.service';
 
@@ -21,12 +22,14 @@ import { StructuredLoggerService } from '../../common/logging/structured-logger.
     ProductAnalyticsService,
     AiObservabilityService,
     AlertEvaluatorService,
+    AlertNotifierService,
     StructuredLoggerService,
   ],
   exports: [
     ProductAnalyticsService,
     AiObservabilityService,
     AlertEvaluatorService,
+    AlertNotifierService,
     StructuredLoggerService,
     TypeOrmModule,
   ],

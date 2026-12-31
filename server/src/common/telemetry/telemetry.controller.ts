@@ -10,12 +10,7 @@ import { UserRole } from '../../modules/users/entities/user.entity';
 @ApiTags('Telemetry & Observability')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(
-  UserRole.SUPER_ADMIN,
-  UserRole.RD_DIRECTOR,
-  UserRole.UNIVERSITY_LEADERSHIP,
-  UserRole.COMPLIANCE_OFFICER,
-)
+@Roles(UserRole.SUPER_ADMIN)
 @Controller(['api/telemetry', 'api/v1/telemetry'])
 export class TelemetryController {
   constructor(
