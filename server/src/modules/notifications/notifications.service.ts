@@ -252,7 +252,7 @@ export class NotificationsService {
       .createQueryBuilder()
       .update(Notification)
       .set({ isRead: true, readAt: now })
-      .where('userId = :userId AND isRead = false', { userId })
+      .where('user_id = :userId AND is_read = false', { userId })
       .execute();
 
     return {
@@ -285,7 +285,7 @@ export class NotificationsService {
       .createQueryBuilder()
       .delete()
       .from(Notification)
-      .where('userId = :userId', { userId })
+      .where('user_id = :userId', { userId })
       .execute();
 
     return {
