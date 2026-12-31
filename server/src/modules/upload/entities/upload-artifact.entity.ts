@@ -46,6 +46,18 @@ export class UploadArtifact {
   @Column({ name: 'file_path', type: 'text' })
   filePath: string;
 
+  @Column({ name: 'storage_backend', type: 'varchar', length: 32, default: 'local' })
+  storageBackend: string;
+
+  @Column({ name: 'storage_key', type: 'varchar', length: 400, nullable: true })
+  storageKey?: string | null;
+
+  @Column({ name: 'storage_state', type: 'varchar', length: 24, default: 'COMMITTED' })
+  storageState: string;
+
+  @Column({ name: 'verified_at', type: 'timestamptz', nullable: true })
+  verifiedAt?: Date | null;
+
   @CreateDateColumn({ name: 'uploaded_at', type: 'timestamptz' })
   uploadedAt: Date;
 }

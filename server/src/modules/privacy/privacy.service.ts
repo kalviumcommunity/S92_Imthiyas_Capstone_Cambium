@@ -415,9 +415,9 @@ export class PrivacyService {
       }),
     );
 
-    const artifactCleanup = this.uploadService
-      ? await this.uploadService.deleteArtifactsByOwner(userId)
-      : { deletedCount: 0, deletedIds: [] };
+    // Capture owned artifact refs inside the DB tx via DELETE ... RETURNING (prevents TOCTOU race
+    // with concurrent uploads). Stored objects are deleted strictly AFTER the DB tx commits.
+    let ownedArtifactRefs: Array<{ id: string; storageKey: string }> = [];
 
     let accountDeleted = false;
 
@@ -426,8 +426,9 @@ export class PrivacyService {
         const execIfTableExists = async (tableName: string, sql: string, params: any[]) => {
           const check = await manager.query(`SELECT to_regclass($1) AS reg`, [`public.${tableName}`]);
           if (check?.[0]?.reg) {
-            await manager.query(sql, params);
+            return manager.query(sql, params);
           }
+          return null;
         };
         await execIfTableExists(
           'ai_messages',
@@ -459,11 +460,24 @@ export class PrivacyService {
           `DELETE FROM chat_messages WHERE sender_id = $1`,
           [userId],
         );
-        await execIfTableExists(
+        const deletedRes = await execIfTableExists(
           'upload_artifacts',
-          `DELETE FROM upload_artifacts WHERE uploader_id = $1`,
+          `DELETE FROM upload_artifacts WHERE uploader_id = $1 RETURNING id, COALESCE(storage_key, stored_file_name) AS storage_key`,
           [userId],
         );
+        const deletedRows = Array.isArray(deletedRes)
+          ? Array.isArray(deletedRes[0])
+            ? deletedRes[0]
+            : deletedRes
+          : [];
+        ownedArtifactRefs = deletedRows
+          .filter((r: any) => r?.id && r?.storage_key)
+          .map((r: any) => ({ id: r.id, storageKey: r.storage_key }));
+      } else if (
+        this.uploadService &&
+        typeof this.uploadService.listOwnedArtifactRefs === 'function'
+      ) {
+        ownedArtifactRefs = await this.uploadService.listOwnedArtifactRefs(userId);
       }
 
       const bmRepo = manager ? manager.getRepository(Bookmark) : this.bookmarkRepo;
@@ -494,6 +508,16 @@ export class PrivacyService {
       await executeDbErasure();
     }
 
+    // Delete stored objects strictly AFTER DB commit (surface any failures explicitly for retry).
+    const artifactCleanup = this.uploadService
+      ? typeof this.uploadService.deleteStoredObjectsForRefs === 'function'
+        ? await this.uploadService.deleteStoredObjectsForRefs(ownedArtifactRefs)
+        : await this.uploadService.deleteArtifactsByOwner(userId)
+      : { deletedCount: 0, deletedIds: [], failedIds: [] as string[] };
+    const failedArtifactCleanupIds: string[] = Array.isArray((artifactCleanup as any).failedIds)
+      ? (artifactCleanup as any).failedIds
+      : [];
+
     if (tokenJti && this.redisService) {
       await this.redisService.blacklistJti(tokenJti, 86400).catch(() => {});
     }
@@ -505,17 +529,23 @@ export class PrivacyService {
       'Immutable cryptographic security audit_logs entries and scheduled PostgreSQL disaster-recovery backups are retained only under applicable security/backup retention windows and cannot be rewritten synchronously.';
 
     request.status = PrivacyRequestStatus.PARTIALLY_COMPLETED;
-    request.resolutionSummary = `Account removed (${accountDeleted}), uploaded artifacts deleted (${artifactCleanup.deletedCount}), active preferences/bookmarks cleared.`;
+    request.resolutionSummary =
+      `Account removed (${accountDeleted}), uploaded artifacts deleted (${artifactCleanup.deletedCount})` +
+      (failedArtifactCleanupIds.length > 0
+        ? `, pending retry cleanup (${failedArtifactCleanupIds.length})`
+        : '') +
+      `, active preferences/bookmarks cleared.`;
     request.retentionExceptionReason = retentionException;
     const finalized = await this.requestRepo.save(request);
 
     return {
-      success: true,
+      success: failedArtifactCleanupIds.length === 0,
       requestId: finalized.id,
       status: finalized.status,
       accountDeleted,
       deletedArtifactsCount: artifactCleanup.deletedCount,
       deletedArtifactIds: artifactCleanup.deletedIds,
+      failedArtifactCleanupIds,
       retentionExceptionReason: finalized.retentionExceptionReason,
       completedAt: new Date().toISOString(),
     };

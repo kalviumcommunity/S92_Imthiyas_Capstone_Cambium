@@ -12,6 +12,7 @@ import {
   HttpCode,
   HttpStatus,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
   UseGuards,
   ParseUUIDPipe,
@@ -27,7 +28,6 @@ import {
 } from '@nestjs/swagger';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import * as fs from 'fs';
 import { DataClassification, UploadService, UploadedArtifactMetadata, MAX_FILE_SIZE_BYTES } from './upload.service';
 import { PdfOcrService } from './ocr/pdf-ocr.service';
 import { JwtAuthGuard, AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
@@ -162,6 +162,18 @@ export class UploadController {
     };
   }
 
+  @Get('storage-status')
+  @ApiOperation({ summary: 'Report upload storage backend durability metadata (SuperAdmin only)' })
+  getStorageStatus(@CurrentUser() user: AuthenticatedUser) {
+    if (!this.isAdmin(user)) {
+      throw new ForbiddenException('Only SuperAdmin may inspect storage backend status.');
+    }
+    return {
+      success: true,
+      data: this.uploadService.getStorageStatus(),
+    };
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Download or stream an accessible research artifact by ID' })
   @ApiParam({ name: 'id', description: 'Artifact UUID' })
@@ -177,8 +189,11 @@ export class UploadController {
       user.organizationId,
     );
 
-    if (!fs.existsSync(meta.filePath)) {
-      throw new NotFoundException('Stored artifact file is no longer available on disk');
+    let stream: NodeJS.ReadableStream;
+    try {
+      stream = await this.uploadService.getArtifactStream(meta);
+    } catch {
+      throw new NotFoundException('Stored artifact file is no longer available in storage');
     }
 
     res.setHeader('Content-Type', meta.mimeType);
@@ -191,7 +206,6 @@ export class UploadController {
     );
     res.setHeader('X-Artifact-SHA256', meta.sha256Hash);
 
-    const stream = fs.createReadStream(meta.filePath);
     stream.on('error', () => {
       if (!res.headersSent) {
         res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
@@ -224,9 +238,9 @@ export class UploadController {
     let buffer: Buffer;
 
     try {
-      buffer = await fs.promises.readFile(meta.filePath);
+      buffer = await this.uploadService.getArtifactBuffer(meta);
     } catch {
-      throw new NotFoundException('Stored artifact file could not be read from disk');
+      throw new NotFoundException('Stored artifact file could not be read from storage');
     }
 
     const extraction = await this.ocrService.extractPdfTablesAndText(buffer);

@@ -9,11 +9,18 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
 import { randomUUID } from 'crypto';
+import type { Readable } from 'node:stream';
 import { UploadArtifact } from './entities/upload-artifact.entity';
+import {
+  ArtifactStorageProvider,
+  StorageBackendType,
+  StorageDescriptor,
+} from './storage/artifact-storage.provider';
+import { LocalDiskStorageProvider } from './storage/local-disk-storage.provider';
+import { S3CompatibleStorageProvider } from './storage/s3-compatible-storage.provider';
 import { ProjectMember } from '../projects/entities/project-member.entity';
 import { DocumentParserService } from '../reader/document-parser.service';
 import { SharingService } from '../sharing/sharing.service';
@@ -45,6 +52,19 @@ export interface UploadedArtifactMetadata {
   workspaceId?: string;
   aiProcessingAllowed?: boolean;
   filePath: string;
+  storageBackend?: StorageBackendType;
+  storageKey?: string;
+  storageState?: string;
+}
+
+export interface StorageReconciliationReport {
+  backend: StorageBackendType;
+  durable: boolean;
+  checkedDbRecords: number;
+  checkedStorageKeys: number;
+  dbRowsMissingObject: Array<{ id: string; storageKey: string; storageState: string }>;
+  storageOrphansWithoutDbRow: string[];
+  hashMismatches: Array<{ id: string; storageKey: string }>;
 }
 
 export const ALLOWED_FILE_EXTENSIONS = new Set([
@@ -74,6 +94,7 @@ export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 Megabytes
 export class UploadService {
   private readonly logger = new Logger(UploadService.name);
   private readonly uploadDir: string;
+  private readonly storage: ArtifactStorageProvider;
   private readonly metadataStore = new Map<string, UploadedArtifactMetadata>();
 
   constructor(
@@ -87,9 +108,34 @@ export class UploadService {
     private readonly documentParser?: DocumentParserService,
     @Optional()
     private readonly sharingService?: SharingService,
+    @Optional()
+    storageProvider?: ArtifactStorageProvider,
   ) {
     this.uploadDir = path.resolve(process.cwd(), 'uploads', 'artifacts');
+    if (storageProvider) {
+      this.storage = storageProvider;
+    } else if ((process.env.ARTIFACT_STORAGE_BACKEND || 'local').toLowerCase() === 's3') {
+      this.storage = new S3CompatibleStorageProvider();
+    } else {
+      this.storage = new LocalDiskStorageProvider(this.uploadDir);
+    }
     this.ensureUploadDirectory();
+  }
+
+  private resolveStorageKey(meta: Pick<UploadedArtifactMetadata, 'storageKey' | 'storedFileName'>): string {
+    return meta.storageKey || meta.storedFileName;
+  }
+
+  getStorageStatus(): StorageDescriptor {
+    return this.storage.describe();
+  }
+
+  async getArtifactStream(meta: UploadedArtifactMetadata): Promise<Readable> {
+    return this.storage.getObjectStream(this.resolveStorageKey(meta));
+  }
+
+  async getArtifactBuffer(meta: UploadedArtifactMetadata): Promise<Buffer> {
+    return this.storage.getObjectBuffer(this.resolveStorageKey(meta));
   }
 
   private toMetadata(entity: UploadArtifact): UploadedArtifactMetadata {
@@ -110,6 +156,9 @@ export class UploadService {
       workspaceId: entity.workspaceId ?? undefined,
       aiProcessingAllowed: entity.aiProcessingAllowed,
       filePath: entity.filePath,
+      storageBackend: (entity.storageBackend as StorageBackendType) || 'local',
+      storageKey: entity.storageKey || entity.storedFileName,
+      storageState: entity.storageState || 'COMMITTED',
     };
   }
 
@@ -127,13 +176,10 @@ export class UploadService {
   }
 
   private ensureUploadDirectory(): void {
-    if (!fs.existsSync(this.uploadDir)) {
-      fs.mkdirSync(this.uploadDir, { recursive: true });
-      this.logger.log(`Created artifact storage directory at: ${this.uploadDir}`);
-    }
-    if (process.env.NODE_ENV === 'production' && !process.env.UPLOAD_STORAGE_PERSISTENT) {
+    const desc = this.storage.describe();
+    if (process.env.NODE_ENV === 'production' && !desc.durable) {
       this.logger.warn(
-        'Artifact uploads are stored on local disk (uploads/artifacts). On ephemeral hosts (e.g. Render free tier), files do not persist across redeploys unless durable storage is attached.',
+        `Artifact storage backend "${desc.backend}" is NOT durable across instance replacement. Attach S3-compatible storage (ARTIFACT_STORAGE_BACKEND=s3) or a persistent volume with UPLOAD_STORAGE_PERSISTENT=true.`,
       );
     }
   }
@@ -278,14 +324,17 @@ export class UploadService {
     const sanitizedName = this.sanitizeFilename(file.originalname);
     const id = randomUUID();
     const storedFileName = `${id}-${sanitizedName}`;
-    const destinationPath = path.join(this.uploadDir, storedFileName);
     const sha256Hash = this.calculateHash(file.buffer);
     const classification: DataClassification = governance.dataClassification || 'CONFIDENTIAL';
     const aiAllowed =
       classification === 'RESTRICTED' ? false : Boolean(governance.aiProcessingAllowed);
 
-    // Write file atomically to disk
-    await fs.promises.writeFile(destinationPath, file.buffer);
+    // Stage and write object atomically via configured StorageProvider
+    const putRes = await this.storage.putObject(
+      storedFileName,
+      file.buffer,
+      file.mimetype || 'application/octet-stream',
+    );
 
     const metadata: UploadedArtifactMetadata = {
       id,
@@ -300,32 +349,51 @@ export class UploadService {
       dataClassification: classification,
       workspaceId: governance.workspaceId,
       aiProcessingAllowed: aiAllowed,
-      filePath: destinationPath,
+      filePath: putRes.locationRef,
+      storageBackend: putRes.backend,
+      storageKey: putRes.storageKey,
+      storageState: 'COMMITTED',
     };
 
     if (this.artifactRepo) {
-      const entity = this.artifactRepo.create({
-        id,
-        originalName: file.originalname,
-        sanitizedName,
-        storedFileName,
-        mimeType: metadata.mimeType,
-        sizeBytes: file.size,
-        sha256Hash,
-        uploaderId: metadata.uploaderId || 'system-internal',
-        dataClassification: classification,
-        workspaceId: governance.workspaceId || null,
-        aiProcessingAllowed: aiAllowed,
-        filePath: destinationPath,
-      });
-      await this.artifactRepo.save(entity);
+      try {
+        const entity = this.artifactRepo.create({
+          id,
+          originalName: file.originalname,
+          sanitizedName,
+          storedFileName,
+          mimeType: metadata.mimeType,
+          sizeBytes: file.size,
+          sha256Hash,
+          uploaderId: metadata.uploaderId || 'system-internal',
+          dataClassification: classification,
+          workspaceId: governance.workspaceId || null,
+          aiProcessingAllowed: aiAllowed,
+          filePath: putRes.locationRef,
+          storageBackend: putRes.backend,
+          storageKey: putRes.storageKey,
+          storageState: 'COMMITTED',
+        });
+        await this.artifactRepo.save(entity);
+      } catch (dbErr) {
+        // Compensating rollback prevents orphaned files when DB metadata persistence fails.
+        await this.storage.deleteObject(putRes.storageKey).catch((cleanupErr: any) =>
+          this.logger.warn(
+            `Failed to roll back staged artifact object ${putRes.storageKey}: ${cleanupErr?.message}`,
+          ),
+        );
+        throw dbErr;
+      }
     }
 
     this.metadataStore.set(id, metadata);
-    this.logger.log(`Artifact saved successfully [ID: ${id}] (${sanitizedName}, ${file.size} bytes)`);
+    this.logger.log(`Artifact saved successfully [ID: ${id}] (${sanitizedName}, ${file.size} bytes, ${putRes.backend})`);
 
-    // Trigger chunk ingestion asynchronously when AI processing is explicitly permitted
-    if (aiAllowed && this.documentParser) {
+    // Trigger chunk ingestion asynchronously only when AI processing is permitted and uploaderId is valid UUID
+    const isUuidOwner =
+      typeof metadata.uploaderId === 'string' &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(metadata.uploaderId);
+    if (aiAllowed && isUuidOwner && this.documentParser) {
       const textCapable = new Set(['.csv', '.bib', '.tex', '.json', '.pdf']);
       if (textCapable.has(ext)) {
         const rawText = this.documentParser.extractReadableTextFromBuffer(file.buffer, ext);
@@ -333,7 +401,7 @@ export class UploadService {
           this.documentParser
             .ingestDocumentChunks({
               documentId: id,
-              ownerId: metadata.uploaderId || 'system-internal',
+              ownerId: metadata.uploaderId!,
               workspaceId: governance.workspaceId,
               visibility: governance.workspaceId ? 'WORKSPACE' : 'PRIVATE',
               title: sanitizedName,
@@ -358,14 +426,22 @@ export class UploadService {
     isAdmin = false,
     organizationId?: string,
   ): Promise<UploadedArtifactMetadata> {
-    let meta = this.metadataStore.get(id);
-    if (!meta && this.artifactRepo) {
+    let meta: UploadedArtifactMetadata | undefined;
+    if (this.artifactRepo) {
       const entity = await this.artifactRepo.findOne({ where: { id } });
       if (entity) {
         meta = this.toMetadata(entity);
       }
     }
     if (!meta) {
+      meta = this.metadataStore.get(id);
+    }
+    if (
+      !meta ||
+      meta.storageState === 'PENDING_DELETE' ||
+      meta.storageState === 'DELETED' ||
+      meta.storageState === 'MISSING'
+    ) {
       throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
     }
     if (requesterId !== undefined && !isAdmin) {
@@ -391,7 +467,7 @@ export class UploadService {
         throw new ForbiddenException('Access denied: cannot access another scholar artifact');
       }
     }
-    if (!fs.existsSync(meta.filePath)) {
+    if (!(await this.storage.exists(this.resolveStorageKey(meta)))) {
       throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
     }
     return meta;
@@ -457,7 +533,7 @@ export class UploadService {
         throw new ForbiddenException('Access denied: cannot access another scholar artifact');
       }
     }
-    if (!fs.existsSync(meta.filePath)) {
+    if (meta.storageState === 'DELETED' || meta.storageState === 'MISSING') {
       throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
     }
     return meta;
@@ -476,19 +552,25 @@ export class UploadService {
   }
 
   /**
-   * Deletes an uploaded artifact from storage with ownership enforcement
+   * Deletes an uploaded artifact safely:
+   * 1. Marks DB metadata `PENDING_DELETE` FIRST so a DB failure never destroys the file.
+   * 2. Deletes the stored object via StorageProvider.
+   * 3. Deletes DB metadata row and cache entry.
    */
   async deleteArtifact(
     id: string,
     requesterId?: string,
     isAdmin = false,
   ): Promise<{ success: boolean; id: string }> {
-    let meta = this.metadataStore.get(id);
-    if (!meta && this.artifactRepo) {
+    let meta: UploadedArtifactMetadata | undefined;
+    if (this.artifactRepo) {
       const entity = await this.artifactRepo.findOne({ where: { id } });
       if (entity) {
         meta = this.toMetadata(entity);
       }
+    }
+    if (!meta) {
+      meta = this.metadataStore.get(id);
     }
     if (!meta) {
       throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
@@ -499,13 +581,11 @@ export class UploadService {
       );
     }
 
-    try {
-      if (fs.existsSync(meta.filePath)) {
-        await fs.promises.unlink(meta.filePath);
-      }
-    } catch (err: any) {
-      this.logger.warn(`Failed to unlink file on disk for artifact ${id}: ${err.message}`);
+    if (this.artifactRepo && typeof this.artifactRepo.update === 'function') {
+      await this.artifactRepo.update({ id }, { storageState: 'PENDING_DELETE' });
     }
+
+    await this.storage.deleteObject(this.resolveStorageKey(meta));
 
     if (this.artifactRepo) {
       await this.artifactRepo.delete({ id });
@@ -517,28 +597,110 @@ export class UploadService {
   }
 
   /**
-   * Cascades erasure across all uploaded artifacts owned by a specific researcher
+   * Collects metadata references for all artifacts owned by `ownerId` (read-only),
+   * enabling GDPR erasure to commit DB deletions FIRST and unlink stored objects post-commit.
    */
-  async deleteArtifactsByOwner(
+  async listOwnedArtifactRefs(
     ownerId: string,
-  ): Promise<{ deletedCount: number; deletedIds: string[] }> {
-    const ownedMap = new Map<string, UploadedArtifactMetadata>();
+  ): Promise<Array<{ id: string; storageKey: string }>> {
+    const ownedMap = new Map<string, string>();
     for (const item of this.metadataStore.values()) {
       if (item.uploaderId === ownerId) {
-        ownedMap.set(item.id, item);
+        ownedMap.set(item.id, this.resolveStorageKey(item));
       }
     }
     if (this.artifactRepo) {
       const dbOwned = await this.artifactRepo.find({ where: { uploaderId: ownerId } });
       for (const entity of dbOwned) {
-        ownedMap.set(entity.id, this.toMetadata(entity));
+        ownedMap.set(entity.id, entity.storageKey || entity.storedFileName);
       }
     }
+    return Array.from(ownedMap.entries()).map(([id, storageKey]) => ({ id, storageKey }));
+  }
+
+  /**
+   * Best-effort post-commit storage object cleanup for previously committed DB deletions.
+   */
+  async deleteStoredObjectsForRefs(
+    refs: Array<{ id: string; storageKey: string }>,
+  ): Promise<{ deletedCount: number; failedIds: string[]; deletedIds: string[] }> {
+    const deletedIds: string[] = [];
+    const failedIds: string[] = [];
+    for (const ref of refs) {
+      try {
+        await this.storage.deleteObject(ref.storageKey);
+        this.metadataStore.delete(ref.id);
+        deletedIds.push(ref.id);
+      } catch (err: any) {
+        failedIds.push(ref.id);
+        this.logger.warn(
+          `Post-commit storage cleanup failed for artifact ${ref.id} (retryable): ${err?.message}`,
+        );
+      }
+    }
+    return { deletedCount: deletedIds.length, failedIds, deletedIds };
+  }
+
+  /**
+   * Read-only consistency audit comparing DB `upload_artifacts` records against
+   * live storage objects (never silently deletes or mutates files).
+   */
+  async reconcileStorage(options?: { verifyHashes?: boolean }): Promise<StorageReconciliationReport> {
+    const desc = this.storage.describe();
+    const dbRows: UploadedArtifactMetadata[] = this.artifactRepo
+      ? (await this.artifactRepo.find()).map((r) => this.toMetadata(r))
+      : Array.from(this.metadataStore.values());
+    const storageKeys = await this.storage.listKeys();
+    const storageKeySet = new Set(storageKeys);
+    const dbKeySet = new Set<string>();
+
+    const dbRowsMissingObject: StorageReconciliationReport['dbRowsMissingObject'] = [];
+    const hashMismatches: StorageReconciliationReport['hashMismatches'] = [];
+
+    for (const row of dbRows) {
+      const key = this.resolveStorageKey(row);
+      dbKeySet.add(key);
+      const present = storageKeySet.has(key) || (await this.storage.exists(key));
+      if (!present) {
+        dbRowsMissingObject.push({
+          id: row.id,
+          storageKey: key,
+          storageState: row.storageState || 'COMMITTED',
+        });
+      } else if (options?.verifyHashes) {
+        const buf = await this.storage.getObjectBuffer(key);
+        const actualHash = this.calculateHash(buf);
+        if (actualHash !== row.sha256Hash) {
+          hashMismatches.push({ id: row.id, storageKey: key });
+        }
+      }
+    }
+
+    const storageOrphansWithoutDbRow = storageKeys.filter((k) => !dbKeySet.has(k));
+
+    return {
+      backend: desc.backend,
+      durable: desc.durable,
+      checkedDbRecords: dbRows.length,
+      checkedStorageKeys: storageKeys.length,
+      dbRowsMissingObject,
+      storageOrphansWithoutDbRow,
+      hashMismatches,
+    };
+  }
+
+  /**
+   * Cascades erasure across all uploaded artifacts owned by a specific researcher
+   */
+  async deleteArtifactsByOwner(
+    ownerId: string,
+  ): Promise<{ deletedCount: number; deletedIds: string[] }> {
+    const refs = await this.listOwnedArtifactRefs(ownerId);
     const deletedIds: string[] = [];
 
-    for (const artifact of ownedMap.values()) {
-      await this.deleteArtifact(artifact.id, ownerId, true);
-      deletedIds.push(artifact.id);
+    for (const ref of refs) {
+      await this.deleteArtifact(ref.id, ownerId, true);
+      deletedIds.push(ref.id);
     }
 
     return { deletedCount: deletedIds.length, deletedIds };
