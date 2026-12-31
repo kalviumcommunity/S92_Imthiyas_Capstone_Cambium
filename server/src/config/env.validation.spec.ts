@@ -34,6 +34,7 @@ describe('validateStartupEnvironment', () => {
       NODE_ENV: 'production',
       JWT_SECRET: 'a'.repeat(64),
       JWT_REFRESH_SECRET: 'b'.repeat(64),
+      AUDIT_HMAC_SECRET: 'c'.repeat(64),
       DATABASE_URL: 'postgresql://user:pass@db.example.com:5432/cambium',
       DB_SYNCHRONIZE: 'false',
       CORS_ORIGIN: 'https://cambium-research.vercel.app',
