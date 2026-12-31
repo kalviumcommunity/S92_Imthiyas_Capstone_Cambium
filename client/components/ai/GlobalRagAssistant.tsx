@@ -49,18 +49,8 @@ export function GlobalRagAssistant() {
       id: "welcome-1",
       sender: "ai",
       persona: "General Assistant",
-      text: "Welcome to the **Cambium AI Assistant**. Ask questions about your saved papers, grant opportunities, and research notes. Verify important details against the original source.",
-      citations: [
-        {
-          chunkId: "kb-plat-1",
-          title: "Getting started with Cambium",
-          section: "§1 Research discovery",
-          page: 1,
-          line: "L1-L12",
-          snippet: "Search and summarize your saved papers and research notes.",
-          similarity: 0.95,
-        },
-      ],
+      text: "Welcome to the **Cambium Assistant**. This panel searches local platform reference notes when offline. For evidence-grounded analysis of uploaded documents or live grants, use **Document Reader**. Verify important details against original sources.",
+      citations: [],
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     },
   ]);
@@ -317,7 +307,7 @@ export function GlobalRagAssistant() {
                       {m.citations && m.citations.length > 0 ? (
                         <div className="mt-2.5 pt-2 border-t border-[#E4DCCB]/60 dark:border-[#28382C] space-y-1">
                           <span className="font-mono text-[9px] uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] font-bold block">
-                            Grounded Line Citations:
+                            Local Reference Notes (Unverified):
                           </span>
                           {m.citations.map((c, i) => (
                             <div
@@ -325,7 +315,9 @@ export function GlobalRagAssistant() {
                               className="p-1.5 rounded bg-[#FAF7F0] dark:bg-[#121B14] border border-[#E4DCCB] dark:border-[#28382C] font-mono text-[10px] text-[#202920] dark:text-[#EDEAE2]"
                             >
                               <span className="font-semibold text-[#3E6248] dark:text-[#4ADE80]">
-                                [{c.section}, p. {c.page}, {c.line}]
+                                [{c.section}
+                                {c.page && c.page > 0 ? `, p. ${c.page}` : ""}
+                                {c.line ? `, ${c.line}` : ""}]
                               </span>{" "}
                               <span className="text-[#62685E] dark:text-[#A3B899]">{c.title}</span>
                               <div className="text-[9px] text-[#85877B] dark:text-[#7E8B7B] truncate mt-0.5">

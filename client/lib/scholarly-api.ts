@@ -183,8 +183,8 @@ function normalizeEuropePMCResult(r: any): ScholarlyWork {
     doi,
     doiUrl: doi ? `https://doi.org/${doi}` : "https://europepmc.org",
     abstract: r.abstractText || "Biomedical study indexed across EMBL-EBI European repository.",
-    cited: r.citedByCount || 12,
-    citedByCount: r.citedByCount || 12,
+    cited: r.citedByCount ?? 0,
+    citedByCount: r.citedByCount ?? 0,
     openAccessPdf: r.fullTextUrlList?.fullTextUrl?.[0]?.url || null,
     topics: ["Biomedical AI", "Translational Medicine"],
     reason: "Europe PMC verified peer-reviewed paper matching clinical inquiry vectors.",
@@ -237,8 +237,8 @@ function normalizeArxivEntry(entry: any): ScholarlyWork {
     doi: entry.doi || "arXiv",
     doiUrl: entry.link || `https://arxiv.org/abs/${entry.id}`,
     abstract: entry.summary || "Preprint indexed in Cornell arXiv repository.",
-    cited: 8,
-    citedByCount: 8,
+    cited: 0,
+    citedByCount: 0,
     openAccessPdf: entry.pdfUrl || (entry.id ? `https://arxiv.org/pdf/${entry.id}.pdf` : null),
     topics: entry.category ? [entry.category, "Preprint", "Open Access"] : ["Computer Science", "Preprint"],
     reason: "Cornell arXiv verified preprint in active scholarly circulation.",
@@ -357,8 +357,8 @@ function normalizeDoajArticle(item: any): ScholarlyWork {
     doi: doi || 'N/A',
     doiUrl: doi ? `https://doi.org/${doi}` : fullTextLink,
     abstract: b.abstract ? b.abstract.replace(/<[^>]*>/g, '').trim() : 'Peer-reviewed research published in open-access journal indexed by DOAJ.',
-    cited: 14,
-    citedByCount: 14,
+    cited: 0,
+    citedByCount: 0,
     openAccessPdf: b.link?.find((l: any) => l.content_type?.toLowerCase().includes('pdf'))?.url || fullTextLink,
     topics: Array.isArray(b.keywords) ? b.keywords.slice(0, 4) : ['Open Access', 'Peer Review'],
     reason: `Verified peer-reviewed article in ${venue} with zero publication barriers.`,
@@ -438,76 +438,8 @@ export async function fetchAcademicConcept(concept: string): Promise<AcademicCon
   return null;
 }
 
-const DEFAULT_SCHOLARLY_WORKS: ScholarlyWork[] = [
-  {
-    id: "W3128475921",
-    type: "paper",
-    title: "Neuro-Symbolic Deductive Inference Over Large Chemical Spaces",
-    authors: ["Imthiyas, S.", "Rodriguez, E.", "Vance, M."],
-    venue: "Nature Machine Intelligence",
-    year: 2026,
-    date: "April 2026",
-    doi: "10.1016/j.cels.2025.04.002",
-    doiUrl: "https://doi.org/10.1016/j.cels.2025.04.002",
-    abstract: "We introduce a dual neuro-symbolic projection operator parameterizing generative chemical diffusion manifolds with Horn-clause treewidth bounds, guaranteeing polynomial time convergence and eliminating non-differentiable valency violations.",
-    cited: 142,
-    citedByCount: 142,
-    openAccessPdf: "https://arxiv.org/pdf/2504.00214",
-    topics: ["Chemical AI", "Neuro-Symbolic", "Diffusion Models", "Tractable Proofs"],
-    reason: "Verified benchmark preprint in your active laboratory workspace.",
-  },
-  {
-    id: "W2964343110",
-    type: "paper",
-    title: "Foundation Models for Medical Image Understanding & Zero-Shot Clinical Synthesis",
-    authors: ["Elena Rodriguez", "James Park", "Maya Singh"],
-    venue: "Cell Systems",
-    year: 2026,
-    date: "August 2026",
-    doi: "10.1038/s42256-026-00812-4",
-    doiUrl: "https://doi.org/10.1038/s42256-026-00812-4",
-    abstract: "A comprehensive analysis of foundational vision-language architectures adapted for low-resource histopathology and volumetric MRI segmentation, demonstrating robust generalization across multi-center hospital deployments.",
-    cited: 384,
-    citedByCount: 384,
-    openAccessPdf: "https://nature.com/articles/s42256-026-00812-4",
-    topics: ["Medical Imaging", "Foundation Models", "Histopathology", "Computer Vision"],
-    reason: "Directly cited in your Chapter 3 dissertation literature matrix.",
-  },
-  {
-    id: "W2741809807",
-    type: "paper",
-    title: "Attention Is All You Need",
-    authors: ["Vaswani, A.", "Shazeer, N.", "Parmar, N.", "Uszkoreit, J."],
-    venue: "NeurIPS",
-    year: 2017,
-    date: "December 2017",
-    doi: "10.5555/3295222.3295349",
-    doiUrl: "https://doi.org/10.5555/3295222.3295349",
-    abstract: "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks. We propose the Transformer, a model architecture eschewing recurrence and relying entirely on an attention mechanism to draw global dependencies between input and output.",
-    cited: 135400,
-    citedByCount: 135400,
-    openAccessPdf: "https://arxiv.org/pdf/1706.03762",
-    topics: ["Deep Learning", "Transformer", "Self-Attention", "NLP"],
-    reason: "Foundational baseline citation in modern AI and language synthesis.",
-  },
-  {
-    id: "W4287239102",
-    type: "paper",
-    title: "Self-Supervised Contrastive Learning for Low-Resource Medical Segmentation",
-    authors: ["Wei Zhang", "Priya Sharma", "Carlos Fernandez"],
-    venue: "MICCAI 2026",
-    year: 2026,
-    date: "July 2026",
-    doi: "10.1007/978-3-031-16443-9_24",
-    doiUrl: "https://doi.org/10.1007/978-3-031-16443-9_24",
-    abstract: "Proposes an asymmetric contrastive learning pretext task specifically designed to extract fine-grained boundary cues from unannotated 3D CT scans, achieving state-of-the-art Dice scores with less than 5% labeled samples.",
-    cited: 96,
-    citedByCount: 96,
-    openAccessPdf: null,
-    topics: ["Segmentation", "Contrastive Learning", "Healthcare AI", "MICCAI"],
-    reason: "Related to your current research on low-resource segmentation.",
-  },
-];
+// Do not ship fictional papers or fabricated DOIs in offline fallback mode.
+const DEFAULT_SCHOLARLY_WORKS: ScholarlyWork[] = [];
 
 /**
  * Fetches real scientific papers from OpenAlex with Europe PMC fallback
@@ -614,56 +546,23 @@ export async function fetchScholarlyResearchers(
           role: a.last_known_institutions?.[0]?.type || "Research Faculty",
           institution:
             a.last_known_institutions?.[0]?.display_name ||
-            "Global Research Consortium",
-          worksCount: a.works_count || 12,
-          hIndex: a.summary_stats?.h_index || Math.floor((a.works_count || 10) / 3),
+            "Institution unlisted",
+          worksCount: typeof a.works_count === "number" ? a.works_count : 0,
+          hIndex: typeof a.summary_stats?.h_index === "number" ? a.summary_stats.h_index : 0,
           sharedInterests: Array.isArray(a.x_concepts)
             ? a.x_concepts.map((c: any) => c.display_name).slice(0, 3)
-            : ["Artificial Intelligence", "Computational Biology"],
-          focus: `Investigating ${
-            a.x_concepts?.[0]?.display_name || "computational methodologies"
-          } with ${a.works_count || 15} publications and ${a.cited_by_count || 120} citations.`,
+            : [],
+          focus: `OpenAlex author profile: ${typeof a.works_count === "number" ? a.works_count : 0} works, ${typeof a.cited_by_count === "number" ? a.cited_by_count : 0} citations.`,
         }));
         setCache(cacheKey, authors);
         return authors;
       }
     }
   } catch {
-    // Offline fallback
+    // Offline: return empty array rather than fabricated researcher profiles.
   }
 
-  return [
-    {
-      id: "auth-1",
-      name: "Dr. Elena Rodriguez",
-      role: "Associate Professor",
-      institution: "Stanford University · School of Medicine",
-      worksCount: 48,
-      hIndex: 26,
-      sharedInterests: ["Medical Imaging", "Multimodal AI", "Foundation Models"],
-      focus: "Developing self-supervised vision models for real-time surgical guidance and pathology.",
-    },
-    {
-      id: "auth-2",
-      name: "Dr. Arjun Mehta",
-      role: "Principal Investigator",
-      institution: "MIT Computer Science & Artificial Intelligence Lab (CSAIL)",
-      worksCount: 62,
-      hIndex: 34,
-      sharedInterests: ["Federated Learning", "Privacy-Preserving AI", "Clinical NLP"],
-      focus: "Decentralized machine learning architectures across disparate hospital clinical trials.",
-    },
-    {
-      id: "auth-3",
-      name: "Dr. Sofia Klein",
-      role: "Senior Research Fellow",
-      institution: "Max Planck Institute for Intelligent Systems",
-      worksCount: 39,
-      hIndex: 21,
-      sharedInterests: ["Vision Transformers", "Geometric Deep Learning"],
-      focus: "Equivariant neural architectures for 3D macromolecular structure prediction.",
-    },
-  ];
+  return [];
 }
 
 /**
@@ -683,61 +582,20 @@ export async function fetchTrendingTopics(): Promise<ScholarlyTopic[]> {
         const topics: ScholarlyTopic[] = data.results.map((c: any, i: number) => ({
           id: c.id ? String(c.id).replace("https://openalex.org/", "") : `top-${i}`,
           name: c.display_name,
-          description: c.description || `Active global research domain with ${c.works_count?.toLocaleString()} indexed publications.`,
-          relatedPapers: c.works_count || 12000,
-          researchers: Math.round((c.works_count || 10000) / 18),
-          growth: `+${24 - i * 3}% velocity`,
+          description: c.description || `OpenAlex concept with ${typeof c.works_count === "number" ? c.works_count.toLocaleString() : 0} indexed works.`,
+          relatedPapers: typeof c.works_count === "number" ? c.works_count : 0,
+          researchers: 0,
+          growth: "OpenAlex index",
         }));
         setCache(cacheKey, topics);
         return topics;
       }
     }
   } catch {
-    // Offline fallback
+    // Offline: return empty array rather than fabricated topics or growth metrics.
   }
 
-  return [
-    {
-      id: "m1",
-      name: "Multimodal Foundation Models in Pathology",
-      description: "Vision-language architectures mapping histology gigapixel slides directly to genetic phenotypes.",
-      relatedPapers: 2400,
-      researchers: 380,
-      growth: "+34% velocity",
-    },
-    {
-      id: "m2",
-      name: "Neuro-Symbolic Deductive Chemical Reasoning",
-      description: "Combining continuous diffusion manifolds with Horn-clause treewidth bound logic solvers.",
-      relatedPapers: 1850,
-      researchers: 290,
-      growth: "+29% velocity",
-    },
-    {
-      id: "m3",
-      name: "Federated Learning Over Decentralized Clinical Registries",
-      description: "Zero-knowledge proofs and differential privacy for multi-center genomic studies.",
-      relatedPapers: 3100,
-      researchers: 520,
-      growth: "+26% velocity",
-    },
-    {
-      id: "m4",
-      name: "Synthetic Clinical Data Generative Models",
-      description: "Rising interest in privacy-compliant synthetic training data for rare disease discovery.",
-      relatedPapers: 1420,
-      researchers: 210,
-      growth: "+22% velocity",
-    },
-    {
-      id: "m5",
-      name: "AI-Assisted Structural Proteomics & Cryo-EM",
-      description: "Cross-disciplinary convergence between deep structural models and atomic resolution imaging.",
-      relatedPapers: 4890,
-      researchers: 860,
-      growth: "+19% velocity",
-    },
-  ];
+  return [];
 }
 
 const DEFAULT_SCHOLARLY_BOOKS: ScholarlyBook[] = [
@@ -841,53 +699,8 @@ export async function fetchOpenAccessBooks(
   return filtered.length > 0 ? filtered : DEFAULT_SCHOLARLY_BOOKS;
 }
 
-const DEFAULT_RESEARCH_ARTIFACTS: ResearchArtifact[] = [
-  {
-    id: "zenodo-10828471",
-    type: "dataset",
-    title: "Multimodal Histopathology Boundary Dataset for Low-Resource Segmentation",
-    creators: ["Rodriguez, Elena", "Singh, Maya", "Cambium Consortium"],
-    doi: "10.5281/zenodo.10828471",
-    doiUrl: "https://doi.org/10.5281/zenodo.10828471",
-    publicationDate: "2026-03-15",
-    year: 2026,
-    description: "Curated open benchmark dataset featuring 14,000 gigapixel whole-slide tissue images paired with normalized boundary annotations for clinical zero-shot segmentation.",
-    resourceType: "Dataset",
-    filesUrl: "https://zenodo.org/records/10828471",
-    keywords: ["Histopathology", "Medical AI", "Computer Vision", "Benchmark Dataset"],
-    reason: "Open-access replication dataset matching your active laboratory focus.",
-  },
-  {
-    id: "zenodo-10492811",
-    type: "software",
-    title: "Neuro-Symbolic Deductive Prover (Horn-Clause Bounds Engine)",
-    creators: ["Imthiyas, S.", "Vance, M."],
-    doi: "10.5281/zenodo.10492811",
-    doiUrl: "https://doi.org/10.5281/zenodo.10492811",
-    publicationDate: "2026-02-28",
-    year: 2026,
-    description: "Open-source Python & C++ synthesis engine enforcing continuous treewidth constraints over large chemical generative diffusion manifolds.",
-    resourceType: "Software",
-    filesUrl: "https://zenodo.org/records/10492811",
-    keywords: ["Neuro-Symbolic", "Formal Logic", "Diffusion", "Chemical AI"],
-    reason: "Reproducible code package published with open MIT license.",
-  },
-  {
-    id: "zenodo-9938210",
-    type: "dataset",
-    title: "Federated Clinical Registry Differential Privacy Benchmarks",
-    creators: ["Mehta, Arjun", "Klein, Sofia"],
-    doi: "10.5281/zenodo.9938210",
-    doiUrl: "https://doi.org/10.5281/zenodo.9938210",
-    publicationDate: "2025-11-12",
-    year: 2025,
-    description: "De-identified synthetic electronic health record trajectories used for benchmarking privacy-preserving gradient aggregation protocols across hospital nodes.",
-    resourceType: "Dataset",
-    filesUrl: "https://zenodo.org/records/9938210",
-    keywords: ["Federated Learning", "Healthcare Privacy", "Differential Privacy"],
-    reason: "Open benchmark data for distributed medical intelligence.",
-  },
-];
+// Do not ship fictional Zenodo records or fabricated DOIs in offline fallback mode.
+const DEFAULT_RESEARCH_ARTIFACTS: ResearchArtifact[] = [];
 
 /**
  * Fetches research data artifacts, notebooks, and open software packages from Zenodo (CERN/EU)

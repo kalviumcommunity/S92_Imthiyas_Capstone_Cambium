@@ -53,7 +53,7 @@ function AgenticReaderContent() {
     "Methodology Auditor" | "Statistical Rigor" | "Reproducibility Engine"
   >("Methodology Auditor");
 
-  const [activeHighlightLine, setActiveHighlightLine] = useState<string | null>("L142-148");
+  const [activeHighlightLine, setActiveHighlightLine] = useState<string | null>(null);
   const [inputQuery, setInputQuery] = useState("");
   const [isThinking, setIsThinking] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -74,53 +74,7 @@ function AgenticReaderContent() {
     affiliations: "Open a manuscript from Discover or upload a PDF to begin.",
   });
 
-  const [messages, setMessages] = useState<SynthesisMessage[]>([
-    {
-      id: "m-1",
-      sender: "agent",
-      agentRole: "Methodology Auditor",
-      content:
-        "Preview sample: summary of **'Neuro-Symbolic Deductive Inference Over Large Chemical Spaces'** (Cell Systems, 2025; 18 pages). Verify claims against the original source.",
-      citations: [
-        {
-          page: 2,
-          section: "§1.3 Mathematical Formulation",
-          line: "L42-58",
-          snippet: "Let M be the generative chemical diffusion manifold parameterized by θ...",
-        },
-      ],
-      timestamp: "10:42 AM",
-    },
-    {
-      id: "m-2",
-      sender: "user",
-      content:
-        "Audit the validity of Equation 4. Does the logical projection operator preserve sub-polynomial convergence guarantees, or is there a vulnerability to combinatorial explosion?",
-      timestamp: "10:44 AM",
-    },
-    {
-      id: "m-3",
-      sender: "agent",
-      agentRole: "Methodology Auditor",
-      content:
-        "The authors enforce tractability in **Theorem 2 (§3.2, p. 7)** by restricting the Horn-clause fragment to k-bounded treewidth Horn clauses ($k \\le 3$).\n\n1. **Proof Integrity:** The reduction to 2-SAT during each Langevin step guarantees $\\mathcal{O}(N \\log N)$ asymptotic time complexity.\n2. **Critical Edge Case:** If stereochemical chirality rules exceed 4 simultaneous chiral centers, the solver falls back to approximated belief propagation, introducing a ~3.2% relaxation error noted in Appendix C.4.\n3. **Empirical Grounding:** Validated over 140,000 synthesized ligands on Enamine REAL database.",
-      citations: [
-        {
-          page: 7,
-          section: "§3.2 Horn-Clause Treewidth Bounds",
-          line: "L142-148",
-          snippet: "Theorem 2 (Bounded Treewidth Invariance): For all Horn theories with treewidth tw(G) ≤ 3, the projection operator Π converges in polynomial steps...",
-        },
-        {
-          page: 14,
-          section: "Appendix C.4 Approximation Bounds",
-          line: "L310-318",
-          snippet: "Stereocenter chirality constraints exceeding |C| > 4 utilize loopy belief propagation...",
-        },
-      ],
-      timestamp: "10:45 AM",
-    },
-  ]);
+  const [messages, setMessages] = useState<SynthesisMessage[]>([]);
 
   // Automatically fetch live paper when navigated with ?title= or ?doi=
   useEffect(() => {
@@ -134,8 +88,8 @@ function AgenticReaderContent() {
               setManuscript({
                 title: w.title,
                 journal: `${w.venue} · ${w.year} · Cited by ${w.cited}`,
-                pages: 16,
-                doi: w.doi || paramDoi || "10.1016/j.cambium.2026.01",
+                pages: 0,
+                doi: w.doi || paramDoi || "",
                 authors: w.authors.join(", "),
                 affiliations: w.topics.join(" · ") || "Scholarly Federation",
               });
@@ -147,10 +101,10 @@ function AgenticReaderContent() {
                   content: `**Live OpenAlex & Crossref Fetch Complete**\n\nLoaded: **"${w.title}"**\n**Authors**: ${w.authors.join(", ")}\n**Venue**: ${w.venue} (${w.year})\n\n**Abstract**:\n> "${w.abstract}"\n\nVerify claims and statistics against the original publication.`,
                   citations: [
                     {
-                      page: 1,
-                      section: "Abstract",
-                      line: "L1-L15",
-                      snippet: w.abstract.slice(0, 150) + "...",
+                      page: 0,
+                      section: "Abstract (Metadata)",
+                      line: "External source",
+                      snippet: w.abstract.slice(0, 150) + (w.abstract.length > 150 ? "..." : ""),
                     },
                   ],
                   timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -181,7 +135,7 @@ function AgenticReaderContent() {
         setManuscript({
           title: w.title,
           journal: `${w.venue} · ${w.year} · Cited by ${w.cited}`,
-          pages: 14,
+          pages: 0,
           doi: w.doi || liveDoiInput.trim(),
           authors: w.authors.join(", "),
           affiliations: w.topics.join(" · "),
@@ -195,10 +149,10 @@ function AgenticReaderContent() {
             content: `**Live OpenAlex / Europe PMC Fetch Complete**\n\nLoaded metadata for: **"${w.title}"** by ${w.authors.slice(0, 3).join(", ")} (${w.venue}, ${w.year}).\n\n**Abstract Snapshot**:\n> "${w.abstract}"\n\nYou can ask draft review questions below. Always verify claims against the original source.`,
             citations: [
               {
-                page: 1,
-                section: "Abstract",
-                line: "L1-L12",
-                snippet: w.abstract.substring(0, 140) + "...",
+                page: 0,
+                section: "Abstract (Metadata)",
+                line: "External source",
+                snippet: w.abstract.substring(0, 140) + (w.abstract.length > 140 ? "..." : ""),
               },
             ],
             timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -237,9 +191,9 @@ function AgenticReaderContent() {
           content: `Uploaded **'${file.name}'** (${artifact.sizeFormatted}) and extracted text for search. Verify AI answers against the source text.`,
           citations: [
             {
-              page: 1,
-              section: "§1 Document Abstract & Scope",
-              line: "L1-L24",
+              page: 0,
+              section: "Uploaded File",
+              line: "Indexed text",
               snippet: `Extracted from ${file.name}.`,
             },
           ],
@@ -280,32 +234,41 @@ function AgenticReaderContent() {
         ],
         context: {
           persona: selectedAgent,
-          opportunityId: "cell-systems-2025-0914",
         },
       });
 
-      const replyContent = response?.reply;
-      const citations = response?.evidenceCitations?.length
-        ? response.evidenceCitations.map((c: any, i: number) => ({
-            page: i + 3,
-            section: `§${i + 2}.1 Grounded Verification`,
-            line: `L${(i + 1) * 50}-${(i + 1) * 50 + 14}`,
-            snippet: `${c.title} (${c.funder}) — ${c.relevance}`,
+      const replyParts: string[] = [];
+      replyParts.push(
+        response?.reply ||
+          "Insufficient evidence in authorized sources to answer this question.",
+      );
+      if (response?.uncertaintyNote) {
+        replyParts.push(`\n\n> **Verification note:** ${response.uncertaintyNote}`);
+      }
+      if (
+        Array.isArray(response?.ungroundedNumericClaims) &&
+        response.ungroundedNumericClaims.length > 0
+      ) {
+        replyParts.push(
+          `\n\n> **Unverified numeric values:** ${response.ungroundedNumericClaims.join(", ")} (not matched verbatim in retrieved excerpts).`,
+        );
+      }
+      const replyContent = replyParts.join("");
+
+      const citations = Array.isArray(response?.evidenceCitations)
+        ? response.evidenceCitations.map((c: any) => ({
+            page: typeof c.page === "number" ? c.page : 0,
+            section: c.section || c.sourceType || "Authorized Source",
+            line: c.verificationScope || "SOURCE_ALLOWLIST_MATCH",
+            snippet: `${c.title}${c.funder ? ` (${c.funder})` : ""}${c.relevance ? ` — ${c.relevance}` : ""}`,
           }))
-        : [
-            {
-              page: 9,
-              section: "§4.1 Empirical Ablation Study",
-              line: "L210-224",
-              snippet: "Table 2: Comparative benchmark across ZINC-250k and ChEMBL-34 test splits...",
-            },
-          ];
+        : [];
 
       const agentMsg: SynthesisMessage = {
         id: `agent-${Date.now()}`,
         sender: "agent",
         agentRole: selectedAgent,
-        content: replyContent || `Drafted from the loaded text for ${selectedAgent}. Check citations against the original source.`,
+        content: replyContent,
         citations,
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       };
@@ -325,9 +288,9 @@ function AgenticReaderContent() {
         agentRole: selectedAgent,
         content: `Live AI assistant is currently unavailable. Showing a local preview summary below:\n\n${ragRes.answer}`,
         citations: ragRes.citations.map((c) => ({
-          page: c.page,
+          page: typeof c.page === "number" ? c.page : 0,
           section: c.section,
-          line: c.line,
+          line: c.line || "Local reference",
           snippet: c.snippet,
         })),
         timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -547,47 +510,15 @@ function AgenticReaderContent() {
                 </div>
               </div>
 
-              {/* Section 3.1 & 3.2 */}
+              {/* Honest empty/metadata view (no hardcoded synthetic manuscript prose) */}
               <div className="space-y-4 text-xs sm:text-sm text-[#202920] dark:text-[#EDEAE2] font-serif leading-relaxed">
-                <h3 className="font-sans font-bold text-xs uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] pt-2">
-                  3.2 Horn-Clause Treewidth Bounds and Tractable Projection
-                </h3>
-
-                <p className="text-justify">
-                  Standard diffusion trajectories in Cartesian 3D chemical coordinates frequently generate conformations violating fundamental valency and steric exclusion laws. Rather than imposing non-differentiable penalty functions post-hoc, we formulate a logical projector {"Π_K"} parameterized by first-order logic constraints.
-                </p>
-
-                {/* Highlighted Callout Box when clicked by citation */}
-                <div
-                  className={`p-4 rounded-xl border transition-all ${
-                    activeHighlightLine === "L142-148"
-                      ? "bg-[#DCE6D7]/50 dark:bg-[#1F2E23]/60 border-[#3E6248] dark:border-[#4ADE80] ring-2 ring-[#3E6248]/30 dark:ring-[#4ADE80]/30"
-                      : "bg-[#FAF7F0] dark:bg-[#131C15] border-[#E4DCCB] dark:border-[#233327]"
-                  }`}
-                >
-                  <div className="flex items-center justify-between text-[10px] font-mono text-[#3E6248] dark:text-[#4ADE80] mb-1 font-semibold">
-                    <span>THEOREM 2 (L142-148)</span>
-                    <span>PREVIEW HIGHLIGHT</span>
-                  </div>
-                  <div className="font-mono text-xs bg-white dark:bg-[#18231B] p-3 rounded border border-[#E4DCCB] dark:border-[#233327] text-[#173F35] dark:text-[#4ADE80] overflow-x-auto">
-                    {"Π_{K}(x) = argmin_{y ∈ Form(K)} ||x - y||_2^2 s.t. tw(G_K) ≤ 3"}
-                  </div>
-                  <p className="text-xs text-[#202920] dark:text-[#EDEAE2] mt-2 font-serif italic">
-                    Theorem 2 (Bounded Treewidth Invariance): For all Horn theories with treewidth tw(G) ≤ 3, the projection operator Π converges in polynomial steps O(N log N) without combinatorial explosion.
+                <div className="p-4 rounded-xl border bg-[#FAF7F0] dark:bg-[#131C15] border-[#E4DCCB] dark:border-[#233327]">
+                  <p className="text-xs font-sans text-[#62685E] dark:text-[#A3B899] m-0">
+                    {manuscript.pages > 0
+                      ? "Document uploaded and indexed for search. Ask a question in the Assistant panel to retrieve cited excerpts from your authorized workspace."
+                      : "Full-text PDF content is not displayed for metadata-only previews. Upload a PDF manuscript or load an indexed document to inspect exact page and section citations."}
                   </p>
                 </div>
-
-                <p className="text-justify">
-                  By ensuring bounded treewidth, the projection step can be interleaved with each reverse diffusion step without expanding runtime beyond conventional stochastic gradient estimation. As established in Appendix C.4, when stereocenters exceed $|C| &gt; 4$, our implementation smoothly switches to loopy belief propagation.
-                </p>
-
-                <h3 className="font-sans font-bold text-xs uppercase tracking-wider text-[#62685E] dark:text-[#A3B899] pt-4">
-                  4.1 Empirical Ablation and Chemical Validations
-                </h3>
-
-                <p className="text-justify">
-                  We subjected the constrained model to 140,000 generated candidate molecules across the Enamine REAL diversity space. As detailed in Table 2, our hybrid deductive formulation reduced impossible stereochemical collisions from 14.2% down to 1.8%, while accelerating synthesis success rates by 3.4x in wet-lab validation assays.
-                </p>
               </div>
             </div>
           </div>
@@ -693,7 +624,9 @@ function AgenticReaderContent() {
                         >
                           <div className="flex items-center justify-between text-[11px] font-mono text-[#3E6248] dark:text-[#4ADE80] font-semibold">
                             <span>
-                              Page {cite.page} · {cite.section} ({cite.line})
+                              {cite.page && cite.page > 0 ? `Page ${cite.page} · ` : ""}
+                              {cite.section}
+                              {cite.line ? ` (${cite.line})` : ""}
                             </span>
                             <span className="text-[10px] text-[#62685E] dark:text-[#7E8B7B] group-hover:text-[#3E6248] dark:group-hover:text-[#4ADE80]">
                               Highlight ↗

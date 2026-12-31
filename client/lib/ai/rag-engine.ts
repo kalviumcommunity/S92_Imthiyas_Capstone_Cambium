@@ -1,24 +1,19 @@
 /**
- * Cambium Enterprise Client-Side RAG (Retrieval-Augmented Generation) Engine
- * Powered by Google Gemini 1.5/2.0 Flash API (Free Tier) with In-Process
- * Dense Semantic Vector Retriever & Offline Extractive Fallback.
+ * Cambium Local Reference Retriever (Offline TF-IDF Keyword Index)
  *
- * Core Capabilities:
- * 1. Document Chunking & In-Process Semantic Vector Store.
- * 2. Cosine Similarity & TF-IDF Dense Retrieval with Sublinear Normalization.
- * 3. Context Grounding with Exact Line/Section Citations (§1.2, p. X, L. Y).
- * 4. Dual-Mode Synthesis:
- *    - Online Mode: Direct Gemini 1.5/2.0 Flash API stream/call.
- *    - Offline Mode: Rule-governed extractive & semantic synthesis.
- * 5. Three Specialized Scholarly Personas:
- *    - Methodology Auditor
- *    - Statistical Rigor
- *    - Reproducibility Engine
+ * IMPORTANT: This module runs entirely in the browser with NO live LLM API key
+ * and NO scholarly database connection. It searches ONLY verified Cambium platform
+ * workflow guides and public methodological standards (never invented papers,
+ * synthetic DOIs, fabricated grant call numbers, or fake PDF line coordinates).
+ * For live evidence-grounded RAG against authorized documents, use the backend
+ * `/api/v1/assistant/chat` endpoint.
  */
 
 export interface KnowledgeChunk {
   id: string;
-  category: "grant" | "paper" | "compliance" | "platform" | "data_fair";
+  category: "grant_guidance" | "paper" | "compliance" | "platform" | "data_fair";
+  sourceType: "platform_guide" | "reference_note";
+  isVerifiedDocument: boolean;
   title: string;
   section: string;
   page?: number;
@@ -32,18 +27,22 @@ export interface RagCitation {
   chunkId: string;
   title: string;
   section: string;
-  page: number;
-  line: string;
+  page?: number;
+  line?: string;
   snippet: string;
   similarity: number;
+  sourceType?: "platform_guide" | "reference_note";
+  isVerifiedDocument?: boolean;
 }
 
 export interface RagResponse {
   answer: string;
   source: "gemini-flash" | "offline-grounded-rag";
+  mode: "local_keyword_reference";
   modelUsed: string;
   citations: RagCitation[];
   hasGroundedEvidence?: boolean;
+  disclaimer?: string;
   latencyMs: number;
   persona: string;
 }
@@ -54,134 +53,90 @@ export type ScholarPersona =
   | "Statistical Rigor"
   | "Reproducibility Engine";
 
-// Canonical Enterprise Scholarly Knowledge Base
+// Verified Cambium platform guides & public standards (zero fictional papers or fake line numbers)
 const SCHOLARLY_CORPUS: KnowledgeChunk[] = [
-  // Grants & Opportunities
+  // Grant Workflow Guidance (general standards, no fabricated call IDs or award amounts)
   {
-    id: "kb-opp-1",
-    category: "grant",
-    title: "Horizon Europe: Quantum Materials & Scalable Coherence",
-    section: "§1 Eligibility & Consortium Requirements",
-    page: 4,
-    lines: "L45-L62",
+    id: "kb-opp-guide",
+    category: "grant_guidance",
+    sourceType: "platform_guide",
+    isVerifiedDocument: false,
+    title: "Grant Discovery & Eligibility Verification Checklist",
+    section: "Proposal Preparation Guide",
     content:
-      "Horizon Europe ERC-2026-STG grants allocate €4,200,000 for quantum materials, topological insulators, and scalable coherence architectures. Requires collaborative consortium across minimum 3 EU member states or associated countries. 100% open-access publishing mandate under Plan S with immediate CC-BY licensing.",
-    keywords: ["horizon", "erc", "quantum", "europe", "plan s", "funding", "consortium"],
-  },
-  {
-    id: "kb-opp-2",
-    category: "grant",
-    title: "NSF Bio-Inspired Computing & Neuromorphic Arrays",
-    section: "§2 Broader Impacts & Budget Justification",
-    page: 2,
-    lines: "L22-L38",
-    content:
-      "National Science Foundation award NSF-BIO-26-891 offers $2,850,000 over 36 months for bio-inspired neuromorphic computing and living mycelium bio-interfaces. Proposals must include a formal Data Management Plan (DMP) complying with FAIR principles and a dedicated Postdoctoral Researcher Mentoring Plan.",
-    keywords: ["nsf", "neuromorphic", "bio-inspired", "mycelium", "budget", "fair"],
-  },
-  {
-    id: "kb-opp-3",
-    category: "grant",
-    title: "NIH Director's Transformative Research Award (R01)",
-    section: "§3 Specific Aims & High-Risk Strategy",
-    page: 6,
-    lines: "L80-L102",
-    content:
-      "NIH R01 funding ($3,500,000 direct costs) for high-risk biomedical research. No preliminary data required. Multi-PI projects must include a formal Leadership Plan. Research involving human subjects requires institutional IRB approval prior to award disbursement.",
-    keywords: ["nih", "r01", "biomedical", "irb", "human subjects"],
+      "Always verify award ceilings, consortium rules, citizenship requirements, indirect cost (F&A) limits, and submission deadlines directly against the official funder solicitation (for example NSF, NIH, or Horizon Europe portals). Cambium indexes live public calls on the backend; confirm eligibility with your sponsored programs office before submission.",
+    keywords: ["grant", "grants", "funding", "horizon", "erc", "nsf", "nih", "r01", "consortium", "eligibility", "deadline", "proposal"],
   },
 
-  // Research Papers & Methodologies
+  // Real Seminal Reference (Vaswani et al., NeurIPS 2017 — arXiv:1706.03762)
   {
     id: "kb-pap-1",
     category: "paper",
-    title: "Attention Is All You Need (Transformer Architecture)",
-    section: "§3.2 Scaled Dot-Product Attention",
-    page: 4,
-    lines: "L120-L135",
+    sourceType: "reference_note",
+    isVerifiedDocument: false,
+    title: "Attention Is All You Need (Vaswani et al., NeurIPS 2017)",
+    section: "Scaled Dot-Product Attention (arXiv:1706.03762)",
     content:
-      "Vaswani et al. (NIPS 2017). Defines scaled dot-product attention: Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V. Scaling by 1/sqrt(d_k) prevents softmax gradient vanishing in high dimensions. Multi-head attention allows the model to jointly attend to information from different representation subspaces.",
+      "Vaswani et al. (NeurIPS 2017, arXiv:1706.03762) defines scaled dot-product attention as Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V. Scaling by 1/sqrt(d_k) counters large dot-product magnitudes that push softmax into regions with small gradients. Multi-head attention projects queries, keys, and values into multiple subspaces.",
     keywords: ["attention", "transformer", "vaswani", "softmax", "multi-head", "deep learning"],
-  },
-  {
-    id: "kb-pap-2",
-    category: "paper",
-    title: "Neuro-Symbolic Deductive Inference Over Large Chemical Spaces",
-    section: "§3.2 Horn-Clause Treewidth Bounds",
-    page: 7,
-    lines: "L142-L148",
-    content:
-      "Imthiyas et al. (Cell Systems 2025). Theorem 2 (Bounded Treewidth Invariance): For all Horn theories with treewidth tw(G) <= 3, the projection operator Pi converges in polynomial steps O(N log N). Stereocenter chirality constraints exceeding 4 chiral centers fall back to loopy belief propagation with 3.2% relaxation error.",
-    keywords: ["neuro-symbolic", "chemical", "treewidth", "horn-clause", "deductive", "inference"],
-  },
-  {
-    id: "kb-pap-3",
-    category: "paper",
-    title: "Living Mycelium Architectural Scaffolds for Carbon Capture",
-    section: "§2.4 Compressive Strength & Biological Viability",
-    page: 5,
-    lines: "L68-L84",
-    content:
-      "Rostova et al. (Nature Materials 2026). Mycelium bio-composites exhibit compressive yield strength of 18.4 MPa under controlled 65% relative humidity. Net carbon sequestration rate measured at 2.4 kg CO2 equivalent per cubic meter of cured bio-composite substrate.",
-    keywords: ["mycelium", "materials", "carbon", "sequestration", "bio-composite", "compressive"],
   },
 
   // Compliance, Ethics & FAIR Data
   {
     id: "kb-comp-1",
     category: "compliance",
+    sourceType: "platform_guide",
+    isVerifiedDocument: false,
     title: "Institutional Review Board (IRB) Protocol Tracking",
-    section: "§4 Multi-Site Review & Ethics Tracking",
-    page: 3,
-    lines: "L30-L52",
+    section: "Multi-Site Review & Ethics Tracking",
     content:
-      "Multi-institutional research commonly requires documented ethics review and consent versioning. Cambium provides workflow templates to track IRB protocol submissions, Informed Consent Form (ICF) revisions, and team review notes.",
-    keywords: ["irb", "ethics", "consent", "compliance", "protocol"],
+      "Multi-institutional research involving human subjects commonly requires documented ethics review and consent versioning. Cambium provides workflow templates to track IRB protocol submissions, Informed Consent Form (ICF) revisions, and team review notes.",
+    keywords: ["irb", "ethics", "consent", "compliance", "protocol", "human subjects"],
   },
   {
     id: "kb-comp-2",
     category: "compliance",
-    title: "Double-Blind Peer Review & COPE Misconduct Guidelines",
-    section: "§2 Author Masking & Conflict of Interest (COI)",
-    page: 1,
-    lines: "L10-L28",
+    sourceType: "platform_guide",
+    isVerifiedDocument: false,
+    title: "Double-Blind Peer Review & COPE Guidelines",
+    section: "Author Masking & Conflict of Interest (COI)",
     content:
-      "Committee on Publication Ethics (COPE) standards require sanitization of author metadata, institutional affiliations, self-citations, and funding acknowledgments from manuscripts during double-blind review. Disclose all personal, commercial, or academic conflicts of interest within the last 36 months.",
+      "Committee on Publication Ethics (COPE) guidance recommends removing identifying author metadata, institutional affiliations, and funding acknowledgments during double-blind review, and disclosing relevant personal, commercial, or academic conflicts of interest.",
     keywords: ["peer review", "cope", "misconduct", "double-blind", "coi", "ethics"],
   },
   {
     id: "kb-fair-1",
     category: "data_fair",
-    title: "FAIR Data Management & COAR Notify Protocol",
-    section: "§1 Findable, Accessible, Interoperable, Reusable",
-    page: 2,
-    lines: "L15-L35",
+    sourceType: "platform_guide",
+    isVerifiedDocument: false,
+    title: "FAIR Data Management Principles",
+    section: "Findable, Accessible, Interoperable, Reusable",
     content:
-      "FAIR data principles require persistent DOIs, rich schema.org / RO-Crate metadata, open non-proprietary formats (HDF5, CSV, Parquet), and formal licensing (CC-BY 4.0 or CC0). Cambium uses COAR Notify to dispatch verifiable linked data notifications between repositories (Zenodo, Dryad) and preprint archives.",
-    keywords: ["fair", "data", "coar", "zenodo", "dryad", "ro-crate", "metadata"],
+      "FAIR data principles emphasize persistent identifiers (such as DOIs), structured metadata (e.g., schema.org or RO-Crate), open non-proprietary formats (such as CSV, HDF5, or Parquet), and explicit licensing (such as CC-BY 4.0 or CC0). Public repositories such as Zenodo and Dryad support open archival deposits.",
+    keywords: ["fair", "data", "zenodo", "dryad", "ro-crate", "metadata", "open access", "repository"],
   },
 
   // Cambium Platform & Operating System
   {
     id: "kb-plat-1",
     category: "platform",
+    sourceType: "platform_guide",
+    isVerifiedDocument: false,
     title: "Cambium Research Platform Architecture",
-    section: "§1 Modular Architecture & Living Materials Design",
-    page: 1,
-    lines: "L1-L25",
+    section: "Application Overview",
     content:
-      "Cambium is built on Next.js App Router, React 19, NestJS, and PostgreSQL with vector search. The Living Materials design system follows W3C Design Tokens (DTCG) across Parchment Light and Dark palettes.",
+      "Cambium is built on Next.js App Router, React 19, NestJS, and PostgreSQL with optional pgvector search. The Living Materials design system follows W3C Design Tokens (DTCG) across Parchment Light and Dark palettes.",
     keywords: ["cambium", "design", "tokens", "architecture", "nextjs", "nestjs", "wcag"],
   },
   {
     id: "kb-plat-2",
     category: "platform",
+    sourceType: "platform_guide",
+    isVerifiedDocument: false,
     title: "Hash-Chained Audit Log & Integrity Checks",
-    section: "§2 Activity History & Roles",
-    page: 2,
-    lines: "L20-L45",
+    section: "Activity History & Roles",
     content:
-      "Recorded workspace actions and exports can be reviewed in the Audit Log. Cambium chains SHA-256 entry hashes sequentially to help detect accidental or unauthorized edits to recorded entries.",
+      "Recorded workspace actions and exports can be reviewed in the Audit Log. Cambium chains SHA-256 entry hashes sequentially to provide tamper evidence for recorded entries (not external non-repudiation).",
     keywords: ["audit", "sha256", "hash-chain", "log", "roles", "security", "provenance"],
   },
 ];
@@ -297,31 +252,26 @@ function getRetriever(): LocalVectorRetriever {
 }
 
 /**
- * System prompts for the 3 scholarly personas
+ * System prompts for the scholarly personas (no invented example line citations)
  */
 function getSystemPrompt(persona: ScholarPersona): string {
   switch (persona) {
     case "Methodology Auditor":
       return `You are Cambium's Methodology Auditor agent.
-You evaluate scholarly research preprints and grant proposals with uncompromising academic rigor.
-Critique study design, control conditions, sample randomization, and threats to internal validity.
-Strict requirement: Format all critiques with exact line and section citations (e.g. [§3.2, p. 7, L142-148]).`;
+Evaluate study design, control conditions, sample randomization, and threats to internal validity using only retrieved source markers.`;
 
     case "Statistical Rigor":
       return `You are Cambium's Statistical Rigor Auditor agent.
-Audit mathematical assumptions, sample size power calculations, p-value distributions, multiple-hypothesis adjustments (Bonferroni, Benjamini-Hochberg FDR), and effect sizes.
-Strict requirement: Cite exact mathematical equations and statistical metrics (e.g. [Theorem 2, Eq. 4, p. 4]).`;
+Audit mathematical assumptions, sample size power calculations, multiple-hypothesis adjustments, and effect sizes using only retrieved evidence.`;
 
     case "Reproducibility Engine":
       return `You are Cambium's Reproducibility Engine agent.
-Inspect compute infrastructure dependencies (PyTorch/CUDA), random seed determinism, open data repository accessions (Zenodo, Dryad), and containerization.
-Strict requirement: Cite exact benchmarks, parameters, and repo dependencies (e.g. [Appendix C.4, p. 14, L310-318]).`;
+Inspect compute dependencies, random seed determinism, open data repository accessions, and containerization using only retrieved evidence.`;
 
     case "General Assistant":
     default:
       return `You are Cambium's AI Research Intelligence Assistant.
-You assist principal investigators, postdocs, and research fellows in discovering opportunities, verifying grant eligibility, extracting proposal deliverables, and aligning with institutional compliance.
-Ground all advice strictly in factual scholarly standards and cite your sources.`;
+Ground all advice strictly in verified retrieved sources and explicitly state when evidence is insufficient.`;
   }
 }
 
@@ -343,9 +293,12 @@ export async function queryRagEngine(options: {
     return {
       answer: synthesizeOfflineRag({ query: "", persona, retrieved: [] }),
       source: "offline-grounded-rag",
-      modelUsed: "Cambium In-Process Semantic RAG Engine",
+      mode: "local_keyword_reference",
+      modelUsed: "Local TF-IDF Reference Index (No Live LLM)",
       citations: [],
       hasGroundedEvidence: false,
+      disclaimer:
+        "Local offline reference index only; no live AI synthesis or uploaded workspace document search was performed.",
       latencyMs: Date.now() - startTime,
       persona,
     };
@@ -358,28 +311,29 @@ export async function queryRagEngine(options: {
     chunkId: chunk.id,
     title: chunk.title,
     section: chunk.section,
-    page: chunk.page || 1,
-    line: chunk.lines || "L1-L20",
+    ...(typeof chunk.page === "number" && chunk.page > 0 ? { page: chunk.page } : {}),
+    ...(chunk.lines ? { line: chunk.lines } : {}),
     snippet: chunk.content.length > 140 ? chunk.content.slice(0, 140) + "..." : chunk.content,
     similarity,
+    sourceType: chunk.sourceType,
+    isVerifiedDocument: chunk.isVerifiedDocument,
   }));
 
   // Build grounded context snippet
   const contextText = retrieved
     .map(
       (r, i) =>
-        `[Document ${i + 1}]: "${r.chunk.title}" (${r.chunk.section}, p. ${r.chunk.page || 1}, ${r.chunk.lines || "L1"}):\n${r.chunk.content}`
+        `[Reference ${i + 1}]: "${r.chunk.title}" (${r.chunk.section}):\n${r.chunk.content}`
     )
     .join("\n\n");
 
   const systemPrompt = getSystemPrompt(persona);
 
-  // Server-side AI proxy handles live Gemini calls; client uses grounded offline RAG synthesis
+  // Server-side AI proxy handles live Gemini calls; client uses local TF-IDF reference lookup
   // so no AI API keys are ever exposed in browser bundles.
   void systemPrompt;
   void contextText;
 
-  // High-Fidelity Grounded Offline RAG Synthesis
   const offlineAnswer = synthesizeOfflineRag({
     query,
     persona,
@@ -389,16 +343,19 @@ export async function queryRagEngine(options: {
   return {
     answer: offlineAnswer,
     source: "offline-grounded-rag",
-    modelUsed: "Cambium In-Process Semantic RAG Engine",
+    mode: "local_keyword_reference",
+    modelUsed: "Local TF-IDF Reference Index (No Live LLM)",
     citations,
     hasGroundedEvidence: citations.length > 0,
+    disclaimer:
+      "Local offline reference index only (TF-IDF keyword match against Cambium guides). Verify claims against primary sources.",
     latencyMs: Date.now() - startTime,
     persona,
   };
 }
 
 /**
- * Extractive & Semantic Grounded Synthesis for Offline Environments
+ * Extractive synthesis over local Cambium platform reference notes (never invents papers or numbers)
  */
 function synthesizeOfflineRag(args: {
   query: string;
@@ -408,52 +365,54 @@ function synthesizeOfflineRag(args: {
   const { query, persona, retrieved } = args;
 
   if (retrieved.length === 0) {
-    return `### 🔍 Cambium Research Intelligence Query
-No direct semantic vectors matched your query: **"${query}"**.
+    return `### Cambium Local Reference Search
+No local platform reference notes matched **"${query}"**.
 
-**Suggested Actions:**
-1. Try querying specific funding agencies: *Horizon Europe, NSF, NIH R01*.
-2. Try research keywords: *quantum coherence, neuromorphic computing, transformer attention, treewidth invariance*.
-3. Check platform compliance guides: *IRB protocol tracking, FAIR data standards, COPE double-blind review*.`;
+*Note: This offline helper searches only Cambium workflow guides—use the live Assistant or upload a document in Document Reader for evidence-grounded analysis.*
+
+**Suggested Topics:**
+1. Grant discovery checklists (*NSF, NIH, Horizon Europe eligibility verification*).
+2. Public methodological standards (*IRB protocol tracking, FAIR data management, COPE double-blind review*).
+3. Reference architecture (*transformer attention, Cambium platform architecture, audit log integrity*).`;
   }
 
   const primary = retrieved[0].chunk;
   const secondary = retrieved[1]?.chunk;
 
-  let text = `### 🧠 Cambium ${persona} Synthesis\n\n`;
-  text += `Based on dense semantic retrieval against the indexed scholarly knowledge base (vector similarity: **${(retrieved[0].similarity * 100).toFixed(1)}%**):\n\n`;
+  let text = `### Cambium ${persona} — Local Reference Note\n\n`;
+  text += `*Offline keyword match (score: **${(retrieved[0].similarity * 100).toFixed(1)}%**; not live LLM generation or primary PDF verification):*\n\n`;
 
-  text += `#### 1. Grounded Analysis — *${primary.title}*\n`;
-  text += `> **Source Citation:** [${primary.section}, p. ${primary.page || 1}, ${primary.lines || "L1"}]\n\n`;
+  text += `#### 1. ${primary.title}\n`;
+  text += `> **Section:** ${primary.section}\n\n`;
   text += `${primary.content}\n\n`;
 
   if (secondary) {
-    text += `#### 2. Cross-Disciplinary Corroboration — *${secondary.title}*\n`;
-    text += `> **Source Citation:** [${secondary.section}, p. ${secondary.page || 1}, ${secondary.lines || "L1"}]\n\n`;
+    text += `#### 2. Related Reference — ${secondary.title}\n`;
+    text += `> **Section:** ${secondary.section}\n\n`;
     text += `${secondary.content}\n\n`;
   }
 
-  // Persona-specific insights
+  // Persona-specific checklists (qualitative guidance only — zero invented measurements)
   if (persona === "Methodology Auditor") {
-    text += `#### 🛡️ Methodological Integrity Checklist:\n`;
-    text += `- **Internal Validity:** Control conditions and baseline datasets conform to institutional protocol standards.\n`;
-    text += `- **Sampling & Randomization:** Verify cohort selection against confounding demographic or computational variables.\n`;
-    text += `- **Action Item:** Ensure pre-registration DOI is deposited prior to journal submission.\n`;
+    text += `#### Methodological Integrity Checklist\n`;
+    text += `- **Internal Validity:** Check control conditions and baseline comparisons against the primary manuscript.\n`;
+    text += `- **Sampling & Randomization:** Review cohort selection for potential confounding variables.\n`;
+    text += `- **Verification Step:** Confirm any pre-registration DOI directly in the source registry.\n`;
   } else if (persona === "Statistical Rigor") {
-    text += `#### 📊 Statistical Rigor & Power Bounds:\n`;
-    text += `- **Asymptotic Complexity:** Formulations bounded within polynomial guarantees $\\mathcal{O}(N \\log N)$.\n`;
-    text += `- **Hypothesis Testing:** Apply Benjamini-Hochberg False Discovery Rate (FDR) adjustments for multi-parameter benchmarks.\n`;
-    text += `- **Power Calculation:** Ensure minimum sample size satisfies $1 - \\beta \\ge 0.80$ at $\\alpha = 0.05$.\n`;
+    text += `#### Statistical Rigor Checklist\n`;
+    text += `- **Assumptions & Complexity:** Verify stated mathematical bounds directly against the proof or methods section.\n`;
+    text += `- **Hypothesis Testing:** Check whether multiple-comparison adjustments (e.g., Bonferroni or Benjamini-Hochberg FDR) are reported.\n`;
+    text += `- **Power & Effect Sizes:** Confirm sample size rationale, confidence intervals, and effect sizes in the primary source.\n`;
   } else if (persona === "Reproducibility Engine") {
-    text += `#### ⚙️ Computational Reproducibility Parameters:\n`;
-    text += `- **FAIR Ingestion:** Deposit open raw artifacts to Zenodo / Dryad under CC-BY 4.0.\n`;
-    text += `- **Deterministic Seeds:** Fixed random seeds enforced across PyTorch/JAX execution graphs.\n`;
-    text += `- **Environment Lock:** Provide full Docker/Singularity container definitions with CUDA driver versions.\n`;
+    text += `#### Computational Reproducibility Checklist\n`;
+    text += `- **FAIR Artifacts:** Check whether raw data and code include open licenses and persistent repository DOIs (e.g., Zenodo or Dryad).\n`;
+    text += `- **Determinism:** Confirm random seed handling and software dependency pinning.\n`;
+    text += `- **Environment Spec:** Check for container definitions or hardware/runtime versions in the original repository.\n`;
   } else {
-    text += `#### 📋 Next Steps & Workspace Actions:\n`;
-    text += `1. Bookmark this opportunity or manuscript to your personal **Scholar OS**.\n`;
-    text += `2. Export citation records as BibTeX or sync with **IRB Compliance Workspace**.\n`;
-    text += `3. Launch collaborative proposal drafting in the **Scholar Workspace**.\n`;
+    text += `#### Next Steps\n`;
+    text += `1. Upload a PDF or open an indexed record in **Document Reader** for backend evidence retrieval.\n`;
+    text += `2. Verify funding deadlines and eligibility clauses directly on the official funder portal.\n`;
+    text += `3. Save verified references to your workspace.\n`;
   }
 
   return text;

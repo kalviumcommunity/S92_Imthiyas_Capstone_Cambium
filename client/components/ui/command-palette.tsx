@@ -261,15 +261,6 @@ const ITEMS: PaletteItem[] = [
     keywords: ["transformer", "llm", "deep learning", "nlp"],
   },
   {
-    id: "pap-2",
-    category: "papers",
-    title: "Living Mycelium Architectural Scaffolds for Carbon Capture",
-    subtitle: "Rostova et al. · Nature Materials 2026 · 1.4k citations",
-    href: "/reader",
-    badge: "PAPER",
-    keywords: ["bio", "materials", "mycelium", "climate", "carbon"],
-  },
-  {
     id: "pap-3",
     category: "papers",
     title: "AlphaFold 3: Accurate Structure Prediction of Biomolecular Complexes",
@@ -837,7 +828,8 @@ export function CommandPalette() {
                           className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[#3E6248] font-mono text-[10px]"
                           title={c.snippet}
                         >
-                          [{c.section}, p.{c.page}]
+                          [{c.section}
+                          {c.page && c.page > 0 ? `, p.${c.page}` : ""}]
                         </span>
                       ))}
                     </div>
