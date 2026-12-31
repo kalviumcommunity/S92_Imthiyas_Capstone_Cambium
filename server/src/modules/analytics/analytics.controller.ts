@@ -34,6 +34,7 @@ import { RedisService } from '../../common/redis/redis.service';
 import { UploadService } from '../upload/upload.service';
 import { PrivacyService } from '../privacy/privacy.service';
 import { StructuredLoggerService } from '../../common/logging/structured-logger.service';
+import { withRlsContext } from '../../database/rls-context.util';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -177,11 +178,20 @@ export class AnalyticsController implements OnModuleInit, OnModuleDestroy {
       try {
         const bReg = await this.dataSource.query(`SELECT to_regclass('public.backup_runs') AS oid`);
         if (bReg?.[0]?.oid) {
-          const bRows = await this.dataSource.query(
-            `SELECT verified_at, completed_at FROM backup_runs
-             WHERE lifecycle_state IN ('VERIFIED', 'COMPLETED', 'RETAINED')
-             ORDER BY COALESCE(verified_at, completed_at) DESC LIMIT 1`,
-          );
+          const queryBackupRuns = (runner: { query: (sql: string) => Promise<any> }) =>
+            runner.query(
+              `SELECT verified_at, completed_at FROM backup_runs
+               WHERE lifecycle_state IN ('VERIFIED', 'COMPLETED', 'RETAINED')
+               ORDER BY COALESCE(verified_at, completed_at) DESC LIMIT 1`,
+            );
+          const bRows =
+            typeof this.dataSource.transaction === 'function'
+              ? await withRlsContext(
+                  this.dataSource,
+                  { userId: 'system-health-monitor', role: UserRole.SUPER_ADMIN },
+                  queryBackupRuns,
+                )
+              : await queryBackupRuns(this.dataSource);
           const ts = bRows?.[0]?.verified_at || bRows?.[0]?.completed_at;
           latestBackupAgeHours = ts
             ? Number(((Date.now() - new Date(ts).getTime()) / 3_600_000).toFixed(2))
