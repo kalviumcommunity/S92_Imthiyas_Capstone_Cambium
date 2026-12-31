@@ -1,5 +1,7 @@
 # 01 — Cambium Research Engineering Maturity Assessment
 
+> **Historical Baseline (`44b9aa9`):** Active post-remediation status, scores, risks, and roadmap now live in [`docs/engineering/post-remediation-assessment/`](../post-remediation-assessment/01-POST-REMEDIATION-ENGINEERING-ASSESSMENT.md) (`Reassessment 002`, baseline `efa6d11`).
+
 **Document ID:** `CAMBIUM-EMA-2026-V1`  
 **Assessment Date:** `2026-12-30`  
 **Baseline Commit:** `44b9aa9` (local working tree includes uncommitted `README.md` + `docs/assets/readme/` + pre-existing edits to `opportunities/page.tsx`, `use-current-time.ts`, `36-live-calendar-and-dates.spec.ts`)  

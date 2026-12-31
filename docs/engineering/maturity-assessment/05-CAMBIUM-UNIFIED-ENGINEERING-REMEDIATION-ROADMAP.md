@@ -1,5 +1,7 @@
 # 05 — Cambium Research Unified Engineering Remediation Roadmap
 
+> **Superseded as active roadmap:** See [`docs/engineering/post-remediation-assessment/09-P2-ENGINEERING-EXECUTION-ROADMAP.md`](../post-remediation-assessment/09-P2-ENGINEERING-EXECUTION-ROADMAP.md) (`Reassessment 002`, Programmes `0`–`6`, baseline `efa6d11`).
+
 **Guiding Principle:** Integrate every verified gap into **existing** programmes under `docs/engineering/` — do **not** invent parallel programmes or build speculative distributed infrastructure.
 
 ---

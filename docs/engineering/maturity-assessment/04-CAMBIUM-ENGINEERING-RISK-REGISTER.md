@@ -1,5 +1,7 @@
 # 04 — Cambium Research Engineering Risk Register
 
+> **Superseded as active status:** See [`docs/engineering/post-remediation-assessment/10-UPDATED-ENGINEERING-RISK-REGISTER.md`](../post-remediation-assessment/10-UPDATED-ENGINEERING-RISK-REGISTER.md) (`Reassessment 002`, baseline `efa6d11`, `RSK-01`–`RSK-25`).
+
 **Scoring:** Severity × Likelihood · **Type:** `Defect` (verified in code today) vs `Arch Risk` (triggers under scale/multi-replica/failure) vs `Hypothetical` (future load).
 
 | Risk ID | Priority | Category | Type | Risk Description | Likelihood | Impact | Primary Evidence | Mitigation |
