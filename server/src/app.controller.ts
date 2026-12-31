@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { DatabaseDiagnosticService } from './database/database-diagnostic.service';
 import { RedisService } from './common/redis/redis.service';
 import { CircuitBreakerService, BreakerMetrics } from './common/resilience/circuit-breaker.service';
+import { UploadService } from './modules/upload/upload.service';
 import { JwtAuthGuard } from './modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from './modules/auth/guards/roles.guard';
 import { Roles } from './modules/auth/decorators/roles.decorator';
@@ -20,6 +21,8 @@ export class AppController {
     private readonly redisService: RedisService,
     @Optional()
     private readonly circuitBreakerService?: CircuitBreakerService,
+    @Optional()
+    private readonly uploadService?: UploadService,
   ) {}
 
   @Get('api/database/diagnostics')
@@ -47,6 +50,8 @@ export class AppController {
     const redis = await this.redisService.getHealthInfo();
     const circuitBreakers = this.circuitBreakerService?.getAllBreakers() || {};
 
+    const storage = this.uploadService?.getStorageStatus();
+
     return {
       status: 'ok',
       service: 'Cambium Core Platform API',
@@ -61,6 +66,8 @@ export class AppController {
       timestamp: new Date().toISOString(),
       database: 'connected',
       redis: redis.status === 'CONNECTED' ? 'connected' : 'degraded',
+      redisReason: redis.reason,
+      ...(storage ? { storage: { backend: storage.backend, durable: storage.durable } } : {}),
       circuitBreakers,
       environment: process.env.NODE_ENV || 'production',
     };
@@ -119,7 +126,6 @@ export class AppController {
       version: '2.0.0',
       database: 'PostgreSQL (Normalized 3NF + pgvector)',
       schema: 'public',
-      targetDb: process.env.POSTGRES_DB || 'cambium',
       documentation: '/api/docs',
       timestamp: new Date().toISOString(),
       endpoints: {

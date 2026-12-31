@@ -14,6 +14,21 @@ import {
 import { BackgroundJob } from '../../database/entities/background-job.entity';
 import { buildRedisTlsOptions } from '../redis/redis-tls.util';
 
+export function formatIsoWeekKey(date: Date): string {
+  const utc = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+function parseJobTimeoutMs(raw?: string): number {
+  const parsed = Number.parseInt(raw || '120000', 10);
+  if (!Number.isFinite(parsed) || parsed < 5_000) return 120_000;
+  return parsed;
+}
+
 @Injectable()
 export class QueueService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(QueueService.name);
@@ -42,7 +57,10 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
   }
 
   // Fallback processors registered per queue
-  private processors = new Map<string, (job: { id: string; name: string; data: any }) => Promise<any>>();
+  private processors = new Map<
+    string,
+    (job: { id: string; name: string; data: any }, signal?: AbortSignal) => Promise<any>
+  >();
   private inMemoryMetrics = {
     ingestion: { active: 0, completed: 0, failed: 0 },
     embedding: { active: 0, completed: 0, failed: 0 },
@@ -153,7 +171,10 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  registerProcessor(queueName: string, processor: (job: { id: string; name: string; data: any }) => Promise<any>) {
+  registerProcessor(
+    queueName: string,
+    processor: (job: { id: string; name: string; data: any }, signal?: AbortSignal) => Promise<any>,
+  ) {
     this.processors.set(queueName, processor);
 
     if (this.isRedisAvailable && this.redisClient) {
@@ -314,8 +335,26 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
           continue;
         }
 
+        let execTimer: NodeJS.Timeout | undefined;
+        let timedOut = false;
+        const abortController = new AbortController();
         try {
-          await processor({ id: job.id, name: job.jobName, data: job.payload });
+          const timeoutMs = parseJobTimeoutMs(process.env.JOB_EXECUTION_TIMEOUT_MS);
+          await Promise.race([
+            processor({ id: job.id, name: job.jobName, data: job.payload }, abortController.signal),
+            new Promise((_, reject) => {
+              execTimer = setTimeout(() => {
+                timedOut = true;
+                abortController.abort();
+                reject(
+                  new Error(
+                    `Job execution timed out after ${timeoutMs}ms (marked DEAD to prevent concurrent duplicate execution)`,
+                  ),
+                );
+              }, timeoutMs);
+              execTimer.unref?.();
+            }),
+          ]);
           job.status = 'COMPLETED';
           job.completedAt = new Date();
           job.lastError = null;
@@ -323,14 +362,19 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
         } catch (err: any) {
           const errorMsg = err?.message || String(err);
           job.lastError = errorMsg;
-          if (job.attempts >= job.maxAttempts) {
+          if (timedOut || job.attempts >= job.maxAttempts) {
             job.status = 'DEAD';
+            this.logger.error(
+              `[DEAD_LETTER] Background job ${job.id} (${job.queueName}/${job.jobName}) ${timedOut ? 'timed out' : `exhausted ${job.attempts} attempts`}: ${errorMsg}`,
+            );
           } else {
             const backoffMs = Math.min(60000, 2000 * Math.pow(2, job.attempts - 1));
             job.status = 'QUEUED';
             job.runAt = new Date(Date.now() + backoffMs);
           }
           await this.jobRepo.save(job);
+        } finally {
+          if (execTimer) clearTimeout(execTimer);
         }
       }
 
@@ -388,31 +432,63 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async addDigestJob(data: DigestJobData): Promise<{ id: string; isQueued: boolean }> {
+  async addDigestJob(data: DigestJobData): Promise<{ id: string; isQueued: boolean; deduplicated?: boolean }> {
+    const dt = data.scheduledTime ? new Date(data.scheduledTime) : new Date();
+    const idempotencyKey = `weekly-digest:${formatIsoWeekKey(dt)}`;
     if (this.isRedisAvailable && this.digestQueue) {
-      const job = await this.digestQueue.add(JOB_NAMES.RUN_WEEKLY_DIGEST, data, { attempts: 2 });
+      const job = await this.digestQueue.add(JOB_NAMES.RUN_WEEKLY_DIGEST, data, {
+        attempts: 2,
+        jobId: idempotencyKey,
+      });
       return { id: job.id || `digest-${Date.now()}`, isQueued: true };
     }
     return this.enqueueDurableJob({
       queueName: QUEUE_NAMES.DEADLINE_DIGEST,
       jobName: JOB_NAMES.RUN_WEEKLY_DIGEST,
       payload: data as any,
+      idempotencyKey,
       maxAttempts: 2,
     });
   }
 
   async getMetrics() {
     if (this.isRedisAvailable) {
+      const queuesList = [
+        this.ingestionQueue,
+        this.embeddingQueue,
+        this.emailQueue,
+        this.digestQueue,
+      ];
       const [ingestionCounts, embeddingCounts, emailCounts, digestCounts] = await Promise.all([
-        this.ingestionQueue?.getJobCounts('active', 'completed', 'failed', 'delayed', 'waiting') || { active: 0, completed: 0, failed: 0 },
-        this.embeddingQueue?.getJobCounts('active', 'completed', 'failed', 'delayed', 'waiting') || { active: 0, completed: 0, failed: 0 },
-        this.emailQueue?.getJobCounts('active', 'completed', 'failed', 'delayed', 'waiting') || { active: 0, completed: 0, failed: 0 },
-        this.digestQueue?.getJobCounts('active', 'completed', 'failed', 'delayed', 'waiting') || { active: 0, completed: 0, failed: 0 },
+        this.ingestionQueue?.getJobCounts('active', 'completed', 'failed', 'delayed', 'waiting') || { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
+        this.embeddingQueue?.getJobCounts('active', 'completed', 'failed', 'delayed', 'waiting') || { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
+        this.emailQueue?.getJobCounts('active', 'completed', 'failed', 'delayed', 'waiting') || { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
+        this.digestQueue?.getJobCounts('active', 'completed', 'failed', 'delayed', 'waiting') || { active: 0, completed: 0, failed: 0, delayed: 0, waiting: 0 },
       ]);
+      const allCounts = [ingestionCounts, embeddingCounts, emailCounts, digestCounts] as Array<Record<string, number>>;
+      const queued = allCounts.reduce((acc, c) => acc + Number(c.waiting || 0) + Number(c.delayed || 0), 0);
+      const running = allCounts.reduce((acc, c) => acc + Number(c.active || 0), 0);
+      const completed = allCounts.reduce((acc, c) => acc + Number(c.completed || 0), 0);
+      const dead = allCounts.reduce((acc, c) => acc + Number(c.failed || 0), 0);
+
+      let oldestTs = Infinity;
+      for (const q of queuesList) {
+        if (!q || typeof q.getWaiting !== 'function') continue;
+        try {
+          const waiting = await q.getWaiting(0, 0);
+          const ts = waiting?.[0]?.timestamp;
+          if (typeof ts === 'number' && ts < oldestTs) oldestTs = ts;
+        } catch {
+          // Ignore individual queue probe failure
+        }
+      }
+      const oldestPendingAgeSeconds =
+        Number.isFinite(oldestTs) ? Math.max(0, Math.floor((Date.now() - oldestTs) / 1000)) : 0;
 
       return {
         mode: 'redis-bullmq',
         isRedisAvailable: true,
+        summary: { queued, running, completed, dead, oldestPendingAgeSeconds },
         queues: {
           ingestion: ingestionCounts,
           embedding: embeddingCounts,
@@ -423,16 +499,27 @@ export class QueueService implements OnModuleInit, OnModuleDestroy {
     }
 
     if (this.jobRepo) {
-      const [queued, running, completed, dead] = await Promise.all([
+      const [queued, running, completed, dead, oldestQueued] = await Promise.all([
         this.jobRepo.count({ where: { status: 'QUEUED' } }),
         this.jobRepo.count({ where: { status: 'RUNNING' } }),
         this.jobRepo.count({ where: { status: 'COMPLETED' } }),
         this.jobRepo.count({ where: { status: 'DEAD' } }),
+        typeof this.jobRepo.findOne === 'function'
+          ? this.jobRepo.findOne({
+              where: { status: 'QUEUED' },
+              order: { createdAt: 'ASC' },
+            })
+          : Promise.resolve(null),
       ]);
+      const oldestRef = oldestQueued?.createdAt || oldestQueued?.runAt;
+      const oldestPendingAgeSeconds =
+        oldestRef
+          ? Math.max(0, Math.floor((Date.now() - new Date(oldestRef).getTime()) / 1000))
+          : 0;
       return {
         mode: 'postgres-durable-queue',
         isRedisAvailable: false,
-        summary: { queued, running, completed, dead },
+        summary: { queued, running, completed, dead, oldestPendingAgeSeconds },
         queues: this.inMemoryMetrics,
       };
     }

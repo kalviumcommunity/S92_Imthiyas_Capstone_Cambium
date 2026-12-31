@@ -13,11 +13,22 @@ export interface RateLimitResult {
   resetTime: number;
 }
 
+export type RedisHealthReason =
+  | 'connected'
+  | 'unconfigured'
+  | 'connection_failed'
+  | 'tls_error'
+  | 'disconnected';
+
 @Injectable()
 export class RedisService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RedisService.name);
   private client: Redis | null = null;
   private isConnected = false;
+  private destroyed = false;
+  private lastReason: RedisHealthReason = 'unconfigured';
+  private reconnectTimer: NodeJS.Timeout | null = null;
+  private reconnectAttempts = 0;
 
   // In-memory fallback cache for development/test environments without Redis
   private readonly memoryCache = new Map<string, CacheEntry>();
@@ -32,11 +43,46 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return {c, redis.call('TTL', KEYS[1])}
   `;
 
-  async onModuleInit() {
-    const redisUrl = process.env.REDIS_URL;
+  private classifyErrorReason(err: unknown): RedisHealthReason {
+    const code = String((err as any)?.code || '').toUpperCase();
+    const msg = String((err as any)?.message || err || '').toLowerCase();
+    if (
+      code.startsWith('ERR_TLS_') ||
+      code === 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' ||
+      code === 'DEPTH_ZERO_SELF_SIGNED_CERT' ||
+      code === 'SELF_SIGNED_CERT_IN_CHAIN' ||
+      code === 'CERT_HAS_EXPIRED' ||
+      code === 'ERR_TLS_CERT_ALTNAME_INVALID' ||
+      code === 'EPROTO' ||
+      msg.includes('tls') ||
+      msg.includes('ssl') ||
+      msg.includes('cert') ||
+      msg.includes('self-signed')
+    ) {
+      return 'tls_error';
+    }
+    return 'connection_failed';
+  }
+
+  private scheduleReconnect(redisUrl?: string) {
+    if (this.destroyed || this.reconnectTimer || process.env.NODE_ENV === 'test') return;
+    if (!redisUrl && !process.env.REDIS_HOST?.trim()) return;
+    const delayMs = Math.min(60_000, 5_000 * Math.pow(2, Math.min(this.reconnectAttempts, 4)));
+    this.reconnectAttempts += 1;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.destroyed) return;
+      this.probeAndConnect(redisUrl).catch(() => {});
+    }, delayMs);
+    this.reconnectTimer.unref?.();
+  }
+
+  private async probeAndConnect(redisUrl?: string) {
+    if (this.destroyed) return;
     const redisHost = process.env.REDIS_HOST || '127.0.0.1';
     const redisPort = parseInt(process.env.REDIS_PORT || '6379', 10);
     const redisPassword = process.env.REDIS_PASSWORD || undefined;
+    const shouldReconnect = Boolean(redisUrl || process.env.REDIS_HOST?.trim());
 
     try {
       const redisOptions = {
@@ -49,6 +95,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         ...buildRedisTlsOptions(redisUrl),
       };
 
+      if (this.client) {
+        this.client.removeAllListeners('error');
+        this.client.disconnect(false);
+      }
+
       this.client = redisUrl
         ? new Redis(redisUrl, redisOptions)
         : new Redis({
@@ -59,28 +110,65 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
           });
 
       this.client.on('connect', () => {
+        if (this.destroyed) {
+          this.client?.disconnect(false);
+          return;
+        }
         this.isConnected = true;
+        this.lastReason = 'connected';
+        this.reconnectAttempts = 0;
         this.logger.log(' Connected to Redis distributed cache & message broker');
       });
 
       this.client.on('error', (err) => {
+        this.lastReason = this.classifyErrorReason(err);
         if (this.isConnected) {
-          this.logger.warn(`Redis connection dropped: ${err.message}. Operating in resilient memory mode.`);
+          this.logger.warn(`Redis connection dropped (${this.lastReason}). Operating in resilient memory mode.`);
+          this.isConnected = false;
+          if (shouldReconnect) this.scheduleReconnect(redisUrl);
         }
-        this.isConnected = false;
+      });
+
+      this.client.on('close', () => {
+        if (this.isConnected) {
+          this.isConnected = false;
+          this.lastReason = 'disconnected';
+          if (shouldReconnect) this.scheduleReconnect(redisUrl);
+        }
       });
 
       await this.client.connect().catch((err) => {
-        this.logger.warn(`Redis server unavailable (${err.message}). Using resilient in-memory fallback.`);
+        if (this.destroyed) return;
+        this.lastReason = this.classifyErrorReason(err);
+        this.logger.warn(`Redis server unavailable (${this.lastReason}). Using resilient in-memory fallback.`);
         this.isConnected = false;
         if (this.client) {
           this.client.removeAllListeners('error');
           this.client.disconnect(false);
         }
+        if (shouldReconnect) this.scheduleReconnect(redisUrl);
       });
     } catch (err: any) {
-      this.logger.warn(`Failed to initialize Redis client: ${err?.message || err}. Fallback enabled.`);
+      if (this.destroyed) return;
+      this.lastReason = this.classifyErrorReason(err);
+      this.logger.warn(`Failed to initialize Redis client (${this.lastReason}). Fallback enabled.`);
       this.isConnected = false;
+      if (shouldReconnect) this.scheduleReconnect(redisUrl);
+    }
+  }
+
+  async onModuleInit() {
+    const redisUrl = process.env.REDIS_URL?.trim();
+    const hasDiscreteHost = Boolean(process.env.REDIS_HOST?.trim());
+
+    if (process.env.NODE_ENV === 'production' && !redisUrl && !hasDiscreteHost) {
+      this.isConnected = false;
+      this.lastReason = 'unconfigured';
+      this.logger.warn(
+        'REDIS_URL is not configured in production; operating in single-replica in-memory fallback.',
+      );
+    } else {
+      await this.probeAndConnect(redisUrl);
     }
 
     // Interval to purge expired memory entries every 60s
@@ -97,14 +185,27 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         }
       }
     }, 60000);
+    this.cleanupInterval.unref?.();
   }
 
   async onModuleDestroy() {
+    this.destroyed = true;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
     if (this.cleanupInterval) {
       clearInterval(this.cleanupInterval);
+      this.cleanupInterval = null;
     }
-    if (this.client && this.isConnected) {
-      await this.client.quit().catch(() => {});
+    if (this.client) {
+      const client = this.client;
+      this.client = null;
+      this.isConnected = false;
+      client.removeAllListeners?.('error');
+      client.removeAllListeners?.('close');
+      await client.quit?.().catch(() => {});
+      client.disconnect?.(false);
     }
   }
 
@@ -147,7 +248,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       try {
         return await this.client.get(key);
       } catch (err) {
-        this.logger.warn(`Redis get failed for key "${key}", checking memory cache.`);
+        this.logger.warn(`Redis get failed for prefix "${key.split(':')[0]}", checking memory cache.`);
       }
     }
 
@@ -173,7 +274,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         }
         return;
       } catch (err) {
-        this.logger.warn(`Redis set failed for key "${key}", using memory cache fallback.`);
+        this.logger.warn(`Redis set failed for prefix "${key.split(':')[0]}", using memory cache fallback.`);
       }
     }
 
@@ -191,7 +292,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
         const res = await this.client.set(key, value, 'EX', ttlSeconds, 'NX');
         return res === 'OK';
       } catch (err) {
-        this.logger.warn(`Redis setIfNotExists failed for key "${key}", using memory cache fallback.`);
+        this.logger.warn(`Redis setIfNotExists failed for prefix "${key.split(':')[0]}", using memory cache fallback.`);
       }
     }
 
@@ -214,7 +315,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       try {
         await this.client.del(key);
       } catch (err) {
-        this.logger.warn(`Redis del failed for key "${key}".`);
+        this.logger.warn(`Redis del failed for prefix "${key.split(':')[0]}".`);
       }
     }
     this.memoryCache.delete(key);
@@ -379,6 +480,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   async getHealthInfo(): Promise<{
     status: 'CONNECTED' | 'IN_MEMORY_FALLBACK';
     mode: 'DISTRIBUTED_REDIS' | 'RESILIENT_MEMORY';
+    reason: RedisHealthReason;
     pingMs: number;
     memoryCacheEntries: number;
     rateLimitEntries: number;
@@ -387,21 +489,25 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       const start = Date.now();
       try {
         await this.client.ping();
+        this.lastReason = 'connected';
         return {
           status: 'CONNECTED',
           mode: 'DISTRIBUTED_REDIS',
+          reason: 'connected',
           pingMs: Date.now() - start,
           memoryCacheEntries: this.memoryCache.size,
           rateLimitEntries: this.rateLimitStore.size,
         };
       } catch (err) {
-        this.logger.warn(`Redis ping check failed: ${err}`);
+        this.lastReason = this.classifyErrorReason(err);
+        this.logger.warn(`Redis ping check failed (${this.lastReason})`);
       }
     }
 
     return {
       status: 'IN_MEMORY_FALLBACK',
       mode: 'RESILIENT_MEMORY',
+      reason: this.lastReason === 'connected' ? 'disconnected' : this.lastReason,
       pingMs: 0,
       memoryCacheEntries: this.memoryCache.size,
       rateLimitEntries: this.rateLimitStore.size,
