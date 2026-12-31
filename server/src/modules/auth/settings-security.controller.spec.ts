@@ -41,9 +41,14 @@ describe('SettingsSecurityController (RFC 6238 TOTP 2FA, Sessions & Org Invites)
   });
 
   it('enrolls and activates 2FA with encrypted AES-256-GCM secret storage', async () => {
+    // OAuth-only account with 2FA disabled (no password_hash required for initial setup)
+    dataSource.query.mockResolvedValueOnce([
+      { password_hash: null, totp_secret: null, totp_enabled: false },
+    ]);
+    dataSource.query.mockResolvedValueOnce([]);
     const setup = await controller.setupTwoFactor(user);
     expect(setup.otpauthUri).toContain('otpauth://totp/');
-    const storedSecret = dataSource.query.mock.calls[0][1][1];
+    const storedSecret = dataSource.query.mock.calls[1][1][1];
     expect(storedSecret).toMatch(/^enc:v1:/);
     expect(storedSecret).not.toContain(setup.secret);
     expect(decryptTotpSecret(storedSecret)).toBe(setup.secret);

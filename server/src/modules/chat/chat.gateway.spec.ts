@@ -162,7 +162,7 @@ describe('ChatGateway (Authenticated & Room-Authorized)', () => {
     expect(hijackRes.success).toBe(false);
     expect(hijackRes.error).toBe('SECTION_LOCKED');
 
-    const stealUnlockRes = gateway.handleUnlockSection(collabSocket as any, { room, sectionId: 'methodology' });
+    const stealUnlockRes = await gateway.handleUnlockSection(collabSocket as any, { room, sectionId: 'methodology' });
     expect(stealUnlockRes?.success).toBe(false);
     expect(stealUnlockRes?.error).toBe('FORBIDDEN');
 

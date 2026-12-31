@@ -339,7 +339,7 @@ describe('Day 3 — Backend API Contracts, DTO Validation, ParseUUIDPipe & Owner
     expect(riskJson.callerId).toBe(creatorId);
   });
 
-  it('supports /api/v1/telemetry alias and enforces admin/officer RBAC (403 for basic researcher)', async () => {
+  it('supports /api/v1/telemetry alias and enforces SuperAdmin RBAC (403 for non-SuperAdmin roles)', async () => {
     const researcherRes = await fetch(`${baseUrl}/api/v1/telemetry/metrics`, {
       headers: { Authorization: `Bearer ${signToken(attackerId, UserRole.RESEARCHER)}` },
     });
@@ -348,6 +348,11 @@ describe('Day 3 — Backend API Contracts, DTO Validation, ParseUUIDPipe & Owner
     const officerRes = await fetch(`${baseUrl}/api/v1/telemetry/traces?limit=10`, {
       headers: { Authorization: `Bearer ${signToken(adminId, UserRole.COMPLIANCE_OFFICER)}` },
     });
-    expect(officerRes.status).toBe(200);
+    expect(officerRes.status).toBe(403);
+
+    const superAdminRes = await fetch(`${baseUrl}/api/v1/telemetry/traces?limit=10`, {
+      headers: { Authorization: `Bearer ${signToken(adminId, UserRole.SUPER_ADMIN)}` },
+    });
+    expect(superAdminRes.status).toBe(200);
   });
 });

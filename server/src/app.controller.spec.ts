@@ -25,7 +25,7 @@ describe('AppController', () => {
     expect(result.status).toBe('Active');
     expect(result.service).toContain('Cambium');
     expect(result.database).toContain('PostgreSQL');
-    expect(result.targetDb).toBe('cambium');
+    expect((result as any).targetDb).toBeUndefined();
     expect(result.documentation).toBe('/api/docs');
     expect(result.endpoints).toBeDefined();
     expect(result.endpoints.opportunities.base).toBe('GET /api/research-opportunities');

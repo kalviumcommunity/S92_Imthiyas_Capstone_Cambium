@@ -155,13 +155,14 @@ describe('Disaster Recovery & Backup Integrity Verification (OPS-06 / Remediatio
   });
 
   it('scripts directory contains zero rejectUnauthorized: false literals', () => {
+    const repoRoot = path.resolve(__dirname, '../../..');
     for (const rel of [
       'scripts/backup-db.mjs',
       'scripts/restore-db.mjs',
       'scripts/verify-db.mjs',
       'scripts/verify-backup-restore-drill.mjs',
     ]) {
-      const src = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+      const src = fs.readFileSync(path.resolve(repoRoot, rel), 'utf8');
       expect(src).not.toContain('rejectUnauthorized: false');
     }
   });
