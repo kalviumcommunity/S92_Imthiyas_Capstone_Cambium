@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { AiModelRegistry } from './ai-model-registry';
+import { AiObservabilityService } from '../analytics/ai-observability.service';
 
 export interface EmbeddingResult {
   embedding: number[];
@@ -8,6 +9,32 @@ export interface EmbeddingResult {
   model: string;
   embeddingVersion: string;
   isMockFallback: boolean;
+  embeddingMode?: 'live_provider' | 'deterministic_fallback';
+}
+
+export function isFallbackEmbeddingModel(model?: string | null): boolean {
+  if (!model || !model.trim()) return true;
+  const normalized = model.trim().toLowerCase();
+  return (
+    normalized.includes('fallback') ||
+    normalized.startsWith('sha256') ||
+    normalized === 'unavailable' ||
+    normalized === 'none'
+  );
+}
+
+export function isValidEmbeddingVector(
+  vec: unknown,
+  expectedDimension: number = 768,
+): vec is number[] {
+  if (!Array.isArray(vec) || vec.length !== expectedDimension) return false;
+  let normSq = 0;
+  for (let i = 0; i < vec.length; i++) {
+    const v = vec[i];
+    if (typeof v !== 'number' || !Number.isFinite(v)) return false;
+    normSq += v * v;
+  }
+  return normSq > 0;
 }
 
 @Injectable()
@@ -15,7 +42,10 @@ export class GeminiEmbeddingService {
   private readonly logger = new Logger(GeminiEmbeddingService.name);
   private readonly registry: AiModelRegistry;
 
-  constructor(@Optional() registry?: AiModelRegistry) {
+  constructor(
+    @Optional() registry?: AiModelRegistry,
+    @Optional() private readonly aiObservability?: AiObservabilityService,
+  ) {
     this.registry = registry || new AiModelRegistry();
   }
 
@@ -32,15 +62,24 @@ export class GeminiEmbeddingService {
   }
 
   private getApiKey(): string | undefined {
-    return process.env.GEMINI_API_KEY;
+    const key = process.env.GEMINI_API_KEY?.trim();
+    if (!key || key === 'your_google_gemini_api_key_here' || key.length <= 10) {
+      return undefined;
+    }
+    return key;
   }
 
   /**
    * Generates a 768-dimensional normalized embedding for text using Google Gemini.
-   * Enforces AbortController timeouts & dimension validation, falling back cleanly
-   * to a deterministic L2-normalized 768-dim vector when offline.
+   * Enforces AbortController timeouts, daily cost cap (fail closed), telemetry, and
+   * dimension validation, falling back cleanly to a deterministic L2-normalized vector
+   * marked `isMockFallback: true` (callers MUST NOT persist or compare against live vectors).
    */
-  async generateEmbedding(text: string): Promise<EmbeddingResult> {
+  async generateEmbedding(
+    text: string,
+    options?: { actorId?: string },
+  ): Promise<EmbeddingResult> {
+    const startMs = Date.now();
     const apiKey = this.getApiKey();
     const spec = this.registry.getSpec('embedding');
     const cleanText = text.trim();
@@ -49,83 +88,151 @@ export class GeminiEmbeddingService {
       return {
         embedding: new Array(this.targetDimension).fill(0),
         dimension: this.targetDimension,
-        model: this.defaultModel,
+        model: `${this.defaultModel}-deterministic-fallback`,
         embeddingVersion: this.embeddingVersion,
         isMockFallback: true,
+        embeddingMode: 'deterministic_fallback',
       };
     }
 
-    if (apiKey && apiKey !== 'your_google_gemini_api_key_here' && apiKey.length > 10) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), spec.timeoutMs);
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.defaultModel}:embedContent`;
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': apiKey,
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            model: `models/${this.defaultModel}`,
-            content: {
-              parts: [{ text: cleanText.slice(0, spec.maxInputTokens * 4) }],
-            },
-            outputDimensionality: this.targetDimension,
-          }),
-        });
-        clearTimeout(timer);
-
-        if (response.ok) {
-          const data = await response.json();
-          const values: number[] = data?.embedding?.values || [];
-          if (
-            values.length === this.targetDimension &&
-            values.every((v) => typeof v === 'number' && Number.isFinite(v))
-          ) {
-            return {
-              embedding: values,
-              dimension: this.targetDimension,
-              model: this.defaultModel,
-              embeddingVersion: this.embeddingVersion,
-              isMockFallback: false,
-            };
-          }
-          this.logger.warn(
-            `Embedding vector dimension mismatch (expected ${this.targetDimension}, got ${values.length}). Falling back cleanly.`,
+    if (apiKey) {
+      const rawCap = process.env.AI_DAILY_COST_CAP_USD;
+      const dailyCap = rawCap !== undefined && rawCap !== '' ? Number(rawCap) : NaN;
+      let capAllowsLiveCall = true;
+      if (Number.isFinite(dailyCap) && dailyCap > 0) {
+        if (
+          options?.actorId &&
+          this.aiObservability &&
+          typeof this.aiObservability.isDailyCostCapReached === 'function'
+        ) {
+          const capStatus = await this.aiObservability.isDailyCostCapReached(
+            options.actorId,
+            dailyCap,
           );
+          if (capStatus.capped) {
+            this.logger.warn(
+              capStatus.checkFailed
+                ? 'Unable to verify AI_DAILY_COST_CAP_USD for embedding call; failing closed to fallback.'
+                : `AI_DAILY_COST_CAP_USD ($${dailyCap}) reached for embedding call; skipping external API.`,
+            );
+            capAllowsLiveCall = false;
+          }
         } else {
           this.logger.warn(
-            `Gemini Embedding API returned status ${response.status}. Using deterministic fallback.`,
+            `AI_DAILY_COST_CAP_USD ($${dailyCap}) configured without actor/telemetry ledger for embedding; failing closed.`,
+          );
+          capAllowsLiveCall = false;
+        }
+      }
+
+      if (capAllowsLiveCall) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), spec.timeoutMs);
+        const boundedText = cleanText.slice(0, spec.maxInputTokens * 4);
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.defaultModel}:embedContent`;
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey,
+            },
+            signal: controller.signal,
+            body: JSON.stringify({
+              model: `models/${this.defaultModel}`,
+              content: {
+                parts: [{ text: boundedText }],
+              },
+              outputDimensionality: this.targetDimension,
+            }),
+          });
+          clearTimeout(timer);
+
+          if (response.ok) {
+            const data = await response.json();
+            const values: unknown = data?.embedding?.values;
+            if (isValidEmbeddingVector(values, this.targetDimension)) {
+              await this.aiObservability
+                ?.recordAiInteraction({
+                  actorId: options?.actorId || null,
+                  provider: 'google-gemini',
+                  model: this.defaultModel,
+                  requestType: 'embedding',
+                  inputChars: boundedText.length,
+                  outputChars: 0,
+                  latencyMs: Date.now() - startMs,
+                  outcome: 'SUCCESS',
+                  isLiveProviderCall: true,
+                })
+                .catch(() => {});
+              return {
+                embedding: values,
+                dimension: this.targetDimension,
+                model: this.defaultModel,
+                embeddingVersion: this.embeddingVersion,
+                isMockFallback: false,
+                embeddingMode: 'live_provider',
+              };
+            }
+            const receivedLen = Array.isArray(values) ? values.length : 'non-array';
+            this.logger.warn(
+              `Embedding vector dimension mismatch (expected ${this.targetDimension}, got ${receivedLen}). Falling back cleanly.`,
+            );
+          } else {
+            this.logger.warn(
+              `Gemini Embedding API returned status ${response.status}. Using deterministic fallback.`,
+            );
+          }
+        } catch (err: any) {
+          clearTimeout(timer);
+          this.logger.warn(
+            `Gemini Embedding API connection error (${err?.name === 'AbortError' ? 'timeout' : 'network'}). Using deterministic fallback.`,
           );
         }
-      } catch (err: any) {
-        clearTimeout(timer);
-        this.logger.warn(
-          `Gemini Embedding API connection error (${err?.name === 'AbortError' ? 'timeout' : 'network'}). Using deterministic fallback.`,
-        );
+
+        await this.aiObservability
+          ?.recordAiInteraction({
+            actorId: options?.actorId || null,
+            provider: 'google-gemini',
+            model: this.defaultModel,
+            requestType: 'embedding',
+            inputChars: boundedText.length,
+            outputChars: 0,
+            latencyMs: Date.now() - startMs,
+            outcome: 'FALLBACK',
+            failureCategory: 'EMBEDDING_PROVIDER_FALLBACK',
+            isLiveProviderCall: false,
+          })
+          .catch(() => {});
       }
     }
 
     // Deterministic mathematical fallback for offline/development mode
+    // Callers MUST check `isMockFallback` and MUST NOT persist or compare against live vectors.
     return {
       embedding: this.generateDeterministicVector(cleanText, this.targetDimension),
       dimension: this.targetDimension,
       model: `${this.defaultModel}-deterministic-fallback`,
       embeddingVersion: this.embeddingVersion,
       isMockFallback: true,
+      embeddingMode: 'deterministic_fallback',
     };
   }
 
   /**
    * Batch generation with rate-limiting support.
    */
-  async generateBatchEmbeddings(texts: string[], concurrency = 5): Promise<EmbeddingResult[]> {
+  async generateBatchEmbeddings(
+    texts: string[],
+    concurrency = 5,
+    options?: { actorId?: string },
+  ): Promise<EmbeddingResult[]> {
     const results: EmbeddingResult[] = [];
     for (let i = 0; i < texts.length; i += concurrency) {
       const chunk = texts.slice(i, i + concurrency);
-      const chunkResults = await Promise.all(chunk.map((t) => this.generateEmbedding(t)));
+      const chunkResults = await Promise.all(
+        chunk.map((t) => this.generateEmbedding(t, options)),
+      );
       results.push(...chunkResults);
     }
     return results;

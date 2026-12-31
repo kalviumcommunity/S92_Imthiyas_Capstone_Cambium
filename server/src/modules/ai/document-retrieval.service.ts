@@ -2,7 +2,11 @@ import { Injectable, Logger, Inject, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DocumentChunk } from './entities/document-chunk.entity';
-import { GeminiEmbeddingService } from './gemini-embedding.service';
+import {
+  GeminiEmbeddingService,
+  isFallbackEmbeddingModel,
+  isValidEmbeddingVector,
+} from './gemini-embedding.service';
 import { SharingService } from '../sharing/sharing.service';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 
@@ -54,17 +58,20 @@ export class DocumentRetrievalService {
     chunks: RetrievedChunkResult[];
     latencyMs: number;
     embeddingModelUsed?: string;
+    embeddingVersionUsed?: string;
     usedFallbackEmbedding?: boolean;
+    retrievalMode: 'hybrid' | 'lexical_only_fallback' | 'empty';
+    semanticSkippedReason?: string;
   }> {
     const startMs = Date.now();
     if (!this.chunkRepo) {
-      return { chunks: [], latencyMs: Date.now() - startMs };
+      return { chunks: [], latencyMs: Date.now() - startMs, retrievalMode: 'empty' };
     }
 
     const topK = Math.min(Math.max(Number(options.topK) || 5, 1), 25);
     const cleanQuery = (options.query || '').trim();
     if (!cleanQuery) {
-      return { chunks: [], latencyMs: Date.now() - startMs };
+      return { chunks: [], latencyMs: Date.now() - startMs, retrievalMode: 'empty' };
     }
 
     let resolvedOptions: AuthorizedRetrievalQuery = options;
@@ -83,18 +90,41 @@ export class DocumentRetrievalService {
     }
 
     const embService = this.embeddingService || new GeminiEmbeddingService();
-    const embResult = await embService.generateEmbedding(cleanQuery);
-    const { embedding, model: queryEmbeddingModel, isMockFallback } = embResult;
-    const vectorLiteral = `[${embedding.join(',')}]`;
-    const matchModel =
-      options.enforceEmbeddingModelMatch || (!isMockFallback && Boolean(queryEmbeddingModel))
-        ? queryEmbeddingModel
-        : undefined;
+    const embResult = await embService.generateEmbedding(cleanQuery, {
+      actorId: options.caller?.id,
+    });
+    const {
+      embedding,
+      dimension: queryDimension,
+      model: queryEmbeddingModel,
+      embeddingVersion: queryEmbeddingVersion,
+      isMockFallback,
+    } = embResult;
+    const expectedDim = typeof queryDimension === 'number' && queryDimension > 0 ? queryDimension : 768;
+    const vectorValid =
+      !isMockFallback &&
+      !isFallbackEmbeddingModel(queryEmbeddingModel) &&
+      isValidEmbeddingVector(embedding, expectedDim);
 
-    const [semantic, lexical] = await Promise.all([
-      this.fetchAuthorizedSemantic(vectorLiteral, topK * 2, resolvedOptions, matchModel),
-      this.fetchAuthorizedLexical(cleanQuery, topK * 2, resolvedOptions),
-    ]);
+    let semantic: (DocumentChunk & { rawDistance?: string })[] = [];
+    let semanticSkippedReason: string | undefined;
+
+    if (vectorValid) {
+      const vectorLiteral = `[${embedding.join(',')}]`;
+      semantic = await this.fetchAuthorizedSemantic(
+        vectorLiteral,
+        topK * 2,
+        resolvedOptions,
+        queryEmbeddingModel,
+        queryEmbeddingVersion,
+      );
+    } else {
+      semanticSkippedReason = isMockFallback
+        ? 'fallback_embedding_excluded_from_live_vector_space'
+        : 'invalid_or_untrusted_embedding_vector';
+    }
+
+    const lexical = await this.fetchAuthorizedLexical(cleanQuery, topK * 2, resolvedOptions);
 
     const merged = new Map<string, RetrievedChunkResult>();
     const seenContentHashes = new Set<string>();
@@ -141,11 +171,21 @@ export class DocumentRetrievalService {
       .sort((a, b) => b.rrfScore - a.rrfScore)
       .slice(0, topK);
 
+    const retrievalMode: 'hybrid' | 'lexical_only_fallback' | 'empty' =
+      ranked.length === 0
+        ? 'empty'
+        : vectorValid
+          ? 'hybrid'
+          : 'lexical_only_fallback';
+
     return {
       chunks: ranked,
       latencyMs: Date.now() - startMs,
       embeddingModelUsed: queryEmbeddingModel,
-      usedFallbackEmbedding: isMockFallback,
+      embeddingVersionUsed: queryEmbeddingVersion,
+      usedFallbackEmbedding: isMockFallback || !vectorValid,
+      retrievalMode,
+      ...(semanticSkippedReason ? { semanticSkippedReason } : {}),
     };
   }
 
@@ -191,14 +231,19 @@ export class DocumentRetrievalService {
     vectorLiteral: string,
     limit: number,
     options: AuthorizedRetrievalQuery,
-    embeddingModel?: string,
+    embeddingModel: string,
+    embeddingVersion?: string,
   ): Promise<(DocumentChunk & { rawDistance?: string })[]> {
     try {
       const qb = this.chunkRepo!.createQueryBuilder('chunk');
       this.applyAuthorizationScope(qb, options);
       qb.andWhere('chunk.embedding IS NOT NULL');
-      if (embeddingModel) {
-        qb.andWhere('chunk.embeddingModel = :embeddingModel', { embeddingModel });
+      qb.andWhere('chunk.embeddingModel = :embeddingModel', { embeddingModel });
+      qb.andWhere('chunk.embeddingSpaceStatus = :embSpaceStatus', {
+        embSpaceStatus: 'active_verified_model',
+      });
+      if (embeddingVersion) {
+        qb.andWhere('chunk.embeddingVersion = :embeddingVersion', { embeddingVersion });
       }
       qb.addSelect('chunk.embedding <=> :vectorLiteral::vector', 'rawDistance')
         .setParameter('vectorLiteral', vectorLiteral)
@@ -211,7 +256,7 @@ export class DocumentRetrievalService {
       );
     } catch (err: any) {
       this.logger.warn(`Chunk vector retrieval degraded; engaging ACL-scoped in-memory cosine fallback: ${err?.message}`);
-      return this.fallbackInMemorySemantic(vectorLiteral, limit, options, embeddingModel);
+      return this.fallbackInMemorySemantic(vectorLiteral, limit, options, embeddingModel, embeddingVersion);
     }
   }
 
@@ -219,16 +264,21 @@ export class DocumentRetrievalService {
     vectorLiteral: string,
     limit: number,
     options: AuthorizedRetrievalQuery,
-    embeddingModel?: string,
+    embeddingModel: string,
+    embeddingVersion?: string,
   ): Promise<(DocumentChunk & { rawDistance?: string })[]> {
     try {
       const queryVec: number[] = JSON.parse(vectorLiteral);
-      if (!Array.isArray(queryVec) || queryVec.length === 0) return [];
+      if (!isValidEmbeddingVector(queryVec, queryVec.length)) return [];
       const qb = this.chunkRepo!.createQueryBuilder('chunk');
       this.applyAuthorizationScope(qb, options);
       qb.andWhere('chunk.embedding IS NOT NULL');
-      if (embeddingModel) {
-        qb.andWhere('chunk.embeddingModel = :embeddingModel', { embeddingModel });
+      qb.andWhere('chunk.embeddingModel = :embeddingModel', { embeddingModel });
+      qb.andWhere('chunk.embeddingSpaceStatus = :embSpaceStatus', {
+        embSpaceStatus: 'active_verified_model',
+      });
+      if (embeddingVersion) {
+        qb.andWhere('chunk.embeddingVersion = :embeddingVersion', { embeddingVersion });
       }
       qb.orderBy('chunk.createdAt', 'DESC')
         .take(Math.max(limit * 5, 100));
@@ -236,7 +286,12 @@ export class DocumentRetrievalService {
       const items = await qb.getMany();
       if (!items.length) return [];
 
-      const scored = items.map((chunk) => {
+      const scored: (DocumentChunk & { rawDistance?: string })[] = [];
+      for (const chunk of items) {
+        if (chunk.embeddingModel !== embeddingModel) continue;
+        if (embeddingVersion && chunk.embeddingVersion !== embeddingVersion) continue;
+        if (chunk.embeddingSpaceStatus !== 'active_verified_model') continue;
+
         let vec: number[] | null = null;
         if (typeof chunk.embedding === 'string') {
           try {
@@ -247,9 +302,11 @@ export class DocumentRetrievalService {
         } else if (Array.isArray(chunk.embedding)) {
           vec = chunk.embedding;
         }
-        const distance = vec ? this.computeCosineDistance(queryVec, vec) : 1.0;
-        return Object.assign(chunk, { rawDistance: distance.toFixed(6) });
-      });
+        // Reject invalid, zero-norm, NaN/Infinity, or wrong-dimension stored vectors outright.
+        if (!vec || !isValidEmbeddingVector(vec, queryVec.length)) continue;
+        const distance = this.computeCosineDistance(queryVec, vec);
+        scored.push(Object.assign(chunk, { rawDistance: distance.toFixed(6) }));
+      }
 
       scored.sort((a, b) => parseFloat(a.rawDistance || '1') - parseFloat(b.rawDistance || '1'));
       return scored.slice(0, limit);

@@ -3,7 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { ResearchOpportunity } from '../opportunities/entities/research-opportunity.entity';
 import { Tag } from '../opportunities/entities/tag.entity';
-import { GeminiEmbeddingService } from '../ai/gemini-embedding.service';
+import {
+  GeminiEmbeddingService,
+  isFallbackEmbeddingModel,
+  isValidEmbeddingVector,
+} from '../ai/gemini-embedding.service';
 import { GrantsGovCrawler, CrawledOpportunity } from './crawlers/grants-gov.crawler';
 import { sanitizeHttpUrl } from './crawlers/crawler-http.util';
 import { OpenAlexCrawler } from './crawlers/openalex.crawler';
@@ -202,9 +206,13 @@ export class IngestionService implements OnModuleInit {
         }
       }
 
-      // Compute high-dimensional semantic embedding via Google Gemini text-embedding-004
+      // Compute high-dimensional semantic embedding via Google Gemini; never persist non-semantic fallback vectors.
       const embeddingText = `${item.title}. ${item.organization}. ${item.description}`;
       const embeddingResult = await this.geminiEmbeddingService.generateEmbedding(embeddingText);
+      const hasValidLiveEmbedding =
+        !embeddingResult?.isMockFallback &&
+        !isFallbackEmbeddingModel(embeddingResult?.model) &&
+        isValidEmbeddingVector(embeddingResult?.embedding, 768);
 
       // Persist to PostgreSQL 3NF table with canonical provenance & verification timestamp
       const newOpp = this.oppRepo.create({
@@ -223,8 +231,9 @@ export class IngestionService implements OnModuleInit {
         isArchived: false,
         lastVerifiedAt: new Date(),
         tags: tagEntities,
-        embedding: embeddingResult.embedding,
-        embeddingModel: embeddingResult.model,
+        embedding: hasValidLiveEmbedding ? embeddingResult.embedding : undefined,
+        embeddingModel: hasValidLiveEmbedding ? embeddingResult.model : null,
+        embeddingSpaceStatus: hasValidLiveEmbedding ? 'active_verified_model' : 'missing',
       });
 
       const saved = (await this.oppRepo.save(newOpp)) as ResearchOpportunity;

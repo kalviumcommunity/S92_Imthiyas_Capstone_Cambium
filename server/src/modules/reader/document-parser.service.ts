@@ -3,7 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { createHash } from 'crypto';
 import * as zlib from 'zlib';
-import { GeminiEmbeddingService } from '../ai/gemini-embedding.service';
+import {
+  GeminiEmbeddingService,
+  isFallbackEmbeddingModel,
+  isValidEmbeddingVector,
+} from '../ai/gemini-embedding.service';
 import { DocumentChunk, DocumentVisibility } from '../ai/entities/document-chunk.entity';
 
 export interface SemanticChunk {
@@ -63,6 +67,7 @@ export class DocumentParserService {
     rawText: string,
     documentTitle: string = 'Untitled Manuscript',
     generateEmbeddings: boolean = true,
+    actorId?: string,
   ): Promise<ParsedDocument> {
     const cleanText = (rawText || '').replace(/\r\n/g, '\n').trim();
     if (!cleanText) {
@@ -133,12 +138,21 @@ export class DocumentParserService {
     if (generateEmbeddings && chunks.length > 0) {
       try {
         const textSnippets = chunks.map((c) => `${c.sectionHeader}: ${c.text.slice(0, 800)}`);
-        const embeddings = await embService.generateBatchEmbeddings(textSnippets, 5);
+        const embeddings = await embService.generateBatchEmbeddings(textSnippets, 5, { actorId });
         embeddings.forEach((res, i) => {
-          if (chunks[i]) {
+          if (!chunks[i]) return;
+          const validLive =
+            !res.isMockFallback &&
+            !isFallbackEmbeddingModel(res.model) &&
+            isValidEmbeddingVector(res.embedding, 768);
+          if (validLive) {
             chunks[i].embedding = res.embedding;
             chunks[i].embeddingModel = res.model;
             chunks[i].embeddingVersion = res.embeddingVersion;
+          } else {
+            chunks[i].embedding = undefined;
+            chunks[i].embeddingModel = 'unavailable';
+            chunks[i].embeddingVersion = 'none';
           }
         });
       } catch (err: any) {
@@ -167,7 +181,12 @@ export class DocumentParserService {
     skippedUnchanged: number;
     parsed: ParsedDocument;
   }> {
-    const parsed = await this.parseAndChunk(options.rawText, options.title, true);
+    const parsed = await this.parseAndChunk(
+      options.rawText,
+      options.title,
+      true,
+      options.ownerId,
+    );
     if (!this.chunkRepo) {
       return {
         documentId: options.documentId,
@@ -184,7 +203,20 @@ export class DocumentParserService {
 
     const existingHashes = existing.map((e) => e.contentHash).join('|');
     const nextHashes = parsed.chunks.map((c) => c.contentHash).join('|');
-    if (existing.length === parsed.chunks.length && existingHashes === nextHashes && existing.length > 0) {
+    const existingMissingLiveEmb = existing.some(
+      (e) =>
+        e.embeddingSpaceStatus !== 'active_verified_model' ||
+        isFallbackEmbeddingModel(e.embeddingModel),
+    );
+    const parsedHasLiveEmb = parsed.chunks.some((c) =>
+      isValidEmbeddingVector(c.embedding, 768),
+    );
+    if (
+      existing.length === parsed.chunks.length &&
+      existingHashes === nextHashes &&
+      existing.length > 0 &&
+      !(existingMissingLiveEmb && parsedHasLiveEmb)
+    ) {
       return {
         documentId: options.documentId,
         persistedCount: 0,
@@ -193,9 +225,12 @@ export class DocumentParserService {
       };
     }
 
-    await this.chunkRepo.delete({ documentId: options.documentId });
-    const entities = parsed.chunks.map((c) =>
-      this.chunkRepo!.create({
+    const entities = parsed.chunks.map((c) => {
+      const hasValidEmbedding =
+        Boolean(c.embedding) &&
+        !isFallbackEmbeddingModel(c.embeddingModel) &&
+        isValidEmbeddingVector(c.embedding, 768);
+      return this.chunkRepo!.create({
         documentId: options.documentId,
         ownerId: options.ownerId,
         workspaceId: options.workspaceId || null,
@@ -207,18 +242,30 @@ export class DocumentParserService {
         chunkIndex: c.chunkIndex,
         content: c.text,
         contentHash: c.contentHash,
-        embedding: c.embedding,
-        embeddingModel: c.embeddingModel || 'gemini-embedding-001',
-        embeddingVersion: c.embeddingVersion || 'v1-768d',
+        embedding: hasValidEmbedding ? c.embedding : undefined,
+        embeddingModel: hasValidEmbedding ? c.embeddingModel! : 'unavailable',
+        embeddingVersion: hasValidEmbedding ? c.embeddingVersion || 'v1-768d' : 'none',
+        embeddingSpaceStatus: hasValidEmbedding ? 'active_verified_model' : 'missing',
         metadata: {
           estimatedTokens: c.estimatedTokens,
           ...(options.metadata || {}),
         },
-      }),
-    );
+      });
+    });
 
-    if (entities.length > 0) {
-      await this.chunkRepo.save(entities);
+    const persist = async (repo: Repository<DocumentChunk>) => {
+      await repo.delete({ documentId: options.documentId, ownerId: options.ownerId });
+      if (entities.length > 0) {
+        await repo.save(entities);
+      }
+    };
+
+    if (typeof this.chunkRepo.manager?.transaction === 'function') {
+      await this.chunkRepo.manager.transaction(async (em) => {
+        await persist(em.getRepository(DocumentChunk));
+      });
+    } else {
+      await persist(this.chunkRepo);
     }
 
     return {

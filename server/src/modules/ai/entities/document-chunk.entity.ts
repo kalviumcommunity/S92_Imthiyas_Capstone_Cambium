@@ -65,6 +65,14 @@ export class DocumentChunk {
   @Column({ name: 'embedding_version', type: 'varchar', length: 40, default: 'v1-768d' })
   embeddingVersion: string;
 
+  @Column({
+    name: 'embedding_space_status',
+    type: 'varchar',
+    length: 32,
+    default: 'legacy_unverified',
+  })
+  embeddingSpaceStatus: string;
+
   @Column({ type: 'jsonb', default: () => "'{}'::jsonb" })
   metadata: Record<string, any>;
 

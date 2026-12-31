@@ -5,7 +5,11 @@ import {
   ResearchOpportunity,
   OpportunityType,
 } from './entities/research-opportunity.entity';
-import { GeminiEmbeddingService } from '../ai/gemini-embedding.service';
+import {
+  GeminiEmbeddingService,
+  isFallbackEmbeddingModel,
+  isValidEmbeddingVector,
+} from '../ai/gemini-embedding.service';
 
 export interface ScoredOpportunity {
   opportunity: ResearchOpportunity;
@@ -56,6 +60,9 @@ export class HybridSearchService {
     query: string;
     count: number;
     results: ScoredOpportunity[];
+    retrievalMode?: 'hybrid' | 'lexical_only_fallback' | 'empty';
+    usedFallbackEmbedding?: boolean;
+    embeddingModelUsed?: string;
   }> {
     const limit = Math.max(1, Math.min(options.limit || 20, 50));
     const { type, funder, includeArchived = false } = options;
@@ -79,14 +86,32 @@ export class HybridSearchService {
       };
     }
 
-    // 1. Generate query embedding (768-dim)
-    const { embedding: queryEmbedding, model: embeddingModel } =
-      await this.embeddingService.generateEmbedding(cleanQuery);
-    const vectorLiteral = `[${queryEmbedding.join(',')}]`;
+    // 1. Generate query embedding (768-dim) and enforce strict embedding-space isolation
+    const embResult = await this.embeddingService.generateEmbedding(cleanQuery);
+    const {
+      embedding: queryEmbedding,
+      dimension: queryDimension,
+      model: embeddingModel,
+      isMockFallback,
+    } = embResult;
+    const expectedDim = typeof queryDimension === 'number' && queryDimension > 0 ? queryDimension : 768;
+    const vectorValid =
+      !isMockFallback &&
+      !isFallbackEmbeddingModel(embeddingModel) &&
+      isValidEmbeddingVector(queryEmbedding, expectedDim);
 
-    // 2. Parallel Search: Vector Semantic vs. Lexical FTS
+    // 2. Search: Vector Semantic (only when live valid vector matches model space) + Lexical FTS
     const [semanticCandidates, lexicalCandidates] = await Promise.all([
-      this.fetchSemanticCandidates(vectorLiteral, limit * 2, type, funder, includeArchived, embeddingModel),
+      vectorValid
+        ? this.fetchSemanticCandidates(
+            `[${queryEmbedding.join(',')}]`,
+            limit * 2,
+            type,
+            funder,
+            includeArchived,
+            embeddingModel,
+          )
+        : Promise.resolve([]),
       this.fetchLexicalCandidates(cleanQuery, limit * 2, type, funder, includeArchived),
     ]);
 
@@ -141,16 +166,19 @@ export class HybridSearchService {
       query: cleanQuery,
       count: sorted.length,
       results: sorted,
+      retrievalMode: sorted.length === 0 ? 'empty' : vectorValid ? 'hybrid' : 'lexical_only_fallback',
+      usedFallbackEmbedding: Boolean(isMockFallback || !vectorValid),
+      embeddingModelUsed: embeddingModel,
     };
   }
 
   private async fetchSemanticCandidates(
     vectorLiteral: string,
     limit: number,
-    type?: OpportunityType,
-    funder?: string,
-    includeArchived = false,
-    embeddingModel?: string,
+    type: OpportunityType | undefined,
+    funder: string | undefined,
+    includeArchived: boolean,
+    embeddingModel: string,
   ): Promise<(ResearchOpportunity & { rawDistance?: string })[]> {
     try {
       const qb = this.oppRepo
@@ -158,16 +186,15 @@ export class HybridSearchService {
         .leftJoinAndSelect('opp.tags', 'tag')
         .leftJoinAndSelect('opp.createdBy', 'creator')
         .where('opp.embedding IS NOT NULL')
+        .andWhere('opp.embedding_model = :embeddingModel', { embeddingModel })
+        .andWhere('opp.embedding_space_status = :embSpaceStatus', {
+          embSpaceStatus: 'active_verified_model',
+        })
         .addSelect('opp.embedding <=> :vectorLiteral::vector', 'rawDistance')
         .setParameter('vectorLiteral', vectorLiteral)
         .orderBy('rawDistance', 'ASC')
         .take(limit);
 
-      if (embeddingModel) {
-        qb.andWhere('(opp.embedding_model IS NULL OR opp.embedding_model = :embeddingModel)', {
-          embeddingModel,
-        });
-      }
       if (!includeArchived) {
         qb.andWhere('opp.isArchived = :isArchived', { isArchived: false });
       }
@@ -192,24 +219,24 @@ export class HybridSearchService {
   private async fallbackInMemorySemanticSearch(
     vectorLiteral: string,
     limit: number,
-    type?: OpportunityType,
-    funder?: string,
-    includeArchived = false,
-    embeddingModel?: string,
+    type: OpportunityType | undefined,
+    funder: string | undefined,
+    includeArchived: boolean,
+    embeddingModel: string,
   ): Promise<(ResearchOpportunity & { rawDistance?: string })[]> {
     try {
       const queryVec: number[] = JSON.parse(vectorLiteral);
+      if (!isValidEmbeddingVector(queryVec, queryVec.length)) return [];
       const qb = this.oppRepo
         .createQueryBuilder('opp')
         .leftJoinAndSelect('opp.tags', 'tag')
         .leftJoinAndSelect('opp.createdBy', 'creator')
-        .where('opp.embedding IS NOT NULL');
-
-      if (embeddingModel) {
-        qb.andWhere('(opp.embedding_model IS NULL OR opp.embedding_model = :embeddingModel)', {
-          embeddingModel,
+        .where('opp.embedding IS NOT NULL')
+        .andWhere('opp.embedding_model = :embeddingModel', { embeddingModel })
+        .andWhere('opp.embedding_space_status = :embSpaceStatus', {
+          embSpaceStatus: 'active_verified_model',
         });
-      }
+
       if (!includeArchived) qb.andWhere('opp.isArchived = :isArchived', { isArchived: false });
       if (type) qb.andWhere('opp.type = :type', { type });
       if (funder) qb.andWhere('opp.organization ILIKE :funder', { funder: `%${funder}%` });
@@ -218,7 +245,11 @@ export class HybridSearchService {
       const items = await qb.getMany();
       if (!items.length) return [];
 
-      const scored = items.map((opp) => {
+      const scored: (ResearchOpportunity & { rawDistance?: string })[] = [];
+      for (const opp of items) {
+        if (opp.embeddingModel !== embeddingModel) continue;
+        if (opp.embeddingSpaceStatus !== 'active_verified_model') continue;
+
         let oppVec: number[] | null = null;
         if (typeof opp.embedding === 'string') {
           try {
@@ -229,12 +260,15 @@ export class HybridSearchService {
         } else if (Array.isArray(opp.embedding)) {
           oppVec = opp.embedding;
         }
-
-        const distance = oppVec ? this.computeCosineDistance(queryVec, oppVec) : 1.0;
-        return Object.assign(opp, {
-          rawDistance: distance.toFixed(6),
-        });
-      });
+        // Reject invalid, zero-norm, NaN/Infinity, or wrong-dimension stored vectors outright.
+        if (!oppVec || !isValidEmbeddingVector(oppVec, queryVec.length)) continue;
+        const distance = this.computeCosineDistance(queryVec, oppVec);
+        scored.push(
+          Object.assign(opp, {
+            rawDistance: distance.toFixed(6),
+          }),
+        );
+      }
 
       scored.sort((a, b) => parseFloat(a.rawDistance || '1') - parseFloat(b.rawDistance || '1'));
       return scored.slice(0, limit);

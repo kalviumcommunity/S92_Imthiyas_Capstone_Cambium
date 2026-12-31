@@ -313,12 +313,7 @@ async function seedDatabase() {
     if (i % 2 === 0 && tagMap.get('open-access')) oppTags.push(tagMap.get('open-access')!);
     if (i % 3 === 0 && tagMap.get('irb-compliant')) oppTags.push(tagMap.get('irb-compliant')!);
 
-    // Precalculate 768-dim normalized embedding
-    const embedding = embeddingService.generateDeterministicVector(
-      `${title} ${funder} ${domain.category} ${domain.tags.join(' ')}`,
-      768,
-    );
-
+    // Do not persist non-semantic SHA-256 vectors into pgvector; lexical FTS indexes seeded rows cleanly.
     const opportunity = oppRepo.create({
       title,
       type: oppType,
@@ -329,14 +324,15 @@ async function seedDatabase() {
       createdById: user.id,
       createdBy: user,
       tags: oppTags,
-      embedding,
+      embedding: undefined,
+      embeddingModel: null,
     });
 
     batchOpportunities.push(opportunity);
     createdCounter++;
   }
 
-  console.log(`⚙️  Inserting ${batchOpportunities.length} opportunities with 768-dim pgvector embeddings in chunks...`);
+  console.log(`⚙️  Inserting ${batchOpportunities.length} opportunities (lexical FTS ready; live embeddings pending GEMINI_API_KEY)...`);
 
   // Insert in batches of 50 for database stability
   const chunkSize = 50;
@@ -349,8 +345,8 @@ async function seedDatabase() {
   const finalCount = await oppRepo.count();
   console.log(`\n🎉 Seed Pipeline Complete!`);
   console.log(`📚 Total Opportunities in Catalog: ${finalCount}`);
-  console.log(`🔮 Vector Embeddings Verified: All ${finalCount} records mapped to 768 dimensions.`);
-  console.log(`🛡️  Ready for pgvector HNSW Cosine Search and Reciprocal Rank Fusion.\n`);
+  console.log(`🔍 Search Mode: PostgreSQL FTS ready (no synthetic SHA-256 vectors written to pgvector).`);
+  console.log(`🛡️  Run re-embedding with GEMINI_API_KEY configured to populate verified vector embeddings.\n`);
 
   await dataSource.destroy();
 }

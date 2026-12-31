@@ -107,6 +107,14 @@ export class ResearchOpportunity {
   @Column({ name: 'embedding_model', type: 'varchar', length: 120, nullable: true })
   embeddingModel?: string | null;
 
+  @Column({
+    name: 'embedding_space_status',
+    type: 'varchar',
+    length: 32,
+    default: 'legacy_unverified',
+  })
+  embeddingSpaceStatus: string;
+
   @OneToMany(() => Bookmark, (bookmark) => bookmark.opportunity)
   bookmarks: Bookmark[];
 
