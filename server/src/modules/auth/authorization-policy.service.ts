@@ -14,6 +14,7 @@ import {
 } from '../institution/entities/institution-membership.entity';
 import { GroupProject } from '../projects/entities/group-project.entity';
 import { ProjectMember, ProjectMemberStatus } from '../projects/entities/project-member.entity';
+import { isMembershipActive } from '../../common/authz/active-membership.util';
 import type { AuthenticatedUser } from './guards/jwt-auth.guard';
 
 export enum Permission {
@@ -412,7 +413,7 @@ export class AuthorizationPolicyService {
       const lead = await this.projectMemberRepo.findOne({
         where: { projectId, userId: caller.id, status: ProjectMemberStatus.ACCEPTED },
       });
-      if (!lead || lead.creditRole !== 'Lead PI') {
+      if (!lead || !isMembershipActive(lead) || lead.creditRole !== 'Lead PI') {
         throw new ForbiddenException('Only workspace Lead PI or Owner may perform this operation.');
       }
       return;
@@ -422,7 +423,7 @@ export class AuthorizationPolicyService {
       where: { projectId, userId: caller.id },
     });
 
-    if (!membership || membership.status !== ProjectMemberStatus.ACCEPTED) {
+    if (!membership || membership.status !== ProjectMemberStatus.ACCEPTED || !isMembershipActive(membership)) {
       throw new ForbiddenException(
         'Access denied: Active ACCEPTED workspace membership required.',
       );

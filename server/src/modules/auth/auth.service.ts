@@ -232,21 +232,22 @@ export class AuthService {
           [rows[0].inviter_id],
         );
         const inviter = inviterRows?.[0];
-        if (inviter) {
-          if (inviter.status && inviter.status !== UserAccountStatus.ACTIVE) {
-            throw new BadRequestException('Invitation is no longer valid because the inviter account is inactive.');
-          }
-          if (
-            inviter.role !== UserRole.SUPER_ADMIN &&
-            inviter.organization_id !== rows[0].organization_id
-          ) {
-            throw new BadRequestException('Invitation is no longer valid because the inviter left this organization.');
-          }
-          try {
-            assertCanInviteRole(inviter.role, rows[0].role as UserRole);
-          } catch {
-            throw new BadRequestException('Invitation is no longer valid because the inviter no longer holds authority for this role.');
-          }
+        if (!inviter) {
+          throw new BadRequestException('Invitation is no longer valid because the inviter account no longer exists.');
+        }
+        if (inviter.status && inviter.status !== UserAccountStatus.ACTIVE) {
+          throw new BadRequestException('Invitation is no longer valid because the inviter account is inactive.');
+        }
+        if (
+          inviter.role !== UserRole.SUPER_ADMIN &&
+          inviter.organization_id !== rows[0].organization_id
+        ) {
+          throw new BadRequestException('Invitation is no longer valid because the inviter left this organization.');
+        }
+        try {
+          assertCanInviteRole(inviter.role, rows[0].role as UserRole);
+        } catch {
+          throw new BadRequestException('Invitation is no longer valid because the inviter no longer holds authority for this role.');
         }
       }
 
@@ -578,7 +579,30 @@ export class AuthService {
         });
         if (userInfoRes.ok) {
           const gData = await userInfoRes.json();
-          if (gData?.email && gData?.email_verified !== false) {
+          // Verify OAuth2 bearer access token audience matches GOOGLE_CLIENT_ID when configured
+          // (prevents confused-deputy login with a token minted for another Google app).
+          let audienceOk = true;
+          const configuredClientId = process.env.GOOGLE_CLIENT_ID?.trim();
+          if (configuredClientId) {
+            const tokenInfoRes = await fetch(
+              `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`,
+              {
+                signal:
+                  typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+                    ? AbortSignal.timeout(10000)
+                    : undefined,
+              },
+            ).catch(() => null);
+            if (!tokenInfoRes || !tokenInfoRes.ok) {
+              audienceOk = false;
+            } else {
+              const tInfo = await tokenInfoRes.json().catch(() => null);
+              const aud = String(tInfo?.aud || tInfo?.issued_to || '').trim();
+              const azp = String(tInfo?.azp || '').trim();
+              audienceOk = aud === configuredClientId || azp === configuredClientId;
+            }
+          }
+          if (audienceOk && gData?.email && gData?.email_verified !== false) {
             email = String(gData.email).toLowerCase();
             fullName = gData.name || gData.given_name || '';
             photoUrl = gData.picture;
@@ -1294,6 +1318,9 @@ export class AuthService {
           'Cambium Research · Your 6-digit verification code',
           html,
         );
+        if (!res.success && !res.isMockFallback) {
+          this.logger.warn(`Password reset email delivery failed for account ${user.id}`);
+        }
         deliveryMode = res.isMockFallback ? 'outbox_console' : 'email';
       } else {
         deliveryMode = 'outbox_console';
@@ -1304,10 +1331,10 @@ export class AuthService {
       }
     }
 
+    // Always return an identical response shape so callers cannot enumerate valid accounts.
     return {
       success: true,
       message: 'If an account exists for that email, a 6-digit verification code has been sent.',
-      deliveryMode,
       cooldownSeconds: 45,
     };
   }

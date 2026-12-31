@@ -52,6 +52,8 @@ export class EmailService {
    * Generic mail sender integrating Resend with honest production failure reporting
    */
   async sendMail(to: string, subject: string, html: string): Promise<EmailSendResult> {
+    const safeTo = String(to || '').replace(/[\r\n]+/g, '').trim();
+    const safeSubject = String(subject || '').replace(/[\r\n]+/g, ' ').trim();
     const apiKey = this.getApiKey();
     const textFallback = this.stripHtml(html);
     const isProd = process.env.NODE_ENV === 'production';
@@ -67,8 +69,8 @@ export class EmailService {
           signal: AbortSignal.timeout(6000),
           body: JSON.stringify({
             from: this.getSenderEmail(),
-            to,
-            subject,
+            to: safeTo,
+            subject: safeSubject,
             html,
             text: textFallback,
           }),
@@ -76,12 +78,12 @@ export class EmailService {
 
         if (response.ok) {
           const data = await response.json();
-          this.logger.log(` Email successfully sent via Resend: [${data.id}] to ${to}`);
+          this.logger.log(` Email successfully sent via Resend: [${data.id}] to ${safeTo}`);
           return {
             success: true,
             messageId: data.id,
-            recipient: to,
-            subject,
+            recipient: safeTo,
+            subject: safeSubject,
             isMockFallback: false,
           };
         } else {

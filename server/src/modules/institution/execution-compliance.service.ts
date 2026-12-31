@@ -15,7 +15,11 @@ import {
   ReviewComplianceProtocolDto,
 } from './dto/institution.dto';
 import { OutboxService } from '../../common/outbox/outbox.service';
-import { assertTenantRecordAccess, isInstitutionWideRole } from './institution-access.util';
+import {
+  assertTenantRecordAccess,
+  isInstitutionWideRole,
+  validateInstitutionLinkedFks,
+} from './institution-access.util';
 import type { AuthenticatedUser } from '../auth/guards/jwt-auth.guard';
 import { AuthorizationPolicyService } from '../auth/authorization-policy.service';
 import { UserRole } from '../users/entities/user.entity';
@@ -236,6 +240,10 @@ export class ExecutionComplianceService {
   }
 
   async submitComplianceProtocol(user: AuthenticatedUser, dto: CreateComplianceProtocolDto) {
+    await validateInstitutionLinkedFks(this.dataSource, user, {
+      departmentId: dto.departmentId || user.departmentId || undefined,
+      projectId: dto.projectId || undefined,
+    });
     const protocol = await this.protocolRepo.save(
       this.protocolRepo.create({
         organizationId: user.organizationId || null,

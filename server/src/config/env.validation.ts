@@ -45,6 +45,16 @@ export function validateStartupEnvironment(
   checkSecret('JWT_REFRESH_SECRET', 32);
   checkSecret('AUDIT_HMAC_SECRET', 32);
 
+  if (env.TOTP_ENCRYPTION_KEY && env.TOTP_ENCRYPTION_KEY.trim().length > 0) {
+    if (isProd && PLACEHOLDER_PATTERN.test(env.TOTP_ENCRYPTION_KEY)) {
+      errors.push('TOTP_ENCRYPTION_KEY appears to contain an example/placeholder value in production');
+    } else if (isProd && env.TOTP_ENCRYPTION_KEY.trim().length < 32) {
+      errors.push('TOTP_ENCRYPTION_KEY must be at least 32 characters in production');
+    }
+  } else if (isProd) {
+    warnings.push('TOTP_ENCRYPTION_KEY is unset in production; TOTP secret encryption currently falls back to JWT_SECRET');
+  }
+
   if (env.CRON_API_KEY && env.CRON_API_KEY.trim().length > 0) {
     if (PLACEHOLDER_PATTERN.test(env.CRON_API_KEY)) {
       errors.push('CRON_API_KEY appears to contain an example/placeholder value');

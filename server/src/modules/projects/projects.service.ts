@@ -180,6 +180,10 @@ export class ProjectsService {
       throw new NotFoundException('Project owner profile not found.');
     }
 
+    if (dto.targetGrantId) {
+      await this.assertAccessibleTargetGrant(dto.targetGrantId, owner);
+    }
+
     const savedProject = await this.runInTransaction(async (ctx) => {
       const project = ctx.projectRepo.create({
         ownerId,
@@ -237,6 +241,29 @@ export class ProjectsService {
       message: 'Research workspace initialized successfully.',
       data: savedProject,
     };
+  }
+
+  private async assertAccessibleTargetGrant(
+    targetGrantId: string,
+    caller: { id: string; role?: string; organizationId?: string | null },
+  ): Promise<void> {
+    if (!this.dataSource?.isInitialized) return;
+    const rows = await this.dataSource.query(
+      `SELECT id, organization_id, created_by_id FROM public.research_opportunities WHERE id = $1 LIMIT 1`,
+      [targetGrantId],
+    );
+    const opp = rows?.[0];
+    if (!opp) {
+      throw new NotFoundException('Target grant opportunity not found.');
+    }
+    if (
+      caller.role !== 'SuperAdmin' &&
+      opp.organization_id &&
+      opp.organization_id !== caller.organizationId &&
+      opp.created_by_id !== caller.id
+    ) {
+      throw new ForbiddenException('Access denied: target grant belongs to another institution.');
+    }
   }
 
   /**
@@ -788,6 +815,11 @@ export class ProjectsService {
       throw new ConflictException(
         'This workspace was updated by another collaborator. Refresh the page to load the latest changes before saving.',
       );
+    }
+
+    if (grantChanging && dto.targetGrantId) {
+      const requester = await this.userRepo.findOne({ where: { id: requesterId } });
+      await this.assertAccessibleTargetGrant(dto.targetGrantId, requester || { id: requesterId });
     }
 
     if (dto.title !== undefined) project.title = dto.title;

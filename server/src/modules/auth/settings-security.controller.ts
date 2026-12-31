@@ -461,7 +461,8 @@ export class SettingsSecurityController {
     let emailDispatched = false;
     if (this.emailService && typeof this.emailService.sendMail === 'function') {
       try {
-        const baseUrl = (process.env.FRONTEND_URL || 'https://cambium-research.vercel.app').replace(/\/$/, '');
+        const rawBase = (process.env.FRONTEND_URL || 'https://cambium-research.vercel.app').trim().replace(/\/$/, '');
+        const baseUrl = /^https?:\/\//i.test(rawBase) ? rawBase : 'https://cambium-research.vercel.app';
         const inviteUrl = `${baseUrl}/sign-up?invite=${rawToken}`;
         const html = `
         <!DOCTYPE html>
