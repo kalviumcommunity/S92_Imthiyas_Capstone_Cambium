@@ -11,6 +11,12 @@ export class CloudflarePurgeService {
    */
   async purgeTags(tags: string[]): Promise<boolean> {
     if (!this.zoneId || !this.apiToken) {
+      if (process.env.NODE_ENV === 'production') {
+        this.logger.warn(
+          'Cloudflare cache tag purge requested in production without CLOUDFLARE_ZONE_ID/CLOUDFLARE_API_TOKEN; failing closed.',
+        );
+        return false;
+      }
       this.logger.debug(
         `[Local/Dev Mode] Simulated Cloudflare Edge Cache purge for tags: [${tags.join(', ')}]`,
       );
@@ -48,6 +54,12 @@ export class CloudflarePurgeService {
    */
   async purgeUrls(urls: string[]): Promise<boolean> {
     if (!this.zoneId || !this.apiToken) {
+      if (process.env.NODE_ENV === 'production') {
+        this.logger.warn(
+          'Cloudflare cache URL purge requested in production without CLOUDFLARE_ZONE_ID/CLOUDFLARE_API_TOKEN; failing closed.',
+        );
+        return false;
+      }
       this.logger.debug(
         `[Local/Dev Mode] Simulated Cloudflare Edge Cache purge for URLs: [${urls.join(', ')}]`,
       );

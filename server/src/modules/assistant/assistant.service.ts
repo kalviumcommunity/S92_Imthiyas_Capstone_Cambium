@@ -6,6 +6,7 @@ import {
   forwardRef,
   NotFoundException,
   ForbiddenException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -37,17 +38,12 @@ import {
   VerifiedCitation,
 } from './citation-verifier.service';
 import { AiToolRegistry, ExecutedToolTrace } from './ai-tool-registry';
+import {
+  redactPiiForExternalLlm,
+  sanitizeLlmMarkdownOutput,
+} from '../../common/security/pii-redactor.util';
 
-export function redactPiiForExternalLlm(text: string): string {
-  if (!text) return '';
-  return text
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED_TOKEN]')
-    .replace(/AIza[0-9A-Za-z-_]{20,}/g, '[REDACTED_API_KEY]')
-    .replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]+)\b/g, '[REDACTED_SECRET]')
-    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '[REDACTED_SSN]')
-    .replace(/\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b/g, '[REDACTED_PHONE]');
-}
+export { redactPiiForExternalLlm };
 
 export interface AssistantChatMessage {
   role: 'user' | 'assistant' | 'system';
@@ -554,9 +550,14 @@ export class AssistantService {
     caller?: AuthenticatedUser,
   ): Promise<{ allowExternalDispatch: boolean }> {
     const workspaceId = request.context?.workspaceId;
-    if (workspaceId && this.projectsService) {
+    if (workspaceId) {
       if (!caller?.id) {
         throw new ForbiddenException('Authentication required for workspace-scoped AI context');
+      }
+      if (!this.projectsService) {
+        throw new ServiceUnavailableException(
+          'Workspace authorization service unavailable; failing closed for workspace-scoped AI request',
+        );
       }
       const allowed = await this.projectsService.canUserAccessWorkspace(workspaceId, caller.id);
       if (!allowed) {
@@ -568,9 +569,14 @@ export class AssistantService {
 
     let artifactBlocksExternal = false;
     const artifactId = request.context?.artifactId;
-    if (artifactId && this.uploadService) {
+    if (artifactId) {
       if (!caller?.id) {
         throw new ForbiddenException('Authentication required for artifact-scoped AI context');
+      }
+      if (!this.uploadService) {
+        throw new ServiceUnavailableException(
+          'Artifact authorization service unavailable; failing closed for artifact-scoped AI request',
+        );
       }
       const meta = await this.uploadService.getArtifactMetadataAsync(
         artifactId,
@@ -984,8 +990,9 @@ export class AssistantService {
       estOutTokens = this.modelRegistry.estimateTokens(rawReply);
     }
 
-    // 9. Strict Post-Generation Citation Verification
+    // 9. Strict Post-Generation Citation Verification & Output Sanitization
     const verification = this.citationVerifier.verifyCitations(rawReply, authorizedSources);
+    verification.cleanedText = sanitizeLlmMarkdownOutput(verification.cleanedText);
     const uncertaintyNotes: string[] = [];
     if (verification.unverifiedClaimsRemoved > 0) {
       uncertaintyNotes.push(

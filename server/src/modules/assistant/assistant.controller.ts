@@ -13,6 +13,7 @@ import {
   Sse,
   ParseUUIDPipe,
 } from '@nestjs/common';
+import { RateLimit } from '../network/network-rate-limiter.guard';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { Observable } from 'rxjs';
 import { AssistantService } from './assistant.service';
@@ -39,6 +40,7 @@ export class AssistantController {
   ) {}
 
   @Post('chat')
+  @RateLimit(20, 60)
   @HttpCode(HttpStatus.OK)
   @RequiresSubscription('pro')
   @ApiOperation({
@@ -54,6 +56,7 @@ export class AssistantController {
   }
 
   @Post('stream')
+  @RateLimit(20, 60)
   @Sse()
   @RequiresSubscription('pro')
   @ApiOperation({ summary: 'Stream grounded AI responses token-by-token via Server-Sent Events (SSE)' })

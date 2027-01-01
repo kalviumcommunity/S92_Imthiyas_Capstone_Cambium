@@ -512,10 +512,17 @@ export class UploadService {
           order: { uploadedAt: 'DESC' },
         });
       }
-      return rows.map((row) => ({
-        ...this.toMetadata(row),
-        filePath: undefined as any,
-      }));
+      return rows
+        .map((row) => ({
+          ...this.toMetadata(row),
+          filePath: undefined as any,
+        }))
+        .filter(
+          (item) =>
+            item.storageState !== 'PENDING_DELETE' &&
+            item.storageState !== 'DELETED' &&
+            item.storageState !== 'MISSING',
+        );
     }
     return this.listArtifacts(requesterId, isAdmin);
   }
@@ -533,7 +540,11 @@ export class UploadService {
         throw new ForbiddenException('Access denied: cannot access another scholar artifact');
       }
     }
-    if (meta.storageState === 'DELETED' || meta.storageState === 'MISSING') {
+    if (
+      meta.storageState === 'PENDING_DELETE' ||
+      meta.storageState === 'DELETED' ||
+      meta.storageState === 'MISSING'
+    ) {
       throw new NotFoundException(`Research artifact with ID "${id}" was not found`);
     }
     return meta;
@@ -544,6 +555,12 @@ export class UploadService {
    */
   listArtifacts(requesterId?: string, isAdmin = false): UploadedArtifactMetadata[] {
     return Array.from(this.metadataStore.values())
+      .filter(
+        (item) =>
+          item.storageState !== 'PENDING_DELETE' &&
+          item.storageState !== 'DELETED' &&
+          item.storageState !== 'MISSING',
+      )
       .filter((item) => !requesterId || isAdmin || item.uploaderId === requesterId)
       .map((item) => ({
         ...item,

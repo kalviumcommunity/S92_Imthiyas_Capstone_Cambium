@@ -2,6 +2,7 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { AiModelRegistry } from './ai-model-registry';
 import { AiObservabilityService } from '../analytics/ai-observability.service';
+import { redactPiiForExternalLlm } from '../../common/security/pii-redactor.util';
 
 export interface EmbeddingResult {
   embedding: number[];
@@ -128,7 +129,7 @@ export class GeminiEmbeddingService {
       if (capAllowsLiveCall) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), spec.timeoutMs);
-        const boundedText = cleanText.slice(0, spec.maxInputTokens * 4);
+        const boundedText = redactPiiForExternalLlm(cleanText).slice(0, spec.maxInputTokens * 4);
         try {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.defaultModel}:embedContent`;
           const response = await fetch(url, {
