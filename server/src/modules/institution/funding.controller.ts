@@ -42,7 +42,7 @@ export class FundingController {
   @Post('accounts')
   @RequirePermission(Permission.INSTITUTION_MANAGE_FUNDING)
   @ApiOperation({ summary: 'Register a sanctioned funding account with category line allocations' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   createAccount(@Body() dto: CreateFundingAccountDto, @CurrentUser() user: AuthenticatedUser) {
     return this.fundingService.createAccount(user, dto);
   }
@@ -50,7 +50,7 @@ export class FundingController {
   @Patch('accounts/:id/state')
   @RequirePermission(Permission.INSTITUTION_MANAGE_FUNDING)
   @ApiOperation({ summary: 'Transition grant financial state (REQUESTED/APPROVED/SANCTIONED/RECEIVED/CLOSED)' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   updateState(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: TransitionAccountStateDto,
@@ -70,7 +70,7 @@ export class FundingController {
   @RequirePermission(Permission.INSTITUTION_SUBMIT_PROPOSAL)
   @Idempotent({ required: false, ttlSeconds: 86400 })
   @ApiOperation({ summary: 'Submit purchase request committing available grant funds atomically' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   createExpense(@Body() dto: CreateExpenseRequestDto, @CurrentUser() user: AuthenticatedUser) {
     return this.fundingService.createExpenseRequest(user, dto);
   }
@@ -86,7 +86,7 @@ export class FundingController {
   @Post('expenses/:id/reject')
   @RequirePermission(Permission.INSTITUTION_APPROVE_EXPENSE)
   @ApiOperation({ summary: 'Reject committed expense request and release funds back to available pool' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   rejectExpense(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RejectExpenseDto,

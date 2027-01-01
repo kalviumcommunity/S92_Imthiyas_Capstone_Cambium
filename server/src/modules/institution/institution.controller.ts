@@ -46,7 +46,7 @@ export class InstitutionController {
   @Post('departments')
   @RequirePermission(Permission.INSTITUTION_MANAGE_DEPARTMENTS)
   @ApiOperation({ summary: 'Create institutional research department (Leadership / R&D Director)' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   createDepartment(
     @Body() dto: CreateDepartmentDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -60,7 +60,7 @@ export class InstitutionController {
   @ApiOperation({
     summary: 'Offboard an institutional member, revoke active JWTs & workspaces, and disconnect WebSockets',
   })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   offboardMember(
     @Body() dto: OffboardMemberDto,
     @CurrentUser() user: AuthenticatedUser,

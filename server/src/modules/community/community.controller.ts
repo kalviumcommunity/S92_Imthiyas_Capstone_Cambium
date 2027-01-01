@@ -56,7 +56,7 @@ export class CommunityController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Publish new verified academic post' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async createPost(@Body() dto: CreatePostDto, @CurrentUser() user: AuthenticatedUser) {
     return this.communityService.createPost(user.id, dto);
   }
@@ -65,7 +65,7 @@ export class CommunityController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Add a peer discussion comment to a post' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async addComment(
     @Param('id', ParseUUIDPipe) postId: string,
     @Body() dto: CreateCommentDto,
@@ -78,7 +78,7 @@ export class CommunityController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Toggle post endorsement, bookmark, or cite reaction' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async toggleReaction(
     @Param('id', ParseUUIDPipe) postId: string,
     @Body() dto: ToggleReactionDto,
@@ -91,7 +91,7 @@ export class CommunityController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Update an existing academic post (Author only)' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async updatePost(
     @Param('id', ParseUUIDPipe) postId: string,
     @Body() dto: UpdatePostDto,
@@ -127,7 +127,7 @@ export class CommunityController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Report an academic post for moderation review' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async createReport(
     @Param('id', ParseUUIDPipe) postId: string,
     @Body() dto: CreateCommunityReportDto,
@@ -160,7 +160,7 @@ export class CommunityController {
   )
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Resolve a community moderation report (Moderator only)' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async resolveReport(
     @Param('id', ParseUUIDPipe) reportId: string,
     @Body() dto: ResolveCommunityReportDto,

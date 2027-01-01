@@ -42,7 +42,7 @@ export class ExecutionComplianceController {
   @Post('milestones')
   @RequirePermission(Permission.WORKSPACE_CREATE)
   @ApiOperation({ summary: 'Create a trackable project milestone or deliverable' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   createMilestone(@Body() dto: CreateMilestoneDto, @CurrentUser() user: AuthenticatedUser) {
     return this.service.createMilestone(user, dto);
   }
@@ -67,7 +67,7 @@ export class ExecutionComplianceController {
   @Post('risks')
   @RequirePermission(Permission.WORKSPACE_CREATE)
   @ApiOperation({ summary: 'Record a project risk and mitigation plan' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   createRisk(@Body() dto: CreateProjectRiskDto, @CurrentUser() user: AuthenticatedUser) {
     return this.service.createRisk(user, dto);
   }
@@ -82,7 +82,7 @@ export class ExecutionComplianceController {
   @Post('compliance/protocols')
   @RequirePermission(Permission.INSTITUTION_SUBMIT_COMPLIANCE)
   @ApiOperation({ summary: 'Submit ethics or compliance protocol with supporting evidence' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   submitComplianceProtocol(
     @Body() dto: CreateComplianceProtocolDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -93,7 +93,7 @@ export class ExecutionComplianceController {
   @Put('compliance/protocols/:id/review')
   @RequirePermission(Permission.INSTITUTION_REVIEW_COMPLIANCE)
   @ApiOperation({ summary: 'Record authorized Compliance Officer review decision' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   reviewComplianceProtocol(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReviewComplianceProtocolDto,

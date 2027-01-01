@@ -30,6 +30,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { EventsService } from '../events/events.service';
 import { ChatGateway } from '../chat/chat.gateway';
 import { SharingService } from '../sharing/sharing.service';
+import { sanitizePublicUser } from '../../common/security/user-projection.util';
 import {
   activeMembershipWhere,
   isMembershipActive,
@@ -290,6 +291,13 @@ export class ProjectsService {
 
     const projects = memberRecords.map((m) => ({
       ...m.project,
+      owner: sanitizePublicUser(m.project?.owner) as any,
+      members: Array.isArray(m.project?.members)
+        ? m.project.members.map((mem) => ({
+            ...mem,
+            user: sanitizePublicUser(mem.user) as any,
+          }))
+        : m.project?.members,
       myRole: m.creditRole,
       myMembershipStatus: m.status,
     }));
@@ -362,7 +370,28 @@ export class ProjectsService {
 
     return {
       success: true,
-      data: project,
+      data: {
+        ...project,
+        owner: sanitizePublicUser(project.owner) as any,
+        members: Array.isArray(project.members)
+          ? project.members.map((mem) => ({
+              ...mem,
+              user: sanitizePublicUser(mem.user) as any,
+            }))
+          : project.members,
+        activityLogs: Array.isArray(project.activityLogs)
+          ? project.activityLogs.map((log) => ({
+              ...log,
+              actor: sanitizePublicUser(log.actor) as any,
+            }))
+          : project.activityLogs,
+        comments: Array.isArray(project.comments)
+          ? project.comments.map((comment) => ({
+              ...comment,
+              author: sanitizePublicUser(comment.author) as any,
+            }))
+          : project.comments,
+      },
     };
   }
 
@@ -1083,7 +1112,10 @@ export class ProjectsService {
     return {
       success: true,
       count: comments.length,
-      data: comments,
+      data: comments.map((comment) => ({
+        ...comment,
+        author: sanitizePublicUser(comment.author) as any,
+      })),
     };
   }
 
@@ -1127,9 +1159,11 @@ export class ProjectsService {
       await ctx.projectRepo.remove(project);
     });
 
-    for (const memberId of memberIds) {
-      await this.chatGateway?.revokeWorkspaceAccess?.(projectId, memberId);
-    }
+    await Promise.allSettled(
+      memberIds.map((memberId) =>
+        this.chatGateway?.revokeWorkspaceAccess?.(projectId, memberId),
+      ),
+    );
 
     return {
       success: true,
@@ -1229,6 +1263,16 @@ export class ProjectsService {
     }
     const docs = await this.docRepo.find({
       where: { projectId },
+      select: {
+        id: true,
+        projectId: true,
+        title: true,
+        docType: true,
+        version: true,
+        lastEditedBy: true,
+        createdAt: true,
+        updatedAt: true,
+      },
       order: { updatedAt: 'DESC' },
     });
     return { success: true, count: docs.length, data: docs };

@@ -48,7 +48,7 @@ export class ProposalsController {
   @Post()
   @RequirePermission(Permission.INSTITUTION_SUBMIT_PROPOSAL)
   @ApiOperation({ summary: 'Create a new persistent research proposal' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   createProposal(@Body() dto: CreateProposalDto, @CurrentUser() user: AuthenticatedUser) {
     return this.proposalsService.createProposal(user, dto);
   }
@@ -56,7 +56,7 @@ export class ProposalsController {
   @Put(':id')
   @RequirePermission(Permission.INSTITUTION_SUBMIT_PROPOSAL)
   @ApiOperation({ summary: 'Update proposal sections with optimistic locking and version snapshot' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   updateProposal(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateProposalDto,
@@ -68,7 +68,7 @@ export class ProposalsController {
   @Post(':id/submit-review')
   @RequirePermission(Permission.INSTITUTION_SUBMIT_PROPOSAL)
   @ApiOperation({ summary: 'Advance proposal into supervisor/internal/external review' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   submitForReview(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: SubmitProposalReviewStageDto,
@@ -80,7 +80,7 @@ export class ProposalsController {
   @Post(':id/reviews')
   @RequirePermission(Permission.INSTITUTION_REVIEW_PROPOSAL)
   @ApiOperation({ summary: 'Record supervisor/internal/external review decision' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   recordReview(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateProposalReviewDto,

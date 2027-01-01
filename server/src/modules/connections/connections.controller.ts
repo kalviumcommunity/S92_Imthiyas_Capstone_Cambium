@@ -42,7 +42,7 @@ export class ConnectionsController {
 
   @Post('request')
   @ApiOperation({ summary: 'Send 2-way academic connection request' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async requestConnection(
     @Body() dto: RequestConnectionDto,
     @CurrentUser() user: AuthenticatedUser,
@@ -56,7 +56,7 @@ export class ConnectionsController {
 
   @Patch(':id/respond')
   @ApiOperation({ summary: 'Accept or decline connection request' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async respond(
     @Param('id', ParseUUIDPipe) connectionId: string,
     @Body() dto: RespondConnectionDto,

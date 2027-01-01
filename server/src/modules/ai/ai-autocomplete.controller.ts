@@ -29,7 +29,7 @@ export class AiAutocompleteController {
 
   @Post('autocomplete')
   @HttpCode(HttpStatus.OK)
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   @ApiOperation({
     summary: 'Generate real-time LLM/AI-assisted autocompletions for scholarly search and proposal drafting',
     description:

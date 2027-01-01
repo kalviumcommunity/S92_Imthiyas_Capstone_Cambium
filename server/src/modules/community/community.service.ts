@@ -12,6 +12,7 @@ import { Comment } from './entities/comment.entity';
 import { PostReaction } from './entities/post-reaction.entity';
 import { CommunityReport, ReportStatus } from './entities/community-report.entity';
 import { User } from '../users/entities/user.entity';
+import { sanitizePublicUser as projectPublicUser } from '../../common/security/user-projection.util';
 import { CreatePostDto } from './dto/create-post.dto';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import {
@@ -51,14 +52,7 @@ export class CommunityService {
   }
 
   private sanitizePublicUser(user?: Partial<User> | null) {
-    if (!user) return null;
-    return {
-      id: user.id,
-      username: user.username,
-      fullName: user.fullName,
-      role: user.role,
-      institution: user.institution ?? null,
-    };
+    return projectPublicUser(user);
   }
 
   private sanitizePostForFeed(post: AcademicPost) {
@@ -209,11 +203,12 @@ export class CommunityService {
    * Toggle reaction/endorsement on a post
    */
   async toggleReaction(postId: string, userId: string, reactionType = 'like') {
-    const existing = await this.reactionRepo.findOne({
-      where: { postId, userId, type: reactionType },
-    });
-
-    const post = await this.postRepo.findOne({ where: { id: postId } });
+    const [existing, post] = await Promise.all([
+      this.reactionRepo.findOne({
+        where: { postId, userId, type: reactionType },
+      }),
+      this.postRepo.findOne({ where: { id: postId } }),
+    ]);
     if (!post || post.moderationStatus === 'HIDDEN') {
       throw new NotFoundException(`Post ${postId} not found.`);
     }
@@ -323,12 +318,13 @@ export class CommunityService {
    * Delete a comment on an academic post (Comment Author or Post Author)
    */
   async deleteComment(postId: string, commentId: string, userId: string) {
-    const post = await this.postRepo.findOne({ where: { id: postId } });
+    const [post, comment] = await Promise.all([
+      this.postRepo.findOne({ where: { id: postId } }),
+      this.commentRepo.findOne({ where: { id: commentId, postId } }),
+    ]);
     if (!post) {
       throw new NotFoundException(`Academic post with ID ${postId} not found.`);
     }
-
-    const comment = await this.commentRepo.findOne({ where: { id: commentId, postId } });
     if (!comment) {
       throw new NotFoundException(`Comment with ID ${commentId} not found.`);
     }
@@ -426,7 +422,10 @@ export class CommunityService {
     return {
       success: true,
       count: reports.length,
-      data: reports,
+      data: reports.map((r) => ({
+        ...r,
+        reporter: this.sanitizePublicUser(r.reporter),
+      })),
     };
   }
 

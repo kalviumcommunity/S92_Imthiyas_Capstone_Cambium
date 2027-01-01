@@ -70,7 +70,7 @@ export class ContributionsController {
     summary: 'Record a manual verified/confirmed research milestone with supporting evidence',
   })
   @ApiResponse({ status: 201, description: 'Research contribution recorded successfully' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async createManualContribution(
     @Body() dto: CreateManualContributionDto,
     @CurrentUser() user: AuthenticatedUser,

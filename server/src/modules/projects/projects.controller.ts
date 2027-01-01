@@ -54,14 +54,14 @@ export class ProjectsController {
 
   @Post()
   @ApiOperation({ summary: 'Initialize new collaborative research project workspace' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async createProject(@Body() dto: CreateProjectDto, @CurrentUser() user: AuthenticatedUser) {
     return this.projectsService.createProject(user.id, dto);
   }
 
   @Post(':id/members')
   @ApiOperation({ summary: 'Invite collaborator with CRediT authorship role' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async inviteMember(
     @Param('id', ParseUUIDPipe) projectId: string,
     @Body() dto: InviteMemberDto,
@@ -90,7 +90,7 @@ export class ProjectsController {
 
   @Patch(':id/members/:memberId/role')
   @ApiOperation({ summary: 'Update collaborator CRediT role (Workspace Owner or Lead PI only)' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async updateMemberRole(
     @Param('id', ParseUUIDPipe) projectId: string,
     @Param('memberId', ParseUUIDPipe) memberUserId: string,
@@ -116,7 +116,7 @@ export class ProjectsController {
 
   @Post(':id/link-doi')
   @ApiOperation({ summary: 'Link OpenAlex / PubMed DOI to project literature vault' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async linkDoi(
     @Param('id', ParseUUIDPipe) projectId: string,
     @Body() dto: LinkDoiDto,
@@ -127,7 +127,7 @@ export class ProjectsController {
 
   @Put(':id')
   @ApiOperation({ summary: 'Update research workspace metadata with optimistic concurrency control' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async updateProject(
     @Param('id', ParseUUIDPipe) projectId: string,
     @Body() dto: UpdateProjectDto,
@@ -147,7 +147,7 @@ export class ProjectsController {
 
   @Post(':id/comments')
   @ApiOperation({ summary: 'Add section comment or peer review critique to workspace' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async addComment(
     @Param('id', ParseUUIDPipe) projectId: string,
     @Body() dto: CreateCommentDto,
@@ -177,7 +177,7 @@ export class ProjectsController {
 
   @Post(':id/documents')
   @ApiOperation({ summary: 'Create a versioned collaborative document in workspace' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async createDocument(
     @Param('id', ParseUUIDPipe) projectId: string,
     @Body() dto: CreateWorkspaceDocumentDto,
@@ -188,7 +188,7 @@ export class ProjectsController {
 
   @Put(':id/documents/:docId')
   @ApiOperation({ summary: 'Update a workspace document with expectedVersion optimistic concurrency' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async updateDocument(
     @Param('id', ParseUUIDPipe) projectId: string,
     @Param('docId', ParseUUIDPipe) docId: string,
@@ -211,7 +211,7 @@ export class ProjectsController {
   @Post(':id/transfer-ownership')
   @Idempotent({ required: false, ttlSeconds: 86400 })
   @ApiOperation({ summary: 'Transfer workspace ownership atomically to an accepted collaborator' })
-  @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
+  @UsePipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
   async transferOwnership(
     @Param('id', ParseUUIDPipe) projectId: string,
     @Body() dto: TransferOwnershipDto,
