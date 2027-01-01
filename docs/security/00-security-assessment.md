@@ -2,6 +2,8 @@
 **Document ID**: `CAMBIUM-SEC-00-BASELINE`
 **Standard Baselines**: OWASP ASVS 5.0.0-informed controls, OWASP Top 10:2025, OWASP API Security Top 10, Supabase Production Security Checklist
 
+> **Historical Baseline Notice (2026-12-31):** This folder (`docs/security/`) preserves the pre-remediation Phase Zero assessment (`NestJS 10`, `client/middleware.ts`, `5` roles, active SAML/RLS assumptions). For the current evidence-based security baseline (`NestJS 12.0.1`, `client/proxy.ts`, `10` roles, Slices 1–8 + `BL-05`/`BL-09` + migration `029` + P2-005 hardening), see [`docs/engineering/security-assurance/`](../engineering/security-assurance/01-SECURITY-ARCHITECTURE-AND-BOUNDARIES.md) and [`10-UPDATED-ENGINEERING-RISK-REGISTER.md`](../engineering/post-remediation-assessment/10-UPDATED-ENGINEERING-RISK-REGISTER.md).
+
 ---
 
 ## 1. System Architecture & Trust Boundaries
