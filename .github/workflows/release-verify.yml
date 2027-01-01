@@ -43,11 +43,11 @@ jobs:
           API_URL: ${{ inputs.api_url || vars.CAMBIUM_PROD_API_URL || 'https://cambium-api-ufj3.onrender.com' }}
           REQUIRE_API: ${{ inputs.require_api ?? 'true' }}
         run: |
-          ARGS="--strict --target=${FRONTEND_URL} --api=${API_URL}"
+          ARGS=("--strict" "--target=${FRONTEND_URL}" "--api=${API_URL}")
           if [ "${REQUIRE_API}" = "true" ]; then
-            ARGS="${ARGS} --require-api"
+            ARGS+=("--require-api")
           fi
-          node scripts/smoke-test.mjs ${ARGS} | tee smoke-report.txt
+          node scripts/smoke-test.mjs "${ARGS[@]}" | tee smoke-report.txt
           echo "### Post-Deployment Smoke Verification (${GITHUB_REF_NAME})" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
           cat smoke-report.txt >> $GITHUB_STEP_SUMMARY

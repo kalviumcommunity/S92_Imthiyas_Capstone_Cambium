@@ -12,7 +12,7 @@ services:
     runtime: node
     plan: starter
     rootDir: server
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run migrate:up && npm run start:prod
     healthCheckPath: /health
     autoDeploy: true
@@ -72,7 +72,7 @@ services:
     runtime: node
     plan: starter
     rootDir: client
-    buildCommand: npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run start
     autoDeploy: true
     envVars:
