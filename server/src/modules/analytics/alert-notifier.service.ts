@@ -3,6 +3,11 @@ import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import type { ActiveAlert } from './alert-evaluator.service';
 import { StructuredLoggerService } from '../../common/logging/structured-logger.service';
+import {
+  isBlockedInternalHostname,
+  isPrivateOrReservedIp,
+  normalizeHostnameForSsrf,
+} from '../../common/security/ssrf-validator';
 
 export interface AlertDispatchResult {
   sent: number;
@@ -11,50 +16,6 @@ export interface AlertDispatchResult {
 }
 
 export type AlertLookupFn = (hostname: string) => Promise<Array<{ address: string }>>;
-
-function isDisallowedIpv4(addr: string): boolean {
-  const parts = addr.split('.').map((p) => Number(p));
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
-    return true;
-  }
-  const [a, b] = parts;
-  if (a === 0 || a === 10 || a === 127) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
-  if (a === 169 && b === 254) return true; // link-local / cloud metadata
-  if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918
-  if (a === 192 && b === 0) return true;
-  if (a === 192 && b === 168) return true; // RFC1918
-  if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking
-  if (a >= 224) return true; // multicast/reserved
-  return false;
-}
-
-function isDisallowedIpAddress(rawIp: string): boolean {
-  const ip = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
-  const version = isIP(ip);
-  if (version === 4) {
-    return isDisallowedIpv4(ip);
-  }
-  if (version === 6) {
-    if (ip === '::' || ip === '::1') return true;
-    // IPv4-mapped IPv6 dotted form: ::ffff:127.0.0.1
-    const dottedMatch = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (dottedMatch) return isDisallowedIpv4(dottedMatch[1]);
-    // IPv4-mapped IPv6 hex form: ::ffff:7f00:1 or 0:0:0:0:0:ffff:7f00:1
-    const hexMatch = ip.match(/^(?:::ffff:|0:0:0:0:0:ffff:)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-    if (hexMatch) {
-      const hi = parseInt(hexMatch[1], 16);
-      const lo = parseInt(hexMatch[2], 16);
-      const v4 = `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`;
-      return isDisallowedIpv4(v4);
-    }
-    if (/^(fc|fd)[0-9a-f]{2}:/.test(ip) || /^fc/.test(ip) || /^fd/.test(ip)) return true; // ULA fc00::/7
-    if (/^fe[89ab][0-9a-f]?:/.test(ip)) return true; // link-local fe80::/10
-    if (/^ff/.test(ip)) return true; // multicast
-    return false;
-  }
-  return true;
-}
 
 export function validateAlertWebhookUrl(
   rawUrl: string,
@@ -65,17 +26,11 @@ export function validateAlertWebhookUrl(
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
     if (isProduction && parsed.protocol !== 'https:') return null;
     if (parsed.username || parsed.password) return null;
-    const h = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-    if (
-      !h ||
-      h === 'localhost' ||
-      h.endsWith('.localhost') ||
-      h === 'metadata.google.internal' ||
-      h.endsWith('.internal')
-    ) {
+    const h = normalizeHostnameForSsrf(parsed.hostname);
+    if (isBlockedInternalHostname(h)) {
       return null;
     }
-    if (isIP(h) && isDisallowedIpAddress(h)) {
+    if (isIP(h) && isPrivateOrReservedIp(h)) {
       return null;
     }
     return parsed;
@@ -114,14 +69,14 @@ export class AlertNotifierService {
   }
 
   private async verifyResolvedHostSafe(parsed: URL, lookup: AlertLookupFn): Promise<boolean> {
-    const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    const hostname = normalizeHostnameForSsrf(parsed.hostname);
     if (isIP(hostname)) {
-      return !isDisallowedIpAddress(hostname);
+      return !isPrivateOrReservedIp(hostname);
     }
     try {
       const records = await lookup(hostname);
       if (!records || records.length === 0) return false;
-      return records.every((rec) => !isDisallowedIpAddress(rec.address));
+      return records.every((rec) => !isPrivateOrReservedIp(rec.address));
     } catch {
       return false;
     }

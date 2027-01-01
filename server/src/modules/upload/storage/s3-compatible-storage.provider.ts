@@ -1,4 +1,5 @@
 import * as crypto from 'node:crypto';
+import * as net from 'node:net';
 import { Readable } from 'node:stream';
 import {
   ArtifactStorageProvider,
@@ -6,6 +7,11 @@ import {
   StorageDescriptor,
   assertSafeStorageKey,
 } from './artifact-storage.provider';
+import {
+  isBlockedInternalHostname,
+  isPrivateOrReservedIp,
+  normalizeHostnameForSsrf,
+} from '../../../common/security/ssrf-validator';
 
 export interface S3CompatibleConfig {
   endpoint: string;
@@ -38,10 +44,18 @@ function encodeS3Path(key: string): string {
     .join('/');
 }
 
-function isBlockedMetadataHost(hostname: string): boolean {
-  const h = hostname.trim().toLowerCase();
-  if (h === 'metadata.google.internal' || h === '169.254.169.254') return true;
+function isBlockedEndpointHost(hostname: string): boolean {
+  const h = normalizeHostnameForSsrf(hostname);
+  if (h === 'metadata.google.internal' || h === 'metadata.goog' || h === '169.254.169.254') {
+    return true;
+  }
   if (/^169\.254\./.test(h)) return true;
+  const isProd = process.env.NODE_ENV === 'production';
+  const allowPrivate = process.env.ARTIFACT_S3_ALLOW_PRIVATE_ENDPOINT === 'true';
+  if (isProd && !allowPrivate) {
+    if (isBlockedInternalHostname(h)) return true;
+    if (net.isIP(h) && isPrivateOrReservedIp(h)) return true;
+  }
   return false;
 }
 
@@ -91,7 +105,10 @@ export class S3CompatibleStorageProvider implements ArtifactStorageProvider {
     if (process.env.NODE_ENV === 'production' && parsed.protocol !== 'https:') {
       throw new Error('ARTIFACT_S3_ENDPOINT must use https:// in production.');
     }
-    if (isBlockedMetadataHost(parsed.hostname)) {
+    if (parsed.username || parsed.password) {
+      throw new Error('ARTIFACT_S3_ENDPOINT must not contain embedded credentials.');
+    }
+    if (isBlockedEndpointHost(parsed.hostname)) {
       throw new Error('ARTIFACT_S3_ENDPOINT host is blocked by SSRF policy.');
     }
 
@@ -185,6 +202,7 @@ export class S3CompatibleStorageProvider implements ArtifactStorageProvider {
       method: 'PUT',
       headers,
       body: new Uint8Array(buffer),
+      redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) {
@@ -203,6 +221,7 @@ export class S3CompatibleStorageProvider implements ArtifactStorageProvider {
     const res = await fetch(url, {
       method: 'GET',
       headers,
+      redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) {
@@ -222,6 +241,7 @@ export class S3CompatibleStorageProvider implements ArtifactStorageProvider {
     const res = await fetch(url, {
       method: 'HEAD',
       headers,
+      redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (res.status === 404) return false;
@@ -237,6 +257,7 @@ export class S3CompatibleStorageProvider implements ArtifactStorageProvider {
     const res = await fetch(url, {
       method: 'DELETE',
       headers,
+      redirect: 'error',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!res.ok && res.status !== 404) {
@@ -262,6 +283,7 @@ export class S3CompatibleStorageProvider implements ArtifactStorageProvider {
       const res = await fetch(url, {
         method: 'GET',
         headers,
+        redirect: 'error',
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!res.ok) {

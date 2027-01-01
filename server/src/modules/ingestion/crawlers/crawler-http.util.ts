@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { validateSafeExternalUrl } from '../../../common/security/ssrf-validator';
 
 const RETRIABLE_STATUSES = new Set([429, 502, 503, 504]);
 
@@ -35,6 +36,15 @@ export async function fetchWithRetry(
   init: RequestInit,
   options: CrawlerFetchOptions = {},
 ): Promise<Response | null> {
+  try {
+    await validateSafeExternalUrl(url, { allowHttp: false, resolveDns: false });
+  } catch (err: any) {
+    options.logger?.warn?.(
+      `[${options.source || 'crawler'}] Blocked unsafe outbound URL: ${err?.message || 'invalid URL'}`,
+    );
+    return null;
+  }
+
   const timeoutMs = options.timeoutMs ?? 4500;
   const maxRetries = options.maxRetries ?? 2;
 
