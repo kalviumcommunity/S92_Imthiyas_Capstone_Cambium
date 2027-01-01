@@ -52,7 +52,7 @@
     "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.64.1",
     "@types/jest": "^30.0.0",
-    "concurrently": "^10.0.5",
+    "concurrently": "^10.1.0",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15"
   }
