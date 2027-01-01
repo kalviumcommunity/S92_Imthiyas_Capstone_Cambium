@@ -29,6 +29,8 @@ import { EmailService } from '../email/email.service';
 import { UserRole } from '../users/entities/user.entity';
 import { assertCanInviteRole } from './authorization-policy.service';
 import { getJwtSecret } from './jwt.config';
+import { RedisService } from '../../common/redis/redis.service';
+import { RateLimit } from '../network/network-rate-limiter.guard';
 
 function escapeHtml(raw: string): string {
   return String(raw)
@@ -133,16 +135,29 @@ export function computeTotpCode(base32Secret: string, epochSeconds = Math.floor(
   return String(binary % 1_000_000).padStart(6, '0');
 }
 
-export function verifyTotpCode(base32Secret: string, code: string, epochSeconds = Math.floor(Date.now() / 1000)): boolean {
-  if (!/^\d{6}$/.test(code)) return false;
-  // Allow ±1 30s time window for minor clock skew
+export function verifyTotpCodeWithStep(
+  base32Secret: string,
+  code: string,
+  epochSeconds = Math.floor(Date.now() / 1000),
+): { valid: boolean; step: number | null } {
+  if (!/^\d{6}$/.test(code)) return { valid: false, step: null };
+  // Allow ±1 30s time window for minor clock skew and return the matched counter step
   for (const drift of [-30, 0, 30]) {
-    const expected = computeTotpCode(base32Secret, epochSeconds + drift);
+    const candidateEpoch = epochSeconds + drift;
+    const expected = computeTotpCode(base32Secret, candidateEpoch);
     if (crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(code))) {
-      return true;
+      return { valid: true, step: Math.floor(candidateEpoch / 30) };
     }
   }
-  return false;
+  return { valid: false, step: null };
+}
+
+export function verifyTotpCode(
+  base32Secret: string,
+  code: string,
+  epochSeconds = Math.floor(Date.now() / 1000),
+): boolean {
+  return verifyTotpCodeWithStep(base32Secret, code, epochSeconds).valid;
 }
 
 export class VerifyTotpDto {
@@ -182,11 +197,91 @@ export class CreateOrgInviteDto {
 @Controller(['api/auth', 'api/v1/auth'])
 export class SettingsSecurityController {
   private readonly pendingTotpSecrets = new Map<string, { encrypted: string; expiresAt: number }>();
+  private readonly usedTotpSteps = new Map<string, number>();
+  private static readonly MAX_MEMORY_TOTP_ENTRIES = 1000;
 
   constructor(
     @Inject(DataSource) private readonly dataSource: DataSource,
     @Optional() private readonly emailService?: EmailService,
+    @Optional() private readonly redisService?: RedisService,
   ) {}
+
+  private pruneMemoryMap<T>(map: Map<string, T>, getExpiresAt: (v: T) => number, now = Date.now()) {
+    if (map.size < SettingsSecurityController.MAX_MEMORY_TOTP_ENTRIES) return;
+    for (const [k, v] of map.entries()) {
+      if (getExpiresAt(v) <= now) map.delete(k);
+    }
+    if (map.size >= SettingsSecurityController.MAX_MEMORY_TOTP_ENTRIES) {
+      const firstKey = map.keys().next().value;
+      if (firstKey !== undefined) map.delete(firstKey);
+    }
+  }
+
+  private async setPendingTotpSecret(userId: string, encrypted: string, ttlSeconds = 600): Promise<void> {
+    if (this.redisService?.getClient?.()) {
+      try {
+        await this.redisService.set(`totp:pending:${userId}`, encrypted, ttlSeconds);
+        return;
+      } catch {
+        // Fallback to bounded process map when Redis is unavailable
+      }
+    }
+    const now = Date.now();
+    this.pruneMemoryMap(this.pendingTotpSecrets, (v) => v.expiresAt, now);
+    this.pendingTotpSecrets.set(userId, { encrypted, expiresAt: now + ttlSeconds * 1000 });
+  }
+
+  private async getPendingTotpSecret(userId: string): Promise<string | null> {
+    if (this.redisService?.getClient?.()) {
+      try {
+        const val = await this.redisService.get(`totp:pending:${userId}`);
+        if (val) return val;
+      } catch {
+        // Fall through to memory map
+      }
+    }
+    const entry = this.pendingTotpSecrets.get(userId);
+    if (!entry) return null;
+    if (entry.expiresAt <= Date.now()) {
+      this.pendingTotpSecrets.delete(userId);
+      return null;
+    }
+    return entry.encrypted;
+  }
+
+  private async clearPendingTotpSecret(userId: string): Promise<void> {
+    this.pendingTotpSecrets.delete(userId);
+    if (this.redisService?.getClient?.()) {
+      try {
+        await this.redisService.del(`totp:pending:${userId}`);
+      } catch {
+        // Best-effort cleanup
+      }
+    }
+  }
+
+  /**
+   * Prevents replay of a valid 6-digit TOTP code within the ±30s skew window.
+   * Returns true if this (userId, step) was NOT previously consumed.
+   */
+  private async claimTotpStep(userId: string, step: number): Promise<boolean> {
+    const key = `totp:used:${userId}:${step}`;
+    if (this.redisService?.getClient?.()) {
+      try {
+        return await this.redisService.setIfNotExists(key, '1', 120);
+      } catch {
+        // Fallback to bounded memory map
+      }
+    }
+    const now = Date.now();
+    const existingExpiry = this.usedTotpSteps.get(key);
+    if (existingExpiry && existingExpiry > now) {
+      return false;
+    }
+    this.pruneMemoryMap(this.usedTotpSteps, (exp) => exp, now);
+    this.usedTotpSteps.set(key, now + 120_000);
+    return true;
+  }
 
   @Get('2fa/status')
   @ApiOperation({ summary: 'Check whether TOTP two-factor authentication is enabled for the caller' })
@@ -203,6 +298,7 @@ export class SettingsSecurityController {
   }
 
   @Post('2fa/setup')
+  @RateLimit(10, 60)
   @ApiOperation({ summary: 'Generate a new RFC 6238 TOTP secret and otpauth:// enrollment URI (step-up required)' })
   async setupTwoFactor(
     @CurrentUser() user: AuthenticatedUser,
@@ -233,8 +329,12 @@ export class SettingsSecurityController {
       } catch {
         throw new BadRequestException('Stored 2FA secret could not be verified.');
       }
-      if (!verifyTotpCode(existingSecret, dto.code)) {
+      const check = verifyTotpCodeWithStep(existingSecret, dto.code);
+      if (!check.valid || check.step === null) {
         throw new UnauthorizedException('Invalid current 6-digit authenticator code.');
+      }
+      if (!(await this.claimTotpStep(user.id, check.step))) {
+        throw new UnauthorizedException('This authenticator code was already used. Wait for the next code.');
       }
     } else if (account.password_hash) {
       if (!dto?.currentPassword) {
@@ -252,10 +352,7 @@ export class SettingsSecurityController {
     const encryptedSecret = encryptTotpSecret(secret);
     if (account.totp_enabled) {
       // Preserve existing active 2FA secret until the new factor is verified via POST /2fa/verify
-      this.pendingTotpSecrets.set(user.id, {
-        encrypted: encryptedSecret,
-        expiresAt: Date.now() + 10 * 60 * 1000,
-      });
+      await this.setPendingTotpSecret(user.id, encryptedSecret, 600);
     } else {
       await this.dataSource.query(
         `UPDATE public.users SET totp_secret = $2, totp_enabled = FALSE WHERE id = $1`,
@@ -272,29 +369,31 @@ export class SettingsSecurityController {
   }
 
   @Post('2fa/verify')
+  @RateLimit(5, 60)
   @ApiOperation({ summary: 'Verify a 6-digit TOTP code and activate 2FA on the account' })
   async verifyTwoFactor(@Body() dto: VerifyTotpDto, @CurrentUser() user: AuthenticatedUser) {
-    const pending = this.pendingTotpSecrets.get(user.id);
-    if (pending && pending.expiresAt > Date.now()) {
+    const pendingEncrypted = await this.getPendingTotpSecret(user.id);
+    if (pendingEncrypted) {
       let pendingSecret: string;
       try {
-        pendingSecret = decryptTotpSecret(pending.encrypted);
+        pendingSecret = decryptTotpSecret(pendingEncrypted);
       } catch {
-        this.pendingTotpSecrets.delete(user.id);
+        await this.clearPendingTotpSecret(user.id);
         throw new BadRequestException('Pending 2FA secret could not be verified. Please re-enroll 2FA.');
       }
-      if (!verifyTotpCode(pendingSecret, dto.code)) {
+      const check = verifyTotpCodeWithStep(pendingSecret, dto.code);
+      if (!check.valid || check.step === null) {
         throw new BadRequestException('Invalid 6-digit authenticator code.');
+      }
+      if (!(await this.claimTotpStep(user.id, check.step))) {
+        throw new BadRequestException('This authenticator code was already used. Wait for the next code.');
       }
       await this.dataSource.query(
         `UPDATE public.users SET totp_secret = $2, totp_enabled = TRUE WHERE id = $1`,
-        [user.id, pending.encrypted],
+        [user.id, pendingEncrypted],
       );
-      this.pendingTotpSecrets.delete(user.id);
+      await this.clearPendingTotpSecret(user.id);
       return { success: true, enabled: true };
-    }
-    if (pending) {
-      this.pendingTotpSecrets.delete(user.id);
     }
 
     const rows = await this.dataSource.query(
@@ -311,8 +410,12 @@ export class SettingsSecurityController {
     } catch {
       throw new BadRequestException('Stored 2FA secret could not be verified. Please re-enroll 2FA.');
     }
-    if (!verifyTotpCode(secret, dto.code)) {
+    const check = verifyTotpCodeWithStep(secret, dto.code);
+    if (!check.valid || check.step === null) {
       throw new BadRequestException('Invalid 6-digit authenticator code.');
+    }
+    if (!(await this.claimTotpStep(user.id, check.step))) {
+      throw new BadRequestException('This authenticator code was already used. Wait for the next code.');
     }
     await this.dataSource.query(
       `UPDATE public.users SET totp_enabled = TRUE WHERE id = $1`,
@@ -322,6 +425,7 @@ export class SettingsSecurityController {
   }
 
   @Post('2fa/disable')
+  @RateLimit(5, 60)
   @ApiOperation({ summary: 'Disable TOTP 2FA after verifying a current 6-digit code' })
   async disableTwoFactor(@Body() dto: VerifyTotpDto, @CurrentUser() user: AuthenticatedUser) {
     const rows = await this.dataSource.query(
@@ -337,8 +441,12 @@ export class SettingsSecurityController {
     } catch {
       throw new BadRequestException('Stored 2FA secret could not be decrypted.');
     }
-    if (!verifyTotpCode(secret, dto.code)) {
+    const check = verifyTotpCodeWithStep(secret, dto.code);
+    if (!check.valid || check.step === null) {
       throw new BadRequestException('Invalid 6-digit authenticator code.');
+    }
+    if (!(await this.claimTotpStep(user.id, check.step))) {
+      throw new BadRequestException('This authenticator code was already used. Wait for the next code.');
     }
     await this.dataSource.query(
       `UPDATE public.users SET totp_secret = NULL, totp_enabled = FALSE WHERE id = $1`,

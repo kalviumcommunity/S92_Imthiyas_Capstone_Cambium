@@ -25,6 +25,7 @@ import {
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { JwtAuthGuard, AuthenticatedUser } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
+import { RateLimit } from '../network/network-rate-limiter.guard';
 
 const ACCESS_COOKIE_NAME = 'cambium_access_token';
 const ACCESS_COOKIE_MAX_AGE_MS = 15 * 60 * 1000; // 15 minutes
@@ -69,6 +70,7 @@ export class AuthController {
   }
 
   @Post('register')
+  @RateLimit(10, 60)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register a new user account with rotating refresh cookie' })
   @ApiResponse({ status: 201, description: 'User registered with JWT and HttpOnly refresh cookie' })
@@ -86,6 +88,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @RateLimit(15, 60)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with username/email, sets HttpOnly refresh cookie' })
   @ApiResponse({ status: 200, description: 'Authenticated successfully with rotating token pair' })
@@ -154,6 +157,7 @@ export class AuthController {
   }
 
   @Post('forgot-password')
+  @RateLimit(5, 60)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Request a 6-digit password reset OTP via email' })
   @ApiResponse({ status: 200, description: 'Generic confirmation returned to prevent enumeration' })
@@ -162,6 +166,7 @@ export class AuthController {
   }
 
   @Post('verify-otp')
+  @RateLimit(10, 60)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify 6-digit password reset OTP and issue single-use resetToken' })
   @ApiResponse({ status: 200, description: 'OTP verified and resetToken issued' })
@@ -170,6 +175,7 @@ export class AuthController {
   }
 
   @Post('reset-password')
+  @RateLimit(5, 60)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Complete password reset using resetToken and revoke old sessions' })
   @ApiResponse({ status: 200, description: 'Password updated and old sessions revoked' })

@@ -602,7 +602,7 @@ export class AuthService {
               audienceOk = aud === configuredClientId || azp === configuredClientId;
             }
           }
-          if (audienceOk && gData?.email && gData?.email_verified !== false) {
+          if (audienceOk && gData?.email && gData?.email_verified === true) {
             email = String(gData.email).toLowerCase();
             fullName = gData.name || gData.given_name || '';
             photoUrl = gData.picture;
@@ -1647,6 +1647,8 @@ export class AuthService {
     if (user.status !== UserAccountStatus.ACTIVE) {
       throw new UnauthorizedException(`Account is ${user.status.toLowerCase()}. Please contact your institutional administrator.`);
     }
+
+    await this.clearLoginLockouts(user.email, user.username);
 
     const sessionId = await this.createUserSession(user.id, meta);
     const tokens = this.generateTokenPair(

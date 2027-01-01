@@ -2,6 +2,7 @@ import {
   Injectable,
   CanActivate,
   ExecutionContext,
+  ServiceUnavailableException,
   UnauthorizedException,
   Inject,
   Optional,
@@ -90,7 +91,10 @@ export class JwtAuthGuard implements CanActivate {
       request.user = decoded;
       return true;
     } catch (err: any) {
-      if (err instanceof UnauthorizedException) {
+      if (
+        err instanceof UnauthorizedException ||
+        err instanceof ServiceUnavailableException
+      ) {
         throw err;
       }
       throw new UnauthorizedException('Invalid or expired authentication token');
