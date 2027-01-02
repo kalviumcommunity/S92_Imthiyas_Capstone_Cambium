@@ -31,10 +31,26 @@ import { useAuthStore } from '@/lib/store/useAuthStore'
 
 const PlatformCollageSection = dynamic(
   () => import('@/components/landing/PlatformCollageSection').then((mod) => mod.PlatformCollageSection),
+  {
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="w-full min-h-[420px] bg-[#FAF7F0] dark:bg-[#0E140F] animate-pulse"
+      />
+    ),
+  },
 )
 
 const HexContributionGraph = dynamic(
   () => import('@/components/portfolio/HexContributionGraph').then((mod) => mod.HexContributionGraph),
+  {
+    loading: () => (
+      <div
+        aria-hidden="true"
+        className="w-full min-h-[220px] rounded-2xl bg-[#F2EBDD]/60 dark:bg-[#18231B]/60 animate-pulse"
+      />
+    ),
+  },
 )
 
 // ─── Design System Tokens (Cambium Master Living Materials System) ────────────
@@ -2107,10 +2123,32 @@ function ActivitySection() {
 
 // ─── Opportunities Section ────────────────────────────────────────────────────
 function OpportunitiesSection() {
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const [hasEnteredView, setHasEnteredView] = useState(false)
   const [activeTab, setActiveTab] = useState('Grants')
   const [savedOpps, setSavedOpps] = useState<Record<string, boolean>>({})
   const [liveItems, setLiveItems] = useState<any[]>([])
   const [isLiveLoading, setIsLiveLoading] = useState(false)
+
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el || hasEnteredView) return
+    if (typeof IntersectionObserver === 'undefined') {
+      setHasEnteredView(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setHasEnteredView(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '400px 0px' },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasEnteredView])
 
   const toggleSave = (title: string) => {
     setSavedOpps(prev => ({ ...prev, [title]: !prev[title] }))
@@ -2119,6 +2157,7 @@ function OpportunitiesSection() {
   const tabs = ['Grants', 'Conferences', 'Journals', 'Fellowships', 'Scholarships', 'CFPs']
 
   useEffect(() => {
+    if (!hasEnteredView) return
     let active = true
     async function loadLiveOpportunities() {
       setIsLiveLoading(true)
@@ -2161,7 +2200,7 @@ function OpportunitiesSection() {
     return () => {
       active = false
     }
-  }, [activeTab])
+  }, [activeTab, hasEnteredView])
 
   const opportunities: Record<string, Array<{
     title: string
@@ -2200,7 +2239,7 @@ function OpportunitiesSection() {
   const items = liveItems.length > 0 ? liveItems : (opportunities[activeTab] || [])
 
   return (
-    <section id="opportunities" style={{ background: C.darkBg, borderTop: '1px solid rgba(46,125,79,0.35)', borderBottom: '1px solid rgba(46,125,79,0.35)', padding: '112px 24px', position: 'relative' }}>
+    <section ref={sectionRef} id="opportunities" style={{ background: C.darkBg, borderTop: '1px solid rgba(46,125,79,0.35)', borderBottom: '1px solid rgba(46,125,79,0.35)', padding: '112px 24px', position: 'relative' }}>
       {/* Subtle organic ambient glow */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_50%_25%,rgba(46,204,113,0.06)_0%,transparent_70%)]" />
 
