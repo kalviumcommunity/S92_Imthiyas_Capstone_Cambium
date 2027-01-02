@@ -103,7 +103,8 @@ export class NotificationsService {
       where.type = options.type;
     }
 
-    const [[notifications, total], unreadCount] = await Promise.all([
+    const shouldReuseUnreadTotal = Boolean(options.unreadOnly && !options.type);
+    const [[notifications, total], separateUnreadCount] = await Promise.all([
       this.notifRepo.findAndCount({
         where,
         relations: { opportunity: true },
@@ -111,10 +112,13 @@ export class NotificationsService {
         take: limit,
         skip: offset,
       }),
-      this.notifRepo.count({
-        where: { userId, isRead: false },
-      }),
+      shouldReuseUnreadTotal
+        ? Promise.resolve<number | null>(null)
+        : this.notifRepo.count({
+            where: { userId, isRead: false },
+          }),
     ]);
+    const unreadCount = separateUnreadCount ?? total;
 
     return {
       success: true,

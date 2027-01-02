@@ -232,6 +232,7 @@ export class HybridSearchService {
       if (!isValidEmbeddingVector(queryVec, queryVec.length)) return [];
       const qb = this.oppRepo
         .createQueryBuilder('opp')
+        .addSelect('opp.embedding')
         .leftJoinAndSelect('opp.tags', 'tag')
         .leftJoinAndSelect('opp.createdBy', 'creator')
         .where('opp.embedding IS NOT NULL')

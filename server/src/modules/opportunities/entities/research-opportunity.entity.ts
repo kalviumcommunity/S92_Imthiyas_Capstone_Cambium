@@ -100,6 +100,7 @@ export class ResearchOpportunity {
   @Column({
     type: 'text',
     nullable: true,
+    select: false,
     transformer: pgvectorTransformer,
   })
   embedding?: number[];
