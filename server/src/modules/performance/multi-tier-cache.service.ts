@@ -15,13 +15,18 @@ export interface CacheMetrics {
   l2Status: 'CONNECTED' | 'IN_MEMORY_FALLBACK';
 }
 
+const DEFAULT_L2_BACKFILL_MAX_TTL_SECONDS = 60;
+
 @Injectable()
 export class MultiTierCacheService {
   private readonly logger = new Logger(MultiTierCacheService.name);
 
-  // L1 In-Memory High-Speed Cache: key -> L1CacheEntry
+  // L1 In-Memory High-Speed Cache (true LRU via Map insertion-order promotion)
   private readonly l1Cache = new Map<string, L1CacheEntry<any>>();
   private readonly maxL1Entries = 1000;
+
+  // Singleflight map to coalesce concurrent misses on the same cache key
+  private readonly inFlight = new Map<string, Promise<any>>();
 
   // Performance telemetry counters
   private hitsCount = 0;
@@ -32,16 +37,27 @@ export class MultiTierCacheService {
     private readonly redisService?: RedisService,
   ) {}
 
+  private getRedisClient(): any {
+    if (!this.redisService) return null;
+    if (typeof this.redisService.getClient === 'function') {
+      return this.redisService.getClient();
+    }
+    return (this.redisService as any).client ?? null;
+  }
+
   /**
-   * Retrieve value checking L1 memory first, falling back to L2 Redis
+   * Retrieve value checking L1 memory first (with LRU promotion), falling back to L2 Redis.
    */
   async get<T>(key: string): Promise<T | null> {
     const now = Date.now();
 
-    // 1. Check L1 Memory Cache (Sub-millisecond)
+    // 1. Check L1 Memory Cache (Sub-millisecond, True LRU promotion)
     const l1Entry = this.l1Cache.get(key);
     if (l1Entry) {
       if (now < l1Entry.expiresAt) {
+        // Promote key to MRU position in insertion-ordered Map
+        this.l1Cache.delete(key);
+        this.l1Cache.set(key, l1Entry);
         this.hitsCount++;
         return l1Entry.value as T;
       }
@@ -55,8 +71,16 @@ export class MultiTierCacheService {
         const l2Value = await this.redisService.get(key);
         if (l2Value) {
           const parsed = JSON.parse(l2Value) as T;
-          // Populate L1 cache with remaining TTL
-          this.setL1(key, parsed, 60, []);
+          // Respect remaining L2 TTL where pttl() is available (capped at 60s for L1 freshness)
+          let backfillTtl = DEFAULT_L2_BACKFILL_MAX_TTL_SECONDS;
+          const client = this.getRedisClient();
+          if (client && typeof client.pttl === 'function') {
+            const pttlMs = Number(await client.pttl(key));
+            if (Number.isFinite(pttlMs) && pttlMs > 0) {
+              backfillTtl = Math.min(backfillTtl, Math.max(1, Math.floor(pttlMs / 1000)));
+            }
+          }
+          this.setL1(key, parsed, backfillTtl, []);
           this.hitsCount++;
           return parsed;
         }
@@ -70,7 +94,7 @@ export class MultiTierCacheService {
   }
 
   /**
-   * Set value into L1 memory and L2 Redis with TTL
+   * Set value into L1 memory and L2 Redis with TTL.
    */
   async set<T>(
     key: string,
@@ -78,10 +102,8 @@ export class MultiTierCacheService {
     ttlSeconds = 300,
     tags: string[] = [],
   ): Promise<void> {
-    // 1. Set into L1
     this.setL1(key, value, ttlSeconds, tags);
 
-    // 2. Set into L2 Redis
     if (this.redisService) {
       try {
         await this.redisService.set(key, JSON.stringify(value), ttlSeconds);
@@ -92,7 +114,7 @@ export class MultiTierCacheService {
   }
 
   /**
-   * Wrap an expensive query/factory with automatic multi-tier caching
+   * Wrap an expensive query/factory with multi-tier caching + singleflight miss coalescing.
    */
   async wrap<T>(
     key: string,
@@ -105,13 +127,26 @@ export class MultiTierCacheService {
       return cached;
     }
 
-    const fresh = await factory();
-    await this.set(key, fresh, ttlSeconds, tags);
-    return fresh;
+    const existingPromise = this.inFlight.get(key);
+    if (existingPromise) {
+      return existingPromise as Promise<T>;
+    }
+
+    const pending = (async () => {
+      const fresh = await factory();
+      await this.set(key, fresh, ttlSeconds, tags);
+      return fresh;
+    })();
+    this.inFlight.set(key, pending);
+    try {
+      return await pending;
+    } finally {
+      this.inFlight.delete(key);
+    }
   }
 
   /**
-   * Invalidate a single key across L1 and L2
+   * Invalidate a single key across L1 and L2.
    */
   async invalidate(key: string): Promise<void> {
     this.l1Cache.delete(key);
@@ -125,11 +160,10 @@ export class MultiTierCacheService {
   }
 
   /**
-   * Invalidate all keys matching a prefix or tag
+   * Invalidate all keys matching a prefix using non-blocking SCAN on L2.
    */
   async invalidateByPrefix(prefix: string): Promise<number> {
     let count = 0;
-    // Invalidate L1
     for (const key of this.l1Cache.keys()) {
       if (key.startsWith(prefix)) {
         this.l1Cache.delete(key);
@@ -137,26 +171,23 @@ export class MultiTierCacheService {
       }
     }
 
-    // Invalidate L2 using non-blocking cursor SCAN instead of KEYS
-    if (this.redisService) {
+    const client = this.getRedisClient();
+    if (client && typeof client.scan === 'function') {
       try {
-        const client = (this.redisService as any).client;
-        if (client && typeof client.scan === 'function') {
-          let cursor = '0';
-          do {
-            const [nextCursor, keys]: [string, string[]] = await client.scan(
-              cursor,
-              'MATCH',
-              `${prefix}*`,
-              'COUNT',
-              100,
-            );
-            cursor = nextCursor;
-            if (keys.length > 0) {
-              await Promise.all(keys.map((k) => this.redisService!.del(k)));
-            }
-          } while (cursor !== '0');
-        }
+        let cursor = '0';
+        do {
+          const [nextCursor, keys]: [string, string[]] = await client.scan(
+            cursor,
+            'MATCH',
+            `${prefix}*`,
+            'COUNT',
+            100,
+          );
+          cursor = nextCursor;
+          if (keys.length > 0) {
+            await Promise.all(keys.map((k) => this.redisService!.del(k)));
+          }
+        } while (cursor !== '0');
       } catch (err: any) {
         this.logger.warn(`L2 prefix invalidation failed for ${prefix}: ${err?.message || err}`);
       }
@@ -166,10 +197,11 @@ export class MultiTierCacheService {
   }
 
   private setL1<T>(key: string, value: T, ttlSeconds: number, tags: string[]) {
-    // Enforce size bound: evict oldest entry if limit reached
-    if (this.l1Cache.size >= this.maxL1Entries) {
+    if (this.l1Cache.has(key)) {
+      this.l1Cache.delete(key);
+    } else if (this.l1Cache.size >= this.maxL1Entries) {
       const oldestKey = this.l1Cache.keys().next().value;
-      if (oldestKey) {
+      if (oldestKey !== undefined) {
         this.l1Cache.delete(oldestKey);
       }
     }
@@ -183,7 +215,7 @@ export class MultiTierCacheService {
 
   getMetrics(): CacheMetrics {
     const total = this.hitsCount + this.missesCount;
-    const hitRatio = total > 0 ? Number((this.hitsCount / total).toFixed(4)) : 1.0;
+    const hitRatio = total > 0 ? Number((this.hitsCount / total).toFixed(4)) : 0;
 
     const l2Connected =
       this.redisService && typeof this.redisService.isReady === 'function'
@@ -208,13 +240,17 @@ export class MultiTierCacheService {
     scope: { organizationId?: string | null; workspaceId?: string | null; userId?: string | null },
     key: string,
   ): string {
-    const normalize = (value?: string | null) =>
-      value && value.trim().length > 0 ? value.trim().replace(/[^a-zA-Z0-9._-]/g, '_') : 'none';
-    return `${normalize(domain)}:org=${normalize(scope.organizationId)}:ws=${normalize(scope.workspaceId)}:usr=${normalize(scope.userId)}:${normalize(key)}`;
+    const clean = (val?: string | null) =>
+      val && String(val).trim().length > 0 ? String(val).trim().replace(/[^a-zA-Z0-9._-]/g, '_') : 'none';
+    return `${clean(domain)}:org=${clean(scope.organizationId)}:ws=${clean(scope.workspaceId)}:usr=${clean(scope.userId)}:${clean(key)}`;
   }
 
-  clear() {
+  /**
+   * Clear L1 cache entries and reset telemetry counters.
+   */
+  clear(): void {
     this.l1Cache.clear();
+    this.inFlight.clear();
     this.hitsCount = 0;
     this.missesCount = 0;
   }

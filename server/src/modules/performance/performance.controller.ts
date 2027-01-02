@@ -39,8 +39,8 @@ export class PerformanceController {
       },
       optimizationTier: {
         pgvectorIndex: 'HNSW Cosine Distance (M=16, efConstruction=64)',
-        cacheStrategy: 'L1 In-Memory Map (LRU TTL) + L2 Redis Distributed',
-        paginationStrategy: 'Keyset Deterministic Cursor Seek O(1)',
+        cacheStrategy: 'L1 In-Memory Map (True LRU + Singleflight + TTL) + L2 Redis Distributed',
+        paginationStrategy: 'Offset (catalog/notifications/audit) + Keyset (audit chain_seq verify)',
       },
     };
   }
