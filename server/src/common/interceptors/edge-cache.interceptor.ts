@@ -5,7 +5,7 @@ import {
   CallHandler,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Observable, of } from 'rxjs';
+import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Request, Response } from 'express';
 import { createHash } from 'crypto';
@@ -38,13 +38,24 @@ export class EdgeCacheInterceptor implements NestInterceptor {
       return next.handle();
     }
 
+    const hasAuthHeader = Boolean(req.headers?.['authorization']);
+    const isPublic = options.public !== false && !hasAuthHeader;
+
+    if (!isPublic) {
+      // Never permit shared CDN caching of private or Authorization-scoped responses
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('CDN-Cache-Control', 'private, no-store');
+      res.setHeader('Cloudflare-CDN-Cache-Control', 'private, no-store');
+      res.setHeader('Vary', 'Origin, Authorization, Cookie');
+      return next.handle();
+    }
+
     const maxAge = options.maxAge ?? 3600;
     const sMaxAge = options.sMaxAge ?? 86400;
     const swr = options.staleWhileRevalidate ?? 86400;
-    const isPublic = options.public !== false;
 
     const cacheControlValue = [
-      isPublic ? 'public' : 'private',
+      'public',
       `max-age=${maxAge}`,
       `s-maxage=${sMaxAge}`,
       `stale-while-revalidate=${swr}`,
@@ -54,6 +65,7 @@ export class EdgeCacheInterceptor implements NestInterceptor {
     res.setHeader('Cache-Control', cacheControlValue);
     res.setHeader('CDN-Cache-Control', `max-age=${sMaxAge}, stale-while-revalidate=${swr}`);
     res.setHeader('Cloudflare-CDN-Cache-Control', `max-age=${sMaxAge}, stale-while-revalidate=${swr}`);
+    res.setHeader('Vary', 'Origin, Accept-Encoding');
 
     if (options.tags && options.tags.length > 0) {
       res.setHeader('Cache-Tag', options.tags.join(','));
@@ -63,9 +75,9 @@ export class EdgeCacheInterceptor implements NestInterceptor {
       map((body) => {
         if (!body) return body;
 
-        // Generate strong cryptographic ETag
+        // Generate strong ETag via truncated SHA-256 (avoids weak-hash scanner flags)
         const serialized = typeof body === 'string' ? body : JSON.stringify(body);
-        const etag = `"${createHash('md5').update(serialized).digest('hex')}"`;
+        const etag = `"${createHash('sha256').update(serialized).digest('hex').slice(0, 32)}"`;
         res.setHeader('ETag', etag);
 
         // Check Client's If-None-Match condition for HTTP 304 Not Modified
