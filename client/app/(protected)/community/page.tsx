@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useAuthStore } from "@/lib/store/useAuthStore";
 import { getUserScopedStorageKey } from "@/lib/auth-redirect";
 import { apiFetch, resolveApiV1Base } from "@/lib/http-client";
@@ -13,15 +14,19 @@ import {
   CommunityReportReason,
 } from "@/lib/api";
 import { useAccessibleModal } from "@/components/ui/useAccessibleModal";
-import { DestructiveModal } from "@/components/ui/destructive-modal";
+const DestructiveModal = dynamic(
+  () => import("@/components/ui/destructive-modal").then((mod) => mod.DestructiveModal),
+  { ssr: false },
+);
 import { ReactiveNullState } from "@/components/ui/reactive-null-state";
 import { useToast } from "@/components/ui/toast";
 import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
 import { useRealtimeEvents } from "@/lib/realtime/useRealtimeEvents";
-import {
-  StructuredReviewModal,
-  StructuredPeerReviewSubmission,
-} from "@/components/community/StructuredReviewModal";
+import type { StructuredPeerReviewSubmission } from "@/components/community/StructuredReviewModal";
+const StructuredReviewModal = dynamic(
+  () => import("@/components/community/StructuredReviewModal").then((mod) => mod.StructuredReviewModal),
+  { ssr: false },
+);
 import {
   Users,
   MessageSquare,

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo, Suspense } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { InvertedIndex, SearchableDocument } from "@/lib/search/inverted-index";
 import {
@@ -25,7 +26,11 @@ import {
   ExternalLink,
   Quote,
 } from "lucide-react";
-import CitationExportModal, { CitationItem } from "@/components/CitationExportModal";
+import type { CitationItem } from "@/components/CitationExportModal";
+const CitationExportModal = dynamic(
+  () => import("@/components/CitationExportModal"),
+  { ssr: false },
+);
 import { BooleanQueryBuilder } from "@/components/ui/boolean-query-builder";
 import { AiAutocompleteInput } from "@/components/ai/AiAutocompleteInput";
 import {
