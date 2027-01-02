@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit, Inject } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Inject, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, In } from 'typeorm';
 import { ResearchOpportunity } from '../opportunities/entities/research-opportunity.entity';
@@ -16,6 +16,7 @@ import { CrossrefCrawler } from './crawlers/crossref.crawler';
 import { DoajCrawler } from './crawlers/doaj.crawler';
 import { QueueService } from '../../common/queues/queue.service';
 import { QUEUE_NAMES, IngestionJobData } from '../../common/queues/queue.constants';
+import { MultiTierCacheService } from '../performance/multi-tier-cache.service';
 
 export interface CrawlExecutionResult {
   source: 'grants_gov' | 'openalex' | 'arxiv' | 'crossref' | 'doaj' | 'all';
@@ -84,7 +85,18 @@ export class IngestionService implements OnModuleInit {
     private readonly doajCrawler: DoajCrawler,
     @Inject(QueueService)
     private readonly queueService: QueueService,
+    @Optional()
+    private readonly cacheService?: MultiTierCacheService,
   ) {}
+
+  private async invalidateOpportunityCatalogCaches(): Promise<void> {
+    if (!this.cacheService) return;
+    await Promise.allSettled([
+      this.cacheService.invalidate('opp:stats:global'),
+      this.cacheService.invalidateByPrefix('opp:list:'),
+      this.cacheService.invalidateByPrefix('opp:deadlines:'),
+    ]);
+  }
 
   onModuleInit() {
     // Register asynchronous background BullMQ worker
@@ -250,6 +262,10 @@ export class IngestionService implements OnModuleInit {
       });
     }
 
+    if (newlyIngested > 0) {
+      await this.invalidateOpportunityCatalogCaches();
+    }
+
     const durationMs = Date.now() - startTime;
     const result: CrawlExecutionResult = {
       source,
@@ -282,6 +298,7 @@ export class IngestionService implements OnModuleInit {
       .execute();
     const archivedCount = typeof res?.affected === 'number' ? res.affected : 0;
     if (archivedCount > 0) {
+      await this.invalidateOpportunityCatalogCaches();
       this.logger.log(`Archived ${archivedCount} expired research opportunities.`);
     }
     return { archivedCount };

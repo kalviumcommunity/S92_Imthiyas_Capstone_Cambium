@@ -125,112 +125,131 @@ export class AnalyticsController implements OnModuleInit, OnModuleDestroy {
       uptimeSeconds: Math.floor(process.uptime()),
     };
 
-    const queueMetrics: any = this.queueService
-      ? await this.queueService.getMetrics()
-      : { mode: 'unavailable', summary: { queued: 0, running: 0, completed: 0, dead: 0, oldestPendingAgeSeconds: 0 } };
+    const rawPoolMax = Number.parseInt(process.env.DB_POOL_MAX || '20', 10);
+    const maxConnections = Number.isFinite(rawPoolMax) && rawPoolMax > 0 ? rawPoolMax : 20;
+
+    const [queueMetrics, dbStatsResult, aiSummary, redisHealth, backupAgeResult, cronAgeResult] =
+      await Promise.all([
+        this.queueService
+          ? this.queueService.getMetrics()
+          : Promise.resolve<any>({
+              mode: 'unavailable',
+              summary: { queued: 0, running: 0, completed: 0, dead: 0, oldestPendingAgeSeconds: 0 },
+            }),
+        this.dataSource?.isInitialized
+          ? this.dataSource
+              .query(
+                `SELECT
+                   COUNT(*) FILTER (WHERE state = 'active')::int AS active,
+                   COUNT(*) FILTER (WHERE state = 'idle')::int AS idle,
+                   COUNT(*) FILTER (WHERE wait_event_type = 'Lock')::int AS locks,
+                   COUNT(*) FILTER (WHERE state = 'active' AND now() - query_start > interval '1 second')::int AS slow
+                 FROM pg_stat_activity WHERE datname = current_database()`,
+              )
+              .then((rows) => ({ ok: true as const, rows }))
+              .catch((err: any) => ({ ok: false as const, err }))
+          : Promise.resolve(null),
+        this.aiObservability.getSummary(24),
+        this.redisService ? this.redisService.getHealthInfo() : Promise.resolve(null),
+        this.dataSource?.isInitialized
+          ? (async (): Promise<{ age: number | null | undefined; err?: string }> => {
+              try {
+                const bReg = await this.dataSource!.query(
+                  `SELECT to_regclass('public.backup_runs') AS oid`,
+                );
+                if (!bReg?.[0]?.oid) return { age: undefined };
+                const queryBackupRuns = (runner: { query: (sql: string) => Promise<any> }) =>
+                  runner.query(
+                    `SELECT verified_at, completed_at FROM backup_runs
+                     WHERE lifecycle_state IN ('VERIFIED', 'COMPLETED', 'RETAINED')
+                     ORDER BY COALESCE(verified_at, completed_at) DESC LIMIT 1`,
+                  );
+                const bRows =
+                  typeof this.dataSource!.transaction === 'function'
+                    ? await withRlsContext(
+                        this.dataSource!,
+                        { userId: 'system-health-monitor', role: UserRole.SUPER_ADMIN },
+                        queryBackupRuns,
+                      )
+                    : await queryBackupRuns(this.dataSource!);
+                const ts = bRows?.[0]?.verified_at || bRows?.[0]?.completed_at;
+                return {
+                  age: ts
+                    ? Number(((Date.now() - new Date(ts).getTime()) / 3_600_000).toFixed(2))
+                    : null,
+                };
+              } catch (err: any) {
+                this.structuredLogger?.emit({
+                  severity: 'WARN',
+                  operation: 'analytics.backup_runs_check_failed',
+                  errorCategory: 'ALERT_CHECK_DEGRADED',
+                  message: err?.message || String(err),
+                });
+                return { age: undefined, err: 'backup_runs_query_failed' };
+              }
+            })()
+          : Promise.resolve<{ age: number | null | undefined; err?: string }>({ age: undefined }),
+        this.dataSource?.isInitialized
+          ? (async (): Promise<{ age: number | null | undefined; err?: string }> => {
+              try {
+                const jReg = await this.dataSource!.query(
+                  `SELECT to_regclass('public.background_jobs') AS oid`,
+                );
+                if (!jReg?.[0]?.oid) return { age: undefined };
+                const jRows = await this.dataSource!.query(
+                  `SELECT completed_at FROM background_jobs
+                   WHERE queue_name = 'cron' AND job_name = 'archive-expired' AND status = 'COMPLETED'
+                   ORDER BY completed_at DESC LIMIT 1`,
+                );
+                return {
+                  age: jRows?.[0]?.completed_at
+                    ? (Date.now() - new Date(jRows[0].completed_at).getTime()) / 86_400_000
+                    : null,
+                };
+              } catch (err: any) {
+                this.structuredLogger?.emit({
+                  severity: 'WARN',
+                  operation: 'analytics.cron_check_failed',
+                  errorCategory: 'ALERT_CHECK_DEGRADED',
+                  message: err?.message || String(err),
+                });
+                return { age: undefined, err: 'background_jobs_cron_check_failed' };
+              }
+            })()
+          : Promise.resolve<{ age: number | null | undefined; err?: string }>({ age: undefined }),
+      ]);
 
     let activeConnections = 0;
     let idleConnections = 0;
     let waitingLocksCount = 0;
     let slowQueriesCount = 0;
-    const rawPoolMax = Number.parseInt(process.env.DB_POOL_MAX || '20', 10);
-    const maxConnections = Number.isFinite(rawPoolMax) && rawPoolMax > 0 ? rawPoolMax : 20;
-
-    if (this.dataSource?.isInitialized) {
-      try {
-        const rows = await this.dataSource.query(
-          `SELECT
-             COUNT(*) FILTER (WHERE state = 'active')::int AS active,
-             COUNT(*) FILTER (WHERE state = 'idle')::int AS idle,
-             COUNT(*) FILTER (WHERE wait_event_type = 'Lock')::int AS locks,
-             COUNT(*) FILTER (WHERE state = 'active' AND now() - query_start > interval '1 second')::int AS slow
-           FROM pg_stat_activity WHERE datname = current_database()`,
-        );
-        if (rows?.[0]) {
-          activeConnections = Number(rows[0].active || 0);
-          idleConnections = Number(rows[0].idle || 0);
-          waitingLocksCount = Number(rows[0].locks || 0);
-          slowQueriesCount = Number(rows[0].slow || 0);
-        }
-      } catch (err: any) {
+    if (dbStatsResult) {
+      if (dbStatsResult.ok && dbStatsResult.rows?.[0]) {
+        activeConnections = Number(dbStatsResult.rows[0].active || 0);
+        idleConnections = Number(dbStatsResult.rows[0].idle || 0);
+        waitingLocksCount = Number(dbStatsResult.rows[0].locks || 0);
+        slowQueriesCount = Number(dbStatsResult.rows[0].slow || 0);
+      } else if (!dbStatsResult.ok) {
         alertCheckErrors.push('pg_stat_activity_unavailable');
         this.structuredLogger?.emit({
           severity: 'WARN',
           operation: 'analytics.pg_stat_activity_failed',
           errorCategory: 'ALERT_CHECK_DEGRADED',
-          message: err?.message || String(err),
+          message: dbStatsResult.err?.message || String(dbStatsResult.err),
         });
       }
     }
+    if (backupAgeResult.err) alertCheckErrors.push(backupAgeResult.err);
+    if (cronAgeResult.err) alertCheckErrors.push(cronAgeResult.err);
 
     const breakers = this.circuitBreaker?.getAllBreakers() || {};
     const openCircuitBreakers = Object.entries(breakers)
       .filter(([, b]) => b.state === 'OPEN')
       .map(([name]) => name);
 
-    const aiSummary = await this.aiObservability.getSummary(24);
-    const redisHealth = this.redisService ? await this.redisService.getHealthInfo() : null;
     const storageStatus = this.uploadService ? this.uploadService.getStorageStatus() : null;
-
-    let latestBackupAgeHours: number | null | undefined;
-    let latestArchiveCronAgeDays: number | null | undefined;
-    if (this.dataSource?.isInitialized) {
-      try {
-        const bReg = await this.dataSource.query(`SELECT to_regclass('public.backup_runs') AS oid`);
-        if (bReg?.[0]?.oid) {
-          const queryBackupRuns = (runner: { query: (sql: string) => Promise<any> }) =>
-            runner.query(
-              `SELECT verified_at, completed_at FROM backup_runs
-               WHERE lifecycle_state IN ('VERIFIED', 'COMPLETED', 'RETAINED')
-               ORDER BY COALESCE(verified_at, completed_at) DESC LIMIT 1`,
-            );
-          const bRows =
-            typeof this.dataSource.transaction === 'function'
-              ? await withRlsContext(
-                  this.dataSource,
-                  { userId: 'system-health-monitor', role: UserRole.SUPER_ADMIN },
-                  queryBackupRuns,
-                )
-              : await queryBackupRuns(this.dataSource);
-          const ts = bRows?.[0]?.verified_at || bRows?.[0]?.completed_at;
-          latestBackupAgeHours = ts
-            ? Number(((Date.now() - new Date(ts).getTime()) / 3_600_000).toFixed(2))
-            : null;
-        }
-      } catch (err: any) {
-        latestBackupAgeHours = undefined;
-        alertCheckErrors.push('backup_runs_query_failed');
-        this.structuredLogger?.emit({
-          severity: 'WARN',
-          operation: 'analytics.backup_runs_check_failed',
-          errorCategory: 'ALERT_CHECK_DEGRADED',
-          message: err?.message || String(err),
-        });
-      }
-
-      try {
-        const jReg = await this.dataSource.query(`SELECT to_regclass('public.background_jobs') AS oid`);
-        if (jReg?.[0]?.oid) {
-          const jRows = await this.dataSource.query(
-            `SELECT completed_at FROM background_jobs
-             WHERE queue_name = 'cron' AND job_name = 'archive-expired' AND status = 'COMPLETED'
-             ORDER BY completed_at DESC LIMIT 1`,
-          );
-          latestArchiveCronAgeDays = jRows?.[0]?.completed_at
-            ? (Date.now() - new Date(jRows[0].completed_at).getTime()) / 86_400_000
-            : null;
-        }
-      } catch (err: any) {
-        latestArchiveCronAgeDays = undefined;
-        alertCheckErrors.push('background_jobs_cron_check_failed');
-        this.structuredLogger?.emit({
-          severity: 'WARN',
-          operation: 'analytics.cron_check_failed',
-          errorCategory: 'ALERT_CHECK_DEGRADED',
-          message: err?.message || String(err),
-        });
-      }
-    }
+    const latestBackupAgeHours = backupAgeResult.age;
+    const latestArchiveCronAgeDays = cronAgeResult.age;
 
     const alerts = this.alertEvaluator.evaluate({
       totalRequests: telemetry.totalRequests,
